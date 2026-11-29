@@ -27,6 +27,7 @@ public final class ModCreativeTabs {
                     .displayItems((parameters, output) -> {
                         output.accept(ModItems.VOID_SCYTHE.get());
                         output.accept(ModItems.VOID_CROSSBOW.get());
+                        output.accept(ModItems.SOUL_BOW.get());
                         output.accept(ModItems.VOID_CROSSBOW_BOLT.get());
                         output.accept(ModItems.SOUL_BURST_FOCUS.get());
                         output.accept(ModItems.BRAMBLE_BIND_FOCUS.get());

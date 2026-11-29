@@ -148,8 +148,6 @@ public class VoidScytheItem extends SwordItem {
         super.appendHoverText(stack, level, tooltip, flag);
         tooltip.add(Component.translatable("item.goetyarcana.void_scythe.lore")
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("item.goetyarcana.void_scythe.wip")
-                .withStyle(ChatFormatting.DARK_GRAY));
     }
 }
 

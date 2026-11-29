@@ -50,8 +50,24 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void registerLayerDefinitions(
             net.minecraftforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) {
-        event.registerLayerDefinition(ArcanaArmorExtrasModel.LAYER_LOCATION,
-                () -> ArcanaArmorExtrasModel.LAYER);
+        event.registerLayerDefinition(com.goetyarcana.client.VoidArmorModel.LAYER,
+                com.goetyarcana.client.VoidArmorModel::createLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.SoulArmorModel.LAYER,
+                com.goetyarcana.client.SoulArmorModel::createLayer);
+    }
+
+    @SubscribeEvent
+    public static void onClientSetup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event) {
+        event.enqueueWork(() -> {
+            // 处决特效用的是“直接绑定贴图”的 RenderType，这类贴图不会自动从资源包加载，
+            // 不手动注册就会绑定到 missing texture（紫黑格）。
+            var manager = net.minecraft.client.Minecraft.getInstance().getTextureManager();
+            for (String name : new String[]{"void_slash_arc_big", "void_impact_ring", "void_rift"}) {
+                net.minecraft.resources.ResourceLocation loc = new net.minecraft.resources.ResourceLocation(
+                        GoetyArcanaMod.MOD_ID, "textures/particle/" + name + ".png");
+                manager.register(loc, new net.minecraft.client.renderer.texture.SimpleTexture(loc));
+            }
+        });
     }
 
     @SubscribeEvent

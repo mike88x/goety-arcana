@@ -34,6 +34,20 @@ public final class ScytheCombat {
      * @return 是否真的挥出了这一刀（冷却未好时返回 false）
      */
     public static boolean trySweep(Player player) {
+        return trySweep(player, -1.0F);
+    }
+
+    /** 网络包路径：带上客户端算出的蓄力比例，服务端取两者较大值，避免 tick 偏差导致空挥失效。 */
+    public static boolean trySweepFromPacket(Player player, float clientCharge) {
+        return trySweep(player, clientCharge);
+    }
+
+    /**
+     * @param fromClientPacket 网络包路径：客户端已判过冷却，这里放宽服务端 0.9 门槛，
+     *                         否则延迟/同步误差会让"空挥有时打不中"
+     */
+    public static boolean trySweep(Player player, float clientCharge) {
+        boolean fromClientPacket = clientCharge >= 0.0F;
         if (!(player.level() instanceof ServerLevel level) || player.isSpectator()) {
             return false;
         }
@@ -44,8 +58,18 @@ public final class ScytheCombat {
         }
 
         // 0.9 攻速：与原版攻击冷却一致，蓄满 90% 才允许出手。
-        if (player.getAttackStrengthScale(0.5F) < 0.9F) {
+        float scale = Math.max(player.getAttackStrengthScale(0.5F), clientCharge);
+        if (scale < 0.85F) {
             return false;
+        }
+        if (fromClientPacket) {
+            // 同样的攻击间隔限制，防止连点刷伤害
+            long now = player.level().getGameTime();
+            long last = player.getPersistentData().getLong("goetyarcana.scythe_last_sweep");
+            if (now - last < 6L) {
+                return false;
+            }
+            player.getPersistentData().putLong("goetyarcana.scythe_last_sweep", now);
         }
         player.resetAttackStrengthTicker();
 

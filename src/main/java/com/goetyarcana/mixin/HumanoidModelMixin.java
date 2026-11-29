@@ -1,167 +1,239 @@
 package com.goetyarcana.mixin;
 
-import com.goetyarcana.VoidScytheBalance;
-import com.goetyarcana.item.VoidScytheItem;
+import com.goetyarcana.client.ScytheAnimationState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * 虚空镰刀的第三人称动作。
- *
- * <p>这里只注入 {@link HumanoidModel#setupAnim}，并且 {@code @Shadow} 字段直接
- * 使用 Forge 生产环境的 SRG 名（{@code f_102808_} 等），同时设置
- * {@code remap = false}。这样不再依赖 Mixin 对字段的 refmap 重映射，也避免
- * 1.9.2 的“Non-private field cannot be aliased”问题。</p>
- *
- * <p>注入父类而不是 {@code PlayerModel}：玩家模型的 {@code setupAnim} 会先
- * 调用 {@code super.setupAnim(...)}，再复制袖子/裤子/外套；动作加在父类末尾，
- * 子类随后复制时覆盖层会自然跟随。</p>
- *
- * <p>字段对应关系：f_102808_ = head，f_102810_ = body，
- * f_102811_ = rightArm，f_102812_ = leftArm。</p>
+ * 虚空镰刀第三人称身体/双臂/双腿姿态 Mixin。
+ * - 严格使用 SRG 字段名（remap = false），并同步 hat（避免头盔/兜帽不跟头转）
+ * - 仅在 RenderPlayerEvent.Pre..Post 期间生效，彻底避免影响第一人称手臂与 UI 预览
+ * - 副手持有物品（如盾牌）时自动退化为单手架势，避免副手穿模
  */
 @Mixin(HumanoidModel.class)
-public abstract class HumanoidModelMixin {
+public abstract class HumanoidModelMixin<T extends LivingEntity> {
 
-    @Shadow(remap = false)
-    @Final
-    public ModelPart f_102808_; // head
+    @Shadow(remap = false) public ModelPart f_102808_; // head
+    @Shadow(remap = false) public ModelPart f_102809_; // hat
+    @Shadow(remap = false) public ModelPart f_102810_; // body
+    @Shadow(remap = false) public ModelPart f_102811_; // rightArm
+    @Shadow(remap = false) public ModelPart f_102812_; // leftArm
+    @Shadow(remap = false) public ModelPart f_102813_; // rightLeg
+    @Shadow(remap = false) public ModelPart f_102814_; // leftLeg
 
-    @Shadow(remap = false)
-    @Final
-    public ModelPart f_102810_; // body
+    @Inject(
+            method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V",
+            at = @At("TAIL")
+    )
+    private void goetyArcana$applyScythePose(
+            T entity,
+            float limbSwing,
+            float limbSwingAmount,
+            float ageInTicks,
+            float netHeadYaw,
+            float headPitch,
+            CallbackInfo ci
+    ) {
+        // 仅作用于正在第三人称渲染的玩家，严禁影响第一人称手臂
+        if (!(entity instanceof Player player)) return;
+        if (!ScytheAnimationState.isRenderingThirdPerson()) return;
 
-    @Shadow(remap = false)
-    @Final
-    public ModelPart f_102811_; // rightArm
+        InteractionHand hand = ScytheAnimationState.getScytheHand(player);
+        if (hand == null) return;
 
-    @Shadow(remap = false)
-    @Final
-    public ModelPart f_102812_; // leftArm
+        ScytheAnimationState.PlayerAnimData data = ScytheAnimationState.get(player);
+        float partialTick = Minecraft.getInstance().getFrameTime();
+        float h = ScytheAnimationState.getHandSign(player, hand); // +1 右手 / -1 左手
+        boolean twoHanded = (hand == InteractionHand.MAIN_HAND && player.getOffhandItem().isEmpty())
+                || (hand == InteractionHand.OFF_HAND && player.getMainHandItem().isEmpty());
 
-    @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
-    private void goetyarcana$applyVoidScythePose(LivingEntity entity, float limbSwing,
-                                                 float limbSwingAmount, float ageInTicks,
-                                                 float netHeadYaw, float headPitch,
-                                                 CallbackInfo ci) {
-        if (!(entity instanceof Player player)) {
+        if (data.chargeBlend > 0.01F) {
+            goetyArcana$applyChargePose(data, ageInTicks, h, twoHanded);
+        } else if (data.releasing) {
+            goetyArcana$applyReleasePose(data, partialTick, h, twoHanded);
+        } else if (data.spinning) {
+            goetyArcana$applySpinPose(data, partialTick, h, twoHanded);
+        } else {
             return;
         }
 
-        ItemStack mainHand = player.getMainHandItem();
-        ItemStack offHand = player.getOffhandItem();
-        boolean mainScythe = mainHand.getItem() instanceof VoidScytheItem;
-        boolean offScythe = offHand.getItem() instanceof VoidScytheItem;
-        if (!mainScythe && !offScythe) {
-            return;
-        }
-
-        // 第一人称下 PlayerRenderer 也会调用 setupAnim 来摆手臂；
-        // 这时换姿势会让手臂和手持物品错位，所以只处理第三人称。
-        Minecraft minecraft = Minecraft.getInstance();
-        if (player == minecraft.player
-                && minecraft.options.getCameraType().isFirstPerson()) {
-            return;
-        }
-
-        ModelPart head = this.f_102808_;
-        ModelPart body = this.f_102810_;
-        ModelPart rightArm = this.f_102811_;
-        ModelPart leftArm = this.f_102812_;
-        if (head == null || body == null || rightArm == null || leftArm == null) {
-            return;
-        }
-
-        float partialTick = ageInTicks - entity.tickCount;
-
-        if (player.isUsingItem()
-                && player.getUseItem().getItem() instanceof VoidScytheItem) {
-            this.goetyarcana$applyChargePose(player, partialTick, ageInTicks, mainScythe,
-                    body, head, rightArm, leftArm);
-            return;
-        }
-
-        float attack = Mth.clamp(player.getAttackAnim(partialTick), 0.0F, 1.0F);
-        if (attack > 0.01F) {
-            this.goetyarcana$applySwingPose(attack, mainScythe, body, head, rightArm, leftArm);
-        }
+        // 同步头盔/兜帽层，防止与头部错位
+        f_102809_.copyFrom(f_102808_);
     }
 
     /**
-     * 双手蓄力：镰刀斜举到胸前，左手向内收，身体微微前倾。
+     * 右键蓄力姿态：
+     * - 修正左右臂 yRot 正负号（右臂内收为负，左臂跨向右侧为正），让双手真正握在同一根柄上
+     * - 身体前倾 + 转肩压低重心；45%-99% 微颤，100% 满蓄转为呼吸起伏
      */
-    private void goetyarcana$applyChargePose(Player player, float partialTick,
-                                             float ageInTicks, boolean mainScythe,
-                                             ModelPart body, ModelPart head,
-                                             ModelPart rightArm, ModelPart leftArm) {
-        int used = player.getTicksUsingItem();
-        float charge = Mth.clamp(
-                (used + partialTick - VoidScytheBalance.MIN_CHARGE_TICKS)
-                        / (float) (VoidScytheBalance.FULL_CHARGE_TICKS
-                        - VoidScytheBalance.MIN_CHARGE_TICKS),
-                0.0F, 1.0F);
+    @Unique
+    private void goetyArcana$applyChargePose(
+            ScytheAnimationState.PlayerAnimData data,
+            float ageInTicks,
+            float h,
+            boolean twoHanded
+    ) {
+        float w = ScytheAnimationState.smoothstep(data.chargeBlend);
+        float c = data.chargeProgress;
 
-        // 起手 5 tick 内淡入，避免按下右键瞬间姿势突变。
-        float weight = Mth.clamp((used + partialTick) / (float) VoidScytheBalance.MIN_CHARGE_TICKS,
-                0.0F, 1.0F);
-        weight = weight * weight * (3.0F - 2.0F * weight);
+        // 45%..99% 高频微颤，满蓄 100% 收敛为低频呼吸
+        float tremor = 0.0F;
+        if (c >= 0.995F) {
+            tremor = Mth.sin(ageInTicks * 0.28F) * 0.025F;
+        } else if (c >= 0.45F) {
+            float k = (c - 0.45F) / 0.55F;
+            tremor = Mth.sin(ageInTicks * 2.1F) * (0.012F * k);
+        }
 
-        float tremble = 0.018F * charge * Mth.sin(ageInTicks * 1.7F);
+        // 蓄满瞬间轻微脉冲
+        float pulse = data.fullChargePulse * 0.06F;
 
-        // 主手/副手镜像：不做镜像时统一把副手当作“左手握镰”处理。
-        float handedness = mainScythe ? 1.0F : -1.0F;
+        ModelPart primary = (h > 0.0F) ? f_102811_ : f_102812_;
+        ModelPart support = (h > 0.0F) ? f_102812_ : f_102811_;
 
-        // 右键蓄力：双臂抬到胸前，左臂向内夹住镰柄。
-        rightArm.xRot += (-1.02F + tremble) * weight;
-        rightArm.yRot += (0.30F * handedness) * weight;
-        rightArm.zRot += (-0.30F * handedness) * weight;
+        // 主手：向身体右外侧拉开（zRot 外张 +0.42*h，yRot 放松到 -0.16*h），让 3D 巨镰架在右肩外上方，不挡脸/胸口符文
+        float pX = -1.16F - 0.22F * c + tremor - pulse;
+        float pY = -0.16F * h;
+        float pZ = 0.42F * h + tremor * 0.5F;
+        primary.xRot = Mth.lerp(w, primary.xRot, pX);
+        primary.yRot = Mth.lerp(w, primary.yRot, pY);
+        primary.zRot = Mth.lerp(w, primary.zRot, pZ);
 
-        leftArm.xRot += (-1.16F - tremble) * weight;
-        leftArm.yRot += (-0.58F * handedness) * weight;
-        leftArm.zRot += (0.48F * handedness) * weight;
+        // 副手：跨向主手侧下方握柄，配合主手外拉同步微调，保持真实双手握姿
+        if (twoHanded) {
+            float sX = -0.92F - 0.16F * c + tremor;
+            float sY = 0.54F * h;
+            float sZ = -0.22F * h;
+            support.xRot = Mth.lerp(w, support.xRot, sX);
+            support.yRot = Mth.lerp(w, support.yRot, sY);
+            support.zRot = Mth.lerp(w, support.zRot, sZ);
+        }
 
-        body.xRot += 0.055F * weight;
-        body.yRot += (-0.08F * handedness) * weight;
-        head.xRot += -0.10F * weight;
-        head.yRot += (0.06F * handedness) * weight;
+        // 躯干前倾压低 + 向主手侧加大转肩 (+0.34*h)，形成利落侧身架刀；头部反向补偿盯紧准星
+        f_102810_.xRot = Mth.lerp(w, f_102810_.xRot, 0.22F + 0.08F * c);
+        f_102810_.yRot = Mth.lerp(w, f_102810_.yRot, 0.34F * h);
+        f_102808_.xRot = Mth.lerp(w, f_102808_.xRot, f_102808_.xRot - 0.14F);
+        f_102808_.yRot = Mth.lerp(w, f_102808_.yRot, f_102808_.yRot - 0.24F * h);
     }
 
     /**
-     * 左键挥砍：右臂从右后方水平扫到左前方，左臂跟随支撑，躯干同步扭转。
+     * 松手前劈（9 tick）：
+     * - 0..3 tick：直接从蓄力高架位零前摇猛劈向左下方（与剑气生成同帧）
+     * - 3..6 tick：低位重武器惯性顿滞
+     * - 6..9 tick：平滑收回站姿
      */
-    private void goetyarcana$applySwingPose(float attack, boolean mainScythe,
-                                            ModelPart body, ModelPart head,
-                                            ModelPart rightArm, ModelPart leftArm) {
-        float progress = Mth.clamp(attack, 0.0F, 1.0F);
-        float weight = Mth.clamp(attack * 1.35F, 0.0F, 1.0F);
-        float arc = Mth.sin(progress * Mth.PI);
+    @Unique
+    private void goetyArcana$applyReleasePose(
+            ScytheAnimationState.PlayerAnimData data,
+            float partialTick,
+            float h,
+            boolean twoHanded
+    ) {
+        float t = data.getReleaseProgress(partialTick);
+        float power = data.releasePower;
 
-        float handedness = mainScythe ? 1.0F : -1.0F;
+        float slash;   // 0=高架位, 1=低位斩落完成
+        float weight;  // 姿态混合权重
+        if (t < 0.34F) {
+            slash = ScytheAnimationState.easeOutCubic(t / 0.34F);
+            weight = 1.0F;
+        } else if (t < 0.68F) {
+            // 低位顿滞，仅微量惯性下沉
+            float hold = (t - 0.34F) / 0.34F;
+            slash = 1.0F + 0.06F * hold;
+            weight = 1.0F;
+        } else {
+            slash = 1.06F;
+            weight = 1.0F - ScytheAnimationState.smoothstep((t - 0.68F) / 0.32F);
+        }
 
-        // 镰刀是长柄武器：先抬起，再横向扫过，而不是原版短剑的斜劈。
-        rightArm.xRot += (-0.55F - 0.62F * arc) * weight;
-        rightArm.yRot += (-0.95F + 1.85F * progress) * weight * handedness;
-        rightArm.zRot += (-0.30F + 0.75F * progress) * weight * handedness;
+        ModelPart primary = (h > 0.0F) ? f_102811_ : f_102812_;
+        ModelPart support = (h > 0.0F) ? f_102812_ : f_102811_;
 
-        // 左手不只是装饰：跟着右手一起走，形成双手挥镰的感觉。
-        leftArm.xRot += (-0.30F - 0.50F * arc) * weight;
-        leftArm.yRot += (0.82F - 1.55F * progress) * weight * handedness;
-        leftArm.zRot += (0.30F - 0.68F * progress) * weight * handedness;
+        // 主手从右肩外上方 (-1.38) 零前摇斜劈向左下方 (-0.18)
+        float pX = Mth.lerp(slash, -1.38F, -0.18F);
+        float pY = Mth.lerp(slash, -0.16F * h, 0.36F * h);
+        float pZ = Mth.lerp(slash, 0.42F * h, -0.18F * h);
+        primary.xRot = Mth.lerp(weight, primary.xRot, pX);
+        primary.yRot = Mth.lerp(weight, primary.yRot, pY);
+        primary.zRot = Mth.lerp(weight, primary.zRot, pZ);
 
-        // 上身扭转，头往回转一点，避免挥砍时脸跟着甩走。
-        body.yRot += (0.42F - 0.90F * progress) * weight * handedness;
-        head.yRot += (-0.22F + 0.46F * progress) * weight * handedness;
-        body.xRot += 0.045F * arc * weight;
+        if (twoHanded) {
+            float sX = Mth.lerp(slash, -1.08F, -0.22F);
+            float sY = Mth.lerp(slash, 0.54F * h, 0.16F * h);
+            float sZ = Mth.lerp(slash, -0.22F * h, 0.12F * h);
+            support.xRot = Mth.lerp(weight, support.xRot, sX);
+            support.yRot = Mth.lerp(weight, support.yRot, sY);
+            support.zRot = Mth.lerp(weight, support.zRot, sZ);
+        }
+
+        // 躯干随斜劈从右转 (+0.34*h) 甩向左转 (-0.36*h) 并下压
+        float bodyX = Mth.lerp(slash, 0.28F, 0.34F * power);
+        float bodyY = Mth.lerp(slash, 0.34F * h, -0.36F * h * power);
+        f_102810_.xRot = Mth.lerp(weight, f_102810_.xRot, bodyX);
+        f_102810_.yRot = Mth.lerp(weight, f_102810_.yRot, bodyY);
+        f_102808_.yRot = Mth.lerp(weight, f_102808_.yRot, f_102808_.yRot - bodyY * 0.55F);
+    }
+
+    /**
+     * 平A 360° 回旋斩身体姿态（10 tick）：
+     * - 双手锁死在横扫延伸架势（不再和全身旋转叠加乱甩！）
+     * - 叠加双腿跨步摆角，彻底消除“立正原地转陀螺”的违和感
+     */
+    @Unique
+    private void goetyArcana$applySpinPose(
+            ScytheAnimationState.PlayerAnimData data,
+            float partialTick,
+            float h,
+            boolean twoHanded
+    ) {
+        float t = data.getSpinProgress(partialTick);
+        float dir = h * data.comboDir;
+
+        // 起势快速淡入，收势平滑淡出
+        float weight;
+        if (t < 0.16F) {
+            weight = ScytheAnimationState.smoothstep(t / 0.16F);
+        } else if (t > 0.76F) {
+            weight = 1.0F - ScytheAnimationState.smoothstep((t - 0.76F) / 0.24F);
+        } else {
+            weight = 1.0F;
+        }
+
+        // 仅做小幅横扫延展，不和全身 360° 打架
+        float sweep = Mth.sin(t * Mth.PI);
+
+        ModelPart primary = (h > 0.0F) ? f_102811_ : f_102812_;
+        ModelPart support = (h > 0.0F) ? f_102812_ : f_102811_;
+
+        // 主手平举微斜向外延展（zRot 外张防虚空宽肩甲穿模）
+        primary.xRot = Mth.lerp(weight, primary.xRot, -1.16F - 0.12F * sweep);
+        primary.yRot = Mth.lerp(weight, primary.yRot, -0.22F * h);
+        primary.zRot = Mth.lerp(weight, primary.zRot, 0.56F * h);
+
+        if (twoHanded) {
+            support.xRot = Mth.lerp(weight, support.xRot, -1.04F - 0.08F * sweep);
+            support.yRot = Mth.lerp(weight, support.yRot, 0.56F * h);
+            support.zRot = Mth.lerp(weight, support.zRot, -0.24F * h);
+        }
+
+        // 轻微拧腰 + 迈步跨腿（仅在地面时增强脚步动态，跳跃时减弱）
+        f_102810_.xRot = Mth.lerp(weight, f_102810_.xRot, 0.16F * sweep);
+        f_102810_.yRot = Mth.lerp(weight, f_102810_.yRot, -0.18F * dir * sweep);
+
+        float stride = 0.42F * sweep * dir;
+        f_102813_.xRot = Mth.lerp(weight, f_102813_.xRot, stride);
+        f_102814_.xRot = Mth.lerp(weight, f_102814_.xRot, -stride);
     }
 }

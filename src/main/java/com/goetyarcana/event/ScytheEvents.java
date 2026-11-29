@@ -57,10 +57,9 @@ public final class ScytheEvents {
                 || !(stack.getItem() instanceof VoidScytheItem)) {
             return;
         }
-        // 冷却未好时不必发包，减少无意义流量。
-        if (player.getAttackStrengthScale(0.5F) >= 0.9F) {
-            ModNetwork.sendScytheSwing();
-        }
+        // 每次都发包，附带客户端当前蓄力比例；是否生效交给服务端判定，
+        // 这样不会因为客户端/服务端 tick 偏差把一次有效空挥吞掉。
+        ModNetwork.sendScytheSwing(player.getAttackStrengthScale(0.5F));
     }
 
     private ScytheEvents() {

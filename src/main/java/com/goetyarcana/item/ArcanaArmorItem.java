@@ -83,19 +83,73 @@ public class ArcanaArmorItem extends ArmorItem {
                                 java.util.List<net.minecraft.network.chat.Component> tooltip,
                                 net.minecraft.world.item.TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
-        var id = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.getItem());
-        if (id != null) {
-            tooltip.add(net.minecraft.network.chat.Component
-                    .translatable("item." + id.getNamespace() + "." + id.getPath() + ".info")
-                    .withStyle(net.minecraft.ChatFormatting.GRAY, net.minecraft.ChatFormatting.ITALIC));
-        }
+    }
+
+
+    @Override
+    public void initializeClient(java.util.function.Consumer<
+            net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+        consumer.accept(new net.minecraftforge.client.extensions.common.IClientItemExtensions() {
+            private net.minecraft.client.model.Model cached;
+
+            private net.minecraft.client.model.Model build() {
+                var models = net.minecraft.client.Minecraft.getInstance().getEntityModels();
+                if ("void".equals(set)) {
+                    return new com.goetyarcana.client.VoidArmorModel(
+                            models.bakeLayer(com.goetyarcana.client.VoidArmorModel.LAYER));
+                }
+                if ("soul".equals(set)) {
+                    return new com.goetyarcana.client.SoulArmorModel(
+                            models.bakeLayer(com.goetyarcana.client.SoulArmorModel.LAYER));
+                }
+                return null;
+            }
+
+            @Override
+            public net.minecraft.client.model.Model getGenericArmorModel(
+                    net.minecraft.world.entity.LivingEntity entity,
+                    ItemStack stack,
+                    EquipmentSlot slot,
+                    net.minecraft.client.model.HumanoidModel<?> original) {
+                if (cached == null) {
+                    cached = build();
+                }
+                if (!(cached instanceof net.minecraft.client.model.HumanoidModel<?> humanoid)) {
+                    return original;
+                }
+                @SuppressWarnings("unchecked")
+                var model = (net.minecraft.client.model.HumanoidModel<
+                        net.minecraft.world.entity.LivingEntity>) humanoid;
+                if (original != null) {
+                    @SuppressWarnings("unchecked")
+                    var source = (net.minecraft.client.model.HumanoidModel<
+                            net.minecraft.world.entity.LivingEntity>) original;
+                    source.copyPropertiesTo(model);
+                }
+                com.goetyarcana.client.ArmorPartMask.apply(model, set, slot);
+                // 盔甲层不一定调用 setupAnim，这里手动推一次披风物理
+                if (model instanceof com.goetyarcana.client.VoidArmorModel voidModel) {
+                    voidModel.applyCapePhysics(entity,
+                            net.minecraft.client.Minecraft.getInstance().getFrameTime());
+                } else if (model instanceof com.goetyarcana.client.SoulArmorModel soulModel) {
+                    soulModel.applyCapePhysics(entity,
+                            net.minecraft.client.Minecraft.getInstance().getFrameTime());
+                }
+                return model;
+            }
+        });
     }
 
     @Override
     public String getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, String type) {
         // 穿 Goety 长袍时，长袍会盖住腿；这时护腿改用透明层，避免两层布面穿模闪面
-        String layer = slot == EquipmentSlot.LEGS ? "layer_2" : "layer_1";
+        // 盔甲贴图是实体贴图（不走图集动画），所以用「按 tick 换图」实现符文呼吸：
+        // 4 张 *_armor_model_0..3.png，每 10 tick 换一张，一轮 40 tick（与 Gemini 的 frametime 10 对齐）。
+        int phase = 0;
+        if (entity != null) {
+            phase = (entity.tickCount / 10) % 8;
+        }
         return new ResourceLocation(GoetyArcanaMod.MOD_ID,
-                "textures/models/armor/" + this.set + "_" + layer + ".png").toString();
+                "textures/models/armor/" + this.set + "_armor_model_" + phase + ".png").toString();
     }
 }

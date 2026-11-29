@@ -77,8 +77,8 @@ public final class ModNetwork {
         }
     }
 
-    public static void sendScytheSwing() {
-        CHANNEL.sendToServer(new ScytheSwingPacket());
+    public static void sendScytheSwing(float clientCharge) {
+        CHANNEL.sendToServer(new ScytheSwingPacket(clientCharge));
     }
 
     /**
@@ -97,13 +97,14 @@ public final class ModNetwork {
         }
     }
 
-    public record ScytheSwingPacket() {
+    public record ScytheSwingPacket(float clientCharge) {
 
         public static void encode(ScytheSwingPacket packet, FriendlyByteBuf buffer) {
+            buffer.writeFloat(packet.clientCharge());
         }
 
         public static ScytheSwingPacket decode(FriendlyByteBuf buffer) {
-            return new ScytheSwingPacket();
+            return new ScytheSwingPacket(buffer.readFloat());
         }
 
         public static void handle(ScytheSwingPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
@@ -111,7 +112,7 @@ public final class ModNetwork {
             context.enqueueWork(() -> {
                 ServerPlayer sender = context.getSender();
                 if (sender != null) {
-                    ScytheCombat.trySweep(sender);
+                    ScytheCombat.trySweepFromPacket(sender, packet.clientCharge());
                 }
             });
             context.setPacketHandled(true);

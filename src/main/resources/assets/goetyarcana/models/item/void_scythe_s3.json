@@ -1,0 +1,14 @@
+{
+  "loader": "forge:separate_transforms",
+  "base": {
+    "parent": "goetyarcana:item/void_scythe3d_s3"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "goetyarcana:item/void_scythe_s3_2d"
+    },
+    "fixed": {
+      "parent": "goetyarcana:item/void_scythe_s3_2d"
+    }
+  }
+}

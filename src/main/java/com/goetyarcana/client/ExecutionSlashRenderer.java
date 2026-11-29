@@ -19,8 +19,6 @@ import org.joml.Matrix4f;
  */
 public class ExecutionSlashRenderer extends EntityRenderer<ExecutionSlashEntity> {
 
-    private static final ResourceLocation SCYTHE =
-            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/item/void_scythe.png");
     private static final ResourceLocation SLASH =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/scythe_wave.png");
     private static final int FULL_LIGHT = 0xF000F0;
@@ -31,12 +29,18 @@ public class ExecutionSlashRenderer extends EntityRenderer<ExecutionSlashEntity>
 
     @Override
     public ResourceLocation getTextureLocation(ExecutionSlashEntity entity) {
-        return SCYTHE;
+        // 只用于实体渲染器的贴图查询；月牙斩击用 SLASH 绘制
+        return SLASH;
     }
 
     @Override
     public void render(ExecutionSlashEntity entity, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource bufferSource, int packedLight) {
+        // 旧的“巨镰 + 月牙”叠层已被 ExecutionDeathAnimation 的新演出取代；
+        // 这里再画会叠加出大块紫色条纹，所以直接不渲染。
+        if (true) {
+            return;
+        }
         float tick = entity.tickCount + partialTick;
         float progress = Mth.clamp(tick / (float) ExecutionSlashEntity.LIFETIME, 0.0F, 1.0F);
         float alpha = Math.min(1.0F, tick / 3.0F) * (1.0F - Mth.clamp((progress - 0.62F) / 0.38F, 0.0F, 1.0F));
@@ -54,10 +58,6 @@ public class ExecutionSlashRenderer extends EntityRenderer<ExecutionSlashEntity>
         VertexConsumer slash = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(SLASH));
         drawQuad(slash, poseStack.last().pose(), scale * 1.75F, scale * 1.55F,
                 0.0F, 0.72F * alpha, 120, 65, 255);
-
-        VertexConsumer scythe = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(SCYTHE));
-        drawQuad(scythe, poseStack.last().pose(), scale * 1.45F, scale * 1.45F,
-                0.06F, 0.95F * alpha, 255, 255, 255);
 
         poseStack.mulPose(Axis.ZP.rotationDegrees(-145.0F));
         drawQuad(slash, poseStack.last().pose(), scale * 1.25F, scale * 1.05F,
