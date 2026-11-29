@@ -17,7 +17,7 @@
 
 **前置**：Forge 47.x、Goety 2.5.x；Curios 与 Patchouli 随 Goety 一起带入（护身符的饰品槽需要 Curios）。
 
-| 虚空弩（空 / 已装填） | 虚空镰刀（常态 / 满蓄） |
+| 虚空弩（空 / 已装填） | 虚空镰刀（四档蓄力：待机 → 满蓄） |
 | --- | --- |
 | ![虚空弩](docs/void_crossbow_preview.png) | ![虚空镰刀](docs/void_scythe_preview.png) |
 
