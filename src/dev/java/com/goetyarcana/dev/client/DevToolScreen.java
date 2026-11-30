@@ -117,25 +117,32 @@ public class DevToolScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
-    /** 九宫格绘制按钮（border=3，取 btn.png 第一行常态/悬停）。 */
+    /**
+     * 自写九宫格（不使用原版 blitNineSliced：它把贴图尺寸写死成 256×256，
+     * 对 64×48 的 btn.png 会 UV 错位）。
+     *
+     * <p>单状态区域只有 16×16，边与中心必须只采样 1px 条带再拉伸，
+     * 否则采样会跨到相邻状态（这就是之前"切了整行"的原因）。</p>
+     */
     private void drawButton(GuiGraphics graphics, int x, int y, int w, int h, boolean hover) {
         int u = hover ? 16 : 0;
         int v = 0;
         int b = 3;
         int texW = 64;
         int texH = 48;
-        // 四角
+        int s = 16;
+        // 四角 3×3
         graphics.blit(BTN, x, y, u, v, b, b, texW, texH);
-        graphics.blit(BTN, x + w - b, y, u + 16 - b, v, b, b, texW, texH);
-        graphics.blit(BTN, x, y + h - b, u, v + 16 - b, b, b, texW, texH);
-        graphics.blit(BTN, x + w - b, y + h - b, u + 16 - b, v + 16 - b, b, b, texW, texH);
-        // 四边
-        graphics.blit(BTN, x + b, y, u + b, v, w - 2 * b, b, texW, texH);
-        graphics.blit(BTN, x + b, y + h - b, u + b, v + 16 - b, w - 2 * b, b, texW, texH);
-        graphics.blit(BTN, x, y + b, u, v + b, b, h - 2 * b, texW, texH);
-        graphics.blit(BTN, x + w - b, y + b, u + 16 - b, v + b, b, h - 2 * b, texW, texH);
-        // 中心
-        graphics.blit(BTN, x + b, y + b, u + b, v + b, w - 2 * b, h - 2 * b, texW, texH);
+        graphics.blit(BTN, x + w - b, y, u + s - b, v, b, b, texW, texH);
+        graphics.blit(BTN, x, y + h - b, u, v + s - b, b, b, texW, texH);
+        graphics.blit(BTN, x + w - b, y + h - b, u + s - b, v + s - b, b, b, texW, texH);
+        // 四边：只取 1px 条带后拉伸
+        graphics.blit(BTN, x + b, y, u + b, v, w - 2 * b, b, 1, texW, texH);
+        graphics.blit(BTN, x + b, y + h - b, u + b, v + s - 1, w - 2 * b, b, 1, texW, texH);
+        graphics.blit(BTN, x, y + b, u, v + b, b, h - 2 * b, 1, texW, texH);
+        graphics.blit(BTN, x + w - b, y + b, u + s - 1, v + b, b, h - 2 * b, 1, texW, texH);
+        // 中心：1px 拉伸
+        graphics.blit(BTN, x + b, y + b, u + b, v + b, w - 2 * b, h - 2 * b, 1, texW, texH);
     }
 
     private void drawIcon(GuiGraphics graphics, ResourceLocation icon, int x, int y, int color) {
