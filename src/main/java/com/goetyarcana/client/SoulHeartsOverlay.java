@@ -62,14 +62,15 @@ public final class SoulHeartsOverlay implements IGuiOverlay {
         int rows = (hearts + MAX_PER_ROW - 1) / MAX_PER_ROW;
         int rowHeight = Math.max(4, 10 - (rows - 1) * 2);
         int left = screenWidth / 2 - 91;
-        // leftHeight 是"已占用高度"，护甲条会从这里继续往上画
-        int baseTop = screenHeight - gui.leftHeight;
+        // leftHeight 是"已占用高度"：当前这一格的顶部就是 height - leftHeight，
+        // 心画在这格内（+1px 像原版红心那样略缩进），而不是再往上抬一格。
+        int bandTop = screenHeight - gui.leftHeight;
 
         for (int i = 0; i < hearts; i++) {
             int row = i / MAX_PER_ROW;
             int col = i % MAX_PER_ROW;
             int x = left + col * 8;
-            int y = baseTop - row * rowHeight - ICON;
+            int y = bandTop + 1 - row * rowHeight;
             graphics.blit(FULL, x, y, 0, 0, ICON, ICON, ICON, ICON);
         }
 
