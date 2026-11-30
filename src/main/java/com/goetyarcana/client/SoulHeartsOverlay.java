@@ -60,7 +60,8 @@ public final class SoulHeartsOverlay implements IGuiOverlay {
         }
 
         int rows = (hearts + MAX_PER_ROW - 1) / MAX_PER_ROW;
-        int rowHeight = Math.max(4, 10 - (rows - 1) * 2);
+        // 行距与单行同高（10px），避免两行蓝心挤在一起
+        int rowHeight = 10;
         int left = screenWidth / 2 - 91;
         // leftHeight 是"已占用高度"：当前这一格的顶部就是 height - leftHeight，
         // 心画在这格内（+1px 像原版红心那样略缩进），而不是再往上抬一格。
@@ -75,6 +76,6 @@ public final class SoulHeartsOverlay implements IGuiOverlay {
         }
 
         // 关键：把灵魂心占用的高度交给 leftHeight，护甲条自动无缝上移
-        gui.leftHeight += (rows - 1) * rowHeight + 10;
+        gui.leftHeight += rows * rowHeight;
     }
 }
