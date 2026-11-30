@@ -76,6 +76,7 @@ public final class SoulHeartsOverlay implements IGuiOverlay {
         }
 
         // 关键：把灵魂心占用的高度交给 leftHeight，护甲条自动无缝上移
-        gui.leftHeight += rows * rowHeight;
+        // 心本体 9px，只占 9px 高度（留 1px 视觉间隙，同时让护甲条贴近一点）
+        gui.leftHeight += (rows - 1) * rowHeight + ICON;
     }
 }
