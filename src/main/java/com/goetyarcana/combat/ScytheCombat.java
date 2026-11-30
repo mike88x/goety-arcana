@@ -2,6 +2,7 @@ package com.goetyarcana.combat;
 
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.goetyarcana.VoidScytheBalance;
+import com.goetyarcana.log.ArcanaLog;
 import com.goetyarcana.effect.ExecutionEffect;
 import com.goetyarcana.item.VoidScytheItem;
 import com.goetyarcana.registry.ModParticles;
@@ -110,6 +111,8 @@ public final class ScytheCombat {
         }
 
         sweepEffect(level, player, stack);
+        ArcanaLog.debug(ArcanaLog.Cat.COMBAT, "sweep player=%s hits=%d candidates=%d packet=%s",
+                player.getGameProfile().getName(), hitCount, targets.size(), fromClientPacket);
         return true;
     }
 

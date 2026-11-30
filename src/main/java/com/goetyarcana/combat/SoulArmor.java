@@ -131,6 +131,8 @@ public final class SoulArmor {
     }
 
     public static void giveSoulForm(Player player) {
+        com.goetyarcana.log.ArcanaLog.info(
+                com.goetyarcana.log.ArcanaLog.Cat.ARMOR, "soul form start for %s", player.getGameProfile().getName());
         player.addEffect(new MobEffectInstance(com.goetyarcana.registry.ModEffects.SOUL_FORM.get(),
                 com.goetyarcana.effect.SoulFormEffect.DURATION, 0, false, true, true));
     }
