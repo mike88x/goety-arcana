@@ -58,9 +58,11 @@ public class DevToolScreen extends Screen {
         actions.add(new Action("蓄力 1", "goetyarcana dev charge 1", ACT_CHARGE));
         actions.add(new Action("蓄力 2", "goetyarcana dev charge 2", ACT_CHARGE));
         actions.add(new Action("蓄力 3", "goetyarcana dev charge 3", ACT_CHARGE));
+        actions.add(new Action("虚空之蚀 2 层", "goetyarcana dev erosion 2", ACT_EROSION));
+        actions.add(new Action("护盾 10 颗", "goetyarcana dev shield 10", ACT_SHIELD));
+        actions.add(new Action("追踪目标", "goetyarcana dev homing", ACT_HOMING));
+        actions.add(new Action("特效 slash", "goetyarcana dev fx slash", ACT_FX));
         actions.add(new Action("导出日志", "goetyarcana log dump 100", ACT_LOG_DUMP));
-        actions.add(new Action("调试日志开", "goetyarcana log level debug", ACT_HOMING));
-        actions.add(new Action("调试日志关", "goetyarcana log level info", ACT_FX));
         actions.add(new Action("清空自身效果", "effect clear @s", ACT_EROSION));
     }
 
