@@ -30,6 +30,16 @@ public class GoetyArcanaMod {
 
     public GoetyArcanaMod() {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+        // dev 构建才有 com.goetyarcana.dev.DevBootstrap；正式 jar 里不存在，直接跳过。
+        try {
+            Class.forName("com.goetyarcana.dev.DevBootstrap")
+                    .getMethod("registerItems")
+                    .invoke(null);
+        } catch (ClassNotFoundException ignored) {
+            // 正式版：没有 dev 内容
+        } catch (ReflectiveOperationException e) {
+            LOGGER.error("dev bootstrap failed", e);
+        }
         ModItems.register(modBus);
         ModBlocks.register(modBus);
         ModEntities.register(modBus);

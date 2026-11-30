@@ -13,6 +13,12 @@ import net.minecraftforge.registries.RegistryObject;
 
 public final class ModItems {
 
+    /** 供 dev 构建（src/dev）把物品挂到同一个 DeferredRegister；正式版没有调用方。 */
+    public static RegistryObject<Item> registerExtra(String name,
+                                                     java.util.function.Supplier<? extends Item> supplier) {
+        return ITEMS.register(name, supplier);
+    }
+
     public static final DeferredRegister<Item> ITEMS =
             DeferredRegister.create(ForgeRegistries.ITEMS, GoetyArcanaMod.MOD_ID);
 
