@@ -64,6 +64,14 @@ public class SoulPhoenixEntity extends Projectile {
     @Override
     public void tick() {
         super.tick();
+        // Projectile 基类不会自己移动，这里按恒定速度手动推进
+        Vec3 velocity = this.getDeltaMovement();
+        if (velocity.lengthSqr() < 1.0E-6D) {
+            velocity = this.getLookAngle();
+        }
+        velocity = velocity.normalize().scale(SPEED);
+        this.setDeltaMovement(velocity);
+        this.setPos(this.getX() + velocity.x, this.getY() + velocity.y, this.getZ() + velocity.z);
         if (!level().isClientSide) {
             if (this.tickCount > LIFETIME) {
                 this.discard();
