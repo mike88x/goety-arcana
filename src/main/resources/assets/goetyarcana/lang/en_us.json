@@ -77,5 +77,8 @@
   "tooltip.goetyarcana.void.toughness": "Armor Toughness +%s",
   "tooltip.goetyarcana.void.knockback": "Knockback Resistance +%s%%",
   "tooltip.goetyarcana.soul.toughness": "Armor Toughness +%s",
-  "item.goetyarcana.soul_bow": "Soul Bow"
+  "item.goetyarcana.soul_bow": "Soul Longbow",
+  "entity.goetyarcana.soul_phoenix": "Soul Phoenix",
+  "effect.goetyarcana.phoenix_grace": "Phoenix Grace",
+  "effect.goetyarcana.phoenix_wrath": "Phoenix Wrath"
 }

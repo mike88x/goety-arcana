@@ -77,5 +77,8 @@
   "tooltip.goetyarcana.void.toughness": "护甲韧性 +%s",
   "tooltip.goetyarcana.void.knockback": "击退抗性 +%s%%",
   "tooltip.goetyarcana.soul.toughness": "护甲韧性 +%s",
-  "item.goetyarcana.soul_bow": "灵魂弓"
+  "item.goetyarcana.soul_bow": "灵魂长弓",
+  "entity.goetyarcana.soul_phoenix": "灵魂凤凰",
+  "effect.goetyarcana.phoenix_grace": "凤凰的恩赐",
+  "effect.goetyarcana.phoenix_wrath": "凤凰的惩戒"
 }

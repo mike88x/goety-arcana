@@ -50,6 +50,12 @@ public final class ModNetwork {
                 .consumerMainThread(ExecutionDeathPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(PhoenixRebirthPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(PhoenixRebirthPacket::encode)
+                .decoder(PhoenixRebirthPacket::decode)
+                .consumerMainThread(PhoenixRebirthPacket::handle)
+                .add();
+
         CHANNEL.messageBuilder(SoulHeartsPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(SoulHeartsPacket::encode).decoder(SoulHeartsPacket::decode)
                 .consumerMainThread(SoulHeartsPacket::handle).add();
@@ -58,6 +64,28 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 通知客户端播放凤凰涅槃 HUD 演出。 */
+    public static void sendPhoenixRebirth(ServerPlayer player) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new PhoenixRebirthPacket());
+    }
+
+    /** 凤凰涅槃演出（空包，客户端收到即播）。 */
+    public record PhoenixRebirthPacket() {
+        public static void encode(PhoenixRebirthPacket packet, FriendlyByteBuf buffer) {
+        }
+
+        public static PhoenixRebirthPacket decode(FriendlyByteBuf buffer) {
+            return new PhoenixRebirthPacket();
+        }
+
+        public static void handle(PhoenixRebirthPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
+            NetworkEvent.Context context = contextSupplier.get();
+            context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.client.fx.PhoenixRebirthAnimation.trigger()));
+            context.setPacketHandled(true);
+        }
     }
 
     /** 把「某只生物中了砰砰诅咒」告诉附近客户端（BOSS 上效果会被即时清掉，只能这样同步）。 */

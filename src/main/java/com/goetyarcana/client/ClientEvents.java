@@ -45,6 +45,8 @@ public final class ClientEvents {
         event.registerEntityRenderer(ModEntities.VOID_CREEPER_SERVANT.get(), VoidCreeperServantRenderer::new);
         event.registerEntityRenderer(ModEntities.ENCHANTED_VOID_CREEPER_SERVANT.get(), EnchantedVoidCreeperServantRenderer::new);
         event.registerEntityRenderer(ModEntities.VOID_CREEPER.get(), VoidCreeperRenderer::new);
+        event.registerEntityRenderer(ModEntities.SOUL_PHOENIX.get(),
+                com.goetyarcana.client.renderer.SoulPhoenixRenderer::new);
     }
 
     @SubscribeEvent
@@ -54,6 +56,8 @@ public final class ClientEvents {
                 com.goetyarcana.client.VoidArmorModel::createLayer);
         event.registerLayerDefinition(com.goetyarcana.client.SoulArmorModel.LAYER,
                 com.goetyarcana.client.SoulArmorModel::createLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.SoulPhoenixModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.SoulPhoenixModel::createBodyLayer);
     }
 
     @SubscribeEvent
@@ -92,6 +96,17 @@ public final class ClientEvents {
                 ModItems.VOID_CROSSBOW.get(),
                 new ResourceLocation(GoetyArcanaMod.MOD_ID, "frame"),
                 (stack, level, entity, seed) -> frameOf());
+        // 灵魂长弓：5 档蓄力（分母与 SoulBowItem.FULL_CHARGE_TICKS 一致）
+        ItemProperties.register(
+                ModItems.SOUL_BOW.get(),
+                new ResourceLocation("pull"),
+                (stack, level, entity, seed) -> entity instanceof net.minecraft.world.entity.player.Player player
+                        ? com.goetyarcana.item.SoulBowItem.charge(stack, player) : 0.0F);
+        ItemProperties.register(
+                ModItems.SOUL_BOW.get(),
+                new ResourceLocation("pulling"),
+                (stack, level, entity, seed) -> entity != null && entity.isUsingItem()
+                        && entity.getUseItem() == stack ? 1.0F : 0.0F);
         // 模型 override 里的键名要和这里注册的名字一致，否则匹配不上、永远走默认模型。
         // 弩用原版同名属性 "minecraft:charged"（JSON 里写 "charged"），
         // 同时保留带命名空间的一份，两种写法都能命中。

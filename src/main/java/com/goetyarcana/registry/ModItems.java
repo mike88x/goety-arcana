@@ -48,7 +48,8 @@ public final class ModItems {
 
     /** 占位：灵魂弓（玩法未定，先占坑，避免后续改注册名）。 */
     public static final RegistryObject<Item> SOUL_BOW = ITEMS.register("soul_bow",
-            () -> new Item(new Item.Properties().stacksTo(1)
+            () -> new com.goetyarcana.item.SoulBowItem(new Item.Properties().stacksTo(1)
+                    .durability(768)
                     .rarity(net.minecraft.world.item.Rarity.EPIC)));
 
     /** 虚空之眼弩 */

@@ -12,6 +12,14 @@ public final class ModEffects {
     public static final DeferredRegister<MobEffect> EFFECTS =
             DeferredRegister.create(ForgeRegistries.MOB_EFFECTS, GoetyArcanaMod.MOD_ID);
 
+    /** 凤凰的恩赐（正面）：+70% 速度，死亡 40% 复活。 */
+    public static final RegistryObject<MobEffect> PHOENIX_GRACE =
+            EFFECTS.register("phoenix_grace", com.goetyarcana.effect.PhoenixGraceEffect::new);
+
+    /** 凤凰的惩戒（负面）：受伤转为灵魂伤害、禁止复活。 */
+    public static final RegistryObject<MobEffect> PHOENIX_WRATH =
+            EFFECTS.register("phoenix_wrath", com.goetyarcana.effect.PhoenixWrathEffect::new);
+
     /** 处决：5 秒后结算。 */
     public static final RegistryObject<MobEffect> EXECUTION =
             EFFECTS.register("execution", com.goetyarcana.effect.ExecutionEffect::new);

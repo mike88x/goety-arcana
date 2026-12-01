@@ -1,0 +1,61 @@
+package com.goetyarcana.item;
+
+import com.goetyarcana.combat.SoulArmor;
+import com.goetyarcana.entity.SoulPhoenixEntity;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+
+/**
+ * 灵魂长弓。
+ *
+ * <p>5 档蓄力（物品模型按 pull 0 / 0.45 / 0.78 / 0.98 换贴图）；
+ * 穿齐灵魂套并且<b>满蓄</b>时，松开不再射箭，而是放出 {@link SoulPhoenixEntity}
+ * （飞行 10 秒，掠过敌人施加惩戒、掠过盟友施加恩赐）。未穿齐/未满蓄时按普通弓发射。</p>
+ */
+public class SoulBowItem extends BowItem {
+
+    /** 满蓄所需 tick（`pull` 属性的分母必须与它一致）。 */
+    public static final int FULL_CHARGE_TICKS = 35;
+
+    public SoulBowItem(Properties properties) {
+        super(properties);
+    }
+
+    public static float charge(ItemStack stack, Player player) {
+        if (!player.isUsingItem() || player.getUseItem() != stack) {
+            return 0.0F;
+        }
+        int used = stack.getUseDuration() - player.getUseItemRemainingTicks();
+        return Mth.clamp(used / (float) FULL_CHARGE_TICKS, 0.0F, 1.0F);
+    }
+
+    @Override
+    public void releaseUsing(ItemStack stack, Level level, LivingEntity entity, int timeLeft) {
+        if (!(entity instanceof Player player)) {
+            return;
+        }
+        int used = this.getUseDuration(stack) - timeLeft;
+        float charge = Mth.clamp(used / (float) FULL_CHARGE_TICKS, 0.0F, 1.0F);
+        if (!level.isClientSide && charge >= 1.0F && SoulArmor.isFullSet(player)) {
+            // 满蓄 + 穿齐灵魂套：放凤凰，不消耗箭
+            SoulPhoenixEntity phoenix = new SoulPhoenixEntity(level, player);
+            level.addFreshEntity(phoenix);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.PARROT_FLY, SoundSource.PLAYERS, 1.0F, 0.75F);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 1.2F, 1.4F);
+            stack.hurtAndBreak(1, player, broken -> broken.broadcastBreakEvent(player.getUsedItemHand()));
+            player.getCooldowns().addCooldown(this, 20);
+            com.goetyarcana.log.ArcanaLog.info(com.goetyarcana.log.ArcanaLog.Cat.COMBAT,
+                    "soul phoenix released by %s", player.getGameProfile().getName());
+            return;
+        }
+        super.releaseUsing(stack, level, entity, timeLeft);
+    }
+}
