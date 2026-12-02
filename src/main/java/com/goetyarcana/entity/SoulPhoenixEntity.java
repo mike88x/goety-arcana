@@ -40,6 +40,8 @@ public class SoulPhoenixEntity extends Projectile {
     public static final int LIFETIME = 200;
     public static final double SPEED = 0.75D;
     public static final int EFFECT_TICKS = 200;
+    /** 掠过敌人时造成的一次性灵魂伤害。 */
+    public static final float PHOENIX_DAMAGE = 8.0F;
 
     private final Set<UUID> touched = new HashSet<>();
 
@@ -108,6 +110,15 @@ public class SoulPhoenixEntity extends Projectile {
                     ? new MobEffectInstance(ModEffects.PHOENIX_GRACE.get(), EFFECT_TICKS, 0, false, true, true)
                     : new MobEffectInstance(ModEffects.PHOENIX_WRATH.get(), EFFECT_TICKS, 0, false, true, true);
             target.addEffect(effect);
+            if (!ally) {
+                // 掠过敌人时造成一次灵魂伤害（惩戒挂上后再打，后续伤害也会转灵魂）
+                var registry = level().registryAccess()
+                        .registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE);
+                var source = new net.minecraft.world.damagesource.DamageSource(
+                        registry.getHolderOrThrow(com.goetyarcana.registry.ModDamageTypes.SOUL),
+                        this, owner);
+                target.hurt(source, PHOENIX_DAMAGE);
+            }
             com.goetyarcana.log.ArcanaLog.debug(com.goetyarcana.log.ArcanaLog.Cat.DEV,
                     "phoenix pass %s ally=%s", target.getName().getString(), ally);
         }
