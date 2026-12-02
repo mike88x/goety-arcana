@@ -4,6 +4,7 @@ import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.entity.ExecutionSlashEntity;
 import com.goetyarcana.entity.ScytheWaveEntity;
 import com.goetyarcana.entity.SoulBurstEntity;
+import com.goetyarcana.entity.SoulArrowEntity;
 import com.goetyarcana.entity.SoulPhoenixEntity;
 import com.goetyarcana.entity.VoidBoltEntity;
 import com.goetyarcana.entity.VoidCreeperServant;
@@ -29,6 +30,15 @@ public final class ModEntities {
                     // 每 tick 同步一次位置，高速飞行时客户端插值才不会一跳一跳
                     .updateInterval(1)
                     .build(GoetyArcanaMod.MOD_ID + ":soul_burst"));
+
+    /** 灵魂箭（灵魂能量转化的普通箭） */
+    public static final RegistryObject<EntityType<SoulArrowEntity>> SOUL_ARROW =
+            ENTITY_TYPES.register("soul_arrow", () -> EntityType.Builder
+                    .<SoulArrowEntity>of(SoulArrowEntity::new, MobCategory.MISC)
+                    .sized(0.5F, 0.5F)
+                    .clientTrackingRange(8)
+                    .updateInterval(1)
+                    .build(GoetyArcanaMod.MOD_ID + ":soul_arrow"));
 
     /** 灵魂凤凰（满蓄灵魂长弓放出的飞行灵体） */
     public static final RegistryObject<EntityType<SoulPhoenixEntity>> SOUL_PHOENIX =

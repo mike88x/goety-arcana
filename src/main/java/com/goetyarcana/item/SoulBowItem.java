@@ -1,6 +1,7 @@
 package com.goetyarcana.item;
 
 import com.goetyarcana.combat.SoulArmor;
+import com.goetyarcana.entity.SoulArrowEntity;
 import com.goetyarcana.entity.SoulPhoenixEntity;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -35,6 +36,11 @@ public class SoulBowItem extends BowItem {
         return Mth.clamp(used / (float) FULL_CHARGE_TICKS, 0.0F, 1.0F);
     }
 
+    /** 一支灵魂箭消耗的灵魂能量。 */
+    public static final int SOUL_ARROW_COST = 20;
+    /** 放一次灵魂凤凰消耗的灵魂能量。 */
+    public static final int PHOENIX_COST = 100;
+
     @Override
     public void releaseUsing(ItemStack stack, Level level, LivingEntity entity, int timeLeft) {
         if (!(entity instanceof Player player)) {
@@ -42,20 +48,56 @@ public class SoulBowItem extends BowItem {
         }
         int used = this.getUseDuration(stack) - timeLeft;
         float charge = Mth.clamp(used / (float) FULL_CHARGE_TICKS, 0.0F, 1.0F);
-        if (!level.isClientSide && charge >= 1.0F && SoulArmor.isFullSet(player)) {
-            // 满蓄 + 穿齐灵魂套：放凤凰，不消耗箭
-            SoulPhoenixEntity phoenix = new SoulPhoenixEntity(level, player);
-            level.addFreshEntity(phoenix);
-            level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.PARROT_FLY, SoundSource.PLAYERS, 1.0F, 0.75F);
-            level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 1.2F, 1.4F);
-            stack.hurtAndBreak(1, player, broken -> broken.broadcastBreakEvent(player.getUsedItemHand()));
-            player.getCooldowns().addCooldown(this, 20);
-            com.goetyarcana.log.ArcanaLog.info(com.goetyarcana.log.ArcanaLog.Cat.COMBAT,
-                    "soul phoenix released by %s", player.getGameProfile().getName());
+        if (level.isClientSide) {
             return;
         }
+
+        // 1) 灵魂形态：无论如何都放凤凰（蓄力只影响手感）
+        if (SoulArmor.hasSoulForm(player)) {
+            spawnPhoenix(level, player, stack, true);
+            return;
+        }
+
+        // 2) 满蓄 + 穿齐灵魂套：放凤凰
+        if (charge >= 1.0F && SoulArmor.isFullSet(player) && SoulArmor.spendSoul(player, PHOENIX_COST)) {
+            spawnPhoenix(level, player, stack, false);
+            return;
+        }
+
+        // 3) 灵魂箭：消耗 1 支箭 + 灵魂能量，把普通箭换成灵魂箭
+        ItemStack ammo = player.getProjectile(stack);
+        boolean hasAmmo = !ammo.isEmpty() || player.getAbilities().instabuild;
+        if (hasAmmo && SoulArmor.spendSoul(player, SOUL_ARROW_COST)) {
+            if (!player.getAbilities().instabuild && !ammo.isEmpty()) {
+                ammo.shrink(1);
+            }
+            SoulArrowEntity arrow = new SoulArrowEntity(level, player);
+            float power = Math.max(0.25F, charge);
+            arrow.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, power * 3.0F, 1.0F);
+            arrow.setBaseDamage(2.0D + power * 4.0D);
+            level.addFreshEntity(arrow);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 0.9F, 1.35F);
+            stack.hurtAndBreak(1, player, broken -> broken.broadcastBreakEvent(player.getUsedItemHand()));
+            return;
+        }
+
+        // 4) 什么都没有：退回普通箭
         super.releaseUsing(stack, level, entity, timeLeft);
+    }
+
+    private void spawnPhoenix(Level level, Player player, ItemStack stack, boolean free) {
+        SoulPhoenixEntity phoenix = new SoulPhoenixEntity(level, player);
+        level.addFreshEntity(phoenix);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.PARROT_FLY, SoundSource.PLAYERS, 1.0F, 0.75F);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 1.2F, 1.4F);
+        if (!player.getAbilities().instabuild) {
+            stack.hurtAndBreak(1, player, broken -> broken.broadcastBreakEvent(player.getUsedItemHand()));
+        }
+        com.goetyarcana.log.ArcanaLog.info(com.goetyarcana.log.ArcanaLog.Cat.COMBAT,
+                "soul phoenix released by %s (soulForm=%s)", player.getGameProfile().getName(),
+                SoulArmor.hasSoulForm(player));
     }
 }
