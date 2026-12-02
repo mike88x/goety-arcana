@@ -1,0 +1,11 @@
+{
+  "name": "Unnamed Nether Focus",
+  "icon": "goetyarcana:infernal_focus",
+  "category": "goety:goetyarcana",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": ""
+    }
+  ]
+}

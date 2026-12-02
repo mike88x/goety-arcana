@@ -1,0 +1,11 @@
+{
+  "name": "未命名的下界聚晶",
+  "icon": "goetyarcana:infernal_focus",
+  "category": "goety:goetyarcana",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": ""
+    }
+  ]
+}

@@ -46,6 +46,11 @@ public final class ModItems {
     public static final RegistryObject<Item> VOID_SCYTHE =
             ITEMS.register("void_scythe", VoidScytheItem::new);
 
+    /** 占位：下界聚晶（名字/图标/玩法都未定，先占注册名）。 */
+    public static final RegistryObject<Item> INFERNAL_FOCUS = ITEMS.register("infernal_focus",
+            () -> new Item(new Item.Properties().stacksTo(1)
+                    .rarity(net.minecraft.world.item.Rarity.RARE)));
+
     /** 占位：灵魂弓（玩法未定，先占坑，避免后续改注册名）。 */
     public static final RegistryObject<Item> SOUL_BOW = ITEMS.register("soul_bow",
             () -> new com.goetyarcana.item.SoulBowItem(new Item.Properties().stacksTo(1)
