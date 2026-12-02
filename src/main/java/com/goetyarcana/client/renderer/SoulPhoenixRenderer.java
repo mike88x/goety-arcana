@@ -62,11 +62,11 @@ public class SoulPhoenixRenderer<T extends Entity> extends EntityRenderer<T> {
 
         poseStack.pushPose();
 
-        // 2) 对齐弹射物飞行方向
+        // 2) 对齐弹射物飞行方向（AbstractArrow/Projectile 朝前需直接用 yaw 与 -pitch）
         float yaw = Mth.lerp(partialTick, entity.yRotO, entity.getYRot());
         float pitch = Mth.lerp(partialTick, entity.xRotO, entity.getXRot());
-        poseStack.mulPose(Axis.YP.rotationDegrees(yaw - 180.0F));
-        poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
+        poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
+        poseStack.mulPose(Axis.XP.rotationDegrees(-pitch));
 
         // 3) 前 5 tick 迅猛展翼绽放；末段消散时轻微羽化扩散
         float spawnT = Mth.clamp(age / 5.0F, 0.0F, 1.0F);
