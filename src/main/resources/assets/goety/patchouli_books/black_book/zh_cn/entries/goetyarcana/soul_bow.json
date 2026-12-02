@@ -1,0 +1,30 @@
+{
+  "name": "灵魂长弓",
+  "icon": "goetyarcana:soul_bow",
+  "category": "goety:goetyarcana",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "灵魂铁抽成丝，绷在木弓上时，它并不像弦，更像一根被拉长的神经。箭搭上去的那一刻，弓会先问你一句——用「灵魂」来换，肯不肯。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "一箭两成的灵魂，换来的是整根箭被灵质浸透：冰蓝的锋、凤尾的羽、以及命中时那一声不属于金属的轻响。若你身上已无灵魂可付，它仍旧会射——只是射回一根普通的、会记仇的木箭。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "蓄满三息后松手，且穿齐灵魂甲时，弦上会立起一只灵魂凤凰。它会替你飞过整整十秒：掠过敌人，落下惩戒——此后它受的一切伤都直接烧进灵魂，且再没有复活的机会；掠过你的仆从，则落下恩赐——更快，且在死去时有四成的可能被凤凰重新点着。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "若你自己正走在灵魂形态里，就不必蓄满了：那张弓知道你剩不下几息，所以每一次拉弦都会直接放出凤凰。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goetyarcana:soul_bow"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goetyarcana:soul_bow": 4
+  }
+}

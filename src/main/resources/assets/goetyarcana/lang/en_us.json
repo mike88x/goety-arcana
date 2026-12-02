@@ -80,5 +80,7 @@
   "item.goetyarcana.soul_bow": "Soul Longbow",
   "entity.goetyarcana.soul_phoenix": "Soul Phoenix",
   "effect.goetyarcana.phoenix_grace": "Phoenix Grace",
-  "effect.goetyarcana.phoenix_wrath": "Phoenix Wrath"
+  "effect.goetyarcana.phoenix_wrath": "Phoenix Wrath",
+  "effect.goetyarcana.phoenix_grace.description": "Kindled by a phoenix's glance: faster movement and attacks, with a 40% chance to be rekindled once on death.",
+  "effect.goetyarcana.phoenix_wrath.description": "Scorched by a phoenix's glance: all damage taken burns straight into the soul, and revival is denied."
 }

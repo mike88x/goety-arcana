@@ -80,5 +80,7 @@
   "item.goetyarcana.soul_bow": "灵魂长弓",
   "entity.goetyarcana.soul_phoenix": "灵魂凤凰",
   "effect.goetyarcana.phoenix_grace": "凤凰的恩赐",
-  "effect.goetyarcana.phoenix_wrath": "凤凰的惩戒"
+  "effect.goetyarcana.phoenix_wrath": "凤凰的惩戒",
+  "effect.goetyarcana.phoenix_grace.description": "被凤凰的余光点着：移动与攻击都更快；倒下时有四成概率被重新点着一次。",
+  "effect.goetyarcana.phoenix_wrath.description": "被凤凰的余光剜过：接下来受到的一切伤害都直接烧进灵魂，且无法再被复活。"
 }

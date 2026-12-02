@@ -1,0 +1,30 @@
+{
+  "name": "Soul Longbow",
+  "icon": "goetyarcana:soul_bow",
+  "category": "goety:goetyarcana",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Soul iron drawn into thread does not behave like a string when strung on a wooden bow. It behaves like a stretched nerve. The moment an arrow rests on it, the bow asks a question: will you pay in soul?"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Two parts of soul buy one arrow soaked in ectoplasm: a pale blue point, phoenix-tail fletching, and a soft note on impact that no metal should make. If you have nothing left to pay, it still shoots - just a plain wooden arrow, and it remembers."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Draw it full for three breaths while wearing the full Soul set, and a Soul Phoenix rises from the string. It flies for ten seconds: passing enemies it lays Wrath - all damage they take burns straight into the soul, and they can no longer be revived; passing your servants it lays Grace - faster, and with a four-in-ten chance to be rekindled on death."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "If you are already walking in soul form, do not bother charging: the bow knows you have little time left, and every draw releases a phoenix at once."
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goetyarcana:soul_bow"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goetyarcana:soul_bow": 4
+  }
+}

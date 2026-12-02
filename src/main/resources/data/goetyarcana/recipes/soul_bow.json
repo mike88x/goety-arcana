@@ -1,0 +1,30 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "craftType": "forge",
+  "soulCost": 2,
+  "duration": 12,
+  "activation_item": {
+    "item": "minecraft:bow"
+  },
+  "ingredients": [
+    {
+      "item": "goetyarcana:soul_iron_ingot"
+    },
+    {
+      "item": "goetyarcana:soul_iron_ingot"
+    },
+    {
+      "item": "goety:ectoplasm"
+    },
+    {
+      "item": "goety:spirit_fabric"
+    },
+    {
+      "item": "goety:soul_emerald"
+    }
+  ],
+  "result": {
+    "item": "goetyarcana:soul_bow"
+  }
+}
