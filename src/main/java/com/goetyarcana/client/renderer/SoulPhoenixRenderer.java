@@ -17,65 +17,95 @@ import net.minecraft.world.entity.Entity;
 /**
  * 灵魂凤凰（Soul Phoenix）弹射物渲染器（MC 1.20.1 / Forge）。
  * 特性：
- * - 自动按弹射物偏航/俯仰角（yRot / xRot）对齐破空飞行方向；
- * - 射出前 5 tick 从箭矢形态迅猛展翼绽放（0.35x -> 1.0x 弹性过渡）；
- * - 双层全亮自发光渲染：内层炽亮灵魂实体 + 外层 1.07x 柔和半透明灵焰光罩。
+ * - 通透半透明灵体质感（不再是实心不透明模型）；
+ * - 越往前飞越透明，临近寿命终点时羽化膨胀、柔和淡出消失；
+ * - 射出前 5 tick 从箭矢形态迅猛展翼凝形；
+ * - 双层全亮自发光渲染：内层半透明灵魂本体 + 外层脉动灵魂青光罩。
  */
 public class SoulPhoenixRenderer<T extends Entity> extends EntityRenderer<T> {
 
     private static final ResourceLocation TEXTURE =
             new ResourceLocation("goetyarcana", "textures/entity/soul_phoenix.png");
 
+    /**
+     * 灵魂凤凰预期最大飞行寿命（tick），用于计算“越飞越透明直至消散”的淡出曲线。
+     * 请与服务端 SoulPhoenixEntity 的最大存活 tick 保持一致（例如 60 = 3秒，80 = 4秒）。
+     */
+    public static float MAX_LIFE_TICKS = com.goetyarcana.entity.SoulPhoenixEntity.LIFETIME;
+
     private final SoulPhoenixModel<T> model;
 
     public SoulPhoenixRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
         this.model = new SoulPhoenixModel<>(ctx.bakeLayer(SoulPhoenixModel.LAYER_LOCATION));
-        this.shadowRadius = 0.0F; // 灵质光影弹体不投射地面黑圆影
+        this.shadowRadius = 0.0F; // 灵体不投射地面黑圆影
     }
 
     @Override
     public void render(T entity, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource bufferSource, int packedLight) {
+        float age = entity.tickCount + partialTick;
+        float lifeRatio = Mth.clamp(age / Math.max(1.0F, MAX_LIFE_TICKS), 0.0F, 1.0F);
+
+        // 1) 计算灵体透明度：前 4 tick 快速凝形 -> 中段随飞行持续变透明 -> 最后 25% 柔和羽化归零
+        float fadeIn = Mth.clamp(age / 4.0F, 0.0F, 1.0F);
+        float flightFade = 1.0F - 0.52F * lifeRatio; // 飞行中自然从 1.0 衰减到 0.48
+        float endFade = lifeRatio > 0.75F
+                ? 1.0F - smoothstep((lifeRatio - 0.75F) / 0.25F)
+                : 1.0F;
+
+        // 主体基准最高不透明度 0.72（通透灵魂体，透出背景星空/场景）
+        float mainAlpha = 0.72F * fadeIn * flightFade * endFade;
+        if (mainAlpha <= 0.015F) {
+            return; // 已经完全消散，跳过绘制
+        }
+
         poseStack.pushPose();
 
-        // 1) 对齐弹射物飞行方向（兼容 AbstractArrow / Projectile 的 yRot 与 xRot）
+        // 2) 对齐弹射物飞行方向
         float yaw = Mth.lerp(partialTick, entity.yRotO, entity.getYRot());
         float pitch = Mth.lerp(partialTick, entity.xRotO, entity.getXRot());
-        // MC 模型默认朝 -Z，按速度方向旋转对齐
         poseStack.mulPose(Axis.YP.rotationDegrees(yaw - 180.0F));
         poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
 
-        // 2) 射出前 5 tick 迅猛展翼绽放缩放（easeOutBack 质感）
-        float age = entity.tickCount + partialTick;
+        // 3) 前 5 tick 迅猛展翼绽放；末段消散时轻微羽化扩散
         float spawnT = Mth.clamp(age / 5.0F, 0.0F, 1.0F);
-        float baseScale = 1.05F * (0.35F + 0.65F * (1.0F - (1.0F - spawnT) * (1.0F - spawnT)));
-        // EntityModel 坐标系 Y 向下，翻转使背部朝上
+        float spawnScale = 0.35F + 0.65F * (1.0F - (1.0F - spawnT) * (1.0F - spawnT));
+        float dissolveExpand = 1.0F + 0.12F * (1.0F - endFade);
+        float baseScale = 1.05F * spawnScale * dissolveExpand;
+
         poseStack.scale(-baseScale, -baseScale, baseScale);
         poseStack.translate(0.0F, -0.75F, 0.0F);
 
         // 驱动骨骼动画
         this.model.setupAnim(entity, 0.0F, 0.0F, age, 0.0F, 0.0F);
 
-        // 3) Pass 1：主灵质凤凰（全亮自发光，通透锐利）
-        VertexConsumer mainVc = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE));
+        VertexConsumer vc = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE));
+
+        // 4) Pass 1：半透明全亮灵魂凤凰本体（微带冰青润色）
         this.model.renderToBuffer(
-                poseStack, mainVc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-                1.0F, 1.0F, 1.0F, 0.94F
+                poseStack, vc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+                0.90F, 0.98F, 1.0F, mainAlpha
         );
 
-        // 4) Pass 2：外层灵焰光晕罩（轻微放大 + 柔和灵魂青脉动透明层）
-        float haloPulse = 0.24F + 0.08F * Mth.sin(age * 0.65F);
+        // 5) Pass 2：外层灵焰光晕罩（随寿命末期略微扩散化雾）
+        float haloPulse = (0.24F + 0.07F * Mth.sin(age * 0.65F)) * fadeIn * flightFade * endFade;
+        float haloScale = 1.08F + 0.16F * (1.0F - endFade);
         poseStack.pushPose();
-        poseStack.scale(1.07F, 1.07F, 1.07F);
+        poseStack.scale(haloScale, haloScale, haloScale);
         this.model.renderToBuffer(
-                poseStack, mainVc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-                0.55F, 0.92F, 1.0F, haloPulse
+                poseStack, vc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+                0.48F, 0.90F, 1.0F, haloPulse
         );
         poseStack.popPose();
 
         poseStack.popPose();
         super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+    }
+
+    private static float smoothstep(float x) {
+        float t = Mth.clamp(x, 0.0F, 1.0F);
+        return t * t * (3.0F - 2.0F * t);
     }
 
     @Override
