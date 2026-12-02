@@ -29,7 +29,7 @@ public class SoulPhoenixRenderer<T extends Entity> extends EntityRenderer<T> {
 
     /**
      * 灵魂凤凰预期最大飞行寿命（tick），用于计算“越飞越透明直至消散”的淡出曲线。
-     * 请与服务端 SoulPhoenixEntity 的最大存活 tick 保持一致（例如 60 = 3秒，80 = 4秒）。
+     * 直接引用服务端实体的真实寿命，避免淡出与消失时机错位。
      */
     public static float MAX_LIFE_TICKS = com.goetyarcana.entity.SoulPhoenixEntity.LIFETIME;
 
@@ -62,11 +62,11 @@ public class SoulPhoenixRenderer<T extends Entity> extends EntityRenderer<T> {
 
         poseStack.pushPose();
 
-        // 2) 对齐弹射物飞行方向（AbstractArrow/Projectile 朝前需直接用 yaw 与 -pitch）
+        // 2) 对齐弹射物飞行方向（实机验证：yaw - 180.0F 与 +pitch 为昂首正飞）
         float yaw = Mth.lerp(partialTick, entity.yRotO, entity.getYRot());
         float pitch = Mth.lerp(partialTick, entity.xRotO, entity.getXRot());
-        poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
-        poseStack.mulPose(Axis.XP.rotationDegrees(-pitch));
+        poseStack.mulPose(Axis.YP.rotationDegrees(yaw - 180.0F));
+        poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
 
         // 3) 前 5 tick 迅猛展翼绽放；末段消散时轻微羽化扩散
         float spawnT = Mth.clamp(age / 5.0F, 0.0F, 1.0F);
