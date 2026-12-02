@@ -40,6 +40,15 @@ public class SoulArrowEntity extends Arrow {
         this.discard();
     }
 
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.level().isClientSide && this.tickCount % 2 == 0) {
+            this.level().addParticle(net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME,
+                    this.getX(), this.getY() + 0.1D, this.getZ(), 0.0D, 0.0D, 0.0D);
+        }
+    }
+
     private DamageSource soulSource(LivingEntity target) {
         var registry = target.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE);
         Entity owner = this.getOwner();

@@ -48,18 +48,7 @@ public final class ClientEvents {
         event.registerEntityRenderer(ModEntities.SOUL_PHOENIX.get(),
                 com.goetyarcana.client.renderer.SoulPhoenixRenderer::new);
         event.registerEntityRenderer(ModEntities.SOUL_ARROW.get(),
-                ctx -> new net.minecraft.client.renderer.entity.ArrowRenderer<>(
-                        ctx) {
-                    private static final net.minecraft.resources.ResourceLocation TEX =
-                            new net.minecraft.resources.ResourceLocation(
-                                    "minecraft", "textures/entity/projectiles/arrow.png");
-
-                    @Override
-                    public net.minecraft.resources.ResourceLocation getTextureLocation(
-                            com.goetyarcana.entity.SoulArrowEntity entity) {
-                        return TEX;
-                    }
-                });
+                com.goetyarcana.client.renderer.SoulArrowRenderer::new);
     }
 
     @SubscribeEvent
