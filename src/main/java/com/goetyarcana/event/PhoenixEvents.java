@@ -98,12 +98,8 @@ public final class PhoenixEvents {
                     entity.getX(), entity.getY() + 0.8D, entity.getZ(), 42, 0.6D, 1.0D, 0.6D, 0.08D);
             serverLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.SOUL,
                     entity.getX(), entity.getY() + 0.8D, entity.getZ(), 24, 0.5D, 0.9D, 0.5D, 0.05D);
-            // 附近玩家若正在看这只生物，也能看到凤凰涅槃的 HUD 演出
-            for (ServerPlayer player : serverLevel.players()) {
-                if (player.distanceToSqr(entity) < 48.0D * 48.0D) {
-                    ModNetwork.sendPhoenixRebirth(player);
-                }
-            }
+            // 在复活生物身上播世界特效（替代原先全屏 HUD 演出，避免晃眼）
+            ModNetwork.sendPhoenixRebirthWorld(entity);
             com.goetyarcana.log.ArcanaLog.info(com.goetyarcana.log.ArcanaLog.Cat.ARMOR,
                     "phoenix grace revived %s", entity.getName().getString());
         }

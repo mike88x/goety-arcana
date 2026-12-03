@@ -56,6 +56,12 @@ public final class ModNetwork {
                 .consumerMainThread(PhoenixRebirthPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(PhoenixRebirthWorldPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(PhoenixRebirthWorldPacket::encode)
+                .decoder(PhoenixRebirthWorldPacket::decode)
+                .consumerMainThread(PhoenixRebirthWorldPacket::handle)
+                .add();
+
         CHANNEL.messageBuilder(SoulHeartsPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(SoulHeartsPacket::encode).decoder(SoulHeartsPacket::decode)
                 .consumerMainThread(SoulHeartsPacket::handle).add();
@@ -64,6 +70,33 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 通知追踪该生物的客户端，在它身上播放涅槃世界特效（不贴镜头）。 */
+    public static void sendPhoenixRebirthWorld(Entity target) {
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> target),
+                new PhoenixRebirthWorldPacket(target.getId()));
+    }
+
+    /** 凤凰涅槃世界特效（在复活生物身上播，替代原先晃眼的 HUD 演出）。 */
+    public record PhoenixRebirthWorldPacket(int entityId) {
+        public static void encode(PhoenixRebirthWorldPacket packet, FriendlyByteBuf buffer) {
+            buffer.writeVarInt(packet.entityId());
+        }
+
+        public static PhoenixRebirthWorldPacket decode(FriendlyByteBuf buffer) {
+            return new PhoenixRebirthWorldPacket(buffer.readVarInt());
+        }
+
+        public static void handle(PhoenixRebirthWorldPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
+            NetworkEvent.Context context = contextSupplier.get();
+            context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.client.fx.PhoenixRebirthWorldFX.spawnOnEntity(
+                            packet.entityId(),
+                            com.goetyarcana.registry.ModParticles.PHOENIX_FEATHER.get(),
+                            com.goetyarcana.registry.ModParticles.PHOENIX_SPARK.get())));
+            context.setPacketHandled(true);
+        }
     }
 
     /** 通知客户端播放凤凰涅槃 HUD 演出。 */

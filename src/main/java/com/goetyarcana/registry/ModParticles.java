@@ -31,6 +31,14 @@ public final class ModParticles {
     public static final RegistryObject<SimpleParticleType> WILD_RUNE =
             PARTICLE_TYPES.register("wild_rune", () -> new SimpleParticleType(false));
 
+    /** 凤凰恩赐复活：飘升的灵魂凤羽。 */
+    public static final RegistryObject<SimpleParticleType> PHOENIX_FEATHER =
+            PARTICLE_TYPES.register("phoenix_feather", () -> new SimpleParticleType(false));
+
+    /** 凤凰恩赐复活：十字星芒。 */
+    public static final RegistryObject<SimpleParticleType> PHOENIX_SPARK =
+            PARTICLE_TYPES.register("phoenix_spark", () -> new SimpleParticleType(false));
+
     private ModParticles() {
     }
 

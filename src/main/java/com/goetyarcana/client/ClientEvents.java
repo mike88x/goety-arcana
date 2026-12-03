@@ -81,6 +81,10 @@ public final class ClientEvents {
         event.registerSpriteSet(ModParticles.VOID_FLAME.get(), VoidFlameParticle.Provider::new);
         event.registerSpriteSet(ModParticles.BLOOD_DRIP.get(), BloodDripParticle.Provider::new);
         event.registerSpriteSet(ModParticles.WILD_RUNE.get(), WildRuneParticle.Provider::new);
+        event.registerSpriteSet(ModParticles.PHOENIX_FEATHER.get(),
+                com.goetyarcana.client.particle.PhoenixFeatherParticle.Provider::new);
+        event.registerSpriteSet(ModParticles.PHOENIX_SPARK.get(),
+                com.goetyarcana.client.particle.PhoenixSparkParticle.Provider::new);
     }
 
     @SubscribeEvent
