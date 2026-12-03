@@ -49,7 +49,8 @@ public final class SoulSiphonHud implements IGuiOverlay {
             return;
         }
 
-        int x = screenWidth / 2 + 91 + 6;
+        // 画在快捷栏左侧（左侧空间比右侧空，且不会被物品栏/生命条压住）
+        int x = screenWidth / 2 - 91 - 6 - SIZE;
         int y = screenHeight - 22;
         graphics.blit(ICON, x, y, 0, 0, SIZE, SIZE, 32, 32);
 
