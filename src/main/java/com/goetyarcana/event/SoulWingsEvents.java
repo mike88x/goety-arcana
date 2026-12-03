@@ -63,6 +63,9 @@ public final class SoulWingsEvents {
 
         // 0) 不再自动起飞：由原版规则决定（跳起后在空中再按一次跳跃才会展开滑翔）
         // 起飞瞬间（含从高处落下展开）也给一次向上推力，手感更利落
+        boolean glidingNow = player.isFallFlying();
+        boolean wasGliding = Boolean.TRUE.equals(WAS_GLIDING.put(player.getUUID(), glidingNow));
+        WAS_ON_GROUND.put(player.getUUID(), player.onGround());
         if (!player.level().isClientSide && glidingNow && !wasGliding) {
             Vec3 m = player.getDeltaMovement();
             if (m.y < TAKEOFF_BOOST) {
