@@ -39,6 +39,14 @@ public final class ModParticles {
     public static final RegistryObject<SimpleParticleType> PHOENIX_SPARK =
             PARTICLE_TYPES.register("phoenix_spark", () -> new SimpleParticleType(false));
 
+    /** 灵魂光翼滑翔时的翼尘。 */
+    public static final RegistryObject<SimpleParticleType> SOUL_WING_MOTE =
+            PARTICLE_TYPES.register("soul_wing_mote", () -> new SimpleParticleType(false));
+
+    /** 翼尖气流光丝。 */
+    public static final RegistryObject<SimpleParticleType> SOUL_WING_RIBBON =
+            PARTICLE_TYPES.register("soul_wing_ribbon", () -> new SimpleParticleType(false));
+
     private ModParticles() {
     }
 

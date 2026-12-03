@@ -78,6 +78,27 @@ public class ArcanaArmorItem extends ArmorItem {
         return modifiers;
     }
 
+    /** 只有灵魂胸甲 + 穿齐灵魂套才能滑翔（原版鞘翅式起飞，无烟花加速）。 */
+    @Override
+    public boolean canElytraFly(ItemStack stack, net.minecraft.world.entity.LivingEntity entity) {
+        return "soul".equals(this.armorSet())
+                && this.getType() == Type.CHESTPLATE
+                && entity instanceof net.minecraft.world.entity.player.Player player
+                && com.goetyarcana.combat.SoulArmor.isFullSet(player);
+    }
+
+    /** 每 tick 扣 2 灵魂；扣不动就结束滑翔（不掉耐久）。 */
+    @Override
+    public boolean elytraFlightTick(ItemStack stack, net.minecraft.world.entity.LivingEntity entity, int flightTicks) {
+        if (!(entity instanceof net.minecraft.world.entity.player.Player player)) {
+            return false;
+        }
+        if (player.getAbilities().instabuild || player.isSpectator()) {
+            return true;
+        }
+        return com.goetyarcana.combat.SoulArmor.spendSoul(player, 2);
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, net.minecraft.world.level.Level level,
                                 java.util.List<net.minecraft.network.chat.Component> tooltip,

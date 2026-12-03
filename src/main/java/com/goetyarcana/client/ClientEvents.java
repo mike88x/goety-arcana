@@ -60,6 +60,8 @@ public final class ClientEvents {
                 com.goetyarcana.client.SoulArmorModel::createLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.SoulPhoenixModel.LAYER_LOCATION,
                 com.goetyarcana.client.model.SoulPhoenixModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.SoulWingsModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.SoulWingsModel::createBodyLayer);
     }
 
     @SubscribeEvent
@@ -76,6 +78,20 @@ public final class ClientEvents {
         });
     }
 
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    @SubscribeEvent
+    public static void addLayers(EntityRenderersEvent.AddLayers event) {
+        for (String skin : event.getSkins()) {
+            var renderer = event.getSkin(skin);
+            if (renderer != null) {
+                renderer.addLayer(new com.goetyarcana.client.renderer.SoulWingsLayer(renderer,
+                        event.getEntityModels(),
+                        entity -> entity instanceof net.minecraft.world.entity.player.Player player
+                                && com.goetyarcana.combat.SoulArmor.isFullSet(player)));
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void registerParticleProviders(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ModParticles.VOID_FLAME.get(), VoidFlameParticle.Provider::new);
@@ -85,6 +101,8 @@ public final class ClientEvents {
                 com.goetyarcana.client.particle.PhoenixFeatherParticle.Provider::new);
         event.registerSpriteSet(ModParticles.PHOENIX_SPARK.get(),
                 com.goetyarcana.client.particle.PhoenixSparkParticle.Provider::new);
+        event.registerSpriteSet(ModParticles.SOUL_WING_MOTE.get(),
+                com.goetyarcana.client.particle.SoulWingMoteParticle.Provider::new);
     }
 
     @SubscribeEvent
