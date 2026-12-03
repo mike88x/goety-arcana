@@ -50,25 +50,39 @@ public final class SoulWingsEvents {
             return;
         }
 
-        // 1) 灵魂形态：滑翔更快
-        if (SoulArmor.hasSoulForm(player)) {
-            Vec3 look = player.getLookAngle();
-            Vec3 motion = player.getDeltaMovement();
-            Vec3 boosted = new Vec3(
-                    motion.x + look.x * SOUL_FORM_BOOST,
-                    motion.y + look.y * SOUL_FORM_BOOST * 0.35D,
-                    motion.z + look.z * SOUL_FORM_BOOST);
-            double speed = boosted.length();
-            if (speed > MAX_GLIDE_SPEED) {
-                boosted = boosted.scale(MAX_GLIDE_SPEED / speed);
-            }
-            player.setDeltaMovement(boosted);
-            player.hurtMarked = true;
+        // 1) 光翼飞行：抬头爬升、低头俯冲（原版鞘翅只能滑翔，这里给它真正的高度控制）
+        Vec3 motion = player.getDeltaMovement();
+        double pitchRad = Math.toRadians(player.getXRot());
+        // 抬头时为正：xRot < 0（向上看）
+        double lift = -Math.sin(pitchRad);
+        double vy = motion.y + lift * 0.16D - 0.015D; // 抵消大部分重力
+        // 水平：轻微把速度往视线水平方向带，避免“只能直线掉”
+        Vec3 look = player.getLookAngle();
+        Vec3 horizontal = new Vec3(look.x, 0.0D, look.z);
+        if (horizontal.lengthSqr() > 1.0E-6D) {
+            horizontal = horizontal.normalize().scale(Math.sqrt(motion.x * motion.x + motion.z * motion.z));
+            motion = new Vec3(
+                    motion.x * 0.85D + horizontal.x * 0.15D,
+                    motion.y,
+                    motion.z * 0.85D + horizontal.z * 0.15D);
         }
+
+        // 灵魂形态：整体更快
+        if (SoulArmor.hasSoulForm(player)) {
+            motion = motion.add(look.scale(SOUL_FORM_BOOST));
+        }
+
+        vy = net.minecraft.util.Mth.clamp(vy, -1.6D, 1.1D);
+        Vec3 result = new Vec3(motion.x, vy, motion.z);
+        double speed = result.length();
+        if (speed > MAX_GLIDE_SPEED) {
+            result = result.scale(MAX_GLIDE_SPEED / speed);
+        }
+        player.setDeltaMovement(result);
+        player.hurtMarked = true;
 
         // 2) 客户端翼尖粒子
         if (player.level().isClientSide) {
-            Vec3 look = player.getLookAngle();
             Vec3 right = new Vec3(-look.z, 0.0D, look.x);
             if (right.lengthSqr() < 1.0E-6D) {
                 return;
