@@ -69,7 +69,8 @@ public final class SoulSiphonClient {
             if (self == null) {
                 return;
             }
-            SoulSiphonFX.startCircle(player.getId(), Math.max(1, self.getDuration()));
+            SoulSiphonFX.startCircle(player.getId(), Math.max(1, self.getDuration()),
+                    ModParticles.SOUL_SIPHON_STREAM.get());
             if (player.tickCount % 2 != 0) {
                 return;
             }

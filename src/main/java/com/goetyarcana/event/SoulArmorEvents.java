@@ -139,6 +139,11 @@ public final class SoulArmorEvents {
         if (!SoulArmor.isFullSet(player)) {
             return;
         }
+        // 群魂汲取的持续伤害不触发灵魂追击（否则会被当成一次"命中"）
+        if (event.getEntity().hasEffect(ModEffects.SOUL_SIPHON.get())
+                || event.getSource().is(ModDamageTypes.SOUL)) {
+            return;
+        }
         // 灵魂形态下整段伤害已经视作灵魂伤害，不重复触发
         if (SoulArmor.hasSoulForm(player)) {
             convertToSoul(event, player);

@@ -70,7 +70,11 @@ public final class SoulSiphonHandler {
         caster.getPersistentData().putLong(CAST_END, now + DURATION);
         caster.addEffect(new MobEffectInstance(ModEffects.SOUL_SIPHON.get(), DURATION, 0, false, false, true));
         caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
-                SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 1.0F, 0.7F);
+                SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.PLAYERS, 0.8F, 0.55F);
+        caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.7F, 1.45F);
+        caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 1.0F, 0.85F);
         com.goetyarcana.network.ModNetwork.sendSoulSiphonStart(caster, DURATION);
         ArcanaLog.info(ArcanaLog.Cat.ARMOR, "soul siphon start by %s",
                 caster.getGameProfile().getName());
@@ -91,6 +95,10 @@ public final class SoulSiphonHandler {
         long elapsed = caster.level().getGameTime() - start;
         if (elapsed >= DURATION || !caster.isAlive() || !SoulArmor.isFullSet(caster)) {
             caster.getPersistentData().remove(CAST_START);
+            caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                    SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.6F, 1.35F);
+            caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                    SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.45F, 0.75F);
             return;
         }
 
@@ -142,6 +150,12 @@ public final class SoulSiphonHandler {
                             .getHolderOrThrow(ModDamageTypes.SOUL), caster, caster);
             victim.invulnerableTime = 0;
             if (victim.hurt(source, damage)) {
+                // 被吸魂时会被伤害结算推一下：立即清零水平速度，保持"定身"
+                victim.setDeltaMovement(0.0D, victim.getDeltaMovement().y, 0.0D);
+                victim.hurtMarked = true;
+                if (victim instanceof Mob mob) {
+                    mob.getNavigation().stop();
+                }
                 caster.getPersistentData().putFloat(key, drained + damage);
                 SoulArmor.addSoul(caster, Math.round(damage * SOUL_PER_HP));
                 level.sendParticles(ModParticles.SOUL_SIPHON_STREAM.get(),
@@ -151,8 +165,11 @@ public final class SoulSiphonHandler {
         }
 
         if (!victims.isEmpty()) {
+            float pitch = 1.15F + 0.30F * (elapsed / (float) DURATION);
             level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
-                    SoundEvents.SOUL_SAND_STEP, SoundSource.PLAYERS, 0.35F, 0.6F);
+                    SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 0.7F, pitch);
+            level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                    SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.35F, 1.6F);
         }
     }
 

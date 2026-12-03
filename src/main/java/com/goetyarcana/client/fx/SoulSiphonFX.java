@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
@@ -31,8 +32,13 @@ import java.util.Map;
 
 /**
  * 群魂汲取（Soul Siphon）世界视觉特效总控（MC 1.20.1 / Forge 原生，零第三方库）：
- * 1) 贴地渲染半径 9 格的旋转灵魂法阵（展开 7 tick -> 引导呼吸 -> 收拢淡出 7 tick）；
- * 2) spawnDrainStream(...)：在仰头的受控目标与玩家掌心之间生成弯曲上扬后汇入的苍蓝魂流粒子链 + 锁魂印记。
+ *
+ * 1) 脚下精致主法阵（半径 3.6 格，256x256 高饱和贴图 + RenderType.eyes 加法自发光）：
+ *    - 紧贴玩家脚下不穿模、不悬空，黑夜/红土上也能发出耀眼冰蓝灵魂辉光（绝不发灰）；
+ * 2) 外圈 9.0 格贴地灵焰边界环：
+ *    - 沿半径 9 格圆周自动探测地形高低并贴地升腾灵魂青灵尘，山坡/河谷也能自然起伏标明范围！
+ * 3) spawnDrainStream(...)：
+ *    - 在仰头怪物胸口与玩家掌心之间生成弯曲上扬后汇入的苍蓝魂流粒子链 + 目标锁魂印记。
  */
 @Mod.EventBusSubscriber(modid = "goetyarcana", value = Dist.CLIENT)
 public final class SoulSiphonFX {
@@ -40,27 +46,35 @@ public final class SoulSiphonFX {
     private static final ResourceLocation CIRCLE_TEX =
             new ResourceLocation("goetyarcana", "textures/effect/soul_siphon_circle.png");
 
-    /** 默认法阵半径：9 格 */
-    public static final float DEFAULT_RADIUS = 9.0F;
+    /** 脚下精致主法阵半径（3.6 格，紧贴玩家不穿模） */
+    public static final float CORE_CIRCLE_RADIUS = 3.6F;
+    /** 技能实际作用范围外边界半径（9.0 格，以贴地灵尘边环标示） */
+    public static final float OUTER_BOUNDARY_RADIUS = 9.0F;
 
     private static final Map<Integer, CircleState> ACTIVE_CIRCLES = new HashMap<>();
 
     private SoulSiphonFX() {}
 
-    /**
-     * 开启或刷新某玩家的地面 9 格冥域法阵（建议在引导开始与每 tick 同步时调用）。
-     * @param casterId 施法玩家 entityId
-     * @param durationTicks 预计引导总时长（如 50~60 tick = 2.5~3.0 秒）
-     */
+    /** 开启或刷新某玩家的冥域法阵与 9 格贴地边界环 */
     public static void startCircle(int casterId, int durationTicks) {
-        ACTIVE_CIRCLES.put(casterId, new CircleState(durationTicks, DEFAULT_RADIUS));
+        startCircle(casterId, durationTicks, null);
+    }
+
+    /** 可传入自定义魂流粒子作为 9 格贴地边界环粒子（传 null 自动用 SOUL_FIRE_FLAME） */
+    public static void startCircle(int casterId, int durationTicks, @Nullable ParticleOptions boundaryParticle) {
+        ACTIVE_CIRCLES.put(casterId, new CircleState(
+                durationTicks,
+                CORE_CIRCLE_RADIUS,
+                OUTER_BOUNDARY_RADIUS,
+                boundaryParticle != null ? boundaryParticle : ParticleTypes.SOUL_FIRE_FLAME
+        ));
     }
 
     /** 提前中断引导时平滑收拢淡出法阵 */
     public static void stopCircle(int casterId) {
         CircleState st = ACTIVE_CIRCLES.get(casterId);
         if (st != null && st.age < st.durationTicks) {
-            st.durationTicks = st.age; // 立刻切入 7 tick 收拢淡出
+            st.durationTicks = st.age;
         }
     }
 
@@ -79,7 +93,6 @@ public final class SoulSiphonFX {
         Vec3 delta = to.subtract(from);
         double dist = Math.max(0.5, delta.length());
 
-        // 每次生成 3 颗沿弧线飞向玩家的魂流光点（中段轻微上拱，像灵魂从头顶被抽出再俯冲进掌心）
         for (int i = 0; i < 3; i++) {
             double t = (i + level.random.nextDouble() * 0.65) / 3.0;
             double arcY = Math.sin(t * Math.PI) * Math.min(1.2, dist * 0.18);
@@ -93,7 +106,6 @@ public final class SoulSiphonFX {
             level.addParticle(pStream, true, px, py, pz, vx, vy, vz);
         }
 
-        // 每约 8 tick 刷新一次目标胸口锁魂印记
         if ((victim.tickCount + victim.getId()) % 8 == 0) {
             level.addParticle(pLock, true, from.x, from.y, from.z, 0.0, 0.005, 0.0);
         }
@@ -103,18 +115,65 @@ public final class SoulSiphonFX {
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || ACTIVE_CIRCLES.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
+        ClientLevel level = mc.level;
+        if (level == null) {
             ACTIVE_CIRCLES.clear();
             return;
         }
         Iterator<Map.Entry<Integer, CircleState>> it = ACTIVE_CIRCLES.entrySet().iterator();
         while (it.hasNext()) {
-            CircleState st = it.next().getValue();
+            Map.Entry<Integer, CircleState> entry = it.next();
+            CircleState st = entry.getValue();
             st.age++;
+
+            // 引导期内：每 tick 在 9 格贴地圆周刷 6 颗流动灵魂青边界粒子（自动贴合山坡高低！）
+            if (st.age <= st.durationTicks) {
+                Entity caster = level.getEntity(entry.getKey());
+                if (caster != null) {
+                    spawnTerrainHuggingRing(level, caster, st);
+                }
+            }
+
             if (st.age > st.durationTicks + CircleState.FADE_OUT_TICKS) {
                 it.remove();
             }
         }
+    }
+
+    private static void spawnTerrainHuggingRing(ClientLevel level, Entity caster, CircleState st) {
+        double cx = caster.getX();
+        double cy = caster.getY();
+        double cz = caster.getZ();
+        float expand = Mth.clamp(st.age / CircleState.FADE_IN_TICKS, 0.25F, 1.0F);
+        double rad = st.outerRadius * expand;
+        double baseAng = st.age * 0.24;
+
+        for (int i = 0; i < 6; i++) {
+            double ang = baseAng + (Math.PI * 2.0 * i / 6.0);
+            double px = cx + Math.cos(ang) * rad;
+            double pz = cz + Math.sin(ang) * rad;
+            double py = findSurfaceY(level, px, cy, pz) + 0.14;
+            // 沿切线轻旋并微微上升，呈现流动冥域结界感
+            double tx = -Math.sin(ang) * 0.05;
+            double tz = Math.cos(ang) * 0.05;
+            level.addParticle(st.boundaryParticle, true, px, py, pz, tx, 0.045, tz);
+        }
+    }
+
+    /** 在玩家高度 ±4 格内寻找实心方块顶面，使 9 格边环顺着山坡/台阶自然贴地 */
+    private static double findSurfaceY(ClientLevel level, double x, double refY, double z) {
+        int bx = Mth.floor(x);
+        int bz = Mth.floor(z);
+        int startY = Mth.floor(refY) + 4;
+        int minY = Mth.floor(refY) - 4;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(bx, startY, bz);
+        for (int y = startY; y >= minY; y--) {
+            pos.setY(y);
+            if (!level.getBlockState(pos).isAir() && level.getBlockState(pos.above()).isAir()) {
+                return y + 1.0;
+            }
+        }
+        return refY;
     }
 
     @SubscribeEvent
@@ -130,7 +189,9 @@ public final class SoulSiphonFX {
         Vec3 camPos = event.getCamera().getPosition();
         float pt = event.getPartialTick();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucentEmissive(CIRCLE_TEX));
+        // 关键：使用 RenderType.eyes（纯加法自发光），在黑夜/红土上呈现璀璨冰蓝灵魂光，绝不发灰！
+        RenderType additiveType = RenderType.eyes(CIRCLE_TEX);
+        VertexConsumer vc = buffers.getBuffer(additiveType);
 
         for (Map.Entry<Integer, CircleState> entry : ACTIVE_CIRCLES.entrySet()) {
             Entity caster = level.getEntity(entry.getKey());
@@ -138,61 +199,69 @@ public final class SoulSiphonFX {
             CircleState st = entry.getValue();
 
             float tAge = st.age + pt;
-            float alpha;
+            float intensity;
             float radiusScale;
             if (tAge < CircleState.FADE_IN_TICKS) {
                 float u = Mth.clamp(tAge / CircleState.FADE_IN_TICKS, 0.0F, 1.0F);
                 float ease = 1.0F - (1.0F - u) * (1.0F - u);
-                alpha = ease * 0.85F;
-                radiusScale = 0.25F + 0.75F * ease;
+                intensity = ease;
+                radiusScale = 0.30F + 0.70F * ease;
             } else if (tAge <= st.durationTicks) {
-                float pulse = 0.5F + 0.5F * Mth.sin(tAge * 0.22F);
-                alpha = 0.78F + 0.10F * pulse;
+                float pulse = 0.5F + 0.5F * Mth.sin(tAge * 0.24F);
+                intensity = 0.88F + 0.12F * pulse;
                 radiusScale = 1.0F;
             } else {
                 float u = Mth.clamp((tAge - st.durationTicks) / CircleState.FADE_OUT_TICKS, 0.0F, 1.0F);
-                alpha = (1.0F - u) * 0.80F;
-                radiusScale = 1.0F - 0.15F * u;
+                intensity = 1.0F - u;
+                radiusScale = 1.0F - 0.18F * u;
             }
 
-            if (alpha <= 0.01F) continue;
+            if (intensity <= 0.01F) continue;
 
             double ex = Mth.lerp(pt, caster.xo, caster.getX());
-            double ey = Mth.lerp(pt, caster.yo, caster.getY()) + 0.06;
+            double ey = Mth.lerp(pt, caster.yo, caster.getY()) + 0.08;
             double ez = Mth.lerp(pt, caster.zo, caster.getZ());
-            float r = st.radius * radiusScale;
+            float r = st.coreRadius * radiusScale;
+
+            // 加法混合通过缩放 RGB 亮度实现丝滑淡入淡出
+            float cr = 0.52F * intensity;
+            float cg = 0.92F * intensity;
+            float cb = 1.00F * intensity;
 
             poseStack.pushPose();
             poseStack.translate(ex - camPos.x, ey - camPos.y, ez - camPos.z);
-            poseStack.mulPose(Axis.YP.rotationDegrees(tAge * 2.2F));
+            poseStack.mulPose(Axis.YP.rotationDegrees(tAge * 2.6F));
 
             Matrix4f mat = poseStack.last().pose();
             Matrix3f norm = poseStack.last().normal();
-            // 贴地水平四边形（双面可见）
-            vc.vertex(mat, -r, 0.0F, -r).color(0.85F, 0.96F, 1.0F, alpha).uv(0.0F, 0.0F)
+            vc.vertex(mat, -r, 0.0F, -r).color(cr, cg, cb, 1.0F).uv(0.0F, 0.0F)
                     .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-            vc.vertex(mat, -r, 0.0F,  r).color(0.85F, 0.96F, 1.0F, alpha).uv(0.0F, 1.0F)
+            vc.vertex(mat, -r, 0.0F,  r).color(cr, cg, cb, 1.0F).uv(0.0F, 1.0F)
                     .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-            vc.vertex(mat,  r, 0.0F,  r).color(0.85F, 0.96F, 1.0F, alpha).uv(1.0F, 1.0F)
+            vc.vertex(mat,  r, 0.0F,  r).color(cr, cg, cb, 1.0F).uv(1.0F, 1.0F)
                     .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-            vc.vertex(mat,  r, 0.0F, -r).color(0.85F, 0.96F, 1.0F, alpha).uv(1.0F, 0.0F)
+            vc.vertex(mat,  r, 0.0F, -r).color(cr, cg, cb, 1.0F).uv(1.0F, 0.0F)
                     .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
 
             poseStack.popPose();
         }
-        buffers.endBatch(RenderType.entityTranslucentEmissive(CIRCLE_TEX));
+        buffers.endBatch(additiveType);
     }
 
     private static final class CircleState {
         static final float FADE_IN_TICKS = 7.0F;
         static final float FADE_OUT_TICKS = 7.0F;
         int durationTicks;
-        final float radius;
+        final float coreRadius;
+        final float outerRadius;
+        final ParticleOptions boundaryParticle;
         int age = 0;
 
-        CircleState(int durationTicks, float radius) {
+        CircleState(int durationTicks, float coreRadius, float outerRadius, ParticleOptions boundaryParticle) {
             this.durationTicks = durationTicks;
-            this.radius = radius;
+            this.coreRadius = coreRadius;
+            this.outerRadius = outerRadius;
+            this.boundaryParticle = boundaryParticle;
         }
     }
 }

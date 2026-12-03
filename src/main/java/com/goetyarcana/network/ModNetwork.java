@@ -130,7 +130,8 @@ public final class ModNetwork {
             NetworkEvent.Context c = ctx.get();
             c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
                     () -> () -> com.goetyarcana.client.fx.SoulSiphonFX.startCircle(
-                            p.casterId(), p.duration())));
+                            p.casterId(), p.duration(),
+                            com.goetyarcana.registry.ModParticles.SOUL_SIPHON_STREAM.get())));
             c.setPacketHandled(true);
         }
     }
