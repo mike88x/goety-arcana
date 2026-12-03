@@ -76,6 +76,7 @@ public final class SoulSiphonHandler {
         caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
                 SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 1.0F, 0.85F);
         com.goetyarcana.network.ModNetwork.sendSoulSiphonStart(caster, DURATION);
+        com.goetyarcana.network.ModNetwork.sendSoulSiphonCooldown(caster, DURATION + COOLDOWN, DURATION + COOLDOWN);
         ArcanaLog.info(ArcanaLog.Cat.ARMOR, "soul siphon start by %s",
                 caster.getGameProfile().getName());
     }
@@ -88,6 +89,24 @@ public final class SoulSiphonHandler {
         if (!(event.player instanceof ServerPlayer caster)) {
             return;
         }
+        // 冷却读条：施法结束后继续同步到客户端，直到转好
+        long castEnd = caster.getPersistentData().getLong(CAST_END);
+        if (castEnd > 0L) {
+            long now = caster.level().getGameTime();
+            int remain = (int) (castEnd + COOLDOWN - now);
+            int sent = caster.getPersistentData().getInt("goetyarcana.siphon_cd_sent");
+            if (remain > 0) {
+                if (now % 20 == 0 && remain != sent) {
+                    caster.getPersistentData().putInt("goetyarcana.siphon_cd_sent", remain);
+                    com.goetyarcana.network.ModNetwork.sendSoulSiphonCooldown(
+                            caster, remain, DURATION + COOLDOWN);
+                }
+            } else if (sent != -1) {
+                caster.getPersistentData().putInt("goetyarcana.siphon_cd_sent", -1);
+                com.goetyarcana.network.ModNetwork.sendSoulSiphonCooldown(caster, 0, DURATION + COOLDOWN);
+            }
+        }
+
         long start = caster.getPersistentData().getLong(CAST_START);
         if (start == 0L) {
             return;

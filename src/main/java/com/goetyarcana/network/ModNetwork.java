@@ -72,6 +72,10 @@ public final class ModNetwork {
                 .consumerMainThread(SoulPursuitPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(SoulSiphonCooldownPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(SoulSiphonCooldownPacket::encode).decoder(SoulSiphonCooldownPacket::decode)
+                .consumerMainThread(SoulSiphonCooldownPacket::handle).add();
+
         CHANNEL.messageBuilder(SoulSiphonStartPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(SoulSiphonStartPacket::encode).decoder(SoulSiphonStartPacket::decode)
                 .consumerMainThread(SoulSiphonStartPacket::handle).add();
@@ -114,6 +118,28 @@ public final class ModNetwork {
                     com.goetyarcana.event.SoulSiphonHandler.start(sender);
                 }
             });
+            c.setPacketHandled(true);
+        }
+    }
+
+    /** 同步群魂汲取冷却到施法者客户端（用于 HUD 图标）。 */
+    public static void sendSoulSiphonCooldown(ServerPlayer player, int remaining, int total) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                new SoulSiphonCooldownPacket(remaining, total));
+    }
+
+    public record SoulSiphonCooldownPacket(int remaining, int total) {
+        public static void encode(SoulSiphonCooldownPacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.remaining());
+            b.writeVarInt(p.total());
+        }
+        public static SoulSiphonCooldownPacket decode(FriendlyByteBuf b) {
+            return new SoulSiphonCooldownPacket(b.readVarInt(), b.readVarInt());
+        }
+        public static void handle(SoulSiphonCooldownPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.client.SoulSiphonHud.setCooldown(p.remaining(), p.total())));
             c.setPacketHandled(true);
         }
     }
