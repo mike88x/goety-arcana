@@ -77,47 +77,46 @@ public class SoulWingsModel<T extends LivingEntity> extends EntityModel<T> {
     @Override
     public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks,
                           float netHeadYaw, float headPitch) {
-        boolean gliding = entity.isFallFlying();
-        boolean airborne = !entity.onGround() && !gliding;
+        this.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch,
+                entity.isFallFlying() ? 1.0F : 0.0F);
+    }
 
-        float innerX, innerY, innerZ;
-        float outerY, outerZ;
+    /**
+     * 带显现进度（appearProgress: 0.0 = 隐形收拢起手 -> 0.5 = 半透明展翼 -> 1.0 = 全幅凝实展翼）的姿态插值。
+     * 落地消散时平滑向后微收，不会在离开滑翔那一帧瞬间弹回陆地角度。
+     */
+    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks,
+                          float netHeadYaw, float headPitch, float appearProgress) {
+        float spread = Mth.clamp(appearProgress, 0.0F, 1.0F);
+        // 展开缓动：在半透明阶段前就舒展大部分翼幅，视觉最舒展
+        float unfold = spread * spread * (3.0F - 2.0F * spread);
 
-        if (gliding) {
-            // 鞘翅滑翔态：高昂拱形大天使/凤凰翼展 + 柔和气流振翅 + 俯冲微后掠
-            Vec3 vel = entity.getDeltaMovement();
-            float speed = (float) vel.length();
-            float sweep = Mth.clamp(speed * 0.12F, 0.0F, 0.22F);
-            float glideWave = Mth.sin(ageInTicks * 0.42F);
-            float glideLag = Mth.sin(ageInTicks * 0.42F - 0.75F);
+        // 1) 收拢起手/消散态角度
+        float breathe = Mth.sin(ageInTicks * 0.14F);
+        float foldInnerX = entity.isCrouching() ? 0.34F : 0.12F;
+        float foldInnerY = -0.74F + breathe * 0.03F;
+        float foldInnerZ = -0.30F + breathe * 0.03F;
+        float foldOuterY = -0.34F;
+        float foldOuterZ = 0.66F - breathe * 0.03F;
 
-            innerX = 0.24F;
-            innerY = -0.20F - sweep;
-            innerZ = -0.40F + glideWave * 0.16F; // 翼肩优雅高昂
+        // 2) 全幅滑翔态角度：高昂拱形 M 型大翼展 + 柔和气流滞后振翅 + 俯冲微后掠
+        Vec3 vel = entity.getDeltaMovement();
+        float speed = (float) vel.length();
+        float sweep = Mth.clamp(speed * 0.12F, 0.0F, 0.22F);
+        float glideWave = Mth.sin(ageInTicks * 0.42F);
+        float glideLag = Mth.sin(ageInTicks * 0.42F - 0.75F);
 
-            outerY = -0.14F - sweep * 0.5F;
-            outerZ = 0.30F + glideLag * 0.20F;   // 外翼顺势舒展外扬，形成华丽 M 型拱翼！
-        } else if (airborne) {
-            // 跳跃/滞空态：半展蓄势
-            float hover = Mth.sin(ageInTicks * 0.35F) * 0.10F;
-            innerX = 0.14F;
-            innerY = -0.44F;
-            innerZ = -0.45F + hover;
+        float openInnerX = 0.24F;
+        float openInnerY = -0.20F - sweep;
+        float openInnerZ = -0.40F + glideWave * 0.16F;
+        float openOuterY = -0.14F - sweep * 0.5F;
+        float openOuterZ = 0.30F + glideLag * 0.20F;
 
-            outerY = -0.26F;
-            outerZ = 0.42F + hover * 0.8F;
-        } else {
-            // 陆地收拢态：翼肩微昂、外翼优雅下垂半折于背后，轻缓呼吸微动，绝不挡镜头
-            float breathe = Mth.sin(ageInTicks * 0.11F);
-            float walkSway = Mth.clamp(limbSwingAmount, 0.0F, 1.0F) * 0.08F;
-
-            innerX = entity.isCrouching() ? 0.35F : 0.10F;
-            innerY = -0.76F - walkSway + breathe * 0.04F;
-            innerZ = -0.32F + breathe * 0.03F;
-
-            outerY = -0.35F + breathe * 0.03F;
-            outerZ = 0.68F - breathe * 0.04F;
-        }
+        float innerX = Mth.lerp(unfold, foldInnerX, openInnerX);
+        float innerY = Mth.lerp(unfold, foldInnerY, openInnerY);
+        float innerZ = Mth.lerp(unfold, foldInnerZ, openInnerZ);
+        float outerY = Mth.lerp(unfold, foldOuterY, openOuterY);
+        float outerZ = Mth.lerp(unfold, foldOuterZ, openOuterZ);
 
         this.root.y = entity.isCrouching() ? 4.8F : 2.5F;
 

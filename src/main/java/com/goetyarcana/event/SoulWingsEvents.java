@@ -12,6 +12,10 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
 /**
  * 灵魂套鞘翅飞行：
  *
@@ -25,6 +29,13 @@ import net.minecraftforge.fml.common.Mod;
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class SoulWingsEvents {
+
+    /** 起飞瞬间的垂直加速（格/tick），让"跳一下就能飞起来"。 */
+    private static final double TAKEOFF_BOOST = 0.45D;
+    /** 起飞最少灵魂，避免空能量蹭飞行。 */
+    private static final int TAKEOFF_MIN_SOUL = 20;
+    private static final Map<UUID, Boolean> WAS_GLIDING = new HashMap<>();
+    private static final Map<UUID, Boolean> WAS_ON_GROUND = new HashMap<>();
 
     /** 灵魂形态滑翔时每 tick 额外前向速度。 */
     private static final double SOUL_FORM_BOOST = 0.045D;
@@ -46,7 +57,37 @@ public final class SoulWingsEvents {
             return;
         }
         Player player = event.player;
-        if (!player.isFallFlying() || !SoulArmor.isFullSet(player)) {
+        if (!SoulArmor.isFullSet(player)) {
+            return;
+        }
+
+        // 0) 跳跃即起飞：从地面起跳的那一 tick，直接进入滑翔并给一次向上加速
+        boolean onGround = player.onGround();
+        boolean wasOnGround = Boolean.TRUE.equals(WAS_ON_GROUND.put(player.getUUID(), onGround));
+        boolean glidingNow = player.isFallFlying();
+        boolean wasGliding = Boolean.TRUE.equals(WAS_GLIDING.put(player.getUUID(), glidingNow));
+        if (!player.level().isClientSide && !glidingNow && wasOnGround && !onGround
+                && player.getDeltaMovement().y > 0.18D
+                && SoulArmor.soulEnergy(player) >= TAKEOFF_MIN_SOUL) {
+            player.startFallFlying();
+            Vec3 m = player.getDeltaMovement();
+            player.setDeltaMovement(m.x, m.y + TAKEOFF_BOOST, m.z);
+            player.hurtMarked = true;
+            glidingNow = true;
+            WAS_GLIDING.put(player.getUUID(), true);
+            ArcanaLog.debug(ArcanaLog.Cat.ARMOR, "soul wings takeoff player=%s",
+                    player.getGameProfile().getName());
+        }
+        // 起飞瞬间（含从高处落下展开）也给一次向上推力，手感更利落
+        if (!player.level().isClientSide && glidingNow && !wasGliding) {
+            Vec3 m = player.getDeltaMovement();
+            if (m.y < TAKEOFF_BOOST) {
+                player.setDeltaMovement(m.x, m.y + TAKEOFF_BOOST, m.z);
+                player.hurtMarked = true;
+            }
+        }
+
+        if (!player.isFallFlying()) {
             return;
         }
 

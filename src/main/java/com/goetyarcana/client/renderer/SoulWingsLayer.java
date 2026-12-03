@@ -20,26 +20,29 @@ import java.util.Map;
 import java.util.function.Predicate;
 
 /**
- * 灵魂套专属「半透明灵魂光翼」玩家渲染层（MC 1.20.1 / Forge）。
+ * 灵魂套专属「灵魂光翼」玩家渲染层（MC 1.20.1 / Forge）。
  *
  * 接入方式（EntityRenderersEvent.AddLayers 中挂到 "default" 与 "slim" 玩家皮肤上）：
  *     skin.addLayer(new SoulWingsLayer<>(skin, event.getEntityModels(), SoulArmorHelper::hasFullSoulArmor));
  *
- * 特性：
- * - 非飞行状态下彻底隐藏（不挡视线、不与灵魂披风冲突、零渲染开销）；
- * - 开始滑翔时（isFallFlying）在固定 0.25 秒（5 tick，帧率无关）内从背后灵魂凝形展翼；
- * - 结束滑翔落地后在固定 0.35 秒（7 tick）内柔和化雾淡出至隐形；
- * - 滑翔中保持通透半透明灵纱 + 1.05x 灵魂青柔光外晕！
+ * 三段式「灵魂凝形 / 反向化雾」动态显现机制（全帧率无关）：
+ * - 非飞行态：彻底隐藏，不挡视线、不与灵魂披风冲突、零渲染开销；
+ * - 起飞滑翔（约 0.70 秒 / 14 tick）：
+ *     1) 隐形 -> 半透明灵纱初凝（灵魂蓝外光晕先勾勒出翼形轮廓，双翼自背后舒展）；
+ *     2) 半透明幽灵羽翼停驻（清晰可见通透灵纱层次）；
+ *     3) 彻底凝实完全显现（冰银白蓝提纯 + 瞬间凝实柔光微闪，最终保持饱满自发光大翼）；
+ * - 停止飞行（约 0.60 秒 / 12 tick）：
+ *     严格反向演化：完全显现 -> 退回半透明灵纱 -> 外光晕微扩化雾 -> 彻底隐形并清理状态。
  */
 public class SoulWingsLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends RenderLayer<T, M> {
 
     private static final ResourceLocation TEXTURE =
             new ResourceLocation("goetyarcana", "textures/entity/soul_wings.png");
 
-    /** 起飞凝形耗时（tick，5 tick = 0.25 秒） */
-    private static final float FADE_IN_TICKS = 5.0F;
-    /** 落地消散耗时（tick，7 tick = 0.35 秒） */
-    private static final float FADE_OUT_TICKS = 7.0F;
+    /** 起飞凝形总耗时（14 tick = 0.70 秒，清晰呈现 隐形 -> 半透明 -> 完全显现） */
+    private static final float FADE_IN_TICKS = 14.0F;
+    /** 落地消散总耗时（12 tick = 0.60 秒，丝滑反向退回半透明并化雾隐形） */
+    private static final float FADE_OUT_TICKS = 12.0F;
 
     private final SoulWingsModel<T> wingsModel;
     private final Predicate<T> shouldRenderPredicate;
@@ -69,56 +72,99 @@ public class SoulWingsLayer<T extends LivingEntity, M extends HumanoidModel<T>> 
             this.fadeStates.put(id, state);
         }
 
-        // 基于 ageInTicks 的帧率无关平滑插值（60fps 与 600fps 过渡速度完全一致）
+        // 基于 ageInTicks 的帧率无关进度推进（60fps 与 800fps 过渡节奏完全一致）
         float dt = Mth.clamp(ageInTicks - state.lastAge, 0.0F, 2.0F);
         state.lastAge = ageInTicks;
 
         if (gliding) {
-            state.alpha = Math.min(1.0F, state.alpha + dt / FADE_IN_TICKS);
+            state.progress = Math.min(1.0F, state.progress + dt / FADE_IN_TICKS);
         } else {
-            state.alpha = Math.max(0.0F, state.alpha - dt / FADE_OUT_TICKS);
+            state.progress = Math.max(0.0F, state.progress - dt / FADE_OUT_TICKS);
         }
 
-        if (!gliding && state.alpha <= 0.005F) {
+        if (!gliding && state.progress <= 0.004F) {
             this.fadeStates.remove(id);
             return; // 已完全化雾隐形，清理状态
         }
 
-        // 平滑缓动曲线（起飞舒展凝形、落地柔和淡出）
-        float vis = state.alpha * state.alpha * (3.0F - 2.0F * state.alpha);
+        float p = state.progress;
         float pulse = 0.5F + 0.5F * Mth.sin(ageInTicks * 0.28F);
-        float mainAlpha = (0.68F + 0.08F * pulse) * vis;
-        float scale = 0.55F + 0.45F * vis;
+
+        // 三段式不透明度曲线：
+        //   0.00 ~ 0.38：隐形 -> 半透明灵纱（0.00 -> 0.45）
+        //   0.38 ~ 0.68：半透明灵纱柔缓停驻（0.45 -> 0.56），让半透明阶段肉眼清晰可见
+        //   0.68 ~ 1.00：凝实完全显现（0.56 -> 0.96 + 轻呼吸脉动）
+        float baseAlpha = computeThreeStageAlpha(p);
+        float mainAlpha = Mth.clamp(baseAlpha + (p > 0.85F ? 0.04F * pulse : 0.0F), 0.0F, 1.0F);
+
+        // 色彩提纯：半透明灵纱态偏幽冷灵蓝 -> 完全显现态提纯为晶透冰银白蓝
+        float solidify = smoothstep(0.60F, 1.00F, p);
+        float r = Mth.lerp(solidify, 0.64F, 0.95F);
+        float g = Mth.lerp(solidify, 0.91F, 0.99F);
+        float b = 1.00F;
+
+        // 尺寸舒展：起飞时从 0.72x 顺滑舒展至 1.0x（落地消散时反向轻收）
+        float scale = 0.72F + 0.28F * smoothstep(0.0F, 0.55F, p);
+
+        // 外光晕演进：半透明阶段光晕略宽勾勒轮廓，跨越凝实点(p≈0.85)时柔和点亮一瞬，完全显现后回落为稳态柔光
+        float haloAppear = smoothstep(0.0F, 0.30F, p);
+        float dFlash = (p - 0.85F) / 0.13F;
+        float condenseFlash = (float) Math.exp(-dFlash * dFlash) * 0.22F;
+        float haloAlpha = Mth.clamp((0.22F * haloAppear * (1.0F - 0.30F * solidify)) + condenseFlash + (0.05F * pulse * solidify), 0.0F, 0.55F);
+        float haloScale = Mth.lerp(solidify, 1.12F, 1.05F);
+        if (!gliding) {
+            // 消散退场时外光晕略微扩散化雾，增强消散仪式感
+            haloScale += (1.0F - p) * 0.06F;
+        }
 
         poseStack.pushPose();
         // 跟随玩家躯干（含鞘翅水平俯冲姿态）
         this.getParentModel().body.translateAndRotate(poseStack);
         poseStack.scale(scale, scale, scale);
 
-        this.wingsModel.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+        // 将显现进度同步传给模型：展开与收拢随进度丝滑插值，落地消散不生硬弹回
+        this.wingsModel.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, p);
 
         VertexConsumer vc = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE));
 
-        // Pass 1：半透明全亮灵魂光翼主体
+        // Pass 1：灵魂光翼主体（隐形 -> 半透明灵纱 -> 完全显现）
         this.wingsModel.renderToBuffer(
                 poseStack, vc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-                0.92F, 0.98F, 1.0F, mainAlpha
+                r, g, b, mainAlpha
         );
 
-        // Pass 2：柔和灵魂青外光晕
-        poseStack.pushPose();
-        poseStack.scale(1.05F, 1.05F, 1.05F);
-        this.wingsModel.renderToBuffer(
-                poseStack, vc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-                0.45F, 0.92F, 1.0F, (0.18F + 0.06F * pulse) * vis
-        );
-        poseStack.popPose();
+        // Pass 2：灵魂青外光晕（初凝勾边 / 凝实微闪 / 退场化雾）
+        if (haloAlpha > 0.01F) {
+            poseStack.pushPose();
+            poseStack.scale(haloScale, haloScale, haloScale);
+            this.wingsModel.renderToBuffer(
+                    poseStack, vc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+                    0.45F, 0.92F, 1.0F, haloAlpha
+            );
+            poseStack.popPose();
+        }
 
         poseStack.popPose();
     }
 
+    private static float computeThreeStageAlpha(float p) {
+        if (p <= 0.38F) {
+            return 0.45F * smoothstep(0.0F, 0.38F, p);
+        }
+        if (p <= 0.68F) {
+            float t = (p - 0.38F) / 0.30F;
+            return Mth.lerp(t, 0.45F, 0.56F);
+        }
+        return Mth.lerp(smoothstep(0.68F, 1.00F, p), 0.56F, 0.96F);
+    }
+
+    private static float smoothstep(float edge0, float edge1, float x) {
+        float t = Mth.clamp((x - edge0) / (edge1 - edge0), 0.0F, 1.0F);
+        return t * t * (3.0F - 2.0F * t);
+    }
+
     private static final class FadeState {
-        float alpha = 0.0F;
+        float progress = 0.0F;
         float lastAge;
 
         FadeState(float startAge) {
