@@ -178,7 +178,7 @@ public final class SoulSiphonFX {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || ACTIVE_CIRCLES.isEmpty()) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ACTIVE_CIRCLES.isEmpty()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
