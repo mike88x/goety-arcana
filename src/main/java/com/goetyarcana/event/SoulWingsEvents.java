@@ -91,35 +91,34 @@ public final class SoulWingsEvents {
             return;
         }
 
-        // 1) 光翼飞行：抬头爬升、低头俯冲（原版鞘翅只能滑翔，这里给它真正的高度控制）
+        // 1) 光翼飞行：改为“加速度 + 惯性”，避免直升机式的瞬间垂直移动
         Vec3 motion = player.getDeltaMovement();
-        double pitchRad = Math.toRadians(player.getXRot());
-        // 抬头时为正：xRot < 0（向上看）
-        double lift = -Math.sin(pitchRad);
-        double vy = motion.y + lift * 0.16D - 0.015D; // 抵消大部分重力
-        // 水平：轻微把速度往视线水平方向带，避免“只能直线掉”
         Vec3 look = player.getLookAngle();
-        Vec3 horizontal = new Vec3(look.x, 0.0D, look.z);
-        if (horizontal.lengthSqr() > 1.0E-6D) {
-            horizontal = horizontal.normalize().scale(Math.sqrt(motion.x * motion.x + motion.z * motion.z));
-            motion = new Vec3(
-                    motion.x * 0.85D + horizontal.x * 0.15D,
-                    motion.y,
-                    motion.z * 0.85D + horizontal.z * 0.15D);
-        }
+        // 抬头才有升力，且留 6° 死区（平飞时不会被微小的抬头拽起来）
+        double lift = -Math.sin(Math.toRadians(player.getXRot()));
+        double effectiveLift = lift > 0.10D ? (lift - 0.10D) : 0.0D;
 
-        // 灵魂形态：整体更快
-        if (SoulArmor.hasSoulForm(player)) {
-            motion = motion.add(look.scale(SOUL_FORM_BOOST));
-        }
+        boolean soulForm = SoulArmor.hasSoulForm(player);
+        double accel = soulForm ? 0.055D : 0.035D;
+        double maxHorizontal = soulForm ? 1.75D : 1.45D;
 
-        vy = net.minecraft.util.Mth.clamp(vy, -1.6D, 1.1D);
-        Vec3 result = new Vec3(motion.x, vy, motion.z);
-        double speed = result.length();
-        if (speed > MAX_GLIDE_SPEED) {
-            result = result.scale(MAX_GLIDE_SPEED / speed);
+        // 垂直：用加速度累积，而不是每 tick 直接改速度
+        double vy = motion.y + effectiveLift * (soulForm ? 0.085D : 0.075D) - 0.02D;
+        vy = net.minecraft.util.Mth.clamp(vy, -1.5D, soulForm ? 0.70D : 0.55D);
+
+        // 水平：朝视线方向缓慢加速，保留惯性（松开按键还会继续滑）
+        double hx = motion.x + look.x * accel;
+        double hz = motion.z + look.z * accel;
+        double hSpeed = Math.sqrt(hx * hx + hz * hz);
+        if (hSpeed > maxHorizontal) {
+            hx *= maxHorizontal / hSpeed;
+            hz *= maxHorizontal / hSpeed;
         }
-        player.setDeltaMovement(result);
+        // 轻微空气阻力，让速度有“上限感”而不是无限叠加
+        hx *= 0.995D;
+        hz *= 0.995D;
+
+        player.setDeltaMovement(hx, vy, hz);
         player.hurtMarked = true;
 
         // 2) 客户端翼尖粒子
