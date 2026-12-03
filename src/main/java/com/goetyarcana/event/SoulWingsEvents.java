@@ -31,9 +31,9 @@ import java.util.UUID;
 public final class SoulWingsEvents {
 
     /** 起飞瞬间的垂直加速（格/tick），让"跳一下就能飞起来"。 */
-    private static final double TAKEOFF_BOOST = 0.45D;
+    private static final double TAKEOFF_BOOST = 0.62D;
     /** 起飞最少灵魂，避免空能量蹭飞行。 */
-    private static final int TAKEOFF_MIN_SOUL = 20;
+    private static final int TAKEOFF_MIN_SOUL = 2;
     private static final Map<UUID, Boolean> WAS_GLIDING = new HashMap<>();
     private static final Map<UUID, Boolean> WAS_ON_GROUND = new HashMap<>();
 
@@ -66,12 +66,15 @@ public final class SoulWingsEvents {
         boolean wasOnGround = Boolean.TRUE.equals(WAS_ON_GROUND.put(player.getUUID(), onGround));
         boolean glidingNow = player.isFallFlying();
         boolean wasGliding = Boolean.TRUE.equals(WAS_GLIDING.put(player.getUUID(), glidingNow));
-        if (!player.level().isClientSide && !glidingNow && wasOnGround && !onGround
-                && player.getDeltaMovement().y > 0.18D
+        // 起跳检测放宽：只要“刚离地 + 明显向上”，不依赖 onGround 的严格跳变（边缘/台阶也生效）
+        boolean jumping = !onGround && player.getDeltaMovement().y > 0.18D
+                && (wasOnGround || player.getDeltaMovement().y > 0.32D);
+        if (!player.level().isClientSide && !glidingNow && jumping
                 && SoulArmor.soulEnergy(player) >= TAKEOFF_MIN_SOUL) {
             player.startFallFlying();
             Vec3 m = player.getDeltaMovement();
-            player.setDeltaMovement(m.x, m.y + TAKEOFF_BOOST, m.z);
+            // 至少抬到 0.62，确保起跳那一下真的飞得起来
+            player.setDeltaMovement(m.x, Math.max(m.y, TAKEOFF_BOOST), m.z);
             player.hurtMarked = true;
             glidingNow = true;
             WAS_GLIDING.put(player.getUUID(), true);
