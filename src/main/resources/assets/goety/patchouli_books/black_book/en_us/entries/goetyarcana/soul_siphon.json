@@ -1,0 +1,20 @@
+{
+  "name": "Soul Siphon",
+  "icon": "goetyarcana:soul_siphon_skill",
+  "category": "goety:goetyarcana",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Stillness of the Pale Field",
+      "text": "One who wears the full Soul set may take the notion of movement out of a nine-block field. Not slow it — remove it. Creatures freeze where they stand, heads tilting skyward, as though they have just remembered they no longer have names."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "For three seconds their substance is drawn out thread by thread: every fifth of a second takes two drops of blood and returns forty soul. What is emptied falls on its own — no finishing blow required.$(br2)Against the truly mighty the binding fails and only slows them, but the soul still flows; each target can yield at most twenty-four drops."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "You are pinned in place while casting, arms out, head lifted. This is not ceremony — when the soul leaves, a body does find it hard to stand.$(br2)Press $(bold)R$() to cast. Twenty-five seconds of cooldown, three of which are the channel itself. The armour loses no durability: it feeds on soul, not steel."
+    }
+  ]
+}
