@@ -38,6 +38,12 @@ public final class ModNetwork {
 
     public static void register() {
         int id = 0;
+        CHANNEL.messageBuilder(SoulWingsTakeoffPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(SoulWingsTakeoffPacket::encode)
+                .decoder(SoulWingsTakeoffPacket::decode)
+                .consumerMainThread(SoulWingsTakeoffPacket::handle)
+                .add();
+
         CHANNEL.messageBuilder(ScytheSwingPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ScytheSwingPacket::encode)
                 .decoder(ScytheSwingPacket::decode)
@@ -76,6 +82,32 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 客户端请求：空中二段跳 → 强力起飞。 */
+    public static void sendSoulWingsTakeoff() {
+        CHANNEL.sendToServer(new SoulWingsTakeoffPacket());
+    }
+
+    /** 起飞请求（空包，服务端校验穿齐/灵魂/冷却后执行）。 */
+    public record SoulWingsTakeoffPacket() {
+        public static void encode(SoulWingsTakeoffPacket packet, FriendlyByteBuf buffer) {
+        }
+
+        public static SoulWingsTakeoffPacket decode(FriendlyByteBuf buffer) {
+            return new SoulWingsTakeoffPacket();
+        }
+
+        public static void handle(SoulWingsTakeoffPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
+            NetworkEvent.Context context = contextSupplier.get();
+            context.enqueueWork(() -> {
+                ServerPlayer sender = context.getSender();
+                if (sender != null) {
+                    com.goetyarcana.event.SoulWingsEvents.tryTakeoff(sender);
+                }
+            });
+            context.setPacketHandled(true);
+        }
     }
 
     /** 灵魂追击特效：在目标身上播放三合一演出。 */

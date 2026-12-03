@@ -42,6 +42,46 @@ public final class SoulWingsEvents {
     /** 滑翔基础速度上限（格/tick），防止叠加到失控。 */
     private static final double MAX_GLIDE_SPEED = 1.7D;
 
+    /** 起飞保护期：这段时间内不因"擦地"取消滑翔。 */
+    public static final String TAKEOFF_GUARD_TAG = "goetyarcana.wings_takeoff_guard";
+
+    /**
+     * 强力原地起飞（由客户端空中二段跳请求）：
+     * 强制离地 → 给足升力与前推 → hurtMarked 同步 → 进入滑翔 → 8 tick 保护期。
+     */
+    public static void tryTakeoff(net.minecraft.server.level.ServerPlayer player) {
+        if (!SoulArmor.isFullSet(player) || player.isPassenger() || player.isInWater()) {
+            return;
+        }
+        long now = player.level().getGameTime();
+        long last = player.getPersistentData().getLong("goetyarcana.wings_last_takeoff");
+        if (now - last < 10L) {
+            return;
+        }
+        if (SoulArmor.soulEnergy(player) < 2) {
+            return;
+        }
+        player.getPersistentData().putLong("goetyarcana.wings_last_takeoff", now);
+        player.getPersistentData().putLong(TAKEOFF_GUARD_TAG, now + 8L);
+
+        player.setOnGround(false);
+        Vec3 look = player.getLookAngle();
+        player.setDeltaMovement(look.x * 0.40D, 0.95D, look.z * 0.40D);
+        // 必须同步，否则客户端看不到这股速度，表现为"原地卡住"
+        player.hurtMarked = true;
+        player.startFallFlying();
+        player.fallDistance = 0.0F;
+
+        var level = player.serverLevel();
+        level.sendParticles(com.goetyarcana.registry.ModParticles.SOUL_WING_MOTE.get(),
+                player.getX(), player.getY() + 0.15D, player.getZ(), 28, 0.7D, 0.15D, 0.7D, 0.02D);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.PHANTOM_FLAP, net.minecraft.sounds.SoundSource.PLAYERS,
+                0.9F, 1.35F);
+        ArcanaLog.debug(ArcanaLog.Cat.ARMOR, "soul wings takeoff(strong) player=%s",
+                player.getGameProfile().getName());
+    }
+
     @SubscribeEvent
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         // 滑翔中禁止烟花加速
@@ -59,6 +99,16 @@ public final class SoulWingsEvents {
         Player player = event.player;
         if (!SoulArmor.isFullSet(player)) {
             return;
+        }
+
+        // 起飞保护期：若原版因擦地瞬间取消了滑翔，这里补回一次（不无限续命，最多 8 tick）
+        long guardUntil = player.getPersistentData().getLong(TAKEOFF_GUARD_TAG);
+        long nowTick = player.level().getGameTime();
+        if (!player.level().isClientSide && nowTick <= guardUntil
+                && !player.isFallFlying() && !player.onGround()
+                && player.getDeltaMovement().y > -0.6D) {
+            player.startFallFlying();
+            player.hurtMarked = true;
         }
 
         // 0) 不再自动起飞：由原版规则决定（跳起后在空中再按一次跳跃才会展开滑翔）
