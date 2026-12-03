@@ -101,6 +101,14 @@ public final class ClientEvents {
                 com.goetyarcana.client.particle.PhoenixFeatherParticle.Provider::new);
         event.registerSpriteSet(ModParticles.PHOENIX_SPARK.get(),
                 com.goetyarcana.client.particle.PhoenixSparkParticle.Provider::new);
+        event.registerSpriteSet(ModParticles.SOUL_PURSUIT_CROSS.get(),
+                com.goetyarcana.client.particle.SoulPursuitCrossParticle.Provider::new);
+        event.registerSpriteSet(ModParticles.SOUL_PURSUIT_SPEAR.get(),
+                com.goetyarcana.client.particle.SoulPursuitSpearParticle.Provider::new);
+        event.registerSpriteSet(ModParticles.SOUL_PURSUIT_LOTUS.get(),
+                com.goetyarcana.client.particle.SoulPursuitLotusParticle.Provider::new);
+        event.registerSpriteSet(ModParticles.SOUL_PURSUIT_SHARD.get(),
+                com.goetyarcana.client.particle.SoulPursuitShardParticle.Provider::new);
         event.registerSpriteSet(ModParticles.SOUL_WING_MOTE.get(),
                 com.goetyarcana.client.particle.SoulWingMoteParticle.Provider::new);
     }

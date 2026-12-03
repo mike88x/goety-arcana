@@ -155,12 +155,7 @@ public final class SoulArmorEvents {
             target.invulnerableTime = 0;
             target.hurt(source, extra);
             if (target.level() instanceof net.minecraft.server.level.ServerLevel server) {
-                server.sendParticles(net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME,
-                        target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
-                        14, 0.35D, 0.5D, 0.35D, 0.03D);
-                server.sendParticles(net.minecraft.core.particles.ParticleTypes.SOUL,
-                        target.getX(), target.getY() + target.getBbHeight() * 0.6D, target.getZ(),
-                        8, 0.3D, 0.4D, 0.3D, 0.01D);
+                com.goetyarcana.network.ModNetwork.sendSoulPursuit(target, player);
                 server.playSound(null, target.blockPosition(),
                         net.minecraft.sounds.SoundEvents.SOUL_ESCAPE,
                         net.minecraft.sounds.SoundSource.PLAYERS, 0.7F, 1.4F);

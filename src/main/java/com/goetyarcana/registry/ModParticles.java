@@ -47,6 +47,19 @@ public final class ModParticles {
     public static final RegistryObject<SimpleParticleType> SOUL_WING_RIBBON =
             PARTICLE_TYPES.register("soul_wing_ribbon", () -> new SimpleParticleType(false));
 
+    /** 灵魂追击：魂刃十字。 */
+    public static final RegistryObject<SimpleParticleType> SOUL_PURSUIT_CROSS =
+            PARTICLE_TYPES.register("soul_pursuit_cross", () -> new SimpleParticleType(false));
+    /** 灵魂追击：魂矛穿心。 */
+    public static final RegistryObject<SimpleParticleType> SOUL_PURSUIT_SPEAR =
+            PARTICLE_TYPES.register("soul_pursuit_spear", () -> new SimpleParticleType(false));
+    /** 灵魂追击：魂莲绽放。 */
+    public static final RegistryObject<SimpleParticleType> SOUL_PURSUIT_LOTUS =
+            PARTICLE_TYPES.register("soul_pursuit_lotus", () -> new SimpleParticleType(false));
+    /** 灵魂追击：碎刺。 */
+    public static final RegistryObject<SimpleParticleType> SOUL_PURSUIT_SHARD =
+            PARTICLE_TYPES.register("soul_pursuit_shard", () -> new SimpleParticleType(false));
+
     private ModParticles() {
     }
 

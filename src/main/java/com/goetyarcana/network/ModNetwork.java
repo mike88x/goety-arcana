@@ -56,6 +56,12 @@ public final class ModNetwork {
                 .consumerMainThread(PhoenixRebirthPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(SoulPursuitPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(SoulPursuitPacket::encode)
+                .decoder(SoulPursuitPacket::decode)
+                .consumerMainThread(SoulPursuitPacket::handle)
+                .add();
+
         CHANNEL.messageBuilder(PhoenixRebirthWorldPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(PhoenixRebirthWorldPacket::encode)
                 .decoder(PhoenixRebirthWorldPacket::decode)
@@ -70,6 +76,42 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 灵魂追击特效：在目标身上播放三合一演出。 */
+    public static void sendSoulPursuit(Entity target, Entity attacker) {
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> target),
+                new SoulPursuitPacket(target.getId(), attacker == null ? -1 : attacker.getId()));
+    }
+
+    /** 灵魂追击（魂矛 → 魂刃十字 → 魂莲/碎刺）。 */
+    public record SoulPursuitPacket(int targetId, int attackerId) {
+        public static void encode(SoulPursuitPacket packet, FriendlyByteBuf buffer) {
+            buffer.writeVarInt(packet.targetId());
+            buffer.writeVarInt(packet.attackerId());
+        }
+
+        public static SoulPursuitPacket decode(FriendlyByteBuf buffer) {
+            return new SoulPursuitPacket(buffer.readVarInt(), buffer.readVarInt());
+        }
+
+        public static void handle(SoulPursuitPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
+            NetworkEvent.Context context = contextSupplier.get();
+            context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
+                var level = net.minecraft.client.Minecraft.getInstance().level;
+                if (level == null) {
+                    return;
+                }
+                var target = level.getEntity(packet.targetId());
+                var attacker = packet.attackerId() >= 0 ? level.getEntity(packet.attackerId()) : null;
+                com.goetyarcana.client.fx.SoulPursuitFX.trigger(target, attacker,
+                        com.goetyarcana.registry.ModParticles.SOUL_PURSUIT_CROSS.get(),
+                        com.goetyarcana.registry.ModParticles.SOUL_PURSUIT_SPEAR.get(),
+                        com.goetyarcana.registry.ModParticles.SOUL_PURSUIT_LOTUS.get(),
+                        com.goetyarcana.registry.ModParticles.SOUL_PURSUIT_SHARD.get());
+            }));
+            context.setPacketHandled(true);
+        }
     }
 
     /** 通知追踪该生物的客户端，在它身上播放涅槃世界特效（不贴镜头）。 */
