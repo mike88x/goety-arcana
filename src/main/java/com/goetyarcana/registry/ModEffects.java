@@ -12,6 +12,10 @@ public final class ModEffects {
     public static final DeferredRegister<MobEffect> EFFECTS =
             DeferredRegister.create(ForgeRegistries.MOB_EFFECTS, GoetyArcanaMod.MOD_ID);
 
+    /** 群魂汲取：施法进度 / 受害者锁魂标记。 */
+    public static final RegistryObject<MobEffect> SOUL_SIPHON =
+            EFFECTS.register("soul_siphon", com.goetyarcana.effect.SoulSiphonEffect::new);
+
     /** 凤凰的恩赐（正面）：+70% 速度，死亡 40% 复活。 */
     public static final RegistryObject<MobEffect> PHOENIX_GRACE =
             EFFECTS.register("phoenix_grace", com.goetyarcana.effect.PhoenixGraceEffect::new);

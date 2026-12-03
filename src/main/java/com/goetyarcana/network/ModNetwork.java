@@ -38,6 +38,10 @@ public final class ModNetwork {
 
     public static void register() {
         int id = 0;
+        CHANNEL.messageBuilder(SoulSiphonCastPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(SoulSiphonCastPacket::encode).decoder(SoulSiphonCastPacket::decode)
+                .consumerMainThread(SoulSiphonCastPacket::handle).add();
+
         CHANNEL.messageBuilder(SoulWingsTakeoffPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(SoulWingsTakeoffPacket::encode)
                 .decoder(SoulWingsTakeoffPacket::decode)
@@ -68,6 +72,10 @@ public final class ModNetwork {
                 .consumerMainThread(SoulPursuitPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(SoulSiphonStartPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(SoulSiphonStartPacket::encode).decoder(SoulSiphonStartPacket::decode)
+                .consumerMainThread(SoulSiphonStartPacket::handle).add();
+
         CHANNEL.messageBuilder(PhoenixRebirthWorldPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(PhoenixRebirthWorldPacket::encode)
                 .decoder(PhoenixRebirthWorldPacket::decode)
@@ -82,6 +90,49 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 客户端请求施放群魂汲取。 */
+    public static void sendSoulSiphonCast() {
+        CHANNEL.sendToServer(new SoulSiphonCastPacket());
+    }
+
+    /** 通知附近客户端开始显示法阵。 */
+    public static void sendSoulSiphonStart(net.minecraft.world.entity.Entity caster, int duration) {
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> caster),
+                new SoulSiphonStartPacket(caster.getId(), duration));
+    }
+
+    public record SoulSiphonCastPacket() {
+        public static void encode(SoulSiphonCastPacket p, FriendlyByteBuf b) {}
+        public static SoulSiphonCastPacket decode(FriendlyByteBuf b) { return new SoulSiphonCastPacket(); }
+        public static void handle(SoulSiphonCastPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> {
+                ServerPlayer sender = c.getSender();
+                if (sender != null) {
+                    com.goetyarcana.event.SoulSiphonHandler.start(sender);
+                }
+            });
+            c.setPacketHandled(true);
+        }
+    }
+
+    public record SoulSiphonStartPacket(int casterId, int duration) {
+        public static void encode(SoulSiphonStartPacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.casterId());
+            b.writeVarInt(p.duration());
+        }
+        public static SoulSiphonStartPacket decode(FriendlyByteBuf b) {
+            return new SoulSiphonStartPacket(b.readVarInt(), b.readVarInt());
+        }
+        public static void handle(SoulSiphonStartPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.client.fx.SoulSiphonFX.startCircle(
+                            p.casterId(), p.duration())));
+            c.setPacketHandled(true);
+        }
     }
 
     /** 客户端请求：空中二段跳 → 强力起飞。 */

@@ -60,6 +60,13 @@ public final class ModParticles {
     public static final RegistryObject<SimpleParticleType> SOUL_PURSUIT_SHARD =
             PARTICLE_TYPES.register("soul_pursuit_shard", () -> new SimpleParticleType(false));
 
+    /** 群魂汲取：锁魂印记。 */
+    public static final RegistryObject<SimpleParticleType> SOUL_SIPHON_LOCK =
+            PARTICLE_TYPES.register("soul_siphon_lock", () -> new SimpleParticleType(false));
+    /** 群魂汲取：摄魂丝流。 */
+    public static final RegistryObject<SimpleParticleType> SOUL_SIPHON_STREAM =
+            PARTICLE_TYPES.register("soul_siphon_stream", () -> new SimpleParticleType(false));
+
     private ModParticles() {
     }
 

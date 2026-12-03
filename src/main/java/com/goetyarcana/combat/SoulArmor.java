@@ -83,6 +83,16 @@ public final class SoulArmor {
                 .orElse(0);
     }
 
+    /** 直接增加灵魂能量（群魂汲取等返还手段）。 */
+    public static void addSoul(Player player, int amount) {
+        if (amount <= 0) {
+            return;
+        }
+        player.getCapability(
+                        com.Polarice3.Goety.common.capabilities.soulenergy.SEProvider.CAPABILITY)
+                .ifPresent(energy -> energy.setSoulEnergy(energy.getSoulEnergy() + amount));
+    }
+
     public static boolean spendSoul(Player player, int amount) {
         var optional = player.getCapability(
                 com.Polarice3.Goety.common.capabilities.soulenergy.SEProvider.CAPABILITY);

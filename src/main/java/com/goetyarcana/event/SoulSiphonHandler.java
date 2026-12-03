@@ -1,0 +1,172 @@
+package com.goetyarcana.event;
+
+import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.combat.CombatUtil;
+import com.goetyarcana.combat.SoulArmor;
+import com.goetyarcana.log.ArcanaLog;
+import com.goetyarcana.registry.ModDamageTypes;
+import com.goetyarcana.registry.ModEffects;
+import com.goetyarcana.registry.ModParticles;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 「冥域停滞 · 群魂汲取」服务端逻辑：
+ *
+ * <ul>
+ *   <li>触发：客户端按键（需穿齐灵魂套），冷却 22 秒，不消耗灵魂；</li>
+ *   <li>以施法者为圆心 9 格内所有敌对生物：定身（Boss 改为大幅减速），挂锁魂效果；</li>
+ *   <li>每 5 tick 抽取 2 点血 → 施法者 +40 灵魂（1 血 = 20 灵魂）；每个目标最多抽 24 血；</li>
+ *   <li>持续 60 tick（3 秒），期间锁定视角朝向、停止移动。</li>
+ * </ul>
+ */
+@Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class SoulSiphonHandler {
+
+    public static final int DURATION = 60;
+    public static final int COOLDOWN = 440; // 22 秒
+    public static final double RADIUS = 9.0D;
+    public static final int TICK_INTERVAL = 5;
+    public static final float DRAIN_PER_TICK = 2.0F;
+    public static final int SOUL_PER_HP = 20;
+    public static final float MAX_DRAIN_PER_TARGET = 24.0F;
+
+    private static final String CAST_START = "goetyarcana.siphon_start";
+    private static final String CAST_END = "goetyarcana.siphon_last_end";
+    private static final String DRAINED = "goetyarcana.siphon_drained_";
+
+    public static boolean canCast(Player player) {
+        if (!SoulArmor.isFullSet(player)) {
+            return false;
+        }
+        long now = player.level().getGameTime();
+        long last = player.getPersistentData().getLong(CAST_END);
+        return now - last >= COOLDOWN || last == 0L;
+    }
+
+    public static void start(ServerPlayer caster) {
+        if (!canCast(caster)) {
+            return;
+        }
+        long now = caster.level().getGameTime();
+        caster.getPersistentData().putLong(CAST_START, now);
+        caster.getPersistentData().putLong(CAST_END, now + DURATION);
+        caster.addEffect(new MobEffectInstance(ModEffects.SOUL_SIPHON.get(), DURATION, 0, false, false, true));
+        caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 1.0F, 0.7F);
+        com.goetyarcana.network.ModNetwork.sendSoulSiphonStart(caster, DURATION);
+        ArcanaLog.info(ArcanaLog.Cat.ARMOR, "soul siphon start by %s",
+                caster.getGameProfile().getName());
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide()) {
+            return;
+        }
+        if (!(event.player instanceof ServerPlayer caster)) {
+            return;
+        }
+        long start = caster.getPersistentData().getLong(CAST_START);
+        if (start == 0L) {
+            return;
+        }
+        long elapsed = caster.level().getGameTime() - start;
+        if (elapsed >= DURATION || !caster.isAlive() || !SoulArmor.isFullSet(caster)) {
+            caster.getPersistentData().remove(CAST_START);
+            return;
+        }
+
+        // 定身：只锁水平移动，保留重力
+        Vec3 motion = caster.getDeltaMovement();
+        caster.setDeltaMovement(motion.x * 0.2D, motion.y, motion.z * 0.2D);
+        caster.hurtMarked = true;
+
+        if (elapsed % TICK_INTERVAL != 0) {
+            return;
+        }
+
+        ServerLevel level = caster.serverLevel();
+        AABB box = caster.getBoundingBox().inflate(RADIUS);
+        List<LivingEntity> victims = new ArrayList<>();
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box)) {
+            if (target == caster || target instanceof Player || !target.isAlive()) {
+                continue;
+            }
+            if (!isHostile(caster, target)) {
+                continue;
+            }
+            victims.add(target);
+        }
+
+        for (LivingEntity victim : victims) {
+            String key = DRAINED + victim.getUUID();
+            float drained = caster.getPersistentData().getFloat(key);
+            if (drained >= MAX_DRAIN_PER_TARGET) {
+                continue;
+            }
+            // 锁魂标记：客户端据此播放仰头姿态与印记；定身（Boss 只减速）
+            victim.addEffect(new MobEffectInstance(ModEffects.SOUL_SIPHON.get(), 20, 0, false, false, true));
+            boolean boss = victim.getMaxHealth() >= 150.0F;
+            if (!boss) {
+                victim.setDeltaMovement(0.0D, victim.getDeltaMovement().y, 0.0D);
+                if (victim instanceof Mob mob) {
+                    mob.getNavigation().stop();
+                    mob.setTarget(null);
+                }
+            } else {
+                victim.setDeltaMovement(victim.getDeltaMovement().scale(0.3D));
+            }
+            victim.hurtMarked = true;
+
+            float damage = Math.min(DRAIN_PER_TICK, MAX_DRAIN_PER_TARGET - drained);
+            DamageSource source = new DamageSource(
+                    level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
+                            .getHolderOrThrow(ModDamageTypes.SOUL), caster, caster);
+            victim.invulnerableTime = 0;
+            if (victim.hurt(source, damage)) {
+                caster.getPersistentData().putFloat(key, drained + damage);
+                SoulArmor.addSoul(caster, Math.round(damage * SOUL_PER_HP));
+                level.sendParticles(ModParticles.SOUL_SIPHON_STREAM.get(),
+                        victim.getX(), victim.getY() + victim.getBbHeight() * 0.8D, victim.getZ(),
+                        4, 0.25D, 0.3D, 0.25D, 0.0D);
+            }
+        }
+
+        if (!victims.isEmpty()) {
+            level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                    SoundEvents.SOUL_SAND_STEP, SoundSource.PLAYERS, 0.35F, 0.6F);
+        }
+    }
+
+    private static boolean isHostile(Player caster, LivingEntity target) {
+        if (target instanceof Enemy) {
+            return true;
+        }
+        // 正在仇恨玩家的非友善生物也算
+        if (target instanceof Mob mob && mob.getTarget() instanceof Player) {
+            return true;
+        }
+        return false;
+    }
+
+    private SoulSiphonHandler() {
+    }
+}

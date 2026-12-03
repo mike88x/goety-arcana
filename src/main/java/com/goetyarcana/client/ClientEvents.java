@@ -67,6 +67,8 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onClientSetup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
+            com.goetyarcana.client.SoulSiphonClient.initPoseCallbacks();
+
             // 处决特效用的是“直接绑定贴图”的 RenderType，这类贴图不会自动从资源包加载，
             // 不手动注册就会绑定到 missing texture（紫黑格）。
             var manager = net.minecraft.client.Minecraft.getInstance().getTextureManager();
@@ -109,6 +111,10 @@ public final class ClientEvents {
                 com.goetyarcana.client.particle.SoulPursuitLotusParticle.Provider::new);
         event.registerSpriteSet(ModParticles.SOUL_PURSUIT_SHARD.get(),
                 com.goetyarcana.client.particle.SoulPursuitShardParticle.Provider::new);
+        event.registerSpriteSet(ModParticles.SOUL_SIPHON_LOCK.get(),
+                com.goetyarcana.client.particle.SoulSiphonLockParticle.Provider::new);
+        event.registerSpriteSet(ModParticles.SOUL_SIPHON_STREAM.get(),
+                com.goetyarcana.client.particle.SoulSiphonStreamParticle.Provider::new);
         event.registerSpriteSet(ModParticles.SOUL_WING_MOTE.get(),
                 com.goetyarcana.client.particle.SoulWingMoteParticle.Provider::new);
     }
@@ -151,6 +157,8 @@ public final class ClientEvents {
                 charged);
 
         event.enqueueWork(() -> {
+            com.goetyarcana.client.SoulSiphonClient.initPoseCallbacks();
+
             // Curios：护身符的胸口渲染层（Curios 未安装时跳过）
             if (net.minecraftforge.fml.ModList.get().isLoaded("curios")) {
                 top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(

@@ -1,0 +1,106 @@
+package com.goetyarcana.client;
+
+import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.client.fx.SoulSiphonFX;
+import com.goetyarcana.client.renderer.SoulSiphonPoseHandler;
+import com.goetyarcana.combat.SoulArmor;
+import com.goetyarcana.network.ModNetwork;
+import com.goetyarcana.registry.ModEffects;
+import com.goetyarcana.registry.ModParticles;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.settings.KeyConflictContext;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.glfw.GLFW;
+
+/**
+ * 群魂汲取客户端：按键、法阵、魂流、姿态回调。
+ */
+@Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT,
+        bus = Mod.EventBusSubscriber.Bus.MOD)
+public final class SoulSiphonClient {
+
+    public static final KeyMapping KEY_SOUL_SIPHON = new KeyMapping(
+            "key.goetyarcana.soul_siphon",
+            KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_R,
+            "key.categories.goetyarcana");
+
+    public static final int DURATION = 60;
+
+    @SubscribeEvent
+    public static void registerKeys(RegisterKeyMappingsEvent event) {
+        event.register(KEY_SOUL_SIPHON);
+    }
+
+    /** 客户端每 tick：按键施法 + 魂流 + 引导姿态回调。 */
+    @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT,
+            bus = Mod.EventBusSubscriber.Bus.FORGE)
+    public static final class Events {
+
+        @SubscribeEvent
+        public static void onClientTick(TickEvent.ClientTickEvent event) {
+            if (event.phase != TickEvent.Phase.END) {
+                return;
+            }
+            Minecraft mc = Minecraft.getInstance();
+            LocalPlayer player = mc.player;
+            if (player == null || mc.level == null) {
+                return;
+            }
+            while (KEY_SOUL_SIPHON.consumeClick()) {
+                if (SoulArmor.isFullSet(player) && mc.screen == null) {
+                    ModNetwork.sendSoulSiphonCast();
+                }
+            }
+
+            // 引导中：每 2 tick 给范围内受害者刷魂流 + 保证法阵存在
+            MobEffectInstance self = player.getEffect(ModEffects.SOUL_SIPHON.get());
+            if (self == null) {
+                return;
+            }
+            SoulSiphonFX.startCircle(player.getId(), Math.max(1, self.getDuration()));
+            if (player.tickCount % 2 != 0) {
+                return;
+            }
+            for (LivingEntity victim : mc.level.getEntitiesOfClass(LivingEntity.class,
+                    player.getBoundingBox().inflate(9.0D))) {
+                if (victim == player || !victim.hasEffect(ModEffects.SOUL_SIPHON.get())) {
+                    continue;
+                }
+                SoulSiphonFX.spawnDrainStream(mc.level, victim, player,
+                        ModParticles.SOUL_SIPHON_STREAM.get(),
+                        ModParticles.SOUL_SIPHON_LOCK.get());
+            }
+        }
+
+        private Events() {
+        }
+    }
+
+    /** 在客户端初始化时注入姿态判定。 */
+    public static void initPoseCallbacks() {
+        SoulSiphonPoseHandler.setCasterProgressProvider((AbstractClientPlayer p) -> {
+            MobEffectInstance effect = p.getEffect(ModEffects.SOUL_SIPHON.get());
+            if (effect == null) {
+                return -1.0D;
+            }
+            return 1.0D - Math.min(1.0D, effect.getDuration() / (double) DURATION);
+        });
+        SoulSiphonPoseHandler.setVictimPredicate(
+                e -> e.hasEffect(ModEffects.SOUL_SIPHON.get()));
+    }
+
+    private SoulSiphonClient() {
+    }
+}
