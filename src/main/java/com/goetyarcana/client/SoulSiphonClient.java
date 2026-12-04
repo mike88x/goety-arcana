@@ -98,8 +98,6 @@ public final class SoulSiphonClient {
             }
             return 1.0D - Math.min(1.0D, effect.getDuration() / (double) DURATION);
         });
-        SoulSiphonPoseHandler.setVictimPredicate(
-                e -> e.hasEffect(ModEffects.SOUL_SIPHON.get()));
     }
 
     private SoulSiphonClient() {

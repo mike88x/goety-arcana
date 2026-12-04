@@ -151,6 +151,12 @@ public final class SoulSiphonHandler {
             }
             // 锁魂标记：客户端据此播放仰头姿态与印记；定身（Boss 只减速）
             victim.addEffect(new MobEffectInstance(ModEffects.SOUL_SIPHON.get(), 20, 0, false, false, true));
+            // 仰头失神：服务端直接改朝向并广播（客户端 model 会被 setupAnim 覆盖，所以不用渲染层改）
+            victim.setXRot(-42.0F);
+            victim.xRotO = -42.0F;
+            level.getChunkSource().broadcast(victim, new net.minecraft.network.protocol.game.ClientboundMoveEntityPacket.Rot(
+                    victim.getId(), (byte) (victim.getYRot() * 256.0F / 360.0F),
+                    (byte) (victim.getXRot() * 256.0F / 360.0F), victim.onGround()));
             boolean boss = victim.getMaxHealth() >= 150.0F;
             if (!boss) {
                 victim.setDeltaMovement(0.0D, victim.getDeltaMovement().y, 0.0D);

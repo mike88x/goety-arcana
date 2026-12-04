@@ -36,14 +36,18 @@ public final class SoulEnergyNumberOverlay implements IGuiOverlay {
         }
         int centerX = screenWidth / 2 + com.Polarice3.Goety.config.MainConfig.SoulGuiHorizontal.get();
         int barY = screenHeight + com.Polarice3.Goety.config.MainConfig.SoulGuiVertical.get();
-
+        // Goety 灵魂条内槽中心（实测 [centerX+7..+128] x [barY-19..-10]）
+        float barCenterX = centerX + 67.5F;
+        float barCenterY = barY - 14.5F;
         String text = String.valueOf(souls);
-        int width = mc.font.width(text);
-        int x = centerX - width / 2;
-        // Goety 的条本体画在 y = barY - 7、高 5px（见其 drawHUD 字节码），
-        // 字体 8px 高，因此上移 2px 让它垂直居中压在条内。
-        int y = barY - 9;
-        graphics.drawString(mc.font, text, x, y, 0xFFFFFFFF, false);
+        float scale = 0.65F;
+        int textW = mc.font.width(text);
+        var pose = graphics.pose();
+        pose.pushPose();
+        pose.translate(barCenterX, barCenterY, 0.0F);
+        pose.scale(scale, scale, 1.0F);
+        graphics.drawString(mc.font, text, -textW / 2.0F, -3.5F, 0xFFFFFFFF, true);
+        pose.popPose();
     }
 
     private SoulEnergyNumberOverlay() {

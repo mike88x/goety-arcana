@@ -45,6 +45,10 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
             float headPitch,
             CallbackInfo ci
     ) {
+        // 群魂汲取：在 setupAnim 结束后覆写头/双臂（放在最前，避免被下面的提前 return 跳过）
+        com.goetyarcana.client.renderer.SoulSiphonPoseHandler.applyIfCasting(entity,
+                (net.minecraft.client.model.HumanoidModel<?>) (Object) this);
+
         // 仅作用于正在第三人称渲染的玩家，严禁影响第一人称手臂
         if (!(entity instanceof Player player)) return;
         if (!ScytheAnimationState.isRenderingThirdPerson()) return;
