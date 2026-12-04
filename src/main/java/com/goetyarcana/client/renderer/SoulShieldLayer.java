@@ -122,13 +122,14 @@ public class SoulShieldLayer<T extends LivingEntity, M extends HumanoidModel<T>>
         float g = Mth.lerp(hitFlash, 0.80F, 0.97F) * intensity;
         float b = 1.00F * intensity;
 
-        // 1.18x 完整包裹 3D 灵魂盔甲（头盔/肩甲/胸甲），以人体中心 (y=0.55F) 均匀外扩不穿地
-        float expand = 1.18F + hitFlash * 0.04F;
+        // 以脚底 (y=1.50F) 为锚点：脚底 0 像素穿地，X/Z 1.18x 完整包裹肩甲胸甲，Y 1.05x 柔和贴合头顶
+        float expandXZ = 1.18F + hitFlash * 0.04F;
+        float expandY = 1.05F + hitFlash * 0.02F;
 
         poseStack.pushPose();
-        poseStack.translate(0.0F, 0.55F, 0.0F);
-        poseStack.scale(expand, expand, expand);
-        poseStack.translate(0.0F, -0.55F, 0.0F);
+        poseStack.translate(0.0F, 1.50F, 0.0F);
+        poseStack.scale(expandXZ, expandY, expandXZ);
+        poseStack.translate(0.0F, -1.50F, 0.0F);
         VertexConsumer vc = bufferSource.getBuffer(RenderType.energySwirl(SHELL_TEX, scrollU, scrollV));
         this.getParentModel().renderToBuffer(
                 poseStack, vc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
