@@ -60,10 +60,25 @@ public final class SoulSiphonFX {
         startCircle(casterId, durationTicks, null);
     }
 
-    /** 可传入自定义魂流粒子作为 9 格贴地边界环粒子（传 null 自动用 SOUL_FIRE_FLAME） */
-    public static void startCircle(int casterId, int durationTicks, @Nullable ParticleOptions boundaryParticle) {
+    /**
+     * 开启或保活刷新某玩家的冥域法阵与 9 格贴地边界环（支持每 tick 重复调用，不会重置展开进度 age）。
+     * @param casterId 施法玩家 entityId
+     * @param remainTicks 剩余引导时长（tick）
+     * @param boundaryParticle 9 格贴地边界环粒子（传 null 自动用 SOUL_FIRE_FLAME）
+     */
+    public static void startCircle(int casterId, int remainTicks, @Nullable ParticleOptions boundaryParticle) {
+        int safeRemain = Math.max(1, remainTicks);
+        CircleState existing = ACTIVE_CIRCLES.get(casterId);
+        if (existing != null) {
+            // 已存在法阵：只刷新剩余寿命，绝不重置 age，避免每 tick 调用时卡在展开第 1 帧！
+            existing.durationTicks = Math.max(existing.durationTicks, existing.age + safeRemain);
+            if (boundaryParticle != null) {
+                existing.boundaryParticle = boundaryParticle;
+            }
+            return;
+        }
         ACTIVE_CIRCLES.put(casterId, new CircleState(
-                durationTicks,
+                safeRemain,
                 CORE_CIRCLE_RADIUS,
                 OUTER_BOUNDARY_RADIUS,
                 boundaryParticle != null ? boundaryParticle : ParticleTypes.SOUL_FIRE_FLAME
@@ -254,7 +269,7 @@ public final class SoulSiphonFX {
         int durationTicks;
         final float coreRadius;
         final float outerRadius;
-        final ParticleOptions boundaryParticle;
+        ParticleOptions boundaryParticle;
         int age = 0;
 
         CircleState(int durationTicks, float coreRadius, float outerRadius, ParticleOptions boundaryParticle) {
