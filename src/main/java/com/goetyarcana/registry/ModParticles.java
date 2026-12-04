@@ -67,6 +67,16 @@ public final class ModParticles {
     public static final RegistryObject<SimpleParticleType> SOUL_SIPHON_STREAM =
             PARTICLE_TYPES.register("soul_siphon_stream", () -> new SimpleParticleType(false));
 
+    /** 灵魂护盾：受击波纹。 */
+    public static final RegistryObject<SimpleParticleType> SOUL_SHIELD_HIT =
+            PARTICLE_TYPES.register("soul_shield_hit", () -> new SimpleParticleType(false));
+    /** 灵魂护盾：破盾碎晶。 */
+    public static final RegistryObject<SimpleParticleType> SOUL_SHIELD_SHARD =
+            PARTICLE_TYPES.register("soul_shield_shard", () -> new SimpleParticleType(false));
+    /** 灵魂形态：蒸腾灵火。 */
+    public static final RegistryObject<SimpleParticleType> SOUL_FORM_WISP =
+            PARTICLE_TYPES.register("soul_form_wisp", () -> new SimpleParticleType(false));
+
     private ModParticles() {
     }
 

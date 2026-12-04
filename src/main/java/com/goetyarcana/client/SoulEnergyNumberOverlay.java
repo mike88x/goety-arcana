@@ -38,7 +38,7 @@ public final class SoulEnergyNumberOverlay implements IGuiOverlay {
         int barY = screenHeight + com.Polarice3.Goety.config.MainConfig.SoulGuiVertical.get();
         // Goety 灵魂条内槽中心（实测 [centerX+7..+128] x [barY-19..-10]）
         float barCenterX = centerX + 67.5F;
-        float barCenterY = barY - 14.5F;
+        float barCenterY = barY - 4.0F;
         String text = String.valueOf(souls);
         float scale = 0.65F;
         int textW = mc.font.width(text);

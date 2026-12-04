@@ -68,6 +68,10 @@ public final class ClientEvents {
     public static void onClientSetup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             com.goetyarcana.client.SoulSiphonClient.initPoseCallbacks();
+            com.goetyarcana.client.fx.SoulFormVisualHandler.setRemainRatioProvider(entity -> {
+                var inst = entity.getEffect(com.goetyarcana.registry.ModEffects.SOUL_FORM.get());
+                return inst == null ? -1.0D : inst.getDuration() / 200.0D;
+            });
 
             // 处决特效用的是“直接绑定贴图”的 RenderType，这类贴图不会自动从资源包加载，
             // 不手动注册就会绑定到 missing texture（紫黑格）。
@@ -86,12 +90,28 @@ public final class ClientEvents {
         for (String skin : event.getSkins()) {
             var renderer = event.getSkin(skin);
             if (renderer != null) {
+                renderer.addLayer((net.minecraft.client.renderer.entity.layers.RenderLayer) new com.goetyarcana.client.renderer.SoulShieldLayer<
+                        net.minecraft.world.entity.player.Player,
+                        net.minecraft.client.model.PlayerModel<net.minecraft.world.entity.player.Player>>(
+                        (net.minecraft.client.renderer.entity.RenderLayerParent) renderer,
+                        (net.minecraft.world.entity.player.Player player)
+                                -> com.goetyarcana.combat.SoulArmor.hearts(player) / 20.0D));
+                renderer.addLayer((net.minecraft.client.renderer.entity.layers.RenderLayer) new com.goetyarcana.client.renderer.SoulFormAuraLayer<
+                        net.minecraft.world.entity.player.Player,
+                        net.minecraft.client.model.PlayerModel<net.minecraft.world.entity.player.Player>>(
+                        (net.minecraft.client.renderer.entity.RenderLayerParent) renderer));
                 renderer.addLayer(new com.goetyarcana.client.renderer.SoulWingsLayer(renderer,
                         event.getEntityModels(),
                         entity -> entity instanceof net.minecraft.world.entity.player.Player player
                                 && com.goetyarcana.combat.SoulArmor.isFullSet(player)));
             }
         }
+    }
+
+    @SubscribeEvent
+    public static void registerSoulFormOverlays(net.minecraftforge.client.event.RegisterGuiOverlaysEvent event) {
+        event.registerAboveAll("soul_form_vignette",
+                new com.goetyarcana.client.fx.SoulFormVisualHandler.VignetteOverlay());
     }
 
     @SubscribeEvent
@@ -115,6 +135,12 @@ public final class ClientEvents {
                 com.goetyarcana.client.particle.SoulSiphonLockParticle.Provider::new);
         event.registerSpriteSet(ModParticles.SOUL_SIPHON_STREAM.get(),
                 com.goetyarcana.client.particle.SoulSiphonStreamParticle.Provider::new);
+        event.registerSpriteSet(ModParticles.SOUL_SHIELD_HIT.get(),
+                com.goetyarcana.client.particle.SoulShieldHitParticle.Provider::new);
+        event.registerSpriteSet(ModParticles.SOUL_SHIELD_SHARD.get(),
+                com.goetyarcana.client.particle.SoulShieldShardParticle.Provider::new);
+        event.registerSpriteSet(ModParticles.SOUL_FORM_WISP.get(),
+                com.goetyarcana.client.particle.SoulFormWispParticle.Provider::new);
         event.registerSpriteSet(ModParticles.SOUL_WING_MOTE.get(),
                 com.goetyarcana.client.particle.SoulWingMoteParticle.Provider::new);
     }

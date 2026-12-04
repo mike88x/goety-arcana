@@ -72,6 +72,10 @@ public final class ModNetwork {
                 .consumerMainThread(SoulPursuitPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(SoulShieldFxPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(SoulShieldFxPacket::encode).decoder(SoulShieldFxPacket::decode)
+                .consumerMainThread(SoulShieldFxPacket::handle).add();
+
         CHANNEL.messageBuilder(SoulSiphonCooldownPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(SoulSiphonCooldownPacket::encode).decoder(SoulSiphonCooldownPacket::decode)
                 .consumerMainThread(SoulSiphonCooldownPacket::handle).add();
@@ -94,6 +98,39 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 灵魂护盾受击/破盾特效广播。 */
+    public static void sendSoulShieldFx(net.minecraft.world.entity.Entity entity, boolean broke) {
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> entity),
+                new SoulShieldFxPacket(entity.getId(), broke));
+    }
+
+    public record SoulShieldFxPacket(int entityId, boolean broke) {
+        public static void encode(SoulShieldFxPacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.entityId());
+            b.writeBoolean(p.broke());
+        }
+        public static SoulShieldFxPacket decode(FriendlyByteBuf b) {
+            return new SoulShieldFxPacket(b.readVarInt(), b.readBoolean());
+        }
+        public static void handle(SoulShieldFxPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
+                var level = net.minecraft.client.Minecraft.getInstance().level;
+                if (level == null) return;
+                var entity = level.getEntity(p.entityId());
+                if (!(entity instanceof net.minecraft.world.entity.LivingEntity living)) return;
+                if (p.broke()) {
+                    com.goetyarcana.client.renderer.SoulShieldLayer.triggerBreakBurst(
+                            level, living, com.goetyarcana.registry.ModParticles.SOUL_SHIELD_SHARD.get());
+                } else {
+                    com.goetyarcana.client.renderer.SoulShieldLayer.triggerHitFlash(
+                            level, living, com.goetyarcana.registry.ModParticles.SOUL_SHIELD_HIT.get());
+                }
+            }));
+            c.setPacketHandled(true);
+        }
     }
 
     /** 客户端请求施放群魂汲取。 */

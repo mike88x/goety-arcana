@@ -88,8 +88,15 @@ public final class SoulArmorEvents {
         if (!SoulArmor.isFullSet(player)) {
             return;
         }
-        float left = SoulArmor.absorb(player, event.getAmount());
+        int heartsBefore = SoulArmor.hearts(player);
+        float original = event.getAmount();
+        float left = SoulArmor.absorb(player, original);
         event.setAmount(left);
+        boolean absorbed = left < original || SoulArmor.hearts(player) < heartsBefore;
+        if (absorbed && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            boolean broke = heartsBefore > 0 && SoulArmor.hearts(serverPlayer) <= 0;
+            com.goetyarcana.network.ModNetwork.sendSoulShieldFx(serverPlayer, broke);
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)

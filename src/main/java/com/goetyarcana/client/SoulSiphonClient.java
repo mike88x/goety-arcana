@@ -64,6 +64,18 @@ public final class SoulSiphonClient {
                 }
             }
 
+            // 灵魂形态：蒸腾灵火（进入瞬间爆发一次）
+            net.minecraft.world.effect.MobEffectInstance form =
+                    player.getEffect(ModEffects.SOUL_FORM.get());
+            if (form != null) {
+                if (form.getDuration() >= 198) {
+                    com.goetyarcana.client.fx.SoulFormVisualHandler.triggerEnterBurst(
+                            mc.level, player, ModParticles.SOUL_FORM_WISP.get());
+                }
+                com.goetyarcana.client.fx.SoulFormVisualHandler.tickEvaporateParticles(
+                        mc.level, player, ModParticles.SOUL_FORM_WISP.get());
+            }
+
             // 引导中：每 2 tick 给范围内受害者刷魂流 + 保证法阵存在
             MobEffectInstance self = player.getEffect(ModEffects.SOUL_SIPHON.get());
             if (self == null) {
