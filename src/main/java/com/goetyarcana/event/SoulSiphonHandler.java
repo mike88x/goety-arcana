@@ -168,15 +168,23 @@ public final class SoulSiphonHandler {
                     level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
                             .getHolderOrThrow(ModDamageTypes.SOUL), caster, caster);
             victim.invulnerableTime = 0;
+            float healthBefore = victim.getHealth();
             if (victim.hurt(source, damage)) {
+                // 只按"真实掉血"换算灵魂（护甲/吸收减免的伤害不该白送灵魂）
+                float actual = Math.max(0.0F, healthBefore - victim.getHealth());
+                if (actual <= 0.0F) {
+                    continue;
+                }
                 // 被吸魂时会被伤害结算推一下：立即清零水平速度，保持"定身"
                 victim.setDeltaMovement(0.0D, victim.getDeltaMovement().y, 0.0D);
                 victim.hurtMarked = true;
                 if (victim instanceof Mob mob) {
                     mob.getNavigation().stop();
                 }
-                caster.getPersistentData().putFloat(key, drained + damage);
-                SoulArmor.addSoul(caster, Math.round(damage * SOUL_PER_HP));
+                caster.getPersistentData().putFloat(key, drained + actual);
+                SoulArmor.addSoul(caster, Math.round(actual * SOUL_PER_HP));
+                ArcanaLog.debug(ArcanaLog.Cat.ARMOR, "siphon victim=%s actual=%.2f soul=%d",
+                        victim.getName().getString(), actual, SoulArmor.soulEnergy(caster));
                 level.sendParticles(ModParticles.SOUL_SIPHON_STREAM.get(),
                         victim.getX(), victim.getY() + victim.getBbHeight() * 0.8D, victim.getZ(),
                         4, 0.25D, 0.3D, 0.25D, 0.0D);
@@ -184,6 +192,8 @@ public final class SoulSiphonHandler {
         }
 
         if (!victims.isEmpty()) {
+            ArcanaLog.info(ArcanaLog.Cat.ARMOR, "siphon drain victims=%d soul=%d",
+                    victims.size(), SoulArmor.soulEnergy(caster));
             float pitch = 1.15F + 0.30F * (elapsed / (float) DURATION);
             level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
                     SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 0.7F, pitch);
