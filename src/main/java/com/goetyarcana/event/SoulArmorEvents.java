@@ -215,7 +215,31 @@ public final class SoulArmorEvents {
             player.getPersistentData().remove(SoulArmor.DEV_SOUL_FORM_TAG);
             return;
         }
+        // 灵魂消散：设为不可逆，随后持续压血，任何复活物品都无法把玩家拉回来
+        player.getPersistentData().putLong("goetyarcana.soul_dissolve_until",
+                player.level().getGameTime() + 200L);
         player.kill();
+    }
+
+    /** 灵魂消散窗口内持续压血：复活物品（护身符/方舟等）救一次就再死一次，直到真正重生。 */
+    @SubscribeEvent
+    public static void onSoulDissolveTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide()) {
+            return;
+        }
+        Player player = event.player;
+        long until = player.getPersistentData().getLong("goetyarcana.soul_dissolve_until");
+        if (until <= 0L) {
+            return;
+        }
+        if (player.level().getGameTime() > until || !player.isAlive()) {
+            player.getPersistentData().remove("goetyarcana.soul_dissolve_until");
+            return;
+        }
+        if (player.getHealth() > 0.0F) {
+            player.setHealth(0.0F);
+            player.die(player.damageSources().genericKill());
+        }
     }
 
     // ---------------------------------------------------------------- 致命伤害 → 灵魂形态
