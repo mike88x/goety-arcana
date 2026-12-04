@@ -66,6 +66,8 @@ public final class SoulSiphonHandler {
             return;
         }
         long now = caster.level().getGameTime();
+        caster.getPersistentData().putInt("goetyarcana.siphon_total", 0);
+        caster.getPersistentData().putInt("goetyarcana.siphon_start_soul", SoulArmor.soulEnergy(caster));
         caster.getPersistentData().putLong(CAST_START, now);
         caster.getPersistentData().putLong(CAST_END, now + DURATION);
         caster.addEffect(new MobEffectInstance(ModEffects.SOUL_SIPHON.get(), DURATION, 0, false, false, true));
@@ -113,6 +115,10 @@ public final class SoulSiphonHandler {
         }
         long elapsed = caster.level().getGameTime() - start;
         if (elapsed >= DURATION || !caster.isAlive() || !SoulArmor.isFullSet(caster)) {
+            int gained = caster.getPersistentData().getInt("goetyarcana.siphon_total");
+            int before = caster.getPersistentData().getInt("goetyarcana.siphon_start_soul");
+            ArcanaLog.info(ArcanaLog.Cat.ARMOR, "siphon done: souls %d -> %d (gained=%d)",
+                    before, SoulArmor.soulEnergy(caster), gained);
             caster.getPersistentData().remove(CAST_START);
             caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
                     SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.6F, 1.35F);
@@ -188,6 +194,9 @@ public final class SoulSiphonHandler {
                     mob.getNavigation().stop();
                 }
                 caster.getPersistentData().putFloat(key, drained + actual);
+                caster.getPersistentData().putInt("goetyarcana.siphon_total",
+                        caster.getPersistentData().getInt("goetyarcana.siphon_total")
+                                + Math.round(actual * SOUL_PER_HP));
                 SoulArmor.addSoul(caster, Math.round(actual * SOUL_PER_HP));
                 ArcanaLog.debug(ArcanaLog.Cat.ARMOR, "siphon victim=%s actual=%.2f soul=%d",
                         victim.getName().getString(), actual, SoulArmor.soulEnergy(caster));
