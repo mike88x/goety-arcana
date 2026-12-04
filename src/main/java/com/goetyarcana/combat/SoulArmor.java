@@ -140,9 +140,19 @@ public final class SoulArmor {
         return player.hasEffect(com.goetyarcana.registry.ModEffects.SOUL_FORM.get());
     }
 
+    /** dev 触发的灵魂形态不致死（方便测试特效）。 */
+    public static final String DEV_SOUL_FORM_TAG = "goetyarcana.dev_soul_form";
+
     public static void giveSoulForm(Player player) {
+        giveSoulForm(player, false);
+    }
+
+    public static void giveSoulForm(Player player, boolean dev) {
         com.goetyarcana.log.ArcanaLog.info(
                 com.goetyarcana.log.ArcanaLog.Cat.ARMOR, "soul form start for %s", player.getGameProfile().getName());
+        if (dev) {
+            player.getPersistentData().putBoolean(DEV_SOUL_FORM_TAG, true);
+        }
         player.addEffect(new MobEffectInstance(com.goetyarcana.registry.ModEffects.SOUL_FORM.get(),
                 com.goetyarcana.effect.SoulFormEffect.DURATION, 0, false, true, true));
     }

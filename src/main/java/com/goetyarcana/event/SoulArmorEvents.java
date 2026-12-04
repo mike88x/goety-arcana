@@ -191,6 +191,28 @@ public final class SoulArmorEvents {
         }
     }
 
+    // ---------------------------------------------------------------- 灵魂形态到期
+
+    /** 自然触发的灵魂形态到期 → 灵魂消散（必死）；dev 命令触发的不致死。 */
+    @SubscribeEvent
+    public static void onSoulFormExpired(net.minecraftforge.event.entity.living.MobEffectEvent.Expired event) {
+        if (event.getEffectInstance() == null
+                || event.getEffectInstance().getEffect() != ModEffects.SOUL_FORM.get()) {
+            return;
+        }
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide()) {
+            return;
+        }
+        if (player.isCreative() || player.isSpectator()) {
+            return;
+        }
+        if (player.getPersistentData().getBoolean(SoulArmor.DEV_SOUL_FORM_TAG)) {
+            player.getPersistentData().remove(SoulArmor.DEV_SOUL_FORM_TAG);
+            return;
+        }
+        player.kill();
+    }
+
     // ---------------------------------------------------------------- 致命伤害 → 灵魂形态
 
     /** 优先级 LOWEST：虚空护身符（LOW）先处理；护符救下后这里就不再是致命伤害。 */

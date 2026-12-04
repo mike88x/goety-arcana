@@ -68,8 +68,8 @@ public final class DevCommands {
         if (player == null) {
             return fail(source, "需要玩家执行");
         }
-        SoulArmor.giveSoulForm(player);
-        ArcanaLog.info(ArcanaLog.Cat.DEV, "soul form forced for %s", player.getGameProfile().getName());
+        SoulArmor.giveSoulForm(player, true);
+        ArcanaLog.info(ArcanaLog.Cat.DEV, "soul form forced(dev) for %s", player.getGameProfile().getName());
         source.sendSuccess(() -> Component.literal("[ARCA] 已进入灵魂形态"), false);
         return 1;
     }
