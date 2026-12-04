@@ -40,8 +40,9 @@ public final class SoulEnergyNumberOverlay implements IGuiOverlay {
         String text = String.valueOf(souls);
         int width = mc.font.width(text);
         int x = centerX - width / 2;
-        // 画在能量条内部（条高 9px，字体 8px 高，上边留 1px）
-        int y = barY + 1;
+        // Goety 的条本体画在 y = barY - 7、高 5px（见其 drawHUD 字节码），
+        // 字体 8px 高，因此上移 2px 让它垂直居中压在条内。
+        int y = barY - 9;
         graphics.drawString(mc.font, text, x, y, 0xFFFFFFFF, false);
     }
 
