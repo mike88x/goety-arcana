@@ -40,8 +40,9 @@ public final class SoulEnergyNumberOverlay implements IGuiOverlay {
         String text = String.valueOf(souls);
         int width = mc.font.width(text);
         int x = centerX - width / 2;
-        int y = barY - 10;
-        graphics.drawString(mc.font, text, x, y, 0xFF9FE8FF, true);
+        // 画在能量条内部（条高 9px，字体 8px 高，上边留 1px）
+        int y = barY + 1;
+        graphics.drawString(mc.font, text, x, y, 0xFFFFFFFF, false);
     }
 
     private SoulEnergyNumberOverlay() {
