@@ -2,6 +2,7 @@ package com.goetyarcana.event;
 
 import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.combat.SoulArmor;
+import com.goetyarcana.log.ArcanaLog;
 import com.goetyarcana.registry.ModDamageTypes;
 import com.goetyarcana.registry.ModEffects;
 import net.minecraft.server.level.ServerPlayer;
