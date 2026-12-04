@@ -114,9 +114,9 @@ public class SoulShieldLayer<T extends LivingEntity, M extends HumanoidModel<T>>
         float scrollV = ageInTicks * 0.016F;
         float pulse = 0.5F + 0.5F * Mth.sin(ageInTicks * 0.18F);
 
-        // 日常清晰通透（0.26~0.50），受击瞬间跃升至 0.96 冰白蓝爆亮！
-        float baseIntensity = (0.26F + 0.20F * ratio + 0.05F * pulse);
-        float intensity = Mth.clamp(baseIntensity + hitFlash * 0.55F, 0.0F, 0.98F);
+        // 日常克制极薄（0.13~0.28，绝不过曝糊成蓝光，清晰透出菱格网与盔甲），受击瞬间爆亮至 0.92！
+        float baseIntensity = (0.12F + 0.14F * ratio + 0.025F * pulse);
+        float intensity = Mth.clamp(baseIntensity + hitFlash * 0.68F, 0.0F, 0.95F);
 
         float r = Mth.lerp(hitFlash, 0.28F, 0.80F) * intensity;
         float g = Mth.lerp(hitFlash, 0.80F, 0.97F) * intensity;

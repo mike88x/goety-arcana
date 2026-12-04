@@ -217,6 +217,18 @@ public final class SoulSiphonHandler {
         }
     }
 
+    /** 引导期间无敌：防止被岩浆/爆炸等杂项伤害打断或打死。 */
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+    public static void onSiphonHurt(net.minecraftforge.event.entity.living.LivingHurtEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide()) {
+            return;
+        }
+        if (player.getPersistentData().getLong(CAST_START) != 0L) {
+            event.setAmount(0.0F);
+            event.setCanceled(true);
+        }
+    }
+
     private static boolean isHostile(Player caster, LivingEntity target) {
         if (target instanceof Enemy) {
             return true;
