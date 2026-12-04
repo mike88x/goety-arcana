@@ -72,6 +72,10 @@ public final class ModNetwork {
                 .consumerMainThread(SoulPursuitPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(SoulEnergySyncPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(SoulEnergySyncPacket::encode).decoder(SoulEnergySyncPacket::decode)
+                .consumerMainThread(SoulEnergySyncPacket::handle).add();
+
         CHANNEL.messageBuilder(SoulShieldFxPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(SoulShieldFxPacket::encode).decoder(SoulShieldFxPacket::decode)
                 .consumerMainThread(SoulShieldFxPacket::handle).add();
@@ -98,6 +102,26 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 把服务端灵魂能量同步给该玩家（Goety 只在特定时机同步，我们的消耗需要即时显示）。 */
+    public static void sendSoulEnergy(ServerPlayer player, int souls) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new SoulEnergySyncPacket(souls));
+    }
+
+    public record SoulEnergySyncPacket(int souls) {
+        public static void encode(SoulEnergySyncPacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.souls());
+        }
+        public static SoulEnergySyncPacket decode(FriendlyByteBuf b) {
+            return new SoulEnergySyncPacket(b.readVarInt());
+        }
+        public static void handle(SoulEnergySyncPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.client.SoulEnergyCache.set(p.souls())));
+            c.setPacketHandled(true);
+        }
     }
 
     /** 灵魂护盾受击/破盾特效广播。 */

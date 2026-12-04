@@ -54,6 +54,7 @@ public final class SoulArmorEvents {
         }
         long time = player.level().getGameTime();
         if (time % 20 == 0) {
+            com.goetyarcana.network.ModNetwork.sendSoulEnergy(player, SoulArmor.soulEnergy(player));
             // 自愈：没满血就花灵魂回血；最近受过伤则更快
             if (player.getHealth() < player.getMaxHealth()) {
                 boolean recentlyHurt = player.getLastHurtByMobTimestamp() != 0

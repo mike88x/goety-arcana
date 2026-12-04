@@ -30,7 +30,7 @@ public final class SoulEnergyNumberOverlay implements IGuiOverlay {
         if (mc.player == null || mc.options.hideGui || mc.player.isSpectator()) {
             return;
         }
-        int souls = SoulArmor.soulEnergy(mc.player);
+        int souls = com.goetyarcana.client.SoulEnergyCache.get();
         if (souls <= 0) {
             return;
         }

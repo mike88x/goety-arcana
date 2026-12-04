@@ -90,7 +90,12 @@ public final class SoulArmor {
         }
         player.getCapability(
                         com.Polarice3.Goety.common.capabilities.soulenergy.SEProvider.CAPABILITY)
-                .ifPresent(energy -> energy.setSoulEnergy(energy.getSoulEnergy() + amount));
+                .ifPresent(energy -> {
+                    energy.setSoulEnergy(energy.getSoulEnergy() + amount);
+                    if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                        com.goetyarcana.network.ModNetwork.sendSoulEnergy(serverPlayer, energy.getSoulEnergy());
+                    }
+                });
     }
 
     public static boolean spendSoul(Player player, int amount) {
@@ -104,6 +109,9 @@ public final class SoulArmor {
             return false;
         }
         energy.setSoulEnergy(energy.getSoulEnergy() - amount);
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            com.goetyarcana.network.ModNetwork.sendSoulEnergy(serverPlayer, energy.getSoulEnergy());
+        }
         return true;
     }
 
