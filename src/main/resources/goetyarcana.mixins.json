@@ -5,8 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "goetyarcana.refmap.json",
   "client": [
-    "HumanoidModelMixin",
-    "SoulFormAlphaMixin"
+    "HumanoidModelMixin"
   ],
   "injectors": {
     "defaultRequire": 1
