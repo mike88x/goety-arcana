@@ -53,11 +53,13 @@ public class SoulFormAuraLayer<T extends LivingEntity, M extends HumanoidModel<T
         float g = (urgent ? 0.96F : 0.84F) * intensity;
         float b = 1.00F * intensity;
 
-        // 临近消散时气场略微向外逸散膨胀
-        float expand = 1.08F + (1.0F - remain) * 0.06F;
+        // 1.16x 完整包裹 3D 灵魂盔甲，临近消散时略微向外逸散膨胀（以人体中心 y=0.55F 居中）
+        float expand = 1.16F + (1.0F - remain) * 0.06F;
 
         poseStack.pushPose();
+        poseStack.translate(0.0F, 0.55F, 0.0F);
         poseStack.scale(expand, expand, expand);
+        poseStack.translate(0.0F, -0.55F, 0.0F);
         VertexConsumer vc = bufferSource.getBuffer(RenderType.energySwirl(AURA_TEX, scrollU, scrollV));
         this.getParentModel().renderToBuffer(
                 poseStack, vc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,

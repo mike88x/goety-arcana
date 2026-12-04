@@ -114,18 +114,21 @@ public class SoulShieldLayer<T extends LivingEntity, M extends HumanoidModel<T>>
         float scrollV = ageInTicks * 0.016F;
         float pulse = 0.5F + 0.5F * Mth.sin(ageInTicks * 0.18F);
 
-        // 日常极轻薄通透（0.16~0.34），受击瞬间跃升至 0.90 冰白蓝爆亮！
-        float baseIntensity = (0.14F + 0.16F * ratio + 0.04F * pulse);
-        float intensity = Mth.clamp(baseIntensity + hitFlash * 0.62F, 0.0F, 0.96F);
+        // 日常清晰通透（0.26~0.50），受击瞬间跃升至 0.96 冰白蓝爆亮！
+        float baseIntensity = (0.26F + 0.20F * ratio + 0.05F * pulse);
+        float intensity = Mth.clamp(baseIntensity + hitFlash * 0.55F, 0.0F, 0.98F);
 
-        float r = Mth.lerp(hitFlash, 0.25F, 0.78F) * intensity;
-        float g = Mth.lerp(hitFlash, 0.76F, 0.96F) * intensity;
+        float r = Mth.lerp(hitFlash, 0.28F, 0.80F) * intensity;
+        float g = Mth.lerp(hitFlash, 0.80F, 0.97F) * intensity;
         float b = 1.00F * intensity;
 
-        float expand = 1.06F + hitFlash * 0.03F;
+        // 1.18x 完整包裹 3D 灵魂盔甲（头盔/肩甲/胸甲），以人体中心 (y=0.55F) 均匀外扩不穿地
+        float expand = 1.18F + hitFlash * 0.04F;
 
         poseStack.pushPose();
+        poseStack.translate(0.0F, 0.55F, 0.0F);
         poseStack.scale(expand, expand, expand);
+        poseStack.translate(0.0F, -0.55F, 0.0F);
         VertexConsumer vc = bufferSource.getBuffer(RenderType.energySwirl(SHELL_TEX, scrollU, scrollV));
         this.getParentModel().renderToBuffer(
                 poseStack, vc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
