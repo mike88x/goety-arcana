@@ -71,8 +71,11 @@ public final class SoulArmorEvents {
         if (time % SoulArmor.HEART_INTERVAL == 0
                 && player.getHealth() >= player.getMaxHealth()
                 && SoulArmor.hearts(player) < SoulArmor.MAX_HEARTS) {
+            int before = SoulArmor.soulEnergy(player);
             if (SoulArmor.spendSoul(player, SoulArmor.HEART_COST)) {
                 SoulArmor.setHearts(player, SoulArmor.hearts(player) + 1);
+                ArcanaLog.debug(ArcanaLog.Cat.ARMOR, "heart +1: soul %d -> %d hearts=%d",
+                        before, SoulArmor.soulEnergy(player), SoulArmor.hearts(player));
             }
         }
     }

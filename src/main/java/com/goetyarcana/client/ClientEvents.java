@@ -95,7 +95,7 @@ public final class ClientEvents {
                         net.minecraft.client.model.PlayerModel<net.minecraft.world.entity.player.Player>>(
                         (net.minecraft.client.renderer.entity.RenderLayerParent) renderer,
                         (net.minecraft.world.entity.player.Player player)
-                                -> com.goetyarcana.combat.SoulArmor.hearts(player) / 20.0D));
+                                -> com.goetyarcana.client.SoulHeartsCache.get(player.getId()) / 20.0D));
                 renderer.addLayer((net.minecraft.client.renderer.entity.layers.RenderLayer) new com.goetyarcana.client.renderer.SoulFormAuraLayer<
                         net.minecraft.world.entity.player.Player,
                         net.minecraft.client.model.PlayerModel<net.minecraft.world.entity.player.Player>>(
