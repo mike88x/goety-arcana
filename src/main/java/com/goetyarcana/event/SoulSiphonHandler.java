@@ -117,7 +117,7 @@ public final class SoulSiphonHandler {
         if (elapsed >= DURATION || !caster.isAlive() || !SoulArmor.isFullSet(caster)) {
             int gained = caster.getPersistentData().getInt("goetyarcana.siphon_total");
             int before = caster.getPersistentData().getInt("goetyarcana.siphon_start_soul");
-            ArcanaLog.info(ArcanaLog.Cat.ARMOR, "siphon done: souls %d -> %d (gained=%d)",
+            ArcanaLog.debug(ArcanaLog.Cat.ARMOR, "siphon done: souls %d -> %d (gained=%d)",
                     before, SoulArmor.soulEnergy(caster), gained);
             caster.getPersistentData().remove(CAST_START);
             caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
@@ -207,7 +207,7 @@ public final class SoulSiphonHandler {
         }
 
         if (!victims.isEmpty()) {
-            ArcanaLog.info(ArcanaLog.Cat.ARMOR, "siphon drain victims=%d soul=%d",
+            ArcanaLog.debug(ArcanaLog.Cat.ARMOR, "siphon drain victims=%d soul=%d",
                     victims.size(), SoulArmor.soulEnergy(caster));
             float pitch = 1.15F + 0.30F * (elapsed / (float) DURATION);
             level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
