@@ -9,17 +9,17 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 
 /**
- * 灵魂套的护甲材质：护甲 4/8/7/4、韧性 1/3/2/1、附魔能力 10、耐久 250/430/330/220。
+ * 灵魂套的护甲材质：护甲 4/8/7/4、韧性 1/3/2/1、附魔能力 10、耐久 399/581/545/472（钻石套 +10%）。
  */
 public class SoulArmorMaterial implements ArmorMaterial {
 
     @Override
     public int getDurabilityForType(ArmorItem.Type type) {
         return switch (type) {
-            case HELMET -> 250;
-            case CHESTPLATE -> 430;
-            case LEGGINGS -> 330;
-            case BOOTS -> 220;
+            case HELMET -> 399;
+            case CHESTPLATE -> 581;
+            case LEGGINGS -> 545;
+            case BOOTS -> 472;
         };
     }
 

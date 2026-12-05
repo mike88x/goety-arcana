@@ -30,11 +30,6 @@
     {
       "type": "goety:ritual",
       "recipe": "goetyarcana:void_boots"
-    },
-    {
-      "type": "patchouli:text",
-      "title": "形制说明",
-      "text": "这批甲片目前的形制还是工匠们的草样：轮廓先按旧甲铺开，等虚空镰刀的模子定下来，会一并重新开模。功能不受影响，穿它上阵没有问题。"
     }
   ],
   "extra_recipe_mappings": {

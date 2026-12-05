@@ -30,11 +30,6 @@
     {
       "type": "goety:ritual",
       "recipe": "goetyarcana:void_boots"
-    },
-    {
-      "type": "patchouli:text",
-      "title": "On the Form",
-      "text": "The plates you see now are the smiths' working draft: the silhouette was laid over the old armor so the pieces could be worn, and it will be recast once the Void Scythe's mould is settled. Nothing is missing from how it works - it is ready to wear into a fight."
     }
   ],
   "extra_recipe_mappings": {

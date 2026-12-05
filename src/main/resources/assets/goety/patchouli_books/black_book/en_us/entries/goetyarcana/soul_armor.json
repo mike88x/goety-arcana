@@ -16,6 +16,11 @@
       "text": "Should the wearer fall, the iron refuses to let go at once: he walks a little longer as a soul, burning whatever he touches with his own departing light, and then follows it out."
     },
     {
+      "type": "patchouli:text",
+      "title": "Active: Soul Siphon",
+      "text": "One who wears the full set may press $(bold)R$() to take the notion of movement out of a nine-block field. Creatures hang in place, heads lifted, and every fifth of a second two drops of blood are drawn out and returned as forty soul.$(br2)Finishing the channel leaves ten seconds of $(thing)Soul Overflow$(): in those ten seconds hearts, wings, arrows and phoenixes cost nothing at all."
+    },
+    {
       "type": "goety:ritual",
       "recipe": "goetyarcana:soul_helmet"
     },
@@ -30,17 +35,12 @@
     {
       "type": "goety:ritual",
       "recipe": "goetyarcana:soul_boots"
-    },
-    {
-      "type": "patchouli:text",
-      "title": "On the Form",
-      "text": "The Soul armor's form is still being adjusted in much the same way: for now the ectoplasm sits on the old plate outline. The true mould will be opened together with the Void set. Its effects are already in place - once forged, it works."
     }
   ],
   "extra_recipe_mappings": {
-    "goetyarcana:soul_helmet": 3,
-    "goetyarcana:soul_chestplate": 4,
-    "goetyarcana:soul_leggings": 5,
-    "goetyarcana:soul_boots": 6
+    "goetyarcana:soul_helmet": 4,
+    "goetyarcana:soul_chestplate": 5,
+    "goetyarcana:soul_leggings": 6,
+    "goetyarcana:soul_boots": 7
   }
 }

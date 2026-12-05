@@ -16,6 +16,11 @@
       "text": "若主人倒下，铁也不会立刻松手：他会以灵魂的形态再走一段，用自己正在熄灭的光点燃一切，然后随那道光一起离开。"
     },
     {
+      "type": "patchouli:text",
+      "title": "主动：群魂汲取",
+      "text": "穿齐整套的人可以按 $(bold)R$() 让九格内的东西「停止」。怪物被钉在原地、仰起头，三秒里每五分之一秒被抽走两滴血，换回四十点灵魂。$(br2)引导结束后会留下十秒的「灵魂溢流」：那十秒里，攒心、开翼、射箭、放凤凰，全都不花灵魂。"
+    },
+    {
       "type": "goety:ritual",
       "recipe": "goetyarcana:soul_helmet"
     },
@@ -30,17 +35,12 @@
     {
       "type": "goety:ritual",
       "recipe": "goetyarcana:soul_boots"
-    },
-    {
-      "type": "patchouli:text",
-      "title": "形制说明",
-      "text": "灵魂甲的形制同样还在调整：眼下的样子是先让灵质附着在旧甲轮廓上，真正的模子会与虚空套一同开。功能已实装，锻出来即可用。"
     }
   ],
   "extra_recipe_mappings": {
-    "goetyarcana:soul_helmet": 3,
-    "goetyarcana:soul_chestplate": 4,
-    "goetyarcana:soul_leggings": 5,
-    "goetyarcana:soul_boots": 6
+    "goetyarcana:soul_helmet": 4,
+    "goetyarcana:soul_chestplate": 5,
+    "goetyarcana:soul_leggings": 6,
+    "goetyarcana:soul_boots": 7
   }
 }
