@@ -48,6 +48,20 @@ public final class SoulSiphonClient {
             bus = Mod.EventBusSubscriber.Bus.FORGE)
     public static final class Events {
 
+        /** 引导期间直接吞掉攻击/使用按键，连挥空动画都不播。 */
+        @SubscribeEvent
+        public static void onInteractionKey(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (player == null) {
+                return;
+            }
+            if (player.hasEffect(ModEffects.SOUL_SIPHON.get())
+                    && (event.isAttack() || event.isUseItem())) {
+                event.setCanceled(true);
+                event.setSwingHand(false);
+            }
+        }
+
         @SubscribeEvent
         public static void onClientTick(TickEvent.ClientTickEvent event) {
             if (event.phase != TickEvent.Phase.END) {
