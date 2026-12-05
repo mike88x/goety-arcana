@@ -132,11 +132,6 @@ public final class SoulSiphonHandler {
             return;
         }
 
-        // 定身：只锁水平移动，保留重力
-        Vec3 motion = caster.getDeltaMovement();
-        caster.setDeltaMovement(motion.x * 0.2D, motion.y, motion.z * 0.2D);
-        caster.hurtMarked = true;
-
         if (elapsed % TICK_INTERVAL != 0) {
             return;
         }

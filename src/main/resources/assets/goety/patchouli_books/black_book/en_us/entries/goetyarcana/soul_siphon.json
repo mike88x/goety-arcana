@@ -14,7 +14,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "You are pinned in place while casting, arms out, head lifted. This is not ceremony — when the soul leaves, a body does find it hard to stand.$(br2)Press $(bold)R$() to cast. Thirty seconds of cooldown, three of which are the channel itself. Finishing the channel leaves ten seconds of $(thing)Soul Overflow$(): every soul cost is waived, including forging shield hearts. The armour loses no durability: it feeds on soul, not steel."
+      "text": "Casting lifts your head and arms of its own accord, but your feet stay yours — walk, strike, do as you like while the pull works.$(br2)Press $(bold)R$() to cast. Thirty seconds of cooldown, three of which are the channel itself. Finishing the channel leaves ten seconds of $(thing)Soul Overflow$(): every soul cost is waived, including forging shield hearts. The armour loses no durability: it feeds on soul, not steel."
     }
   ]
 }
