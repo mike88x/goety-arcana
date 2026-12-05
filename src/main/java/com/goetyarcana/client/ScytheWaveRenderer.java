@@ -72,9 +72,10 @@ public class ScytheWaveRenderer extends EntityRenderer<ScytheWaveEntity> {
         float pulse = 1.0F + 0.045F * Mth.sin(tick * 0.85F);
 
         float halfW = width * 0.56F * pulse;
-        float arcDepth = Math.max(0.75F, width * 0.34F);
-        float bladeDepth = Math.max(0.55F, width * 0.25F);
-        float ridgeH = Math.max(0.16F, height * 0.28F);
+        float arcDepth = Math.max(0.85F, width * 0.40F);
+        float bladeDepth = Math.max(0.62F, width * 0.30F);
+        // 压薄立体拱脊为锐利刀背，避免从正后方看像厚重的飞碟/贝壳横截面
+        float ridgeH = Mth.clamp(height * 0.085F, 0.045F, 0.095F);
 
         int baseFrame = Mth.floor(tick / WAVE_FRAME_TICKS) % WAVE_FRAMES;
         boolean fullCharge = entity.getCharge() >= FULL_CHARGE_THRESHOLD;
@@ -85,12 +86,13 @@ public class ScytheWaveRenderer extends EntityRenderer<ScytheWaveEntity> {
         poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
 
         if (!fullCharge) {
-            // 轻 / 中蓄：单道 A+B 3D 立体黑芯电弧新月
-            float roll = 2.5F * Mth.sin(tick * 0.18F);
+            // 轻 / 中蓄：单道 A+B 3D 立体黑芯电弧新月，自带 ±22° 斜斩倾角（连发左右交替）
+            float baseTilt = (entity.getId() % 2 == 0) ? 22.0F : -22.0F;
+            float roll = baseTilt + 2.5F * Mth.sin(tick * 0.18F);
             renderSingleCrescent(
                     poseStack, bufferSource, roll,
                     halfW, arcDepth, bladeDepth, ridgeH,
-                    baseFrame, alphaScale, 0.50F
+                    baseFrame, alphaScale, 0.52F
             );
         } else {
             // 满蓄终极态：A+B+C ±35° X 形双刃十字裂空波（两刃电弧错帧更生动）

@@ -103,8 +103,8 @@ public final class ScytheSlashRender {
         double py = Mth.lerp(partialTick, player.yo, player.getY()) - camPos.y + player.getBbHeight() * 0.62D;
         double pz = Mth.lerp(partialTick, player.zo, player.getZ()) - camPos.z;
 
-        float outerR = 1.85F + 0.45F * Mth.sin(t * Mth.PI);
-        float innerR = 1.05F;
+        float outerR = 1.92F + 0.48F * Mth.sin(t * Mth.PI);
+        float innerR = 0.82F;
         float yLift = 0.09F * dir;
 
         poseStack.pushPose();
@@ -154,8 +154,8 @@ public final class ScytheSlashRender {
         double py = Mth.lerp(partialTick, player.yo, player.getY()) - camPos.y + player.getBbHeight() * 0.76D;
         double pz = Mth.lerp(partialTick, player.zo, player.getZ()) - camPos.z;
 
-        float outerR = 2.05F + 0.70F * power;
-        float innerR = 0.95F;
+        float outerR = 2.15F + 0.68F * power;
+        float innerR = 1.08F;
         // 在水平面（XZ）内从左后斜上方扫向右前方，再绕 Z/X 轴旋转到 38° 斜劈面
         float sweep = 175.0F;
         float headDeg = -65.0F + 150.0F * progress;
@@ -165,8 +165,8 @@ public final class ScytheSlashRender {
         poseStack.translate(px, py, pz);
         poseStack.mulPose(Axis.YP.rotationDegrees(-playerYaw));
         poseStack.mulPose(Axis.XP.rotationDegrees(playerPitch * 0.55F));
-        // 斜劈面倾角 38° 并沿视线略微前移，使刃弧覆盖攻击正前方
-        poseStack.translate(0.0F, 0.08F, 0.35F);
+        // 斜劈面倾角 38° 并沿视线前推 0.72 格，第一人称完整展示巨弧且避免切近裁面
+        poseStack.translate(0.0F, 0.04F, 0.72F);
         poseStack.mulPose(Axis.ZP.rotationDegrees(-38.0F));
         poseStack.mulPose(Axis.XP.rotationDegrees(16.0F));
 
