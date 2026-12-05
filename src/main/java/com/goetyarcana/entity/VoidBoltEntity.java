@@ -107,8 +107,9 @@ public class VoidBoltEntity extends AbstractArrow {
                         1, 0.0D, 0.0D, 0.0D, 0.0D);
             }
             if (this.fuse % 12 == 0) {
-                server.sendParticles(ParticleTypes.END_ROD,
-                        this.getX(), this.getY(), this.getZ(), 6, 0.12D, 0.12D, 0.12D, 0.02D);
+                // 紫黑星渊色板：不用纯白 END_ROD
+                server.sendParticles(ParticleTypes.REVERSE_PORTAL,
+                        this.getX(), this.getY(), this.getZ(), 2, 0.10D, 0.10D, 0.10D, 0.02D);
             }
             if (this.stuck && this.fuse % 8 == 0) {
                 Vec3 tip = this.position().add(this.stuckHeading.scale(0.35D));

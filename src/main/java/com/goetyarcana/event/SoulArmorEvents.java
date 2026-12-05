@@ -69,6 +69,11 @@ public final class SoulArmorEvents {
             }
         }
 
+        // 创造/旁观不攒心：避免在创造模式里白吃灵魂能量
+        if (player.isCreative() || player.isSpectator()) {
+            return;
+        }
+
         // 满血时攒额外心
         if (time % SoulArmor.HEART_INTERVAL == 0
                 && player.getHealth() >= player.getMaxHealth()

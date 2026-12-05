@@ -356,8 +356,9 @@ public class SoulBurstEntity extends SpellHurtingProjectile {
                 level.sendParticles(type, px, this.getY() + 0.2D, pz, 1, 0.0D, 0.08D, 0.0D, 0.01D);
             }
         }
-        level.sendParticles(ParticleTypes.FLASH,
-                this.getX(), this.getY() + 0.4D, this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
+        // 纯白烟花闪光换成虚空焰：黑紫星渊炸开
+        level.sendParticles(com.goetyarcana.registry.ModParticles.VOID_FLAME.get(),
+                this.getX(), this.getY() + 0.4D, this.getZ(), 12, 0.35D, 0.35D, 0.35D, 0.04D);
         level.playSound(null, this.getX(), this.getY(), this.getZ(),
                 SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 0.7F, 0.6F);
     }
