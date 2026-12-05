@@ -9,34 +9,41 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 
 /**
- * 虚空镰刀的“刀光拖尾”：
+ * 虚空镰刀 3D 弧形刀光渲染器（零第三方库、零 Mixin）：
  *
  * <ul>
- *   <li>平A 回旋斩：在玩家身周画一道随旋转扫过的月牙弧光；</li>
- *   <li>蓄力松手前劈：从斜上方向前下方画一道短弧光。</li>
+ *   <li>平 A 回旋斩：24 段双面 3D 弯曲弧带，随连击方向 ±14° 交错斜扫；</li>
+ *   <li>蓄力松手斜劈：沿视线前方斜劈宽幅 3D 裂空电弧巨弧（随蓄力强度放大）。</li>
  * </ul>
  *
- * <p>贴图走物品图集（{@code item/fx_slash_big}），与处决特效同一套管线，保证一定被加载。</p>
+ * <p>采用「entityTranslucent 漆黑吞光内带 + eyes 纯黑底炽白亮紫加法锋芒」双 Pass 渲染。</p>
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT,
         bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ScytheSlashRender {
 
-    private static final ResourceLocation SPR_SLASH = new ResourceLocation(GoetyArcanaMod.MOD_ID, "item/fx_slash_big");
+    private static final ResourceLocation TEX_SLASH_CORE =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/void_slash_core.png");
+    private static final ResourceLocation TEX_SLASH_GLOW =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/void_slash_glow.png");
+    private static final ResourceLocation TEX_SLASH_RELEASE_GLOW =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/void_slash_release_glow.png");
+
+    private static final int ARC_SEGMENTS = 24;
 
     private ScytheSlashRender() {
     }
@@ -74,37 +81,59 @@ public final class ScytheSlashRender {
         }
     }
 
-    /** 平A：弧光绕玩家扫一圈，跟随当前旋转角。 */
+    /** 平 A 回旋连击：225° 3D 弯曲暗月双 Pass 弧带 */
     private static boolean drawSpinArc(PoseStack poseStack, MultiBufferSource buffers, Vec3 camPos,
                                        Player player, ScytheAnimationState.PlayerAnimData data, float partialTick) {
         float t = data.getSpinProgress(partialTick);
         if (t <= 0.02F || t >= 0.98F) {
             return false;
         }
-        // 亮度：起手渐入、收势渐出，中段最亮
         float alpha = Mth.sin(t * Mth.PI);
         if (alpha <= 0.02F) {
             return false;
         }
 
-        float dir = data.comboDir;
-        float yaw = 360.0F * easeInOut(t) * dir;
-        float radius = 1.15F + 0.55F * Mth.sin(t * Mth.PI);
-        float halfSize = radius * 1.15F;
-        float y = player.getBbHeight() * 0.62F;
+        float dir = data.comboDir >= 0.0F ? 1.0F : -1.0F;
+        float eased = ScytheAnimationState.easeOutCubic(t);
+        float playerYaw = Mth.lerp(partialTick, player.yRotO, player.getYRot());
+        float headAngleDeg = (90.0F + 300.0F * eased) * dir;
+        float sweepDeg = 225.0F * dir;
+
+        double px = Mth.lerp(partialTick, player.xo, player.getX()) - camPos.x;
+        double py = Mth.lerp(partialTick, player.yo, player.getY()) - camPos.y + player.getBbHeight() * 0.62D;
+        double pz = Mth.lerp(partialTick, player.zo, player.getZ()) - camPos.z;
+
+        float outerR = 1.85F + 0.45F * Mth.sin(t * Mth.PI);
+        float innerR = 1.05F;
+        float yLift = 0.09F * dir;
 
         poseStack.pushPose();
-        poseStack.translate(player.getX() - camPos.x, player.getY() - camPos.y + y, player.getZ() - camPos.z);
-        poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
-        // 略微倾斜，避免完全水平时像一块地面贴片
-        poseStack.mulPose(Axis.ZP.rotationDegrees(18.0F * dir));
-        poseStack.mulPose(Axis.XP.rotationDegrees(-72.0F));
-        drawArcQuad(poseStack, buffers, halfSize, halfSize * 0.75F, 0.95F, 0.80F, 1.0F, alpha * 0.85F);
+        poseStack.translate(px, py, pz);
+        poseStack.mulPose(Axis.YP.rotationDegrees(-playerYaw));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(14.0F * dir));
+        poseStack.mulPose(Axis.XP.rotationDegrees(6.0F * dir));
+
+        float startDeg = headAngleDeg - sweepDeg;
+        float endDeg = headAngleDeg;
+
+        // Pass 1：漆黑虚空吞光撕裂内带
+        drawCurvedArcRibbon(
+                poseStack, buffers.getBuffer(RenderType.entityTranslucent(TEX_SLASH_CORE)),
+                innerR, outerR, startDeg, endDeg, yLift,
+                255, 255, 255, Mth.clamp((int) (alpha * 235.0F), 0, 255)
+        );
+        // Pass 2：炽白亮紫外锋 + 暗紫星屑拉丝
+        drawCurvedArcRibbon(
+                poseStack, buffers.getBuffer(RenderType.eyes(TEX_SLASH_GLOW)),
+                innerR, outerR * 1.03F, startDeg, endDeg, yLift,
+                255, 255, 255, Mth.clamp((int) (alpha * 245.0F), 0, 255)
+        );
+
         poseStack.popPose();
         return true;
     }
 
-    /** 松手前劈：一道更短更亮的竖斜弧光。 */
+    /** 蓄力松手斜劈：从斜上方向前下方劈出的宽幅 3D 裂空电弧巨弧 */
     private static boolean drawReleaseArc(PoseStack poseStack, MultiBufferSource buffers, Vec3 camPos,
                                           Player player, ScytheAnimationState.PlayerAnimData data, float partialTick) {
         float t = data.getReleaseProgress(partialTick);
@@ -116,53 +145,118 @@ public final class ScytheSlashRender {
             return false;
         }
 
-        float progress = Math.min(1.0F, t / 0.55F);
-        float y = player.getBbHeight() * 0.85F;
-        float reach = 1.0F + 0.9F * progress;
+        float power = Mth.clamp(data.releasePower, 0.35F, 1.0F);
+        float progress = ScytheAnimationState.easeOutExpo(Math.min(1.0F, t / 0.65F));
+        float playerYaw = Mth.lerp(partialTick, player.yRotO, player.getYRot());
+        float playerPitch = Mth.lerp(partialTick, player.xRotO, player.getXRot());
+
+        double px = Mth.lerp(partialTick, player.xo, player.getX()) - camPos.x;
+        double py = Mth.lerp(partialTick, player.yo, player.getY()) - camPos.y + player.getBbHeight() * 0.76D;
+        double pz = Mth.lerp(partialTick, player.zo, player.getZ()) - camPos.z;
+
+        float outerR = 2.05F + 0.70F * power;
+        float innerR = 0.95F;
+        // 在水平面（XZ）内从左后斜上方扫向右前方，再绕 Z/X 轴旋转到 38° 斜劈面
+        float sweep = 175.0F;
+        float headDeg = -65.0F + 150.0F * progress;
+        float startDeg = headDeg - sweep;
 
         poseStack.pushPose();
-        poseStack.translate(player.getX() - camPos.x, player.getY() - camPos.y + y, player.getZ() - camPos.z);
-        poseStack.mulPose(Axis.YP.rotationDegrees(-player.getYRot()));
-        poseStack.mulPose(Axis.YP.rotationDegrees(90.0F));
-        poseStack.mulPose(Axis.ZP.rotationDegrees(-55.0F + 70.0F * progress));
-        drawArcQuad(poseStack, buffers, reach, reach * 0.55F, 1.0F, 0.92F, 1.0F, alpha);
+        poseStack.translate(px, py, pz);
+        poseStack.mulPose(Axis.YP.rotationDegrees(-playerYaw));
+        poseStack.mulPose(Axis.XP.rotationDegrees(playerPitch * 0.55F));
+        // 斜劈面倾角 38° 并沿视线略微前移，使刃弧覆盖攻击正前方
+        poseStack.translate(0.0F, 0.08F, 0.35F);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(-38.0F));
+        poseStack.mulPose(Axis.XP.rotationDegrees(16.0F));
+
+        // Pass 1：漆黑虚空吞光撕裂内带
+        drawCurvedArcRibbon(
+                poseStack, buffers.getBuffer(RenderType.entityTranslucent(TEX_SLASH_CORE)),
+                innerR, outerR, startDeg, headDeg, 0.14F,
+                255, 255, 255, Mth.clamp((int) (alpha * 245.0F), 0, 255)
+        );
+        // Pass 2：宽幅炽白亮紫外锋 + 中轴跳动紫白电弧核
+        drawCurvedArcRibbon(
+                poseStack, buffers.getBuffer(RenderType.eyes(TEX_SLASH_RELEASE_GLOW)),
+                innerR, outerR * 1.05F, startDeg, headDeg, 0.14F,
+                255, 255, 255, Mth.clamp((int) (alpha * 255.0F), 0, 255)
+        );
+
+        // 满蓄（power >= 0.85）额外叠一道极亮外锋脉冲，突出蓄力爆发感
+        if (power >= 0.85F) {
+            drawCurvedArcRibbon(
+                    poseStack, buffers.getBuffer(RenderType.eyes(TEX_SLASH_RELEASE_GLOW)),
+                    innerR * 1.06F, outerR * 1.11F, startDeg + 15.0F, headDeg, 0.18F,
+                    236, 200, 255, Mth.clamp((int) (alpha * 175.0F), 0, 255)
+            );
+        }
+
         poseStack.popPose();
         return true;
     }
 
-    private static float easeInOut(float t) {
-        return t < 0.5F ? 2.0F * t * t : 1.0F - 2.0F * (1.0F - t) * (1.0F - t);
-    }
-
-    private static void drawArcQuad(PoseStack pose, MultiBufferSource buffers,
-                                    float hw, float hh,
-                                    float r, float g, float b, float a) {
-        var sprite = Minecraft.getInstance()
-                .getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)
-                .apply(SPR_SLASH);
-        if ("missingno".equals(sprite.contents().name().getPath())) {
+    /**
+     * 构建 24 段双面 3D 弯曲刀光弧带（绕 Y 轴在 XZ 平面展开，带轻微 Y 轴立体波浪起伏）。
+     * UV 约定：u=0 尾端 → u=1 锋尖；v=0 外刃前锋 → v=1 内缘尾迹。
+     */
+    private static void drawCurvedArcRibbon(PoseStack poseStack, VertexConsumer vc,
+                                            float rInner, float rOuter,
+                                            float startDeg, float endDeg, float yLift,
+                                            int r, int g, int b, int a) {
+        if (a <= 3) {
             return;
         }
-        VertexConsumer vc = ItemRenderer.getFoilBufferDirect(buffers, Sheets.translucentItemSheet(), true, false);
-        var mat = pose.last().pose();
-        var norm = pose.last().normal();
-        int ri = (int) (Mth.clamp(r, 0.0F, 1.0F) * 255);
-        int gi = (int) (Mth.clamp(g, 0.0F, 1.0F) * 255);
-        int bi = (int) (Mth.clamp(b, 0.0F, 1.0F) * 255);
-        int ai = (int) (Mth.clamp(a, 0.0F, 1.0F) * 255);
-        float u0 = sprite.getU0(), v0 = sprite.getV0(), u1 = sprite.getU1(), v1 = sprite.getV1();
+        Matrix4f mat = poseStack.last().pose();
+        Matrix3f norm = poseStack.last().normal();
+        float startRad = startDeg * Mth.DEG_TO_RAD;
+        float endRad = endDeg * Mth.DEG_TO_RAD;
 
-        vc.vertex(mat, -hw, -hh, 0).color(ri, gi, bi, ai).uv(u0, v1)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT)
-                .normal(norm, 0, 0, 1).endVertex();
-        vc.vertex(mat, hw, -hh, 0).color(ri, gi, bi, ai).uv(u1, v1)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT)
-                .normal(norm, 0, 0, 1).endVertex();
-        vc.vertex(mat, hw, hh, 0).color(ri, gi, bi, ai).uv(u1, v0)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT)
-                .normal(norm, 0, 0, 1).endVertex();
-        vc.vertex(mat, -hw, hh, 0).color(ri, gi, bi, ai).uv(u0, v0)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT)
-                .normal(norm, 0, 0, 1).endVertex();
+        for (int i = 0; i < ARC_SEGMENTS; i++) {
+            float u0 = i / (float) ARC_SEGMENTS;
+            float u1 = (i + 1) / (float) ARC_SEGMENTS;
+            float a0 = Mth.lerp(u0, startRad, endRad);
+            float a1 = Mth.lerp(u1, startRad, endRad);
+
+            float c0 = Mth.cos(a0), s0 = Mth.sin(a0);
+            float c1 = Mth.cos(a1), s1 = Mth.sin(a1);
+
+            // 局部微弧起伏，令侧视/平视都具有立体曲面感
+            float y0Out = Mth.sin(u0 * Mth.PI) * yLift;
+            float y1Out = Mth.sin(u1 * Mth.PI) * yLift;
+            float y0In = y0Out * 0.35F;
+            float y1In = y1Out * 0.35F;
+
+            float x0Out = s0 * rOuter, z0Out = c0 * rOuter;
+            float x1Out = s1 * rOuter, z1Out = c1 * rOuter;
+            float x0In = s0 * rInner, z0In = c0 * rInner;
+            float x1In = s1 * rInner, z1In = c1 * rInner;
+
+            // 正面（朝上/外）
+            emitVertex(vc, mat, norm, x0Out, y0Out, z0Out, r, g, b, a, u0, 0.0F, 0.0F, 1.0F, 0.0F);
+            emitVertex(vc, mat, norm, x1Out, y1Out, z1Out, r, g, b, a, u1, 0.0F, 0.0F, 1.0F, 0.0F);
+            emitVertex(vc, mat, norm, x1In, y1In, z1In, r, g, b, a, u1, 1.0F, 0.0F, 1.0F, 0.0F);
+            emitVertex(vc, mat, norm, x0In, y0In, z0In, r, g, b, a, u0, 1.0F, 0.0F, 1.0F, 0.0F);
+
+            // 背面（防 entityTranslucent 背面剔除导致仰视消失）
+            emitVertex(vc, mat, norm, x0In, y0In, z0In, r, g, b, a, u0, 1.0F, 0.0F, -1.0F, 0.0F);
+            emitVertex(vc, mat, norm, x1In, y1In, z1In, r, g, b, a, u1, 1.0F, 0.0F, -1.0F, 0.0F);
+            emitVertex(vc, mat, norm, x1Out, y1Out, z1Out, r, g, b, a, u1, 0.0F, 0.0F, -1.0F, 0.0F);
+            emitVertex(vc, mat, norm, x0Out, y0Out, z0Out, r, g, b, a, u0, 0.0F, 0.0F, -1.0F, 0.0F);
+        }
+    }
+
+    private static void emitVertex(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
+                                   float x, float y, float z,
+                                   int r, int g, int b, int a,
+                                   float u, float v,
+                                   float nx, float ny, float nz) {
+        vc.vertex(mat, x, y, z)
+                .color(r, g, b, a)
+                .uv(u, v)
+                .overlayCoords(OverlayTexture.NO_OVERLAY)
+                .uv2(LightTexture.FULL_BRIGHT)
+                .normal(norm, nx, ny, nz)
+                .endVertex();
     }
 }
