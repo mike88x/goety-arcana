@@ -313,11 +313,8 @@ public class VoidCreeper extends Monster {
 
         // 自定义爆炸表现：冲击波环 + 虚空火 + 反向传送门，不用原版的爆炸云
         com.goetyarcana.combat.VoidBlastVisuals.explode(server,
-                this.getX(), this.getY() + 0.4D, this.getZ());
-        server.sendParticles(com.goetyarcana.registry.ModParticles.VOID_FLAME.get(),
-                this.getX(), this.getY() + 0.5D, this.getZ(), 40, 1.0D, 0.8D, 1.0D, 0.06D);
-        server.sendParticles(ParticleTypes.REVERSE_PORTAL,
-                this.getX(), this.getY() + 0.5D, this.getZ(), 50, 1.0D, 0.8D, 1.0D, 0.12D);
+                this.getX(), this.getY() + 0.4D, this.getZ(),
+                com.goetyarcana.combat.VoidBlastVisuals.VARIANT_WILD);
         server.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE,
                 SoundSource.HOSTILE, 1.2F, 0.9F);
         this.discard();

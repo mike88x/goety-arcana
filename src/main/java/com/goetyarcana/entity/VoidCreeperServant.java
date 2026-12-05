@@ -367,8 +367,14 @@ public class VoidCreeperServant extends com.Polarice3.Goety.common.entities.ally
 
         this.clearAggro(server);
         com.goetyarcana.combat.VoidBlastVisuals.explode(server,
-                this.getX(), this.getY() + 0.5D, this.getZ());
+                this.getX(), this.getY() + 0.5D, this.getZ(),
+                this.blastVisualVariant());
         this.discard();
+    }
+
+    /** 爆炸视觉品阶：普通为 0，附魔覆写为 2。 */
+    protected int blastVisualVariant() {
+        return com.goetyarcana.combat.VoidBlastVisuals.VARIANT_NORMAL;
     }
 
     /** 虚空套：自爆仆从把造成伤害的 125% 作为灵魂能量还给主人。 */

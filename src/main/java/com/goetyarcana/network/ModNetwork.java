@@ -66,6 +66,12 @@ public final class ModNetwork {
                 .consumerMainThread(SoulPursuitPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(VoidCreeperBlastPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(VoidCreeperBlastPacket::encode)
+                .decoder(VoidCreeperBlastPacket::decode)
+                .consumerMainThread(VoidCreeperBlastPacket::handle)
+                .add();
+
         CHANNEL.messageBuilder(SoulEnergySyncPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(SoulEnergySyncPacket::encode).decoder(SoulEnergySyncPacket::decode)
                 .consumerMainThread(SoulEnergySyncPacket::handle).add();
@@ -96,6 +102,38 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 虚空苦力怕三兄弟的 3D 爆炸演出（96 格内广播）。 */
+    public static void sendVoidCreeperBlast(ServerLevel level, double x, double y, double z, int variant) {
+        VoidCreeperBlastPacket packet = new VoidCreeperBlastPacket(x, y, z, variant);
+        double range = 96.0D * 96.0D;
+        for (ServerPlayer player : level.players()) {
+            if (player.distanceToSqr(x, y, z) <= range) {
+                CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
+            }
+        }
+    }
+
+    public record VoidCreeperBlastPacket(double x, double y, double z, int variant) {
+        public static void encode(VoidCreeperBlastPacket p, FriendlyByteBuf b) {
+            b.writeDouble(p.x());
+            b.writeDouble(p.y());
+            b.writeDouble(p.z());
+            b.writeVarInt(p.variant());
+        }
+
+        public static VoidCreeperBlastPacket decode(FriendlyByteBuf b) {
+            return new VoidCreeperBlastPacket(b.readDouble(), b.readDouble(), b.readDouble(), b.readVarInt());
+        }
+
+        public static void handle(VoidCreeperBlastPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.client.fx.VoidCreeperBlastFX.spawn(
+                            p.x(), p.y(), p.z(), p.variant())));
+            c.setPacketHandled(true);
+        }
     }
 
     /** 把服务端灵魂能量同步给该玩家（Goety 只在特定时机同步，我们的消耗需要即时显示）。 */

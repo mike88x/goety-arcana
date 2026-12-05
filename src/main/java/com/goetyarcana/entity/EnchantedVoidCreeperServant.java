@@ -61,4 +61,9 @@ public class EnchantedVoidCreeperServant extends VoidCreeperServant {
     public net.minecraft.network.chat.Component getName() {
         return super.getName();
     }
+
+    @Override
+    protected int blastVisualVariant() {
+        return com.goetyarcana.combat.VoidBlastVisuals.VARIANT_ENCHANTED;
+    }
 }
