@@ -37,6 +37,10 @@ public class BrambleVinesEntity extends Entity {
     private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> DATA_TICKS =
             net.minecraft.network.syncher.SynchedEntityData.defineId(BrambleVinesEntity.class,
                     net.minecraft.network.syncher.EntityDataSerializers.INT);
+    /** 是否带毒：非玩家生物的 activeEffects 不同步，必须自己同步一个布尔给客户端画毒骷髅。 */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> DATA_POISON =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(BrambleVinesEntity.class,
+                    net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
 
     /** 死亡动画长度（tick）：最后这点时间里藤蔓缩回地下并散成粒子。 */
     public static final int DEATH_TICKS = 14;
@@ -72,6 +76,7 @@ public class BrambleVinesEntity extends Entity {
         this.entangleTicks = Math.max(20, entangleTicks);
         this.poison = poison;
         this.entityData.set(DATA_TICKS, this.entangleTicks);
+        this.entityData.set(DATA_POISON, poison);
         this.freeze(target);
         if (poison) {
             this.applyPoisonEffect(target);
@@ -121,7 +126,7 @@ public class BrambleVinesEntity extends Entity {
     }
 
     public boolean hasPoison() {
-        return this.poison;
+        return this.poison || this.entityData.get(DATA_POISON);
     }
 
     private void freeze(LivingEntity target) {
@@ -308,6 +313,7 @@ public class BrambleVinesEntity extends Entity {
         this.entityData.define(DATA_WIDTH, 0.6F);
         this.entityData.define(DATA_HEIGHT, 1.95F);
         this.entityData.define(DATA_TICKS, BrambleBindBalance.ENTANGLE_TICKS);
+        this.entityData.define(DATA_POISON, false);
     }
 
     @Override
@@ -316,6 +322,7 @@ public class BrambleVinesEntity extends Entity {
         this.targetId = tag.getInt("Target");
         this.entangleTicks = tag.contains("Ticks") ? tag.getInt("Ticks") : BrambleBindBalance.ENTANGLE_TICKS;
         this.poison = tag.getBoolean("Poison");
+        this.entityData.set(DATA_POISON, this.poison);
         this.entityData.set(DATA_TICKS, this.entangleTicks);
     }
 

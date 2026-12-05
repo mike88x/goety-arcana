@@ -14,6 +14,7 @@ import net.minecraft.util.RandomSource;
  * 荒野符文粒子（适配 32x32 古森荧光卢恩贴图）：
  * <ul>
  *   <li>适当放大粒子尺寸至 {@code 0.15~0.21F}，让古木刻纹、种瞳秘印与盘根古符在草地上依然清晰；</li>
+ *   <li>使用 {@link SpriteSet#get(RandomSource)} 均匀随机挑选三枚古森符文；</li>
  *   <li>收敛随机倒置角度为柔和微倾摇曳，使三种荒野字形直立可读。</li>
  * </ul>
  */
@@ -38,7 +39,7 @@ public class WildRuneParticle extends TextureSheetParticle {
         this.baseTilt = (random.nextFloat() - 0.5F) * 0.52F;
         this.roll = this.baseTilt;
         this.oRoll = this.roll;
-        this.setSprite(sprites.get(random.nextInt(3), 3));
+        this.setSprite(sprites.get(random));
     }
 
     @Override
