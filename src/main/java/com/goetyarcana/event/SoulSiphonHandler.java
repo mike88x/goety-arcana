@@ -132,6 +132,12 @@ public final class SoulSiphonHandler {
             return;
         }
 
+        // 引导期间完全定身：不许走、不许跳（保留重力自然下落）
+        Vec3 locked = caster.getDeltaMovement();
+        double vy = Math.min(0.0D, locked.y);
+        caster.setDeltaMovement(0.0D, vy, 0.0D);
+        caster.hurtMarked = true;
+
         if (elapsed % TICK_INTERVAL != 0) {
             return;
         }
@@ -214,6 +220,34 @@ public final class SoulSiphonHandler {
                     SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 0.7F, pitch);
             level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
                     SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.35F, 1.6F);
+        }
+    }
+
+    private static boolean isCasting(Player player) {
+        return player.getPersistentData().getLong(CAST_START) != 0L;
+    }
+
+    /** 引导期间禁止攻击。 */
+    @SubscribeEvent
+    public static void onSiphonAttackBlocked(net.minecraftforge.event.entity.player.AttackEntityEvent event) {
+        if (isCasting(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** 引导期间禁止右键交互 / 使用物品。 */
+    @SubscribeEvent
+    public static void onSiphonInteract(net.minecraftforge.event.entity.player.PlayerInteractEvent event) {
+        if (isCasting(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** 引导期间禁止开始使用物品（拉弓、吃东西等）。 */
+    @SubscribeEvent
+    public static void onSiphonUseItem(net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Start event) {
+        if (event.getEntity() instanceof Player player && isCasting(player)) {
+            event.setCanceled(true);
         }
     }
 
