@@ -251,6 +251,22 @@ public final class SoulSiphonHandler {
         }
     }
 
+    /** 引导期间禁止玩家造成任何伤害（攻击/横扫/弹射物统一拦截）。 */
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+    public static void onSiphonAttackerDamage(net.minecraftforge.event.entity.living.LivingAttackEvent event) {
+        if (event.getSource().getEntity() instanceof Player player && isCasting(player)) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+    public static void onSiphonAttackerHurt(net.minecraftforge.event.entity.living.LivingHurtEvent event) {
+        if (event.getSource().getEntity() instanceof Player player && isCasting(player)) {
+            event.setAmount(0.0F);
+            event.setCanceled(true);
+        }
+    }
+
     /** 引导期间无敌：防止被岩浆/爆炸等杂项伤害打断或打死。 */
     @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
     public static void onSiphonHurt(net.minecraftforge.event.entity.living.LivingHurtEvent event) {
