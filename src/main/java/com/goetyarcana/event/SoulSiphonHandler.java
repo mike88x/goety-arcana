@@ -71,9 +71,6 @@ public final class SoulSiphonHandler {
         caster.getPersistentData().putLong(CAST_START, now);
         caster.getPersistentData().putLong(CAST_END, now + DURATION);
         caster.addEffect(new MobEffectInstance(ModEffects.SOUL_SIPHON.get(), DURATION, 0, false, false, true));
-        // 技能附带：10 秒灵魂消耗全免
-        caster.addEffect(new MobEffectInstance(ModEffects.SOUL_OVERFLOW.get(),
-                com.goetyarcana.effect.SoulOverflowEffect.DURATION, 0, false, true, true));
         caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
                 SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.PLAYERS, 0.8F, 0.55F);
         caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
@@ -118,6 +115,11 @@ public final class SoulSiphonHandler {
         }
         long elapsed = caster.level().getGameTime() - start;
         if (elapsed >= DURATION || !caster.isAlive() || !SoulArmor.isFullSet(caster)) {
+            // 完整引导结束才发放「灵魂溢流」，10 秒留给后续消耗
+            if (caster.isAlive() && elapsed >= DURATION) {
+                caster.addEffect(new MobEffectInstance(ModEffects.SOUL_OVERFLOW.get(),
+                        com.goetyarcana.effect.SoulOverflowEffect.DURATION, 0, false, true, true));
+            }
             int gained = caster.getPersistentData().getInt("goetyarcana.siphon_total");
             int before = caster.getPersistentData().getInt("goetyarcana.siphon_start_soul");
             ArcanaLog.debug(ArcanaLog.Cat.ARMOR, "siphon done: souls %d -> %d (gained=%d)",
