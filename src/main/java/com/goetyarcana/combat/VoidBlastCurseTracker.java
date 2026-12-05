@@ -27,6 +27,15 @@ public final class VoidBlastCurseTracker {
         BONUS.put(entity.getUUID(), bonus);
     }
 
+    /** 剩余 tick；不在诅咒中返回 0。 */
+    public static int remainingTicks(LivingEntity entity, int currentTick) {
+        int[] expiry = EXPIRY.get(entity.getUUID());
+        if (expiry == null) {
+            return 0;
+        }
+        return Math.max(0, expiry[0] - currentTick);
+    }
+
     public static boolean isCursed(LivingEntity entity, int currentTick) {
         int[] expiry = EXPIRY.get(entity.getUUID());
         return expiry != null && expiry[0] >= currentTick;
@@ -40,6 +49,10 @@ public final class VoidBlastCurseTracker {
         }
         EXPIRY.remove(entity.getUUID());
         Float bonus = BONUS.remove(entity.getUUID());
+        // 消耗后立刻通知客户端清掉头顶标志，避免"假残留"
+        if (entity.level() instanceof net.minecraft.server.level.ServerLevel server) {
+            com.goetyarcana.network.ModNetwork.sendVoidCurse(server, entity, 0);
+        }
         return bonus != null ? bonus : com.goetyarcana.VoidBlastBalance.CURSE_BLAST_BONUS;
     }
 

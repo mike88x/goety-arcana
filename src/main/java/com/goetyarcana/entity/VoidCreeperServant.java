@@ -432,10 +432,11 @@ public class VoidCreeperServant extends com.Polarice3.Goety.common.entities.ally
                 + victim.hasEffect(ModEffects.VOID_BLAST_CURSE.get()));
         if (VoidBlastTags.isEliteOrBoss(victim)) {
             VoidBlastCurseTracker.mark(victim, now, this.curseTicksFor(victim), this.curseBonus());
-            if (this.level() instanceof ServerLevel server) {
-                com.goetyarcana.network.ModNetwork.sendVoidCurse(server, victim,
-                        this.curseTicksFor(victim));
-            }
+        }
+        // 普通怪也要发包：它们的头顶标记同样靠客户端缓存渲染
+        if (this.level() instanceof ServerLevel server) {
+            com.goetyarcana.network.ModNetwork.sendVoidCurse(server, victim,
+                    this.curseTicksFor(victim));
         }
     }
 

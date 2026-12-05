@@ -33,17 +33,25 @@ public final class VoidBlastEvents {
         if (!(entity.level() instanceof net.minecraft.server.level.ServerLevel)) {
             return;
         }
-        if (entity.hasEffect(ModEffects.VOID_BLAST_CURSE.get())) {
-            return;
+        int remaining = com.goetyarcana.combat.VoidBlastCurseTracker.remainingTicks(entity, now);
+        if (!com.goetyarcana.combat.VoidBlastCurseTracker.isCursed(entity, now)) {
+            // 只在新中诅咒时记账，绝不能每 tick 续杯
+            com.goetyarcana.combat.VoidBlastCurseTracker.mark(entity, now,
+                    com.goetyarcana.VoidBlastBalance.CURSE_TICKS,
+                    com.goetyarcana.VoidBlastBalance.CURSE_BLAST_BONUS);
+            remaining = com.goetyarcana.VoidBlastBalance.CURSE_TICKS;
         }
-        com.goetyarcana.combat.VoidBlastCurseTracker.mark(entity, now,
-                com.goetyarcana.VoidBlastBalance.CURSE_TICKS,
-                com.goetyarcana.VoidBlastBalance.CURSE_BLAST_BONUS);
-        net.minecraft.world.effect.MobEffectInstance instance =
-                new net.minecraft.world.effect.MobEffectInstance(ModEffects.VOID_BLAST_CURSE.get(),
-                        com.goetyarcana.VoidBlastBalance.CURSE_TICKS, 0, false, true, true);
-        if (!entity.addEffect(instance)) {
-            entity.forceAddEffect(instance, null);
+        if (!entity.hasEffect(ModEffects.VOID_BLAST_CURSE.get())) {
+            net.minecraft.world.effect.MobEffectInstance instance =
+                    new net.minecraft.world.effect.MobEffectInstance(
+                            ModEffects.VOID_BLAST_CURSE.get(), remaining, 0, false, true, true);
+            if (!entity.addEffect(instance)) {
+                entity.forceAddEffect(instance, null);
+            }
+        }
+        // 头顶标记来自客户端缓存，补挂时重发
+        if (entity.level() instanceof net.minecraft.server.level.ServerLevel server) {
+            com.goetyarcana.network.ModNetwork.sendVoidCurse(server, entity, remaining);
         }
     }
 
