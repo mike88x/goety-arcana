@@ -17,11 +17,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Some come back with star-white runes. Those have been enchanted. Wild witches say they are less patient and hold their grudges longer: whatever they blast seldom lives to see the next one."
+      "text": "Some come back with teal runes. Those have been enchanted. Wild witches say they are less patient and hold their grudges longer: whatever they blast seldom lives to see the next one."
     },
     {
       "type": "patchouli:text",
-      "text": "The $(thing)enchanted one$() comes from the same void, only it returned marked with star-white runes. Quieter, and much less patient - it stares too, but for far less time."
+      "text": "The $(thing)enchanted one$() comes from the same void, only it returned marked with teal runes. Quieter, and much less patient - it stares too, but for far less time."
     },
     {
       "type": "patchouli:entity",
