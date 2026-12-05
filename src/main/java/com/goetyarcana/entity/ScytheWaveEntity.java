@@ -149,7 +149,9 @@ public class ScytheWaveEntity extends Projectile {
         Vec3 to = this.position();
 
         // 让实体朝向平滑跟随运动方向：客户端用 yRotO/xRotO 做插值，渲染不会跳帧。
-        ProjectileUtil.rotateTowardsMovement(this, 0.5F);
+        // 不用 ProjectileUtil.rotateTowardsMovement：它的 atan2(z,x)+90° 与 yawOf 差 180°，会把剑气拧反
+        this.setYRot(yawOf(direction));
+        this.setXRot(pitchOf(direction));
 
         this.damageTargets(from, to);
     }
