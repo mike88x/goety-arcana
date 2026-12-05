@@ -18,11 +18,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 /**
- * 附魔虚空苦力怕仆从渲染器（方案 A 电青流光全配版）：
- * 1. 冷靛黑曜凹刻底壳；
- * 2. 三相位电青流动奥术符文（从四足涌向头冠）；
- * 3. 电青双瞳与胸口奥术中枢呼吸发光层；
- * 4. 复用原版 CREEPER_ARMOR 的斜向流动星渊电弧护膜。
+ * 附魔虚空苦力怕仆从渲染器（方案 B2 纯虚空紫白超载版）：
+ * 1. 极渊黑曜凹刻底壳；
+ * 2. 三相位星紫-炽白流动奥术符文（从四足涌向头冠）；
+ * 3. 炽白星紫双瞳与胸口奥术中枢呼吸发光层；
+ * 4. 复用原版 CREEPER_ARMOR 的 64×32 纯黑底细锐紫白裂隙电丝护膜
+ *    （若想走极简贴身 B1 风格，只需注释掉构造里 addLayer(new VoidArcShellLayer(...)) 一行）。
  */
 public class EnchantedVoidCreeperServantRenderer
         extends MobRenderer<EnchantedVoidCreeperServant, CreeperModel<EnchantedVoidCreeperServant>> {
@@ -97,7 +98,7 @@ public class EnchantedVoidCreeperServantRenderer
     }
 
     /**
-     * 电青双瞳与胸口奥术中枢发光层。
+     * 炽白星紫双瞳与胸口奥术中枢发光层。
      */
     private static final class EnchantedGlowLayer
             extends RenderLayer<EnchantedVoidCreeperServant, CreeperModel<EnchantedVoidCreeperServant>> {
@@ -114,22 +115,22 @@ public class EnchantedVoidCreeperServantRenderer
                 return;
             }
             int state = entity.getServantState();
-            float r = 0.70F;
-            float g = 0.96F;
+            float r = 0.95F;
+            float g = 0.80F;
             float b = 1.0F;
             float alpha;
 
             if (state == 2) {
                 float flash = (Mth.sin(ageInTicks * 1.65F) + 1.0F) * 0.5F;
-                r = 0.65F + 0.35F * flash;
-                g = 0.92F + 0.08F * flash;
+                r = 0.92F + 0.08F * flash;
+                g = 0.72F + 0.24F * flash;
                 alpha = 0.68F + 0.32F * flash;
             } else if (state == 1) {
                 float pulse = (Mth.sin(ageInTicks * 0.40F) + 1.0F) * 0.5F;
                 alpha = 0.85F + 0.15F * pulse;
             } else {
                 float wave = (Mth.sin(ageInTicks * 0.12F) + 1.0F) * 0.5F;
-                alpha = 0.76F + 0.20F * wave;
+                alpha = 0.78F + 0.20F * wave;
             }
 
             VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucentEmissive(GLOW));
@@ -139,7 +140,7 @@ public class EnchantedVoidCreeperServantRenderer
     }
 
     /**
-     * 复用原版 ModelLayers.CREEPER_ARMOR 的外层斜向流动电弧护膜，零新模型注册开销。
+     * 复用原版 ModelLayers.CREEPER_ARMOR 的 64×32 纯黑底裂隙细电丝护膜，克制通透不遮脸。
      */
     private static final class VoidArcShellLayer
             extends RenderLayer<EnchantedVoidCreeperServant, CreeperModel<EnchantedVoidCreeperServant>> {
@@ -160,14 +161,14 @@ public class EnchantedVoidCreeperServantRenderer
                 return;
             }
             int state = entity.getServantState();
-            float speed = state == 2 ? 0.030F : (state == 1 ? 0.018F : 0.010F);
+            float speed = state == 2 ? 0.028F : (state == 1 ? 0.016F : 0.009F);
             float uOffset = (ageInTicks * speed) % 1.0F;
             float vOffset = (ageInTicks * speed * 0.65F) % 1.0F;
 
-            // 状态越高，电弧壳越亮越急促
-            float r = state == 2 ? 0.78F : (state == 1 ? 0.55F : 0.36F);
-            float g = state == 2 ? 0.98F : (state == 1 ? 0.86F : 0.68F);
-            float b = state == 2 ? 1.00F : (state == 1 ? 0.96F : 0.80F);
+            // 状态越高，紫白裂隙细电丝越亮越急促；待机保持克制轻纱感
+            float r = state == 2 ? 0.92F : (state == 1 ? 0.66F : 0.45F);
+            float g = state == 2 ? 0.72F : (state == 1 ? 0.44F : 0.28F);
+            float b = state == 2 ? 1.00F : (state == 1 ? 0.82F : 0.58F);
 
             this.getParentModel().copyPropertiesTo(this.armorModel);
             this.armorModel.prepareMobModel(entity, limbSwing, limbSwingAmount, partialTicks);

@@ -92,7 +92,7 @@ public final class ModItems {
     public static final RegistryObject<Item> ENCHANTED_VOID_CREEPER_SERVANT_SPAWN_EGG =
             ITEMS.register("enchanted_void_creeper_servant_spawn_egg",
                     () -> new net.minecraftforge.common.ForgeSpawnEggItem(
-                            ModEntities.ENCHANTED_VOID_CREEPER_SERVANT, 0x2A1040, 0x6EF0E0,
+                            ModEntities.ENCHANTED_VOID_CREEPER_SERVANT, 0x2A1040, 0xE39BFF,
                             new Item.Properties()));
 
     /** 虚空苦力怕头颅（可摆放的 3D 头） */

@@ -14,7 +14,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
- * 附魔虚空苦力怕的三相位流动奥术符文光层（方案 A：幽蓝电青 -> 星青白）：
+ * 附魔虚空苦力怕的三相位流动奥术符文光层（方案 B：纯粹虚空高能紫 -> 炽白星芒）：
  * 三组错峰正弦波随待机 / 瞬移蓄能 / 引信加速涌动，引信阶段保留高能底光闪耀。
  */
 public class EnchantedRuneLayer<T extends LivingEntity, M extends EntityModel<T>> extends RenderLayer<T, M> {
@@ -50,10 +50,10 @@ public class EnchantedRuneLayer<T extends LivingEntity, M extends EntityModel<T>
             fade = Mth.clamp(fade * 0.85F + 0.15F, 0.0F, 1.0F);
         }
 
-        // 清冽电青 -> 星青白染色（消除旧版发绿发暗感）
-        float red = 0.12F + 0.62F * fade;
-        float green = 0.62F + 0.36F * fade;
-        float blue = 0.80F + 0.20F * fade;
+        // 纯粹虚空高能紫 -> 炽白星芒染色（零青色，全虚空系美学统一）
+        float red = 0.62F + 0.38F * fade;
+        float green = 0.24F + 0.68F * fade;
+        float blue = 0.96F + 0.04F * fade;
         float alpha = Mth.clamp(fade, 0.0F, 1.0F);
 
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucentEmissive(this.texture));
