@@ -60,12 +60,6 @@ public final class ModNetwork {
                 .consumerMainThread(ExecutionDeathPacket::handle)
                 .add();
 
-        CHANNEL.messageBuilder(PhoenixRebirthPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder(PhoenixRebirthPacket::encode)
-                .decoder(PhoenixRebirthPacket::decode)
-                .consumerMainThread(PhoenixRebirthPacket::handle)
-                .add();
-
         CHANNEL.messageBuilder(SoulPursuitPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(SoulPursuitPacket::encode)
                 .decoder(SoulPursuitPacket::decode)
@@ -308,28 +302,6 @@ public final class ModNetwork {
                             packet.entityId(),
                             com.goetyarcana.registry.ModParticles.PHOENIX_FEATHER.get(),
                             com.goetyarcana.registry.ModParticles.PHOENIX_SPARK.get())));
-            context.setPacketHandled(true);
-        }
-    }
-
-    /** 通知客户端播放凤凰涅槃 HUD 演出。 */
-    public static void sendPhoenixRebirth(ServerPlayer player) {
-        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new PhoenixRebirthPacket());
-    }
-
-    /** 凤凰涅槃演出（空包，客户端收到即播）。 */
-    public record PhoenixRebirthPacket() {
-        public static void encode(PhoenixRebirthPacket packet, FriendlyByteBuf buffer) {
-        }
-
-        public static PhoenixRebirthPacket decode(FriendlyByteBuf buffer) {
-            return new PhoenixRebirthPacket();
-        }
-
-        public static void handle(PhoenixRebirthPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
-            NetworkEvent.Context context = contextSupplier.get();
-            context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                    () -> () -> com.goetyarcana.client.fx.PhoenixRebirthAnimation.trigger()));
             context.setPacketHandled(true);
         }
     }

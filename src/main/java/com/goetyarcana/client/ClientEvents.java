@@ -73,14 +73,6 @@ public final class ClientEvents {
                 return inst == null ? -1.0D : inst.getDuration() / 200.0D;
             });
 
-            // 处决特效用的是“直接绑定贴图”的 RenderType，这类贴图不会自动从资源包加载，
-            // 不手动注册就会绑定到 missing texture（紫黑格）。
-            var manager = net.minecraft.client.Minecraft.getInstance().getTextureManager();
-            for (String name : new String[]{"void_slash_arc_big", "void_impact_ring", "void_rift"}) {
-                net.minecraft.resources.ResourceLocation loc = new net.minecraft.resources.ResourceLocation(
-                        GoetyArcanaMod.MOD_ID, "textures/particle/" + name + ".png");
-                manager.register(loc, new net.minecraft.client.renderer.texture.SimpleTexture(loc));
-            }
         });
     }
 
