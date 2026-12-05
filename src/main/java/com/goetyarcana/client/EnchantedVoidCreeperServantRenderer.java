@@ -18,12 +18,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 /**
- * 附魔虚空苦力怕仆从渲染器（方案 B2 纯虚空紫白超载版）：
- * 1. 极渊黑曜凹刻底壳；
- * 2. 三相位星紫-炽白流动奥术符文（从四足涌向头冠）；
- * 3. 炽白星紫双瞳与胸口奥术中枢呼吸发光层；
- * 4. 复用原版 CREEPER_ARMOR 的 64×32 纯黑底细锐紫白裂隙电丝护膜
- *    （若想走极简贴身 B1 风格，只需注释掉构造里 addLayer(new VoidArcShellLayer(...)) 一行）。
+ * 附魔虚空苦力怕仆从渲染器（定稿双色混搭版：内冰青符文 + 外紫白裂隙细电丝）：
+ * 1. 冷靛黑曜凹刻底壳；
+ * 2. 三相位冰青-冰白流动奥术符文（从四足涌向头冠）；
+ * 3. 冰青白双瞳与胸口奥术中枢呼吸发光层；
+ * 4. 复用原版 CREEPER_ARMOR 的 64×32 真透明底紫白裂隙细电丝护膜（零 Z-Buffer 遮挡）。
  */
 public class EnchantedVoidCreeperServantRenderer
         extends MobRenderer<EnchantedVoidCreeperServant, CreeperModel<EnchantedVoidCreeperServant>> {
@@ -98,7 +97,7 @@ public class EnchantedVoidCreeperServantRenderer
     }
 
     /**
-     * 炽白星紫双瞳与胸口奥术中枢发光层。
+     * 冰青白双瞳与胸口奥术中枢发光层。
      */
     private static final class EnchantedGlowLayer
             extends RenderLayer<EnchantedVoidCreeperServant, CreeperModel<EnchantedVoidCreeperServant>> {
@@ -115,15 +114,15 @@ public class EnchantedVoidCreeperServantRenderer
                 return;
             }
             int state = entity.getServantState();
-            float r = 0.95F;
-            float g = 0.80F;
+            float r = 0.75F;
+            float g = 0.96F;
             float b = 1.0F;
             float alpha;
 
             if (state == 2) {
                 float flash = (Mth.sin(ageInTicks * 1.65F) + 1.0F) * 0.5F;
-                r = 0.92F + 0.08F * flash;
-                g = 0.72F + 0.24F * flash;
+                r = 0.72F + 0.28F * flash;
+                g = 0.94F + 0.06F * flash;
                 alpha = 0.68F + 0.32F * flash;
             } else if (state == 1) {
                 float pulse = (Mth.sin(ageInTicks * 0.40F) + 1.0F) * 0.5F;
@@ -140,7 +139,7 @@ public class EnchantedVoidCreeperServantRenderer
     }
 
     /**
-     * 复用原版 ModelLayers.CREEPER_ARMOR 的 64×32 纯黑底裂隙细电丝护膜，克制通透不遮脸。
+     * 复用原版 ModelLayers.CREEPER_ARMOR 的 64×32 真透明底裂隙细电丝护膜，克制通透且无深缓冲遮挡。
      */
     private static final class VoidArcShellLayer
             extends RenderLayer<EnchantedVoidCreeperServant, CreeperModel<EnchantedVoidCreeperServant>> {
@@ -165,10 +164,10 @@ public class EnchantedVoidCreeperServantRenderer
             float uOffset = (ageInTicks * speed) % 1.0F;
             float vOffset = (ageInTicks * speed * 0.65F) % 1.0F;
 
-            // 状态越高，紫白裂隙细电丝越亮越急促；待机保持克制轻纱感
-            float r = state == 2 ? 0.92F : (state == 1 ? 0.66F : 0.45F);
-            float g = state == 2 ? 0.72F : (state == 1 ? 0.44F : 0.28F);
-            float b = state == 2 ? 1.00F : (state == 1 ? 0.82F : 0.58F);
+            // 状态越高，紫白裂隙细电丝越亮越急促；待机保持轻薄紫烟细丝感
+            float r = state == 2 ? 0.94F : (state == 1 ? 0.68F : 0.48F);
+            float g = state == 2 ? 0.74F : (state == 1 ? 0.46F : 0.30F);
+            float b = state == 2 ? 1.00F : (state == 1 ? 0.84F : 0.62F);
 
             this.getParentModel().copyPropertiesTo(this.armorModel);
             this.armorModel.prepareMobModel(entity, limbSwing, limbSwingAmount, partialTicks);
