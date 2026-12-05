@@ -12,6 +12,10 @@ public final class ModEffects {
     public static final DeferredRegister<MobEffect> EFFECTS =
             DeferredRegister.create(ForgeRegistries.MOB_EFFECTS, GoetyArcanaMod.MOD_ID);
 
+    /** 灵魂溢流：10 秒内消耗灵魂不扣。 */
+    public static final RegistryObject<MobEffect> SOUL_OVERFLOW =
+            EFFECTS.register("soul_overflow", com.goetyarcana.effect.SoulOverflowEffect::new);
+
     /** 群魂汲取：施法进度 / 受害者锁魂标记。 */
     public static final RegistryObject<MobEffect> SOUL_SIPHON =
             EFFECTS.register("soul_siphon", com.goetyarcana.effect.SoulSiphonEffect::new);

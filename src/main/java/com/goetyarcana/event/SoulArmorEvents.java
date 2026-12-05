@@ -201,6 +201,29 @@ public final class SoulArmorEvents {
         }
     }
 
+    // ---------------------------------------------------------------- 攻击返魂
+
+    /** 穿齐灵魂套时，每次攻击返还「本次伤害 ×350%」的灵魂能量。 */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onAttackLeech(net.minecraftforge.event.entity.living.LivingDamageEvent event) {
+        if (!(event.getSource().getEntity() instanceof Player player)
+                || player.level().isClientSide() || event.getEntity() == player) {
+            return;
+        }
+        if (!SoulArmor.isFullSet(player)) {
+            return;
+        }
+        // 灵魂伤害（汲取/追击的追加段）不参与返魂，避免自循环
+        if (event.getSource().is(ModDamageTypes.SOUL)) {
+            return;
+        }
+        float dealt = event.getAmount();
+        if (dealt <= 0.0F) {
+            return;
+        }
+        SoulArmor.addSoul(player, Math.round(dealt * 3.5F));
+    }
+
     // ---------------------------------------------------------------- 灵魂形态到期
 
     /** 自然触发的灵魂形态到期 → 灵魂消散（必死）；dev 命令触发的不致死。 */

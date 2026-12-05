@@ -41,7 +41,7 @@ import java.util.List;
 public final class SoulSiphonHandler {
 
     public static final int DURATION = 60;
-    public static final int COOLDOWN = 440; // 22 秒
+    public static final int COOLDOWN = 600; // 30 秒
     public static final double RADIUS = 9.0D;
     public static final int TICK_INTERVAL = 5;
     public static final float DRAIN_PER_TICK = 2.0F;
@@ -71,6 +71,9 @@ public final class SoulSiphonHandler {
         caster.getPersistentData().putLong(CAST_START, now);
         caster.getPersistentData().putLong(CAST_END, now + DURATION);
         caster.addEffect(new MobEffectInstance(ModEffects.SOUL_SIPHON.get(), DURATION, 0, false, false, true));
+        // 技能附带：10 秒灵魂消耗全免
+        caster.addEffect(new MobEffectInstance(ModEffects.SOUL_OVERFLOW.get(),
+                com.goetyarcana.effect.SoulOverflowEffect.DURATION, 0, false, true, true));
         caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
                 SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.PLAYERS, 0.8F, 0.55F);
         caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(),

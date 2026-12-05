@@ -87,5 +87,7 @@
   "key.goetyarcana.soul_siphon": "群魂汲取",
   "key.categories.goetyarcana": "诡厄奥术",
   "effect.goetyarcana.soul_siphon": "冥域停滞",
-  "effect.goetyarcana.soul_siphon.description": "被灵魂汲取锁定的目标：定身仰首，生命力正被抽往施法者。"
+  "effect.goetyarcana.soul_siphon.description": "被灵魂汲取锁定的目标：定身仰首，生命力正被抽往施法者。",
+  "effect.goetyarcana.soul_overflow": "灵魂溢流",
+  "effect.goetyarcana.soul_overflow.description": "10 秒内消耗灵魂不减少灵魂能量。"
 }

@@ -87,5 +87,7 @@
   "key.goetyarcana.soul_siphon": "Soul Siphon",
   "key.categories.goetyarcana": "Goety Arcana",
   "effect.goetyarcana.soul_siphon": "Soul Siphon",
-  "effect.goetyarcana.soul_siphon.description": "Held fast and drained: life force is being drawn toward the caster."
+  "effect.goetyarcana.soul_siphon.description": "Held fast and drained: life force is being drawn toward the caster.",
+  "effect.goetyarcana.soul_overflow": "Soul Overflow",
+  "effect.goetyarcana.soul_overflow.description": "Soul costs are free for 10 seconds."
 }

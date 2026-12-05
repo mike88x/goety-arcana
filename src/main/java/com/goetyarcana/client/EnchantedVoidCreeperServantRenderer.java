@@ -3,8 +3,10 @@ package com.goetyarcana.client;
 import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.VoidBlastBalance;
 import com.goetyarcana.entity.EnchantedVoidCreeperServant;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import net.minecraft.client.model.CreeperModel;
 import net.minecraft.client.model.geom.ModelLayers;
@@ -22,7 +24,7 @@ import net.minecraft.util.Mth;
  * 1. 冷靛黑曜凹刻底壳；
  * 2. 三相位冰青-冰白流动奥术符文（从四足涌向头冠）；
  * 3. 冰青白双瞳与胸口奥术中枢呼吸发光层；
- * 4. 复用原版 CREEPER_ARMOR 的 64×32 真透明底紫白裂隙细电丝护膜（零 Z-Buffer 遮挡）。
+ * 4. 复用原版 CREEPER_ARMOR 的 64×32 真透明底紫白裂隙细电丝护膜（采用仅写颜色不写深度的自定义 swirl RenderType，零 Z-Buffer 遮挡）。
  */
 public class EnchantedVoidCreeperServantRenderer
         extends MobRenderer<EnchantedVoidCreeperServant, CreeperModel<EnchantedVoidCreeperServant>> {
@@ -173,9 +175,44 @@ public class EnchantedVoidCreeperServantRenderer
             this.armorModel.prepareMobModel(entity, limbSwing, limbSwingAmount, partialTicks);
             this.armorModel.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
 
-            VertexConsumer consumer = buffers.getBuffer(RenderType.energySwirl(ARC_SHELL, uOffset, vOffset));
+            VertexConsumer consumer = buffers.getBuffer(VoidArcRenderType.create(ARC_SHELL, uOffset, vOffset));
             this.armorModel.renderToBuffer(pose, consumer, 0xF000F0, OverlayTexture.NO_OVERLAY,
                     r, g, b, 1.0F);
+        }
+    }
+
+    /**
+     * 与原版 RenderType.energySwirl 等效，但将 WriteMaskState 改为 COLOR_WRITE（仅写颜色、不写深度缓冲），
+     * 保留 LEQUAL_DEPTH_TEST，彻底根治 CREEPER_ARMOR 外扩壳体向 Z-Buffer 写入隐形墙挖穿后排实体的问题。
+     */
+    private static final class VoidArcRenderType extends RenderType {
+
+        private VoidArcRenderType(String name, VertexFormat format, VertexFormat.Mode mode,
+                                  int bufferSize, boolean affectsCrumbling, boolean sortOnUpload,
+                                  Runnable setupState, Runnable clearState) {
+            super(name, format, mode, bufferSize, affectsCrumbling, sortOnUpload, setupState, clearState);
+        }
+
+        private static RenderType create(ResourceLocation texture, float uOffset, float vOffset) {
+            return RenderType.create(
+                    "goetyarcana_void_arc_swirl",
+                    DefaultVertexFormat.NEW_ENTITY,
+                    VertexFormat.Mode.QUADS,
+                    256,
+                    false,
+                    true,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(RENDERTYPE_ENERGY_SWIRL_SHADER)
+                            .setTextureState(new TextureStateShard(texture, false, false))
+                            .setTexturingState(new OffsetTexturingStateShard(uOffset, vOffset))
+                            .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                            .setCullState(NO_CULL)
+                            .setLightmapState(LIGHTMAP)
+                            .setOverlayState(OVERLAY)
+                            .setDepthTestState(LEQUAL_DEPTH_TEST)
+                            .setWriteMaskState(COLOR_WRITE)
+                            .createCompositeState(false)
+            );
         }
     }
 }

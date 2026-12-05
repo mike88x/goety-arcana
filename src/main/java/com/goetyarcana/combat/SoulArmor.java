@@ -99,6 +99,10 @@ public final class SoulArmor {
     }
 
     public static boolean spendSoul(Player player, int amount) {
+        // 灵魂溢流：期间所有灵魂消耗全部免除
+        if (player.hasEffect(com.goetyarcana.registry.ModEffects.SOUL_OVERFLOW.get())) {
+            return true;
+        }
         var optional = player.getCapability(
                 com.Polarice3.Goety.common.capabilities.soulenergy.SEProvider.CAPABILITY);
         if (optional.resolve().isEmpty()) {
