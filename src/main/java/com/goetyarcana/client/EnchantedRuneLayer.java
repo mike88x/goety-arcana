@@ -1,5 +1,6 @@
 package com.goetyarcana.client;
 
+import com.goetyarcana.entity.VoidCreeperServant;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.EntityModel;
@@ -13,10 +14,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
- * 附魔虚空苦力怕的符文光层（一组）。
- *
- * <p>符文按组分成好几张图，每组有各自的相位：亮度/透明度按正弦上下浮动，
- * 于是同一时刻有的符文亮着、有的几乎看不见，看上去像有光在身上流动。</p>
+ * 附魔虚空苦力怕的三相位流动奥术符文光层（方案 A：幽蓝电青 -> 星青白）：
+ * 三组错峰正弦波随待机 / 瞬移蓄能 / 引信加速涌动，引信阶段保留高能底光闪耀。
  */
 public class EnchantedRuneLayer<T extends LivingEntity, M extends EntityModel<T>> extends RenderLayer<T, M> {
 
@@ -36,16 +35,27 @@ public class EnchantedRuneLayer<T extends LivingEntity, M extends EntityModel<T>
         if (entity.isInvisible()) {
             return;
         }
-        float wave = (Mth.sin(ageInTicks * 0.045F + this.phase) + 1.0F) * 0.5F;
-        if (wave < 0.08F) {
-            // 暗就彻底暗掉，一点光都不留
+        int state = entity instanceof VoidCreeperServant servant ? servant.getServantState() : 0;
+        float speed = state == 2 ? 0.24F : (state == 1 ? 0.11F : 0.055F);
+
+        float wave = (Mth.sin(ageInTicks * speed + this.phase) + 1.0F) * 0.5F;
+        if (state < 2 && wave < 0.07F) {
             return;
         }
-        float fade = (float) Math.pow((wave - 0.08F) / 0.92F, 1.6F);
-        float red = 0.20F + 0.70F * fade;
-        float green = 0.60F + 0.40F * fade;
-        float blue = 0.50F + 0.50F * fade;
-        float alpha = 1.0F * fade;
+
+        float fade = state == 2
+                ? 0.42F + 0.58F * wave
+                : (float) Math.pow((wave - 0.07F) / 0.93F, 1.45F);
+        if (state == 1) {
+            fade = Mth.clamp(fade * 0.85F + 0.15F, 0.0F, 1.0F);
+        }
+
+        // 清冽电青 -> 星青白染色（消除旧版发绿发暗感）
+        float red = 0.12F + 0.62F * fade;
+        float green = 0.62F + 0.36F * fade;
+        float blue = 0.80F + 0.20F * fade;
+        float alpha = Mth.clamp(fade, 0.0F, 1.0F);
+
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucentEmissive(this.texture));
         this.getParentModel().renderToBuffer(pose, consumer, 0xF000F0, OverlayTexture.NO_OVERLAY,
                 red, green, blue, alpha);
