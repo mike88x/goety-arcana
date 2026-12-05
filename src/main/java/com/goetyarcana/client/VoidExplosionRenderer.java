@@ -159,6 +159,7 @@ public class VoidExplosionRenderer extends EntityRenderer<VoidExplosionEntity> {
         vertex(consumer, m, n, half, -half, 0.0F, 1.0F, 1.0F, cr, cg, cb, ca);
         vertex(consumer, m, n, half, half, 0.0F, 1.0F, 0.0F, cr, cg, cb, ca);
         vertex(consumer, m, n, -half, half, 0.0F, 0.0F, 0.0F, cr, cg, cb, ca);
+        pose.popPose();
     }
 
     private static void emitDoubleSidedQuad(PoseStack pose, VertexConsumer consumer, float radius,
