@@ -17,17 +17,20 @@ public class InfernalPillarEntity extends Entity {
     private int life;
     private boolean unholy;
     private int damageTick;
+    private java.util.UUID ownerId;
 
     public InfernalPillarEntity(EntityType<? extends InfernalPillarEntity> type, Level level) {
         super(type, level);
         this.noPhysics = true;
     }
 
-    public InfernalPillarEntity(Level level, double x, double y, double z, boolean unholy, int life) {
+    public InfernalPillarEntity(Level level, double x, double y, double z, boolean unholy, int life,
+                                LivingEntity owner) {
         this(com.goetyarcana.registry.ModEntities.INFERNAL_PILLAR.get(), level);
         this.setPos(x, y, z);
         this.unholy = unholy;
         this.life = life;
+        this.ownerId = owner != null ? owner.getUUID() : null;
     }
 
     @Override
@@ -48,7 +51,12 @@ public class InfernalPillarEntity extends Entity {
                 if (victim.fireImmune()) {
                     continue;
                 }
-                victim.hurt(server.damageSources().onFire(), damage);
+                net.minecraft.world.entity.Entity owner = this.ownerId != null
+                        ? server.getPlayerByUUID(this.ownerId) : null;
+                var src = this.unholy && owner instanceof LivingEntity living
+                        ? com.Polarice3.Goety.utils.ModDamageSource.hellfire(this, living)
+                        : server.damageSources().onFire();
+                victim.hurt(src, damage);
                 victim.setSecondsOnFire(3);
             }
         }
@@ -62,11 +70,17 @@ public class InfernalPillarEntity extends Entity {
     protected void readAdditionalSaveData(CompoundTag tag) {
         this.life = tag.getInt("Life");
         this.unholy = tag.getBoolean("Unholy");
+        if (tag.hasUUID("Owner")) {
+            this.ownerId = tag.getUUID("Owner");
+        }
     }
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putInt("Life", this.life);
         tag.putBoolean("Unholy", this.unholy);
+        if (this.ownerId != null) {
+            tag.putUUID("Owner", this.ownerId);
+        }
     }
 }

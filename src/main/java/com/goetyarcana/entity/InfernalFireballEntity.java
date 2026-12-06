@@ -74,7 +74,10 @@ public class InfernalFireballEntity extends ThrowableProjectile {
             } else {
                 living.setSecondsOnFire(isUnholy() ? 8 : 5);
             }
-            living.hurt(server.damageSources().indirectMagic(this, this.getOwner()), damage);
+            var src = isUnholy()
+                    ? com.Polarice3.Goety.utils.ModDamageSource.hellfire(this, this.getOwner())
+                    : server.damageSources().indirectMagic(this, this.getOwner());
+            living.hurt(src, damage);
             InfernalVisuals.onHitLiving(server, living.getX(), living.getY(0.5D), living.getZ(), isUnholy());
         }
         this.discard();
@@ -96,7 +99,10 @@ public class InfernalFireballEntity extends ThrowableProjectile {
             if (victim == this.getOwner()) {
                 continue;
             }
-            victim.hurt(server.damageSources().onFire(), damage);
+            var src = isUnholy()
+                    ? com.Polarice3.Goety.utils.ModDamageSource.hellfire(this, this.getOwner())
+                    : server.damageSources().onFire();
+            victim.hurt(src, damage);
             if (!victim.fireImmune()) {
                 victim.setSecondsOnFire(isUnholy() ? 8 : 5);
             }
@@ -105,7 +111,8 @@ public class InfernalFireballEntity extends ThrowableProjectile {
                 com.goetyarcana.BrimstoneRainBalance.PILLAR_TICKS);
 
         InfernalPillarEntity pillar = new InfernalPillarEntity(server, hit.x, hit.y, hit.z,
-                isUnholy(), com.goetyarcana.BrimstoneRainBalance.PILLAR_TICKS);
+                isUnholy(), com.goetyarcana.BrimstoneRainBalance.PILLAR_TICKS,
+                this.getOwner() instanceof LivingEntity o ? o : null);
         server.addFreshEntity(pillar);
         this.discard();
     }
