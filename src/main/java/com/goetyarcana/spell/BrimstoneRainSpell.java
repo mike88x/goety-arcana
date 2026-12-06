@@ -55,24 +55,31 @@ public class BrimstoneRainSpell extends Spell {
         int count = level.random.nextInt(
                 BrimstoneRainBalance.MAX_FIREBALLS - BrimstoneRainBalance.MIN_FIREBALLS + 1)
                 + BrimstoneRainBalance.MIN_FIREBALLS;
+        // 持续发射：每 2 tick 抛一枚，射完为止
+        var server = level.getServer();
         for (int i = 0; i < count; i++) {
-            Vec3 spawn = eye.add(look.scale(0.6D)).add(
-                    (level.random.nextDouble() - 0.5D) * 0.5D,
-                    (level.random.nextDouble() - 0.5D) * 0.4D,
-                    (level.random.nextDouble() - 0.5D) * 0.5D);
-            Vec3 dir = aim.subtract(spawn);
-            double len = dir.length();
-            if (len < 1.0E-4D) {
-                continue;
-            }
-            dir = dir.normalize().scale(1.15D);
-            // 一点点散布，避免全部叠成一条线
-            dir = dir.add(
-                    (level.random.nextDouble() - 0.5D) * 0.10D,
-                    (level.random.nextDouble() - 0.5D) * 0.06D,
-                    (level.random.nextDouble() - 0.5D) * 0.10D);
-            InfernalFireballEntity ball = new InfernalFireballEntity(level, caster, spawn, dir, unholy);
-            level.addFreshEntity(ball);
+            int delay = i * 2;
+            Vec3 spawnBase = eye.add(look.scale(0.6D));
+            Vec3 aimPoint = aim;
+            server.tell(new net.minecraft.server.TickTask(level.getServer().getTickCount() + delay, () -> {
+                Vec3 spawn = spawnBase.add(
+                        (level.random.nextDouble() - 0.5D) * 0.5D,
+                        (level.random.nextDouble() - 0.5D) * 0.4D,
+                        (level.random.nextDouble() - 0.5D) * 0.5D);
+                Vec3 dir = aimPoint.subtract(spawn);
+                double len = dir.length();
+                if (len < 1.0E-4D) {
+                    return;
+                }
+                Vec3 shot = dir.normalize().scale(1.15D).add(
+                        (level.random.nextDouble() - 0.5D) * 0.10D,
+                        (level.random.nextDouble() - 0.5D) * 0.06D,
+                        (level.random.nextDouble() - 0.5D) * 0.10D);
+                if (caster.isRemoved() || !caster.isAlive()) {
+                    return;
+                }
+                level.addFreshEntity(new InfernalFireballEntity(level, caster, spawn, shot, unholy));
+            }));
         }
         this.playSound(level, caster, 1.0F, 0.8F);
     }
