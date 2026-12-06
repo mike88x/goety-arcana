@@ -11,6 +11,13 @@
     {
       "type": "patchouli:text",
       "text": "Unholy robes and hat change the spell's face: the fire turns from red-gold to dark crimson, the impacts grow heavier (twelve damage), and the pillars rise taller with black smoke coiling upward around them.$(br2)Against something that does not fear flame, the meteor simply swallows it whole - roughly one and a half times the damage."
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goetyarcana:brimstone_rain_focus"
     }
-  ]
+  ],
+  "extra_recipe_mappings": {
+    "goetyarcana:brimstone_rain_focus": 2
+  }
 }

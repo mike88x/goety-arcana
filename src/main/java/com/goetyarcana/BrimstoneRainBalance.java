@@ -4,7 +4,7 @@ package com.goetyarcana;
 public final class BrimstoneRainBalance {
 
     /** 施法消耗灵魂。 */
-    public static final int SOUL_COST = 120;
+    public static final int SOUL_COST = 80;
     /** 吟唱 5 秒（100 tick）。 */
     public static final int CAST_DURATION = 100;
     /** 冷却 20 秒。 */
