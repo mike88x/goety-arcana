@@ -45,6 +45,8 @@ public final class VoidMarkFX {
     private static final ResourceLocation RING_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/void_explosion_ring.png");
     private static final int BURST_TICKS = 16;
+    /** 与服务端 MARK_CD_TICKS 对齐：起爆后 5 秒灰色冷却态。 */
+    private static final int COOLDOWN_TICKS = 100;
 
     private static final Map<Integer, MarkState> MARKS = new ConcurrentHashMap<>();
     private static final List<Burst> BURSTS = new ArrayList<>();
@@ -73,6 +75,8 @@ public final class VoidMarkFX {
         Entity entity = mc.level.getEntity(entityId);
         if (entity != null) {
             BURSTS.add(new Burst(entity.getX(), entity.getY() + 0.1D, entity.getZ(), BURST_TICKS));
+            // 起爆后进入灰色冷却态
+            MARKS.put(entityId, new MarkState(0, COOLDOWN_TICKS));
         }
     }
 
@@ -112,16 +116,21 @@ public final class VoidMarkFX {
             }
             MarkState state = entry.getValue();
             float stacks = state.stacks;
+            boolean cooldown = state.cooldown();
             float age = living.tickCount + partial;
             float bob = Mth.sin(age * 0.18F) * 0.06F;
-            float scale = 0.55F + stacks * 0.12F;
+            float scale = cooldown ? 0.55F : 0.55F + stacks * 0.12F;
             pose.pushPose();
             pose.translate(living.getX() - cam.x, living.getY() + living.getBbHeight() + 0.45D + bob - cam.y,
                     living.getZ() - cam.z);
             pose.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
             pose.mulPose(Axis.ZP.rotationDegrees(age * (6.0F + stacks * 2.0F)));
             VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucentEmissive(MARK_TEX));
-            drawQuad(vc, pose.last().pose(), scale, 0.85F + 0.08F * stacks);
+            if (cooldown) {
+                drawQuadTinted(vc, pose.last().pose(), scale, 0.85F, 90, 88, 100, 150);
+            } else {
+                drawQuad(vc, pose.last().pose(), scale, 0.85F + 0.08F * stacks);
+            }
             pose.popPose();
         }
 
@@ -138,6 +147,24 @@ public final class VoidMarkFX {
             pose.popPose();
         }
         buffers.endBatch();
+    }
+
+    private static void drawQuadTinted(VertexConsumer consumer, Matrix4f m, float width, float height,
+                                        int r, int g, int b, int a) {
+        float hw = width * 0.5F;
+        float hh = height * 0.5F;
+        consumer.vertex(m, -hw, -hh, 0.0F).color(r, g, b, a)
+                .uv(0.0F, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY)
+                .uv2(LightTexture.FULL_BRIGHT).normal(0.0F, 0.0F, 1.0F).endVertex();
+        consumer.vertex(m, hw, -hh, 0.0F).color(r, g, b, a)
+                .uv(1.0F, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY)
+                .uv2(LightTexture.FULL_BRIGHT).normal(0.0F, 0.0F, 1.0F).endVertex();
+        consumer.vertex(m, hw, hh, 0.0F).color(r, g, b, a)
+                .uv(1.0F, 0.0F).overlayCoords(OverlayTexture.NO_OVERLAY)
+                .uv2(LightTexture.FULL_BRIGHT).normal(0.0F, 0.0F, 1.0F).endVertex();
+        consumer.vertex(m, -hw, hh, 0.0F).color(r, g, b, a)
+                .uv(0.0F, 0.0F).overlayCoords(OverlayTexture.NO_OVERLAY)
+                .uv2(LightTexture.FULL_BRIGHT).normal(0.0F, 0.0F, 1.0F).endVertex();
     }
 
     private static void drawQuad(VertexConsumer consumer, Matrix4f m, float width, float height) {
@@ -164,6 +191,10 @@ public final class VoidMarkFX {
         MarkState(int stacks, int life) {
             this.stacks = stacks;
             this.life = life;
+        }
+
+        boolean cooldown() {
+            return this.stacks <= 0;
         }
 
         void tick() {
