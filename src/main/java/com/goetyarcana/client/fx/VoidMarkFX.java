@@ -53,14 +53,18 @@ public final class VoidMarkFX {
     }
 
     public static void update(int entityId, int stacks) {
+        com.goetyarcana.log.ArcanaLog.debug(com.goetyarcana.log.ArcanaLog.Cat.COMBAT,
+                "void mark sync id=%d stacks=%d", entityId, stacks);
         if (stacks <= 0) {
             MARKS.remove(entityId);
         } else {
-            MARKS.put(entityId, new MarkState(stacks, 60));
+            MARKS.put(entityId, new MarkState(stacks, 220));
         }
     }
 
     public static void burst(int entityId) {
+        com.goetyarcana.log.ArcanaLog.debug(com.goetyarcana.log.ArcanaLog.Cat.COMBAT,
+                "void mark burst id=%d", entityId);
         MARKS.remove(entityId);
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
@@ -116,7 +120,7 @@ public final class VoidMarkFX {
                     living.getZ() - cam.z);
             pose.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
             pose.mulPose(Axis.ZP.rotationDegrees(age * (6.0F + stacks * 2.0F)));
-            VertexConsumer vc = buffers.getBuffer(RenderType.eyes(MARK_TEX));
+            VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucentEmissive(MARK_TEX));
             drawQuad(vc, pose.last().pose(), scale, 0.85F + 0.08F * stacks);
             pose.popPose();
         }
@@ -127,7 +131,9 @@ public final class VoidMarkFX {
             float alpha = (1.0F - t) * 0.9F;
             pose.pushPose();
             pose.translate(burst.x - cam.x, burst.y - cam.y, burst.z - cam.z);
-            VertexConsumer vc = buffers.getBuffer(RenderType.eyes(RING_TEX));
+            // 贴地环：绕 X 轴躺平，别对着镜头立起来
+            pose.mulPose(Axis.XP.rotationDegrees(90.0F));
+            VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucentEmissive(RING_TEX));
             drawQuad(vc, pose.last().pose(), radius * 2.0F, radius * 2.0F);
             pose.popPose();
         }
