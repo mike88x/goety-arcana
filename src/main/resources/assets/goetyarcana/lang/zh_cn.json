@@ -94,6 +94,7 @@
   "item.goetyarcana.brimstone_rain_focus": "硫火暴雨聚晶",
   "entity.goetyarcana.infernal_fireball": "狱火陨弹",
   "entity.goetyarcana.infernal_pillar": "火柱",
-  "item.goetyarcana.brimstone_rain_focus.info": "吟唱 5 秒后，朝准星方向持续抛射 10–20 枚带重力的狱火陨弹。命中生物造成 7 点伤害并点燃；命中地面则 3×3 爆燃并留下持续燃烧的火柱。",
-  "item.goetyarcana.brimstone_rain_focus.desc": "穿上不洁长袍与不洁帽时升级为狱火形态：伤害 12、点燃更久、火柱更高。"
+  "item.goetyarcana.brimstone_rain_focus.info": "在准星处降下十至二十枚带重力的狱火陨弹。",
+  "item.goetyarcana.brimstone_rain_focus.lore.1": "「它不是火，是一场从天而降的审判。」",
+  "item.goetyarcana.brimstone_rain_focus.lore.2": "不洁的长袍与帽子会让这场审判变得更重。"
 }

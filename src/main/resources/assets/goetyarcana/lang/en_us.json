@@ -94,6 +94,7 @@
   "item.goetyarcana.brimstone_rain_focus": "Brimstone Rain Focus",
   "entity.goetyarcana.infernal_fireball": "Infernal Fireball",
   "entity.goetyarcana.infernal_pillar": "Fire Pillar",
-  "item.goetyarcana.brimstone_rain_focus.info": "After a 5-second channel, hurls 10-20 gravity-bound infernal meteors at your crosshair. Creatures take 7 damage and ignite; the ground takes a 3x3 burst and leaves a burning pillar.",
-  "item.goetyarcana.brimstone_rain_focus.desc": "Wearing the Unholy Robe and Hat upgrades it to the infernal form: 12 damage, longer burn, taller pillars."
+  "item.goetyarcana.brimstone_rain_focus.info": "Calls ten to twenty gravity-bound infernal meteors down on your crosshair.",
+  "item.goetyarcana.brimstone_rain_focus.lore.1": "\"It is not fire. It is a verdict, falling.\"",
+  "item.goetyarcana.brimstone_rain_focus.lore.2": "Unholy robes and hat make that verdict heavier."
 }
