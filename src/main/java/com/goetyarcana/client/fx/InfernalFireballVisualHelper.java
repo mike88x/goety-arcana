@@ -19,11 +19,11 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 下界聚晶火焰弹（常态 & 不洁使徒强化弹）纯原生 3D 投射物视觉渲染助手：
+ * 硫火暴雨聚晶火焰弹（常态 & 不洁使徒强化弹）纯原生 3D 投射物视觉渲染助手：
  * <ul>
  *   <li>不绑定特定实体类名，在自己的投射物 {@code Renderer#render(...)} 中一行调用即可；</li>
- *   <li>渲染 3 片正交 3D 立体火焰弹核心 + 沿飞行反方向延伸的双正交炽烈曳光尾焰；</li>
- *   <li>全部使用 {@code COLOR_WRITE}，10–20 发齐飞交错重叠时不互相挖空深度。</li>
+ *   <li>渲染 3 片正交 3D 立体火焰弹核心 + 基于速度向量正交基严格对准飞行正后方的羽化火流星双层尾焰；</li>
+ *   <li>全部使用 {@code COLOR_WRITE}，10–20 发齐飞交错重叠时不互相挖空深度，零矩形硬边。</li>
  * </ul>
  */
 public final class InfernalFireballVisualHelper {
@@ -33,7 +33,7 @@ public final class InfernalFireballVisualHelper {
     private static final ResourceLocation SHOT_UNHOLY_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/unholy_infernal_fireball.png");
     private static final ResourceLocation TRAIL_TEX =
-            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/infernal_pillar_core.png");
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/infernal_fireball_trail.png");
 
     private static final int FULL_LIGHT = 0xF000F0;
 
@@ -43,14 +43,14 @@ public final class InfernalFireballVisualHelper {
     /**
      * 在当前投射物本地坐标系原点渲染立体火焰弹与火流星曳光尾焰。
      *
-     * @param velocity   弹体速度向量（用于使曳光自动对准飞行反方向）
+     * @param velocity   弹体速度向量（通过向量叉积正交基让尾焰严格锁定飞行正后方）
      * @param ageInTicks 实体存活 tick + partialTicks（用于自转脉动）
      * @param unholy     是否穿戴不洁长袍/不洁帽触发的使徒强化态
      */
     public static void render(PoseStack pose, MultiBufferSource buffers,
                               Vec3 velocity, float ageInTicks, boolean unholy) {
         ResourceLocation shotTex = unholy ? SHOT_UNHOLY_TEX : SHOT_NORMAL_TEX;
-        float scale = unholy ? 0.44F : 0.36F;
+        float scale = unholy ? 0.48F : 0.40F;
         float spin = ageInTicks * 14.0F;
 
         // 1) 三片正交 3D 炽焰弹核心（任意视角看过去都有饱满球形与裂纹碎壳）
@@ -61,28 +61,68 @@ public final class InfernalFireballVisualHelper {
         emitCenteredCross(pose, shotVc, scale, 1.0F, 1.0F, 1.0F, 0.98F);
         pose.popPose();
 
-        // 2) 沿速度反方向拉出的双正交火流星曳光尾焰
+        // 2) 直接用速度向量构造右手正交基（彻底避免欧拉角轴偏），尾焰紧贴飞行正后方
         double speedSq = velocity.lengthSqr();
         Vec3 dir = speedSq > 1.0E-6D ? velocity.normalize() : new Vec3(0.0D, 0.0D, 1.0D);
-        float yawDeg = (float) (Math.atan2(dir.x, dir.z) * Mth.RAD_TO_DEG);
-        double horiz = Math.sqrt(dir.x * dir.x + dir.z * dir.z);
-        float pitchDeg = (float) (-Math.atan2(dir.y, horiz) * Mth.RAD_TO_DEG);
+        Vec3 refUp = Math.abs(dir.y) > 0.95D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(0.0D, 1.0D, 0.0D);
+        Vec3 right = dir.cross(refUp).normalize();
+        Vec3 up = right.cross(dir).normalize();
 
-        float trailLen = unholy ? 1.55F : 1.25F;
-        float trailHalfW = unholy ? 0.24F : 0.19F;
-        float r = unholy ? 0.96F : 1.00F;
-        float g = unholy ? 0.24F : 0.62F;
-        float b = unholy ? 0.28F : 0.22F;
+        float trailLen = unholy ? 1.08F : 0.88F;
+        float trailHalfW = unholy ? 0.26F : 0.22F;
+        float outerR = unholy ? 0.92F : 1.00F;
+        float outerG = unholy ? 0.14F : 0.48F;
+        float outerB = unholy ? 0.22F : 0.14F;
+
+        float coreR = 1.00F;
+        float coreG = unholy ? 0.72F : 0.92F;
+        float coreB = unholy ? 0.68F : 0.65F;
 
         pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(yawDeg));
-        pose.mulPose(Axis.XP.rotationDegrees(pitchDeg));
         VertexConsumer trailVc = buffers.getBuffer(ShotRenderType.additive(TRAIL_TEX));
 
-        // 水平片 + 垂直片正交尾焰（v=1 在弹头高热，v=0 在尾端渐隐）
-        emitTrailRibbon(pose, trailVc, trailHalfW, trailLen, r, g, b, 0.88F, false);
-        emitTrailRibbon(pose, trailVc, trailHalfW, trailLen, r, g, b, 0.88F, true);
+        // 外层大羽化火焰拖尾（right 与 up 正交十字片）
+        emitBasisRibbon(pose, trailVc, dir, right, scale * 0.25F, -trailLen, trailHalfW,
+                outerR, outerG, outerB, 0.88F);
+        emitBasisRibbon(pose, trailVc, dir, up, scale * 0.25F, -trailLen, trailHalfW,
+                outerR, outerG, outerB, 0.88F);
+
+        // 内层高热炽白芯拖尾（更窄更短，突出中心能量流）
+        emitBasisRibbon(pose, trailVc, dir, right, scale * 0.22F, -trailLen * 0.65F, trailHalfW * 0.52F,
+                coreR, coreG, coreB, 0.95F);
+        emitBasisRibbon(pose, trailVc, dir, up, scale * 0.22F, -trailLen * 0.65F, trailHalfW * 0.52F,
+                coreR, coreG, coreB, 0.95F);
         pose.popPose();
+    }
+
+    private static void emitBasisRibbon(PoseStack pose, VertexConsumer vc,
+                                        Vec3 dir, Vec3 sideAxis,
+                                        float headOffset, float tailOffset, float halfW,
+                                        float r, float g, float b, float alpha) {
+        int cr = Math.round(r * 255.0F);
+        int cg = Math.round(g * 255.0F);
+        int cb = Math.round(b * 255.0F);
+        int ca = Mth.clamp(Math.round(alpha * 255.0F), 0, 255);
+
+        float hx = (float) (dir.x * headOffset);
+        float hy = (float) (dir.y * headOffset);
+        float hz = (float) (dir.z * headOffset);
+
+        float tx = (float) (dir.x * tailOffset);
+        float ty = (float) (dir.y * tailOffset);
+        float tz = (float) (dir.z * tailOffset);
+
+        float sx = (float) (sideAxis.x * halfW);
+        float sy = (float) (sideAxis.y * halfW);
+        float sz = (float) (sideAxis.z * halfW);
+
+        // v=1 对应弹头前端，v=0 对应羽化尾尖
+        emitDoubleQuad(pose, vc,
+                hx - sx, hy - sy, hz - sz,
+                hx + sx, hy + sy, hz + sz,
+                tx + sx, ty + sy, tz + sz,
+                tx - sx, ty - sy, tz - sz,
+                cr, cg, cb, ca);
     }
 
     private static void emitCenteredCross(PoseStack pose, VertexConsumer vc, float hs,
@@ -92,37 +132,15 @@ public final class InfernalFireballVisualHelper {
         int cb = Math.round(b * 255.0F);
         int ca = Mth.clamp(Math.round(alpha * 255.0F), 0, 255);
 
-        // XY 面
         emitDoubleQuad(pose, vc,
                 -hs, -hs, 0.0F, hs, -hs, 0.0F, hs, hs, 0.0F, -hs, hs, 0.0F,
                 cr, cg, cb, ca);
-        // ZY 面
         emitDoubleQuad(pose, vc,
                 0.0F, -hs, -hs, 0.0F, -hs, hs, 0.0F, hs, hs, 0.0F, hs, -hs,
                 cr, cg, cb, ca);
-        // XZ 面
         emitDoubleQuad(pose, vc,
                 -hs, 0.0F, -hs, hs, 0.0F, -hs, hs, 0.0F, hs, -hs, 0.0F, hs,
                 cr, cg, cb, ca);
-    }
-
-    private static void emitTrailRibbon(PoseStack pose, VertexConsumer vc,
-                                        float halfW, float len,
-                                        float r, float g, float b, float alpha, boolean vertical) {
-        int cr = Math.round(r * 255.0F);
-        int cg = Math.round(g * 255.0F);
-        int cb = Math.round(b * 255.0F);
-        int ca = Mth.clamp(Math.round(alpha * 255.0F), 0, 255);
-
-        if (!vertical) {
-            emitDoubleQuad(pose, vc,
-                    -halfW, 0.0F, 0.0F, halfW, 0.0F, 0.0F, halfW * 0.42F, 0.0F, -len, -halfW * 0.42F, 0.0F, -len,
-                    cr, cg, cb, ca);
-        } else {
-            emitDoubleQuad(pose, vc,
-                    0.0F, -halfW, 0.0F, 0.0F, halfW, 0.0F, 0.0F, halfW * 0.42F, -len, 0.0F, -halfW * 0.42F, -len,
-                    cr, cg, cb, ca);
-        }
     }
 
     private static void emitDoubleQuad(PoseStack pose, VertexConsumer vc,

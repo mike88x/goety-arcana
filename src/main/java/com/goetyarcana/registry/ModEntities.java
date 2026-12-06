@@ -3,6 +3,7 @@ package com.goetyarcana.registry;
 import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.entity.ExecutionSlashEntity;
 import com.goetyarcana.entity.ScytheWaveEntity;
+import com.goetyarcana.entity.BrimstoneRainEntity;
 import com.goetyarcana.entity.InfernalFireballEntity;
 import com.goetyarcana.entity.InfernalPillarEntity;
 import com.goetyarcana.entity.SoulBurstEntity;
@@ -148,6 +149,14 @@ public final class ModEntities {
                     .clientTrackingRange(10)
                     .updateInterval(10)
                     .build(GoetyArcanaMod.MOD_ID + ":infernal_pillar"));
+
+    public static final RegistryObject<EntityType<BrimstoneRainEntity>> BRIMSTONE_RAIN =
+            ENTITY_TYPES.register("brimstone_rain", () -> EntityType.Builder
+                    .<BrimstoneRainEntity>of(BrimstoneRainEntity::new, MobCategory.MISC)
+                    .sized(0.1F, 0.1F)
+                    .clientTrackingRange(4)
+                    .updateInterval(20)
+                    .build(GoetyArcanaMod.MOD_ID + ":brimstone_rain"));
 
     private ModEntities() {
     }

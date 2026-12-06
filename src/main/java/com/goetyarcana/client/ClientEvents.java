@@ -36,6 +36,8 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.SOUL_BURST.get(), SoulBurstRenderer::new);
+        event.registerEntityRenderer(ModEntities.BRIMSTONE_RAIN.get(),
+                net.minecraft.client.renderer.entity.NoopRenderer::new);
         event.registerEntityRenderer(ModEntities.INFERNAL_PILLAR.get(),
                 net.minecraft.client.renderer.entity.NoopRenderer::new);
         event.registerEntityRenderer(ModEntities.INFERNAL_FIREBALL.get(),

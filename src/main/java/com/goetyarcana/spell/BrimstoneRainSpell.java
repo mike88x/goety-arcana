@@ -55,33 +55,37 @@ public class BrimstoneRainSpell extends Spell {
         int count = level.random.nextInt(
                 BrimstoneRainBalance.MAX_FIREBALLS - BrimstoneRainBalance.MIN_FIREBALLS + 1)
                 + BrimstoneRainBalance.MIN_FIREBALLS;
-        // 持续发射：每 2 tick 抛一枚，射完为止
-        var server = level.getServer();
-        for (int i = 0; i < count; i++) {
-            int delay = i * 2;
-            Vec3 spawnBase = eye.add(look.scale(0.6D));
-            Vec3 aimPoint = aim;
-            server.tell(new net.minecraft.server.TickTask(level.getServer().getTickCount() + delay, () -> {
-                Vec3 spawn = spawnBase.add(
-                        (level.random.nextDouble() - 0.5D) * 0.5D,
-                        (level.random.nextDouble() - 0.5D) * 0.4D,
-                        (level.random.nextDouble() - 0.5D) * 0.5D);
-                Vec3 dir = aimPoint.subtract(spawn);
-                double len = dir.length();
-                if (len < 1.0E-4D) {
-                    return;
-                }
-                Vec3 shot = dir.normalize().scale(1.15D).add(
-                        (level.random.nextDouble() - 0.5D) * 0.10D,
-                        (level.random.nextDouble() - 0.5D) * 0.06D,
-                        (level.random.nextDouble() - 0.5D) * 0.10D);
-                if (caster.isRemoved() || !caster.isAlive()) {
-                    return;
-                }
-                level.addFreshEntity(new InfernalFireballEntity(level, caster, spawn, shot, unholy));
-            }));
-        }
+        // 交给控制器实体：每 2 tick 一发，打满整个弹数
+        level.addFreshEntity(new com.goetyarcana.entity.BrimstoneRainEntity(
+                level, caster, aim, count, unholy));
         this.playSound(level, caster, 1.0F, 0.8F);
+    }
+
+    /** 蓄力粒子：只留细小火星，避免原来的橙黄大长条贴脸。 */
+    @Override
+    public void useParticle(net.minecraft.world.level.Level level,
+                            LivingEntity caster, ItemStack staff) {
+        if (!level.isClientSide) {
+            return;
+        }
+        var random = level.random;
+        Vec3 look = caster.getViewVector(1.0F);
+        for (int i = 0; i < 2; i++) {
+            double dist = 0.8D + random.nextDouble() * 0.6D;
+            double x = caster.getX() + look.x * dist + (random.nextDouble() - 0.5D) * 0.25D;
+            double y = caster.getEyeY() - 0.15D + look.y * dist
+                    + (random.nextDouble() - 0.5D) * 0.20D;
+            double z = caster.getZ() + look.z * dist + (random.nextDouble() - 0.5D) * 0.25D;
+            level.addParticle(net.minecraft.core.particles.ParticleTypes.SMALL_FLAME,
+                    x, y, z, 0.0D, 0.01D, 0.0D);
+        }
+        if (random.nextInt(3) == 0) {
+            level.addParticle(net.minecraft.core.particles.ParticleTypes.LAVA,
+                    caster.getX() + look.x * 1.0D,
+                    caster.getEyeY() - 0.2D + look.y * 1.0D,
+                    caster.getZ() + look.z * 1.0D,
+                    0.0D, 0.0D, 0.0D);
+        }
     }
 
     /** 不洁长袍 + 不洁帽同时在身上。 */
