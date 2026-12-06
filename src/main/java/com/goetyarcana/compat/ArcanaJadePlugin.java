@@ -79,7 +79,9 @@ public final class ArcanaJadePlugin implements IWailaPlugin {
                 return;
             }
             int ticks = data.getInt("ArcanaCurseTicks");
-            tooltip.add(Component.translatable("jade.goetyarcana.void_blast_curse", time(ticks))
+            tooltip.add(Component.translatable("jade.potion",
+                            Component.translatable("jade.goetyarcana.void_blast_curse"),
+                            net.minecraft.util.StringUtil.formatTickDuration(ticks))
                     .withStyle(ChatFormatting.DARK_PURPLE));
         }
 
@@ -127,10 +129,5 @@ public final class ArcanaJadePlugin implements IWailaPlugin {
         public ResourceLocation getUid() {
             return POISON_UID;
         }
-    }
-
-    private static String time(int ticks) {
-        int total = Math.max(0, ticks / 20);
-        return String.format("%d:%02d", total / 60, total % 60);
     }
 }
