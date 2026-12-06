@@ -30,7 +30,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.SOUL_BOW.get());
                         output.accept(ModItems.VOID_CROSSBOW_BOLT.get());
                         output.accept(ModItems.SOUL_BURST_FOCUS.get());
-                        output.accept(ModItems.INFERNAL_FOCUS.get());
+                        output.accept(ModItems.BRIMSTONE_RAIN_FOCUS.get());
                         output.accept(ModItems.BRAMBLE_BIND_FOCUS.get());
                         output.accept(ModItems.VOID_RUPTURE_FOCUS.get());
                         output.accept(ModItems.VOID_SHARD.get());

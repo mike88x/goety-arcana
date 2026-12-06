@@ -1,0 +1,16 @@
+{
+  "name": "Brimstone Rain Focus",
+  "icon": "goetyarcana:brimstone_rain_focus",
+  "category": "goety:goetyarcana",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Brimstone Rain",
+      "text": "The things of the Nether have a blunt sort of patience: they do not hurry to burn you - first they make it rain stone.$(br2)After a five-second channel, ten to twenty weighted infernal meteors fall toward where your crosshair rests. They do not fly straight; each carries its own arc. A creature struck takes seven damage and catches fire; the ground takes a three-by-three burst and leaves a burning pillar behind."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Unholy robes and hat change the spell's face: the fire turns from red-gold to dark crimson, the impacts grow heavier (twelve damage), and the pillars rise taller with black smoke coiling upward around them.$(br2)Against something that does not fear flame, the meteor simply swallows it whole - roughly one and a half times the damage."
+    }
+  ]
+}

@@ -66,6 +66,12 @@ public final class ModNetwork {
                 .consumerMainThread(SoulPursuitPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(InfernalPillarPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(InfernalPillarPacket::encode)
+                .decoder(InfernalPillarPacket::decode)
+                .consumerMainThread(InfernalPillarPacket::handle)
+                .add();
+
         CHANNEL.messageBuilder(VoidCreeperBlastPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(VoidCreeperBlastPacket::encode)
                 .decoder(VoidCreeperBlastPacket::decode)
@@ -102,6 +108,41 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 硫火暴雨火柱（96 格内广播）。 */
+    public static void sendInfernalPillar(ServerLevel level, double x, double y, double z,
+                                          int variant, int durationTicks) {
+        InfernalPillarPacket packet = new InfernalPillarPacket(x, y, z, variant, durationTicks);
+        double range = 96.0D * 96.0D;
+        for (ServerPlayer player : level.players()) {
+            if (player.distanceToSqr(x, y, z) <= range) {
+                CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
+            }
+        }
+    }
+
+    public record InfernalPillarPacket(double x, double y, double z, int variant, int durationTicks) {
+        public static void encode(InfernalPillarPacket p, FriendlyByteBuf b) {
+            b.writeDouble(p.x());
+            b.writeDouble(p.y());
+            b.writeDouble(p.z());
+            b.writeVarInt(p.variant());
+            b.writeVarInt(p.durationTicks());
+        }
+
+        public static InfernalPillarPacket decode(FriendlyByteBuf b) {
+            return new InfernalPillarPacket(b.readDouble(), b.readDouble(), b.readDouble(),
+                    b.readVarInt(), b.readVarInt());
+        }
+
+        public static void handle(InfernalPillarPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.client.fx.InfernalPillarFX.spawn(
+                            p.x(), p.y(), p.z(), p.variant(), p.durationTicks())));
+            c.setPacketHandled(true);
+        }
     }
 
     /** 虚空苦力怕三兄弟的 3D 爆炸演出（96 格内广播）。 */

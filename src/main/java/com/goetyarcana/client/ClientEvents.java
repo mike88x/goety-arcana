@@ -36,6 +36,8 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.SOUL_BURST.get(), SoulBurstRenderer::new);
+        event.registerEntityRenderer(ModEntities.INFERNAL_FIREBALL.get(),
+                com.goetyarcana.client.renderer.InfernalFireballRenderer::new);
         event.registerEntityRenderer(ModEntities.SCYTHE_WAVE.get(), ScytheWaveRenderer::new);
         event.registerEntityRenderer(ModEntities.VOID_BOLT.get(), VoidBoltRenderer::new);
         event.registerEntityRenderer(ModEntities.VOID_EXPLOSION.get(), VoidExplosionRenderer::new);

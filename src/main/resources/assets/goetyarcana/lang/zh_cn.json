@@ -83,7 +83,6 @@
   "effect.goetyarcana.phoenix_wrath": "凤凰的惩戒",
   "effect.goetyarcana.phoenix_grace.description": "被凤凰的余光点着：移动与攻击都更快；倒下时有四成概率被重新点着一次。",
   "effect.goetyarcana.phoenix_wrath.description": "被凤凰的余光剜过：接下来受到的一切伤害都直接烧进灵魂，且无法再被复活。",
-  "item.goetyarcana.infernal_focus": "未命名的下界聚晶",
   "key.goetyarcana.soul_siphon": "群魂汲取",
   "key.categories.goetyarcana": "诡厄奥术",
   "effect.goetyarcana.soul_siphon": "冥域停滞",
@@ -91,5 +90,8 @@
   "effect.goetyarcana.soul_overflow": "灵魂溢流",
   "effect.goetyarcana.soul_overflow.description": "10 秒内消耗灵魂不减少灵魂能量。",
   "jade.goetyarcana.void_blast_curse": "砰砰诅咒",
-  "jade.goetyarcana.vine_poison": "藤毒"
+  "jade.goetyarcana.vine_poison": "藤毒",
+  "item.goetyarcana.brimstone_rain_focus": "硫火暴雨聚晶",
+  "entity.goetyarcana.infernal_fireball": "狱火陨弹",
+  "entity.goetyarcana.infernal_pillar": "火柱"
 }

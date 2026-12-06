@@ -46,10 +46,10 @@ public final class ModItems {
     public static final RegistryObject<Item> VOID_SCYTHE =
             ITEMS.register("void_scythe", VoidScytheItem::new);
 
-    /** 占位：下界聚晶（名字/图标/玩法都未定，先占注册名）。 */
-    public static final RegistryObject<Item> INFERNAL_FOCUS = ITEMS.register("infernal_focus",
-            () -> new Item(new Item.Properties().stacksTo(1)
-                    .rarity(net.minecraft.world.item.Rarity.RARE)));
+    /** 硫火暴雨聚晶（下界系）：吟唱 5 秒后抛射 10–20 枚带重力的狱火陨弹。 */
+    public static final RegistryObject<Item> BRIMSTONE_RAIN_FOCUS =
+            ITEMS.register("brimstone_rain_focus",
+                    com.goetyarcana.item.BrimstoneRainFocus::new);
 
     /** 占位：灵魂弓（玩法未定，先占坑，避免后续改注册名）。 */
     public static final RegistryObject<Item> SOUL_BOW = ITEMS.register("soul_bow",

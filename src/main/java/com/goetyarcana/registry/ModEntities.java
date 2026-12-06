@@ -3,6 +3,8 @@ package com.goetyarcana.registry;
 import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.entity.ExecutionSlashEntity;
 import com.goetyarcana.entity.ScytheWaveEntity;
+import com.goetyarcana.entity.InfernalFireballEntity;
+import com.goetyarcana.entity.InfernalPillarEntity;
 import com.goetyarcana.entity.SoulBurstEntity;
 import com.goetyarcana.entity.SoulArrowEntity;
 import com.goetyarcana.entity.SoulPhoenixEntity;
@@ -130,6 +132,22 @@ public final class ModEntities {
                     .clientTrackingRange(10)
                     .updateInterval(2)
                     .build(GoetyArcanaMod.MOD_ID + ":bramble_vines"));
+
+    public static final RegistryObject<EntityType<InfernalFireballEntity>> INFERNAL_FIREBALL =
+            ENTITY_TYPES.register("infernal_fireball", () -> EntityType.Builder
+                    .<InfernalFireballEntity>of(InfernalFireballEntity::new, MobCategory.MISC)
+                    .sized(0.35F, 0.35F)
+                    .clientTrackingRange(10)
+                    .updateInterval(1)
+                    .build(GoetyArcanaMod.MOD_ID + ":infernal_fireball"));
+
+    public static final RegistryObject<EntityType<InfernalPillarEntity>> INFERNAL_PILLAR =
+            ENTITY_TYPES.register("infernal_pillar", () -> EntityType.Builder
+                    .<InfernalPillarEntity>of(InfernalPillarEntity::new, MobCategory.MISC)
+                    .sized(0.1F, 0.1F)
+                    .clientTrackingRange(10)
+                    .updateInterval(10)
+                    .build(GoetyArcanaMod.MOD_ID + ":infernal_pillar"));
 
     private ModEntities() {
     }
