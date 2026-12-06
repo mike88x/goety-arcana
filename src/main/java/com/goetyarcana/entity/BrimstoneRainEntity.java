@@ -52,15 +52,23 @@ public class BrimstoneRainEntity extends Entity {
         if (--this.delay > 0) {
             return;
         }
-        this.delay = 2;
+        this.delay = 4;
         this.remaining--;
 
         Vec3 look = owner.getViewVector(1.0F);
-        Vec3 spawn = owner.getEyePosition(1.0F).add(look.scale(0.6D)).add(
+        Vec3 eye = owner.getEyePosition(1.0F);
+        // 每发都按「当前」准星重新取点，弹幕会跟着视角走
+        Vec3 aimNow = eye.add(look.scale(32.0D));
+        var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getHitResultOnViewVector(
+                owner, e -> e != owner && e instanceof LivingEntity, 32.0D);
+        if (hit != null) {
+            aimNow = hit.getLocation();
+        }
+        Vec3 spawn = eye.add(look.scale(0.6D)).add(
                 (server.random.nextDouble() - 0.5D) * 0.5D,
                 (server.random.nextDouble() - 0.5D) * 0.4D,
                 (server.random.nextDouble() - 0.5D) * 0.5D);
-        Vec3 dir = this.aim.subtract(spawn);
+        Vec3 dir = aimNow.subtract(spawn);
         if (dir.lengthSqr() < 1.0E-4D) {
             return;
         }

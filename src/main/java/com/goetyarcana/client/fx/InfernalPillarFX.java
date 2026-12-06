@@ -30,11 +30,11 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 下界聚晶落地 3D 立体火柱世界渲染器（纯原生，零额外实体、零深度缓冲互相切割）：
+ * 硫火暴雨聚晶落地 3D 立体火柱世界渲染器（精准对齐 3×3 判定范围，通透三层锥形火幕不挡视野）：
  * <ul>
- *   <li>全部渲染状态显式开启 {@code COLOR_WRITE} + {@code LEQUAL_DEPTH_TEST}，10–20 根火柱林重叠不遮挡；</li>
- *   <li>常态（0）：修长灵动赤橙烈焰火柱林（高 3.6–4.4 格）；</li>
- *   <li>不洁使徒态（1）：经典暗绯红×焦黑狱火柱林（高 4.2–5.2 格，外加反向旋升暗绯外筒）。</li>
+ *   <li>全部渲染状态显式开启 {@code COLOR_WRITE} + {@code LEQUAL_DEPTH_TEST}，10–20 根火柱重叠不切割；</li>
+ *   <li>常态（0）：底径 ~2.8–3.0 格、高 4.2–5.1 格的三层通透赤橙螺旋火柱，地环严丝合缝卡住 3×3 边界；</li>
+ *   <li>不洁使徒态（1）：底径 ~3.0 格、高 4.8–5.8 格的暗绯红×焦黑狱火柱，外加反向旋升黑烟火筒。</li>
  * </ul>
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT)
@@ -151,17 +151,17 @@ public final class InfernalPillarFX {
         float fadeOut = 1.0F - smoothstep(0.74F, 1.0F, life);
         float pulse = 0.92F + 0.08F * Mth.sin(ageF * 0.42F + p.seed * Mth.TWO_PI);
 
-        float baseHeight = unholy ? (4.20F + 1.00F * p.seed) : (3.60F + 0.80F * p.seed);
-        float baseRadius = unholy ? (0.56F + 0.12F * p.seed) : (0.48F + 0.12F * p.seed);
+        float baseHeight = unholy ? (4.80F + 1.00F * p.seed) : (4.20F + 0.90F * p.seed);
+        float baseRadius = unholy ? (1.44F + 0.10F * p.seed) : (1.35F + 0.10F * p.seed);
         float curHeight = baseHeight * (0.25F + 0.75F * erupt) * (0.35F + 0.65F * fadeOut);
-        float curRadius = baseRadius * (0.85F + 0.15F * pulse) * (0.30F + 0.70F * fadeOut);
+        float curRadius = baseRadius * (0.90F + 0.10F * pulse) * (0.32F + 0.68F * fadeOut);
         float rotBase = p.seed * 360.0F + ageF * (unholy ? 4.8F : 3.6F);
 
         pose.pushPose();
         pose.translate(p.x, p.y, p.z);
 
-        // 1) 地面熔岩 / 暗绯锯齿裂环
-        float ringRadius = baseRadius * (1.85F + 0.30F * erupt) * (0.45F + 0.55F * fadeOut);
+        // 1) 地面裂环严丝合缝卡死 3×3 伤害判定边界（直径约 3 格）
+        float ringRadius = (unholy ? 1.62F : 1.54F) * (0.76F + 0.24F * erupt) * (0.48F + 0.52F * fadeOut);
         float ringAlpha = (0.35F + 0.65F * erupt) * fadeOut;
         if (ringAlpha > 0.02F) {
             ResourceLocation ringTex = unholy ? UNHOLY_RING_TEX : RING_TEX;
@@ -173,11 +173,11 @@ public final class InfernalPillarFX {
             pose.popPose();
         }
 
-        // 2) T0 砸地星芒爆闪（前 5 ticks）
+        // 2) T0 砸地星芒爆闪（前 5 ticks，收敛缩放防贴脸遮屏）
         if (ageF < 5.5F) {
             float flashT = 1.0F - ageF / 5.5F;
-            float flashSize = baseRadius * (1.45F + 0.75F * (1.0F - flashT));
-            float fr = unholy ? 1.00F : 1.00F;
+            float flashSize = baseRadius * (0.90F + 0.42F * (1.0F - flashT));
+            float fr = 1.00F;
             float fg = unholy ? 0.58F : 0.88F;
             float fb = unholy ? 0.52F : 0.52F;
             VertexConsumer flashVc = buffers.getBuffer(InfernalRenderType.additive(CORE_TEX));
@@ -192,45 +192,54 @@ public final class InfernalPillarFX {
             }
         }
 
-        // 3) 外层 12 边形 3D 螺旋火柱筒（带 UV 螺旋滚动画）
+        // 3) 三层通透 3D 螺旋火幕（16 边形顺滑外圈从 3×3 边界拔地收拢 + 中层核心火柱，既显范围又不糊怪）
         ResourceLocation flameTex = unholy ? UNHOLY_FLAME_TEX : FLAME_TEX;
         float vScroll = -ageF * (unholy ? 0.085F : 0.072F);
         float uScroll = ageF * 0.018F;
 
+        // 外层 16 边形螺旋火幕筒（通透半透，透过火舌缝隙能看清火中怪物）
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(rotBase));
         VertexConsumer outerVc = buffers.getBuffer(InfernalRenderType.translucent(flameTex));
-        emitCylinderCone(pose, outerVc, 12, curRadius * 1.05F, curRadius * 0.34F, curHeight,
-                uScroll, vScroll, 1.0F, 1.0F, 1.0F, fadeOut * 0.95F);
+        emitCylinderCone(pose, outerVc, 16, curRadius, curRadius * 0.40F, curHeight,
+                uScroll, vScroll, 1.0F, 1.0F, 1.0F, fadeOut * 0.68F);
         pose.popPose();
 
-        // 不洁使徒态追加一层反向慢旋暗绯黑烟外火筒，强化 Hellfire 气场
+        // 不洁使徒态外层反向慢旋暗绯黑烟火筒
         if (unholy) {
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(-rotBase * 0.75F + 24.0F));
             VertexConsumer outerDarkVc = buffers.getBuffer(InfernalRenderType.translucent(UNHOLY_FLAME_TEX));
-            emitCylinderCone(pose, outerDarkVc, 10, curRadius * 1.24F, curRadius * 0.46F, curHeight * 0.90F,
-                    -uScroll * 1.4F, vScroll * 0.80F, 0.72F, 0.14F, 0.20F, fadeOut * 0.58F);
+            emitCylinderCone(pose, outerDarkVc, 12, curRadius * 1.10F, curRadius * 0.48F, curHeight * 0.90F,
+                    -uScroll * 1.4F, vScroll * 0.80F, 0.72F, 0.14F, 0.20F, fadeOut * 0.44F);
             pose.popPose();
         }
 
-        // 4) 内层 8 边形高亮柱芯 + 2 道旋升热浪火环
-        float cr = unholy ? 1.00F : 1.00F;
+        // 中层 10 边形核心旋升火柱（稳住 3×3 火柱视觉主体）
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(-rotBase * 0.85F + 15.0F));
+        VertexConsumer midVc = buffers.getBuffer(InfernalRenderType.translucent(flameTex));
+        emitCylinderCone(pose, midVc, 10, curRadius * 0.50F, curRadius * 0.22F, curHeight * 0.94F,
+                -uScroll * 1.1F, vScroll * 1.10F, 1.0F, 1.0F, 1.0F, fadeOut * 0.72F);
+        pose.popPose();
+
+        // 4) 内层 8 边形高亮炽白/绯白柱芯 + 2 道沿 3×3 外圈旋升的热浪火环
+        float cr = 1.00F;
         float cg = unholy ? 0.42F : 0.84F;
         float cb = unholy ? 0.36F : 0.44F;
 
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(-rotBase * 1.3F));
         VertexConsumer coreVc = buffers.getBuffer(InfernalRenderType.additive(CORE_TEX));
-        emitCylinderCone(pose, coreVc, 8, curRadius * 0.42F, curRadius * 0.14F, curHeight * 0.86F,
-                0.0F, vScroll * 1.25F, cr, cg, cb, fadeOut * 0.88F);
+        emitCylinderCone(pose, coreVc, 8, curRadius * 0.26F, curRadius * 0.09F, curHeight * 0.86F,
+                0.0F, vScroll * 1.25F, cr, cg, cb, fadeOut * 0.86F);
         pose.popPose();
 
         for (int i = 0; i < 2; i++) {
             float cycle = (ageF * 0.045F + i * 0.5F + p.seed) % 1.0F;
             float ringY = curHeight * (0.14F + 0.72F * cycle);
-            float wRadius = curRadius * (0.95F + 0.45F * cycle);
-            float wAlpha = (1.0F - cycle) * fadeOut * 0.65F;
+            float wRadius = curRadius * (0.84F + 0.24F * cycle);
+            float wAlpha = (1.0F - cycle) * fadeOut * 0.55F;
             if (wAlpha > 0.02F) {
                 pose.pushPose();
                 pose.translate(0.0D, ringY, 0.0D);
