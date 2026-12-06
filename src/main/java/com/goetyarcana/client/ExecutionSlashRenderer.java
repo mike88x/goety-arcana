@@ -20,7 +20,7 @@ import org.joml.Matrix4f;
 public class ExecutionSlashRenderer extends EntityRenderer<ExecutionSlashEntity> {
 
     private static final ResourceLocation SLASH =
-            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/scythe_wave.png");
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/void_slash_release_glow.png");
     private static final int FULL_LIGHT = 0xF000F0;
 
     public ExecutionSlashRenderer(EntityRendererProvider.Context context) {

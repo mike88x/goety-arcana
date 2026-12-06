@@ -66,6 +66,12 @@ public final class ModNetwork {
                 .consumerMainThread(SoulPursuitPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(VoidMarkSyncPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(VoidMarkSyncPacket::encode)
+                .decoder(VoidMarkSyncPacket::decode)
+                .consumerMainThread(VoidMarkSyncPacket::handle)
+                .add();
+
         CHANNEL.messageBuilder(InfernalPillarPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(InfernalPillarPacket::encode)
                 .decoder(InfernalPillarPacket::decode)
@@ -108,6 +114,36 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 虚空印记层数 / 起爆同步。 */
+    public static void sendVoidMark(Entity target, int stacks, boolean burst) {
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> target),
+                new VoidMarkSyncPacket(target.getId(), stacks, burst));
+    }
+
+    public record VoidMarkSyncPacket(int entityId, int stacks, boolean burst) {
+        public static void encode(VoidMarkSyncPacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.entityId());
+            b.writeVarInt(p.stacks());
+            b.writeBoolean(p.burst());
+        }
+
+        public static VoidMarkSyncPacket decode(FriendlyByteBuf b) {
+            return new VoidMarkSyncPacket(b.readVarInt(), b.readVarInt(), b.readBoolean());
+        }
+
+        public static void handle(VoidMarkSyncPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
+                if (p.burst()) {
+                    com.goetyarcana.client.fx.VoidMarkFX.burst(p.entityId());
+                } else {
+                    com.goetyarcana.client.fx.VoidMarkFX.update(p.entityId(), p.stacks());
+                }
+            }));
+            c.setPacketHandled(true);
+        }
     }
 
     /** 硫火暴雨火柱（96 格内广播）。 */

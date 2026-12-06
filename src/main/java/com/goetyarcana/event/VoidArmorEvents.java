@@ -203,6 +203,9 @@ public final class VoidArmorEvents {
         target.addEffect(new MobEffectInstance(ModEffects.VOID_MARK.get(), 200, stacks - 1,
                 false, true, true));
         applyMarkModifiers(target, stacks);
+        if (target.level() instanceof ServerLevel server) {
+            com.goetyarcana.network.ModNetwork.sendVoidMark(target, stacks, false);
+        }
         if (stacks >= 5) {
             target.removeEffect(ModEffects.VOID_MARK.get());
             clearMarkModifiers(target);
@@ -213,6 +216,7 @@ public final class VoidArmorEvents {
             target.invulnerableTime = 0;
             target.hurt(source, damage);
             if (target.level() instanceof ServerLevel server) {
+                com.goetyarcana.network.ModNetwork.sendVoidMark(target, 0, true);
                 server.sendParticles(net.minecraft.core.particles.ParticleTypes.REVERSE_PORTAL,
                         target.getX(), target.getY() + 1.0D, target.getZ(), 30, 0.5D, 0.8D, 0.5D, 0.12D);
             }
