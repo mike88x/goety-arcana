@@ -52,9 +52,13 @@ public class BrimstoneRainSpell extends Spell {
             aim = hit.getLocation();
         }
 
-        int count = level.random.nextInt(
-                BrimstoneRainBalance.MAX_FIREBALLS - BrimstoneRainBalance.MIN_FIREBALLS + 1)
-                + BrimstoneRainBalance.MIN_FIREBALLS;
+        int min = unholy
+                ? BrimstoneRainBalance.UNHOLY_MIN_FIREBALLS
+                : BrimstoneRainBalance.MIN_FIREBALLS;
+        int max = unholy
+                ? BrimstoneRainBalance.UNHOLY_MAX_FIREBALLS
+                : BrimstoneRainBalance.MAX_FIREBALLS;
+        int count = level.random.nextInt(max - min + 1) + min;
         // 交给控制器实体：每 2 tick 一发，打满整个弹数
         level.addFreshEntity(new com.goetyarcana.entity.BrimstoneRainEntity(
                 level, caster, aim, count, unholy));

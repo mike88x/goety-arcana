@@ -19,11 +19,11 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 硫火暴雨聚晶火焰弹（常态 & 不洁使徒强化弹）纯原生 3D 投射物视觉渲染助手：
+ * 硫火暴雨聚晶火焰弹（常态 & 不洁使徒强化弹）纯原生 3D 投射物视觉渲染助手（v2 精修版）：
  * <ul>
- *   <li>不绑定特定实体类名，在自己的投射物 {@code Renderer#render(...)} 中一行调用即可；</li>
- *   <li>渲染 3 片正交 3D 立体火焰弹核心 + 基于速度向量正交基严格对准飞行正后方的羽化火流星双层尾焰；</li>
- *   <li>全部使用 {@code COLOR_WRITE}，10–20 发齐飞交错重叠时不互相挖空深度，零矩形硬边。</li>
+ *   <li>出膛前 3 ticks 平滑淡入，外尾改用半透叠加、内芯加法大幅压柔，彻底根治贴脸白/粉白闪屏；</li>
+ *   <li>3 片正交 3D 立体火焰弹核心 + 速度正交基锁定飞行正后方的紧凑羽化拖尾；</li>
+ *   <li>全部使用 {@code COLOR_WRITE}，10–20 发齐飞交错重叠时不互相挖空深度。</li>
  * </ul>
  */
 public final class InfernalFireballVisualHelper {
@@ -44,22 +44,27 @@ public final class InfernalFireballVisualHelper {
      * 在当前投射物本地坐标系原点渲染立体火焰弹与火流星曳光尾焰。
      *
      * @param velocity   弹体速度向量（通过向量叉积正交基让尾焰严格锁定飞行正后方）
-     * @param ageInTicks 实体存活 tick + partialTicks（用于自转脉动）
+     * @param ageInTicks 实体存活 tick + partialTicks（用于自转脉动与出膛淡入）
      * @param unholy     是否穿戴不洁长袍/不洁帽触发的使徒强化态
      */
     public static void render(PoseStack pose, MultiBufferSource buffers,
                               Vec3 velocity, float ageInTicks, boolean unholy) {
+        float spawnFade = Mth.clamp((ageInTicks - 0.5F) / 2.5F, 0.0F, 1.0F);
         ResourceLocation shotTex = unholy ? SHOT_UNHOLY_TEX : SHOT_NORMAL_TEX;
-        float scale = unholy ? 0.48F : 0.40F;
+        float scale = (unholy ? 0.36F : 0.30F) * (0.45F + 0.55F * spawnFade);
         float spin = ageInTicks * 14.0F;
 
-        // 1) 三片正交 3D 炽焰弹核心（任意视角看过去都有饱满球形与裂纹碎壳）
+        // 1) 三片正交 3D 炽焰弹核心（刚离手也清晰可见黑曜裂壳，不糊脸）
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(spin));
         pose.mulPose(Axis.XP.rotationDegrees(spin * 0.55F));
         VertexConsumer shotVc = buffers.getBuffer(ShotRenderType.translucent(shotTex));
-        emitCenteredCross(pose, shotVc, scale, 1.0F, 1.0F, 1.0F, 0.98F);
+        emitCenteredCross(pose, shotVc, scale, 1.0F, 1.0F, 1.0F, 0.95F * (0.35F + 0.65F * spawnFade));
         pose.popPose();
+
+        if (spawnFade <= 0.02F) {
+            return;
+        }
 
         // 2) 直接用速度向量构造右手正交基（彻底避免欧拉角轴偏），尾焰紧贴飞行正后方
         double speedSq = velocity.lengthSqr();
@@ -68,30 +73,33 @@ public final class InfernalFireballVisualHelper {
         Vec3 right = dir.cross(refUp).normalize();
         Vec3 up = right.cross(dir).normalize();
 
-        float trailLen = unholy ? 1.08F : 0.88F;
-        float trailHalfW = unholy ? 0.26F : 0.22F;
-        float outerR = unholy ? 0.92F : 1.00F;
-        float outerG = unholy ? 0.14F : 0.48F;
-        float outerB = unholy ? 0.22F : 0.14F;
+        float trailLen = unholy ? 0.96F : 0.78F;
+        float trailHalfW = unholy ? 0.24F : 0.20F;
 
-        float coreR = 1.00F;
-        float coreG = unholy ? 0.72F : 0.92F;
-        float coreB = unholy ? 0.68F : 0.65F;
+        float outerR = unholy ? 0.82F : 1.00F;
+        float outerG = unholy ? 0.10F : 0.42F;
+        float outerB = unholy ? 0.18F : 0.10F;
+        float outerAlpha = (unholy ? 0.72F : 0.68F) * spawnFade;
+
+        float coreR = unholy ? 0.95F : 1.00F;
+        float coreG = unholy ? 0.26F : 0.70F;
+        float coreB = unholy ? 0.28F : 0.25F;
+        float coreAlpha = 0.34F * spawnFade;
 
         pose.pushPose();
-        VertexConsumer trailVc = buffers.getBuffer(ShotRenderType.additive(TRAIL_TEX));
+        // 外层柔和半透羽化火焰拖尾（绝不过曝发白）
+        VertexConsumer outerTrailVc = buffers.getBuffer(ShotRenderType.translucent(TRAIL_TEX));
+        emitBasisRibbon(pose, outerTrailVc, dir, right, scale * 0.25F, -trailLen, trailHalfW,
+                outerR, outerG, outerB, outerAlpha);
+        emitBasisRibbon(pose, outerTrailVc, dir, up, scale * 0.25F, -trailLen, trailHalfW,
+                outerR, outerG, outerB, outerAlpha);
 
-        // 外层大羽化火焰拖尾（right 与 up 正交十字片）
-        emitBasisRibbon(pose, trailVc, dir, right, scale * 0.25F, -trailLen, trailHalfW,
-                outerR, outerG, outerB, 0.88F);
-        emitBasisRibbon(pose, trailVc, dir, up, scale * 0.25F, -trailLen, trailHalfW,
-                outerR, outerG, outerB, 0.88F);
-
-        // 内层高热炽白芯拖尾（更窄更短，突出中心能量流）
-        emitBasisRibbon(pose, trailVc, dir, right, scale * 0.22F, -trailLen * 0.65F, trailHalfW * 0.52F,
-                coreR, coreG, coreB, 0.95F);
-        emitBasisRibbon(pose, trailVc, dir, up, scale * 0.22F, -trailLen * 0.65F, trailHalfW * 0.52F,
-                coreR, coreG, coreB, 0.95F);
+        // 内层压柔窄短高热芯拖尾
+        VertexConsumer coreTrailVc = buffers.getBuffer(ShotRenderType.additive(TRAIL_TEX));
+        emitBasisRibbon(pose, coreTrailVc, dir, right, scale * 0.22F, -trailLen * 0.65F, trailHalfW * 0.52F,
+                coreR, coreG, coreB, coreAlpha);
+        emitBasisRibbon(pose, coreTrailVc, dir, up, scale * 0.22F, -trailLen * 0.65F, trailHalfW * 0.52F,
+                coreR, coreG, coreB, coreAlpha);
         pose.popPose();
     }
 
@@ -116,7 +124,6 @@ public final class InfernalFireballVisualHelper {
         float sy = (float) (sideAxis.y * halfW);
         float sz = (float) (sideAxis.z * halfW);
 
-        // v=1 对应弹头前端，v=0 对应羽化尾尖
         emitDoubleQuad(pose, vc,
                 hx - sx, hy - sy, hz - sz,
                 hx + sx, hy + sy, hz + sz,

@@ -30,11 +30,11 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 硫火暴雨聚晶落地 3D 立体火柱世界渲染器（精准对齐 3×3 判定范围，通透三层锥形火幕不挡视野）：
+ * 硫火暴雨聚晶落地 3D 摇曳火焰龙卷世界渲染器（v2 实机精修版）：
  * <ul>
- *   <li>全部渲染状态显式开启 {@code COLOR_WRITE} + {@code LEQUAL_DEPTH_TEST}，10–20 根火柱重叠不切割；</li>
- *   <li>常态（0）：底径 ~2.8–3.0 格、高 4.2–5.1 格的三层通透赤橙螺旋火柱，地环严丝合缝卡住 3×3 边界；</li>
- *   <li>不洁使徒态（1）：底径 ~3.0 格、高 4.8–5.8 格的暗绯红×焦黑狱火柱，外加反向旋升黑烟火筒。</li>
+ *   <li>5 段纵向曲面 + 顶部顶点 Alpha 严格归零，彻底消灭平头交通锥切口；</li>
+ *   <li>底部柔和炙热内涡取代过曝白灯管，保持 3×3 真实伤害地环且通透看清怪物；</li>
+ *   <li>全部渲染状态显式开启 {@code COLOR_WRITE} + {@code LEQUAL_DEPTH_TEST}，10–20 根叠放零切割。</li>
  * </ul>
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT)
@@ -51,8 +51,6 @@ public final class InfernalPillarFX {
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/unholy_pillar_flame.png");
     private static final ResourceLocation UNHOLY_RING_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/unholy_pillar_ring.png");
-    private static final ResourceLocation CORE_TEX =
-            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/infernal_pillar_core.png");
 
     private static final int FULL_LIGHT = 0xF000F0;
     private static final int MAX_CONCURRENT = 64;
@@ -146,7 +144,7 @@ public final class InfernalPillarFX {
         boolean unholy = p.variant == VARIANT_UNHOLY;
         float life = ageF / (float) p.maxAge;
 
-        // 0.25s 拔地冲起，中段持续炽燃，末 25% 收细消散
+        // 0.25s 拔地冲起，中段持续摇曳炽燃，末 26% 柔和收束消散
         float erupt = smoothstep(0.0F, 5.0F, ageF);
         float fadeOut = 1.0F - smoothstep(0.74F, 1.0F, life);
         float pulse = 0.92F + 0.08F * Mth.sin(ageF * 0.42F + p.seed * Mth.TWO_PI);
@@ -160,11 +158,11 @@ public final class InfernalPillarFX {
         pose.pushPose();
         pose.translate(p.x, p.y, p.z);
 
-        // 1) 地面裂环严丝合缝卡死 3×3 伤害判定边界（直径约 3 格）
+        // 1) 地面熔岩 / 暗绯锯齿裂环（精确贴齐 3×3 边界）
         float ringRadius = (unholy ? 1.62F : 1.54F) * (0.76F + 0.24F * erupt) * (0.48F + 0.52F * fadeOut);
         float ringAlpha = (0.35F + 0.65F * erupt) * fadeOut;
+        ResourceLocation ringTex = unholy ? UNHOLY_RING_TEX : RING_TEX;
         if (ringAlpha > 0.02F) {
-            ResourceLocation ringTex = unholy ? UNHOLY_RING_TEX : RING_TEX;
             pose.pushPose();
             pose.translate(0.0D, 0.035D, 0.0D);
             pose.mulPose(Axis.YP.rotationDegrees(rotBase * 0.6F));
@@ -173,79 +171,82 @@ public final class InfernalPillarFX {
             pose.popPose();
         }
 
-        // 2) T0 砸地星芒爆闪（前 5 ticks，收敛缩放防贴脸遮屏）
-        if (ageF < 5.5F) {
-            float flashT = 1.0F - ageF / 5.5F;
-            float flashSize = baseRadius * (0.90F + 0.42F * (1.0F - flashT));
-            float fr = 1.00F;
-            float fg = unholy ? 0.58F : 0.88F;
-            float fb = unholy ? 0.52F : 0.52F;
-            VertexConsumer flashVc = buffers.getBuffer(InfernalRenderType.additive(CORE_TEX));
-            for (int k = 0; k < 3; k++) {
-                pose.pushPose();
-                pose.translate(0.0D, 0.35D, 0.0D);
-                pose.mulPose(Axis.YP.rotationDegrees(rotBase + k * 60.0F));
-                pose.mulPose(Axis.XP.rotationDegrees(28.0F));
-                emitUprightQuad(pose, flashVc, flashSize * 0.65F, flashSize * 1.45F,
-                        fr, fg, fb, flashT * 0.90F);
-                pose.popPose();
-            }
+        // 2) T0 贴地低矮冲击扩张环（压柔去白块，不再高耸刺眼）
+        if (ageF < 6.0F) {
+            float flashT = 1.0F - ageF / 6.0F;
+            float blastR = baseRadius * (0.75F + 0.85F * (1.0F - flashT));
+            pose.pushPose();
+            pose.translate(0.0D, 0.065D, 0.0D);
+            pose.mulPose(Axis.YP.rotationDegrees(-rotBase * 1.4F));
+            VertexConsumer blastVc = buffers.getBuffer(InfernalRenderType.translucent(ringTex));
+            emitFlatQuad(pose, blastVc, blastR,
+                    1.0F, unholy ? 0.50F : 0.78F, unholy ? 0.45F : 0.40F, flashT * 0.42F);
+            pose.popPose();
         }
 
-        // 3) 三层通透 3D 螺旋火幕（16 边形顺滑外圈从 3×3 边界拔地收拢 + 中层核心火柱，既显范围又不糊怪）
+        // 3) 5 段摇曳火焰龙卷曲面（顶端 Alpha=0 柔和消散，彻底消灭平头切口）
         ResourceLocation flameTex = unholy ? UNHOLY_FLAME_TEX : FLAME_TEX;
-        float vScroll = -ageF * (unholy ? 0.085F : 0.072F);
+        float vScroll = ageF * (unholy ? 0.088F : 0.075F);
         float uScroll = ageF * 0.018F;
+        float swayPhase = ageF * 0.18F + p.seed * Mth.TWO_PI;
 
-        // 外层 16 边形螺旋火幕筒（通透半透，透过火舌缝隙能看清火中怪物）
+        // 外层 16 边形摇曳螺旋火幕
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(rotBase));
         VertexConsumer outerVc = buffers.getBuffer(InfernalRenderType.translucent(flameTex));
-        emitCylinderCone(pose, outerVc, 16, curRadius, curRadius * 0.40F, curHeight,
-                uScroll, vScroll, 1.0F, 1.0F, 1.0F, fadeOut * 0.68F);
+        emitTaperedFlameVortex(pose, outerVc, 16, 5, curRadius, curRadius * 0.42F, curHeight,
+                curRadius * 0.14F, swayPhase, uScroll, vScroll,
+                1.0F, 1.0F, 1.0F, fadeOut * 0.72F, 0.42F);
         pose.popPose();
 
-        // 不洁使徒态外层反向慢旋暗绯黑烟火筒
+        // 不洁使徒态追加一层反向慢旋暗绯黑烟外筒
         if (unholy) {
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(-rotBase * 0.75F + 24.0F));
             VertexConsumer outerDarkVc = buffers.getBuffer(InfernalRenderType.translucent(UNHOLY_FLAME_TEX));
-            emitCylinderCone(pose, outerDarkVc, 12, curRadius * 1.10F, curRadius * 0.48F, curHeight * 0.90F,
-                    -uScroll * 1.4F, vScroll * 0.80F, 0.72F, 0.14F, 0.20F, fadeOut * 0.44F);
+            emitTaperedFlameVortex(pose, outerDarkVc, 12, 5, curRadius * 1.12F, curRadius * 0.50F, curHeight * 0.90F,
+                    curRadius * 0.12F, -swayPhase * 0.8F, -uScroll * 1.4F, vScroll * 0.80F,
+                    0.48F, 0.08F, 0.12F, fadeOut * 0.44F, 0.40F);
             pose.popPose();
         }
 
-        // 中层 10 边形核心旋升火柱（稳住 3×3 火柱视觉主体）
+        // 中层 12 边形反向摇曳火舌柱
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(-rotBase * 0.85F + 15.0F));
         VertexConsumer midVc = buffers.getBuffer(InfernalRenderType.translucent(flameTex));
-        emitCylinderCone(pose, midVc, 10, curRadius * 0.50F, curRadius * 0.22F, curHeight * 0.94F,
-                -uScroll * 1.1F, vScroll * 1.10F, 1.0F, 1.0F, 1.0F, fadeOut * 0.72F);
+        emitTaperedFlameVortex(pose, midVc, 12, 5, curRadius * 0.54F, curRadius * 0.24F, curHeight * 0.88F,
+                curRadius * 0.09F, swayPhase + 1.6F, -uScroll * 1.1F, vScroll * 1.12F,
+                1.0F, 1.0F, 1.0F, fadeOut * 0.64F, 0.38F);
         pose.popPose();
 
-        // 4) 内层 8 边形高亮炽白/绯白柱芯 + 2 道沿 3×3 外圈旋升的热浪火环
-        float cr = 1.00F;
-        float cg = unholy ? 0.42F : 0.84F;
-        float cb = unholy ? 0.36F : 0.44F;
+        // 4) 内层底部柔和炙热内涡（使用火焰纹理+低透加法+暖金/深绯染色，彻底告别死白灯管）
+        float cr = unholy ? 0.88F : 0.95F;
+        float cg = unholy ? 0.14F : 0.46F;
+        float cb = unholy ? 0.18F : 0.10F;
 
         pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(-rotBase * 1.3F));
-        VertexConsumer coreVc = buffers.getBuffer(InfernalRenderType.additive(CORE_TEX));
-        emitCylinderCone(pose, coreVc, 8, curRadius * 0.26F, curRadius * 0.09F, curHeight * 0.86F,
-                0.0F, vScroll * 1.25F, cr, cg, cb, fadeOut * 0.86F);
+        pose.mulPose(Axis.YP.rotationDegrees(rotBase * 1.25F));
+        VertexConsumer coreVc = buffers.getBuffer(InfernalRenderType.additive(flameTex));
+        emitTaperedFlameVortex(pose, coreVc, 8, 5, curRadius * 0.22F, curRadius * 0.05F, curHeight * 0.56F,
+                curRadius * 0.05F, swayPhase * 1.3F, uScroll * 1.5F, vScroll * 1.30F,
+                cr, cg, cb, fadeOut * 0.36F, 0.20F);
         pose.popPose();
 
+        // 5) 两道沿 3×3 外圈盘升的柔和热浪环（改用 translucent，不再叠成过曝白环）
+        float ringTintR = unholy ? 0.92F : 1.00F;
+        float ringTintG = unholy ? 0.28F : 0.68F;
+        float ringTintB = unholy ? 0.28F : 0.24F;
         for (int i = 0; i < 2; i++) {
             float cycle = (ageF * 0.045F + i * 0.5F + p.seed) % 1.0F;
-            float ringY = curHeight * (0.14F + 0.72F * cycle);
-            float wRadius = curRadius * (0.84F + 0.24F * cycle);
-            float wAlpha = (1.0F - cycle) * fadeOut * 0.55F;
+            float ringY = curHeight * (0.12F + 0.66F * cycle);
+            float wRadius = curRadius * (0.84F + 0.20F * cycle);
+            float wAlpha = (1.0F - cycle) * fadeOut * 0.42F;
             if (wAlpha > 0.02F) {
                 pose.pushPose();
                 pose.translate(0.0D, ringY, 0.0D);
                 pose.mulPose(Axis.YP.rotationDegrees(rotBase * 1.8F + i * 90.0F));
-                VertexConsumer waveVc = buffers.getBuffer(InfernalRenderType.additive(ringTex(unholy)));
-                emitFlatQuad(pose, waveVc, wRadius, cr, cg, cb, wAlpha);
+                VertexConsumer waveVc = buffers.getBuffer(InfernalRenderType.translucent(ringTex));
+                emitFlatQuad(pose, waveVc, wRadius, ringTintR, ringTintG, ringTintB, wAlpha);
                 pose.popPose();
             }
         }
@@ -253,52 +254,96 @@ public final class InfernalPillarFX {
         pose.popPose();
     }
 
-    private static ResourceLocation ringTex(boolean unholy) {
-        return unholy ? UNHOLY_RING_TEX : RING_TEX;
-    }
-
-    private static void emitCylinderCone(PoseStack pose, VertexConsumer vc, int segs,
-                                         float bottomR, float topR, float height,
-                                         float uOff, float vOff,
-                                         float r, float g, float b, float alpha) {
+    /**
+     * 多段摇曳收尖火龙卷网格：
+     * <ul>
+     *   <li>沿高度分为 {@code rings} 段，带轻微自然鼓腹收尖与水平 S 型火舌摇曳；</li>
+     *   <li>根部柔化 {@code 0.75}，顶部从 {@code topFadeStart} 至 {@code 1.0} 强制归零 {@code 0.0}，杜绝平头切口。</li>
+     * </ul>
+     */
+    private static void emitTaperedFlameVortex(PoseStack pose, VertexConsumer vc, int segs, int rings,
+                                               float bottomR, float topR, float height,
+                                               float swayAmp, float swayPhase,
+                                               float uOff, float vOff,
+                                               float r, float g, float b,
+                                               float alpha, float topFadeStart) {
         Matrix4f m = pose.last().pose();
         Matrix3f n = pose.last().normal();
         int cr = Math.round(r * 255.0F);
         int cg = Math.round(g * 255.0F);
         int cb = Math.round(b * 255.0F);
-        int ca = Mth.clamp(Math.round(alpha * 255.0F), 0, 255);
-        int caTop = Mth.clamp(Math.round(alpha * 0.65F * 255.0F), 0, 255);
 
-        float vBottom = 1.0F + vOff;
-        float vTop = 0.0F + vOff;
+        for (int ring = 0; ring < rings; ring++) {
+            float t0 = ring / (float) rings;
+            float t1 = (ring + 1) / (float) rings;
 
-        for (int i = 0; i < segs; i++) {
-            float a0 = (i / (float) segs) * Mth.TWO_PI;
-            float a1 = ((i + 1) / (float) segs) * Mth.TWO_PI;
-            float u0 = (i / (float) segs) + uOff;
-            float u1 = ((i + 1) / (float) segs) + uOff;
+            float y0 = height * t0;
+            float y1 = height * t1;
 
-            float bx0 = Mth.cos(a0) * bottomR;
-            float bz0 = Mth.sin(a0) * bottomR;
-            float bx1 = Mth.cos(a1) * bottomR;
-            float bz1 = Mth.sin(a1) * bottomR;
+            // 自然轻微鼓腹收拢曲线
+            float rad0 = Mth.lerp((float) Math.pow(t0, 0.85D), bottomR, topR)
+                    * (1.0F + 0.08F * Mth.sin(t0 * Mth.PI));
+            float rad1 = Mth.lerp((float) Math.pow(t1, 0.85D), bottomR, topR)
+                    * (1.0F + 0.08F * Mth.sin(t1 * Mth.PI));
 
-            float tx0 = Mth.cos(a0) * topR;
-            float tz0 = Mth.sin(a0) * topR;
-            float tx1 = Mth.cos(a1) * topR;
-            float tz1 = Mth.sin(a1) * topR;
+            // 高度越高摇曳越明显，基座稳稳锚在地面
+            float ox0 = Mth.sin(swayPhase + t0 * 4.2F) * swayAmp * t0;
+            float oz0 = Mth.cos(swayPhase * 0.85F + t0 * 3.8F) * swayAmp * t0;
+            float ox1 = Mth.sin(swayPhase + t1 * 4.2F) * swayAmp * t1;
+            float oz1 = Mth.cos(swayPhase * 0.85F + t1 * 3.8F) * swayAmp * t1;
 
-            // 外面 + 内面双面绘制，任意角度环视都有饱满火柱体积感
-            vertex(vc, m, n, bx0, 0.0F, bz0, u0, vBottom, cr, cg, cb, ca);
-            vertex(vc, m, n, bx1, 0.0F, bz1, u1, vBottom, cr, cg, cb, ca);
-            vertex(vc, m, n, tx1, height, tz1, u1, vTop, cr, cg, cb, caTop);
-            vertex(vc, m, n, tx0, height, tz0, u0, vTop, cr, cg, cb, caTop);
+            float a0 = alpha * ringAlphaFactor(t0, topFadeStart);
+            float a1 = alpha * ringAlphaFactor(t1, topFadeStart);
+            int ca0 = Mth.clamp(Math.round(a0 * 255.0F), 0, 255);
+            int ca1 = Mth.clamp(Math.round(a1 * 255.0F), 0, 255);
 
-            vertex(vc, m, n, tx0, height, tz0, u0, vTop, cr, cg, cb, caTop);
-            vertex(vc, m, n, tx1, height, tz1, u1, vTop, cr, cg, cb, caTop);
-            vertex(vc, m, n, bx1, 0.0F, bz1, u1, vBottom, cr, cg, cb, ca);
-            vertex(vc, m, n, bx0, 0.0F, bz0, u0, vBottom, cr, cg, cb, ca);
+            float v0 = 1.0F - t0 + vOff;
+            float v1 = 1.0F - t1 + vOff;
+
+            for (int i = 0; i < segs; i++) {
+                float ang0 = (i / (float) segs) * Mth.TWO_PI;
+                float ang1 = ((i + 1) / (float) segs) * Mth.TWO_PI;
+                float u0 = (i / (float) segs) + uOff;
+                float u1 = ((i + 1) / (float) segs) + uOff;
+
+                float bx0 = ox0 + Mth.cos(ang0) * rad0;
+                float bz0 = oz0 + Mth.sin(ang0) * rad0;
+                float bx1 = ox0 + Mth.cos(ang1) * rad0;
+                float bz1 = oz0 + Mth.sin(ang1) * rad0;
+
+                float tx0 = ox1 + Mth.cos(ang0) * rad1;
+                float tz0 = oz1 + Mth.sin(ang0) * rad1;
+                float tx1 = ox1 + Mth.cos(ang1) * rad1;
+                float tz1 = oz1 + Mth.sin(ang1) * rad1;
+
+                // 双面绘制保证任意环视与内视角度都饱满连贯
+                vertex(vc, m, n, bx0, y0, bz0, u0, v0, cr, cg, cb, ca0);
+                vertex(vc, m, n, bx1, y0, bz1, u1, v0, cr, cg, cb, ca0);
+                vertex(vc, m, n, tx1, y1, tz1, u1, v1, cr, cg, cb, ca1);
+                vertex(vc, m, n, tx0, y1, tz0, u0, v1, cr, cg, cb, ca1);
+
+                vertex(vc, m, n, tx0, y1, tz0, u0, v1, cr, cg, cb, ca1);
+                vertex(vc, m, n, tx1, y1, tz1, u1, v1, cr, cg, cb, ca1);
+                vertex(vc, m, n, bx1, y0, bz1, u1, v0, cr, cg, cb, ca0);
+                vertex(vc, m, n, bx0, y0, bz0, u0, v0, cr, cg, cb, ca0);
+            }
         }
+    }
+
+    private static float ringAlphaFactor(float t, float topFadeStart) {
+        if (t <= 0.001F) {
+            return 0.75F;
+        }
+        if (t < 0.20F) {
+            return Mth.lerp(t / 0.20F, 0.75F, 1.0F);
+        }
+        if (t <= topFadeStart) {
+            return 1.0F;
+        }
+        if (t >= 0.999F) {
+            return 0.0F;
+        }
+        return 1.0F - smoothstep(topFadeStart, 1.0F, t);
     }
 
     private static void emitFlatQuad(PoseStack pose, VertexConsumer vc, float radius,
@@ -319,26 +364,6 @@ public final class InfernalPillarFX {
         vertex(vc, m, n, radius, 0.0F, -radius, 1.0F, 0.0F, cr, cg, cb, ca);
         vertex(vc, m, n, radius, 0.0F, radius, 1.0F, 1.0F, cr, cg, cb, ca);
         vertex(vc, m, n, -radius, 0.0F, radius, 0.0F, 1.0F, cr, cg, cb, ca);
-    }
-
-    private static void emitUprightQuad(PoseStack pose, VertexConsumer vc, float halfW, float height,
-                                        float r, float g, float b, float alpha) {
-        Matrix4f m = pose.last().pose();
-        Matrix3f n = pose.last().normal();
-        int cr = Math.round(r * 255.0F);
-        int cg = Math.round(g * 255.0F);
-        int cb = Math.round(b * 255.0F);
-        int ca = Mth.clamp(Math.round(alpha * 255.0F), 0, 255);
-
-        vertex(vc, m, n, -halfW, -0.15F, 0.0F, 0.0F, 1.0F, cr, cg, cb, ca);
-        vertex(vc, m, n, halfW, -0.15F, 0.0F, 1.0F, 1.0F, cr, cg, cb, ca);
-        vertex(vc, m, n, halfW, height, 0.0F, 1.0F, 0.0F, cr, cg, cb, ca);
-        vertex(vc, m, n, -halfW, height, 0.0F, 0.0F, 0.0F, cr, cg, cb, ca);
-
-        vertex(vc, m, n, -halfW, height, 0.0F, 0.0F, 0.0F, cr, cg, cb, ca);
-        vertex(vc, m, n, halfW, height, 0.0F, 1.0F, 0.0F, cr, cg, cb, ca);
-        vertex(vc, m, n, halfW, -0.15F, 0.0F, 1.0F, 1.0F, cr, cg, cb, ca);
-        vertex(vc, m, n, -halfW, -0.15F, 0.0F, 0.0F, 1.0F, cr, cg, cb, ca);
     }
 
     private static void vertex(VertexConsumer vc, Matrix4f m, Matrix3f n,
