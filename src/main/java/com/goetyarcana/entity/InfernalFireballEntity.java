@@ -78,6 +78,12 @@ public class InfernalFireballEntity extends ThrowableProjectile {
                     ? com.Polarice3.Goety.utils.ModDamageSource.hellfire(this, this.getOwner())
                     : server.damageSources().indirectMagic(this, this.getOwner());
             living.hurt(src, damage);
+            if (isUnholy()) {
+                // 狱火形态：顺手挂几秒 Burn Hex，破掉目标的抗火
+                living.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                        com.Polarice3.Goety.common.effects.GoetyEffects.BURN_HEX.get(),
+                        100, 0, false, true, true));
+            }
             InfernalVisuals.onHitLiving(server, living.getX(), living.getY(0.5D), living.getZ(), isUnholy());
         }
         this.discard();
@@ -103,6 +109,11 @@ public class InfernalFireballEntity extends ThrowableProjectile {
                     ? com.Polarice3.Goety.utils.ModDamageSource.hellfire(this, this.getOwner())
                     : server.damageSources().onFire();
             victim.hurt(src, damage);
+            if (isUnholy()) {
+                victim.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                        com.Polarice3.Goety.common.effects.GoetyEffects.BURN_HEX.get(),
+                        100, 0, false, true, true));
+            }
             if (!victim.fireImmune()) {
                 victim.setSecondsOnFire(isUnholy() ? 8 : 5);
             }
