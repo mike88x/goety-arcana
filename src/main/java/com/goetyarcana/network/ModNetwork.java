@@ -38,6 +38,12 @@ public final class ModNetwork {
 
     public static void register() {
         int id = 0;
+        CHANNEL.messageBuilder(AbyssalCollapseCastPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(AbyssalCollapseCastPacket::encode)
+                .decoder(AbyssalCollapseCastPacket::decode)
+                .consumerMainThread(AbyssalCollapseCastPacket::handle)
+                .add();
+
         CHANNEL.messageBuilder(SoulSiphonCastPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(SoulSiphonCastPacket::encode).decoder(SoulSiphonCastPacket::decode)
                 .consumerMainThread(SoulSiphonCastPacket::handle).add();
@@ -64,6 +70,12 @@ public final class ModNetwork {
                 .encoder(SoulPursuitPacket::encode)
                 .decoder(SoulPursuitPacket::decode)
                 .consumerMainThread(SoulPursuitPacket::handle)
+                .add();
+
+        CHANNEL.messageBuilder(AbyssalCollapsePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(AbyssalCollapsePacket::encode)
+                .decoder(AbyssalCollapsePacket::decode)
+                .consumerMainThread(AbyssalCollapsePacket::handle)
                 .add();
 
         CHANNEL.messageBuilder(VoidMarkSyncPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
@@ -114,6 +126,37 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 星渊坍缩领域（96 格内广播）。 */
+    public static void sendAbyssalCollapse(ServerLevel level, double x, double y, double z,
+                                           float radius, int durationTicks) {
+        CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
+                        x, y, z, 96.0D, level.dimension())),
+                new AbyssalCollapsePacket(x, y, z, radius, durationTicks));
+    }
+
+    public record AbyssalCollapsePacket(double x, double y, double z, float radius, int durationTicks) {
+        public static void encode(AbyssalCollapsePacket msg, FriendlyByteBuf buf) {
+            buf.writeDouble(msg.x());
+            buf.writeDouble(msg.y());
+            buf.writeDouble(msg.z());
+            buf.writeFloat(msg.radius());
+            buf.writeVarInt(msg.durationTicks());
+        }
+
+        public static AbyssalCollapsePacket decode(FriendlyByteBuf buf) {
+            return new AbyssalCollapsePacket(buf.readDouble(), buf.readDouble(), buf.readDouble(),
+                    buf.readFloat(), buf.readVarInt());
+        }
+
+        public static void handle(AbyssalCollapsePacket msg, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.client.fx.AbyssalCollapseFX.spawn(
+                            msg.x(), msg.y(), msg.z(), msg.radius(), msg.durationTicks())));
+            c.setPacketHandled(true);
+        }
     }
 
     /** 虚空印记层数 / 起爆同步。 */
@@ -262,6 +305,31 @@ public final class ModNetwork {
                             level, living, com.goetyarcana.registry.ModParticles.SOUL_SHIELD_HIT.get());
                 }
             }));
+            c.setPacketHandled(true);
+        }
+    }
+
+    /** 客户端请求施放星渊坍缩。 */
+    public static void sendAbyssalCollapseCast() {
+        CHANNEL.sendToServer(new AbyssalCollapseCastPacket());
+    }
+
+    public record AbyssalCollapseCastPacket() {
+        public static void encode(AbyssalCollapseCastPacket p, FriendlyByteBuf b) {
+        }
+
+        public static AbyssalCollapseCastPacket decode(FriendlyByteBuf b) {
+            return new AbyssalCollapseCastPacket();
+        }
+
+        public static void handle(AbyssalCollapseCastPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> {
+                ServerPlayer sender = c.getSender();
+                if (sender != null) {
+                    com.goetyarcana.event.AbyssalCollapseHandler.cast(sender);
+                }
+            });
             c.setPacketHandled(true);
         }
     }

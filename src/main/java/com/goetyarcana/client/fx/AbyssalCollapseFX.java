@@ -1,0 +1,559 @@
+package com.goetyarcana.client.fx;
+
+import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.combat.AbyssalCollapseVisuals;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 虚空套主动技「星渊坍缩（Abyssal Collapse）」纯原生 3D 世界渲染器：
+ * <ul>
+ *   <li>融合 A（定点八角星渊法阵 + 通透升腾紫雾边界光幕）与 B（悬空吞光黑核 + 光子环 + 双层倾斜螺旋吸积盘）；</li>
+ *   <li>全图层采用 {@code COLOR_WRITE} + {@code LEQUAL_DEPTH_TEST}，不写入深度缓冲，领域内怪物与队友零遮挡切割；</li>
+ *   <li>边界紫雾光幕纵向 5 段且顶底环顶点 Alpha 严格归零，彻底杜绝平切方桶边。</li>
+ * </ul>
+ */
+@Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT)
+public final class AbyssalCollapseFX {
+
+    private static final ResourceLocation SIGIL_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/abyssal_domain_sigil.png");
+    private static final ResourceLocation VEIL_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/abyssal_domain_veil.png");
+    private static final ResourceLocation DISK_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/abyssal_accretion_disk.png");
+    private static final ResourceLocation RING_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/abyssal_photon_ring.png");
+    private static final ResourceLocation WAVE_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/abyssal_shockwave.png");
+
+    private static final int FULL_LIGHT = 0xF000F0;
+    private static final int MAX_CONCURRENT = 12;
+    private static final List<ActiveDomain> ACTIVE = new ArrayList<>();
+
+    private AbyssalCollapseFX() {
+    }
+
+    /** 在定点 (x, y, z) 展开一次「星渊坍缩」领域与悬空奇点渲染。 */
+    public static void spawn(double x, double y, double z, float radius, int durationTicks) {
+        spawn(x, y, z, radius, durationTicks, AbyssalCollapseVisuals.DEFAULT_CORE_HEIGHT);
+    }
+
+    /** 支持自定义悬空奇点高度的重载入口。 */
+    public static void spawn(double x, double y, double z, float radius, int durationTicks, float coreHeight) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return;
+        }
+        float clampedRadius = Math.max(3.0F, Math.min(20.0F, radius));
+        int maxAge = Math.max(40, Math.min(400, durationTicks));
+        float clampedHeight = Math.max(1.2F, Math.min(5.0F, coreHeight));
+        long bits = Double.doubleToRawLongBits(x * 41.0 + z * 23.0 + y * 13.0);
+        float seed = Math.abs((float) (bits % 1000L)) / 1000.0F;
+
+        synchronized (ACTIVE) {
+            if (ACTIVE.size() >= MAX_CONCURRENT) {
+                ACTIVE.remove(0);
+            }
+            ACTIVE.add(new ActiveDomain(x, y, z, clampedRadius, maxAge, clampedHeight, seed));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null) {
+            synchronized (ACTIVE) {
+                ACTIVE.clear();
+            }
+            return;
+        }
+        if (mc.isPaused()) {
+            return;
+        }
+        synchronized (ACTIVE) {
+            Iterator<ActiveDomain> it = ACTIVE.iterator();
+            while (it.hasNext()) {
+                ActiveDomain d = it.next();
+                if (++d.age >= d.maxAge) {
+                    it.remove();
+                }
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRenderLevel(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+            return;
+        }
+        List<ActiveDomain> snapshot;
+        synchronized (ACTIVE) {
+            if (ACTIVE.isEmpty()) {
+                return;
+            }
+            snapshot = new ArrayList<>(ACTIVE);
+        }
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return;
+        }
+
+        PoseStack poseStack = event.getPoseStack();
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        Vec3 camPos = event.getCamera().getPosition();
+        float partialTick = event.getPartialTick();
+
+        for (ActiveDomain domain : snapshot) {
+            renderDomain(poseStack, buffers, event, camPos, domain, partialTick);
+        }
+        buffers.endBatch();
+    }
+
+    private static void renderDomain(PoseStack poseStack, MultiBufferSource buffers, RenderLevelStageEvent event,
+                                     Vec3 camPos, ActiveDomain d, float partialTick) {
+        float ageF = d.age + partialTick;
+        float progress = Mth.clamp(ageF / d.maxAge, 0.0F, 1.0F);
+
+        // 四阶段归一化时间轴：
+        // [0.00 - 0.10] 展开破空
+        // [0.10 - 0.80] 领域压制 + 奇点稳定运转
+        // [0.80 - 0.91] 向心极限坍缩蓄能
+        // [0.91 - 1.00] 奇点爆裂 + 冲击波横扫清算
+        float domainRadiusScale;
+        float veilHeightScale;
+        float coreScale;
+        float diskScale;
+        float domainAlpha;
+        float spinMul;
+
+        if (progress < 0.10F) {
+            float t = progress / 0.10F;
+            float ease = 1.0F - (1.0F - t) * (1.0F - t) * (1.0F - t);
+            domainRadiusScale = Mth.lerp(ease, 0.25F, 1.0F);
+            veilHeightScale = ease;
+            coreScale = ease;
+            diskScale = ease;
+            domainAlpha = ease;
+            spinMul = 1.4F;
+        } else if (progress < 0.80F) {
+            float breath = 1.0F + 0.03F * Mth.sin(ageF * 0.20F + d.seed * 6.28F);
+            domainRadiusScale = 1.0F;
+            veilHeightScale = 1.0F;
+            coreScale = breath;
+            diskScale = breath;
+            domainAlpha = 1.0F;
+            spinMul = 1.0F;
+        } else if (progress < 0.91F) {
+            float t = (progress - 0.80F) / 0.11F;
+            float sq = t * t;
+            domainRadiusScale = Mth.lerp(sq, 1.0F, 0.36F);
+            veilHeightScale = Mth.lerp(t, 1.0F, 1.30F);
+            coreScale = Mth.lerp(t, 1.0F, 1.32F);
+            diskScale = Mth.lerp(sq, 1.0F, 0.42F);
+            domainAlpha = 1.0F;
+            spinMul = Mth.lerp(t, 1.0F, 3.2F);
+        } else {
+            float t = (progress - 0.91F) / 0.09F;
+            domainRadiusScale = 0.0F;
+            veilHeightScale = 0.0F;
+            coreScale = Math.max(0.0F, 1.0F - t * 1.45F);
+            diskScale = 0.0F;
+            domainAlpha = Math.max(0.0F, 1.0F - t * 1.15F);
+            spinMul = 3.2F;
+        }
+
+        float curRadius = d.radius * domainRadiusScale;
+        float curTime = ageF + d.seed * 60.0F;
+
+        poseStack.pushPose();
+        poseStack.translate(d.x - camPos.x, d.y - camPos.y, d.z - camPos.z);
+
+        // 1. A 地面巨型八角星渊法阵（双层反旋）
+        if (curRadius > 0.2F && domainAlpha > 0.02F) {
+            float sigilAlpha = (progress > 0.80F ? 0.95F : 0.78F) * domainAlpha;
+            renderHorizontalDisc(poseStack, buffers.getBuffer(AbyssalRenderType.translucent(SIGIL_TEX)),
+                    0.04F, curRadius, curTime * 0.018F, 0.95F, 0.82F, 1.0F, sigilAlpha);
+            renderHorizontalDisc(poseStack, buffers.getBuffer(AbyssalRenderType.additive(SIGIL_TEX)),
+                    0.07F, curRadius * 0.98F, -curTime * 0.025F, 0.88F, 0.65F, 1.0F, sigilAlpha * 0.38F);
+        }
+
+        // 2. A 领域边界通透升腾紫雾光幕（低 Alpha，绝不阻挡视野）
+        if (curRadius > 0.3F && veilHeightScale > 0.05F && domainAlpha > 0.02F) {
+            float veilH = 2.15F * veilHeightScale;
+            float vScroll = -curTime * 0.032F;
+            float veilAlpha = (progress > 0.80F ? 0.38F : 0.26F) * domainAlpha;
+            renderDomainVeil(poseStack, buffers.getBuffer(AbyssalRenderType.translucent(VEIL_TEX)),
+                    curRadius * 0.92F, veilH, vScroll, 0.85F, 0.52F, 1.0F, veilAlpha);
+        }
+
+        // 3. B 悬空吞光黑核 + 光子环 + 双层倾斜螺旋吸积盘 + 向心抽升流丝
+        if (coreScale > 0.02F) {
+            float bhY = d.coreHeight;
+
+            // 3a. 悬空双层倾斜吸积盘
+            if (diskScale > 0.02F) {
+                float mainDiskR = Math.min(4.2F, d.radius * 0.44F) * diskScale;
+                float subDiskR = mainDiskR * 0.78F;
+                float diskSpin = curTime * 0.14F * spinMul;
+
+                // 副吸积盘（大倾角交错）
+                renderTiltedDisc(poseStack, buffers.getBuffer(AbyssalRenderType.additive(DISK_TEX)),
+                        bhY, subDiskR, -28.0F, 52.0F, -diskSpin * 1.25F,
+                        0.82F, 0.45F, 1.0F, 0.40F * domainAlpha);
+
+                // 主吸积盘（略倾斜，正面质感最清晰）
+                renderTiltedDisc(poseStack, buffers.getBuffer(AbyssalRenderType.translucent(DISK_TEX)),
+                        bhY, mainDiskR, 17.0F, -12.0F, diskSpin,
+                        0.96F, 0.82F, 1.0F, 0.88F * domainAlpha);
+            }
+
+            // 3b. 吞光事件视界黑核 + 光子环（始终面向相机 Billboard）
+            float coreSize = Math.min(2.15F, d.radius * 0.23F) * coreScale;
+            poseStack.pushPose();
+            poseStack.translate(0.0F, bhY, 0.0F);
+            poseStack.mulPose(event.getCamera().rotation());
+            renderBillboardQuad(poseStack, buffers.getBuffer(AbyssalRenderType.translucent(RING_TEX)),
+                    coreSize, 1.0F, 0.95F, 1.0F, domainAlpha);
+            if (progress >= 0.78F && progress <= 0.94F) {
+                float overcharge = 0.55F * domainAlpha;
+                renderBillboardQuad(poseStack, buffers.getBuffer(AbyssalRenderType.additive(RING_TEX)),
+                        coreSize * 1.22F, 0.95F, 0.78F, 1.0F, overcharge);
+            }
+            poseStack.popPose();
+
+            // 3c. 从地面法阵螺旋卷升入悬空奇点的引力流丝（仅在领域运转与坍缩阶段）
+            if (progress >= 0.06F && progress < 0.91F) {
+                renderGravityStreams(poseStack, buffers.getBuffer(AbyssalRenderType.additive(VEIL_TEX)),
+                        curRadius * 0.82F, bhY, curTime, spinMul, domainAlpha);
+            }
+        }
+
+        // 4. 终结阶段 [0.91 - 1.00]：双层水平冲击波横扫全领域（引爆全范围印记）
+        if (progress >= 0.91F) {
+            float tDet = (progress - 0.91F) / 0.09F;
+            float waveEase = 1.0F - (1.0F - tDet) * (1.0F - tDet);
+            float waveAlpha = Math.max(0.0F, (1.0F - tDet) * (1.0F - tDet * 0.35F));
+            float waveR = d.radius * Mth.lerp(waveEase, 0.22F, 1.18F);
+
+            // 地面横扫冲击波 + 奇点高度横扫冲击波
+            renderHorizontalDisc(poseStack, buffers.getBuffer(AbyssalRenderType.additive(WAVE_TEX)),
+                    0.08F, waveR, curTime * 0.04F, 0.96F, 0.80F, 1.0F, waveAlpha * 0.92F);
+            renderHorizontalDisc(poseStack, buffers.getBuffer(AbyssalRenderType.additive(WAVE_TEX)),
+                    d.coreHeight, waveR * 0.85F, -curTime * 0.05F, 1.0F, 0.88F, 1.0F, waveAlpha * 0.82F);
+        }
+
+        poseStack.popPose();
+    }
+
+    private static void renderHorizontalDisc(PoseStack poseStack, VertexConsumer vc,
+                                             float yOffset, float radius, float rotRad,
+                                             float r, float g, float b, float alpha) {
+        if (alpha <= 0.01F || radius <= 0.05F) {
+            return;
+        }
+        poseStack.pushPose();
+        poseStack.translate(0.0F, yOffset, 0.0F);
+        poseStack.mulPose(Axis.YP.rotation(rotRad));
+
+        Matrix4f mat = poseStack.last().pose();
+        Matrix3f norm = poseStack.last().normal();
+        int ri = toByte(r);
+        int gi = toByte(g);
+        int bi = toByte(b);
+        int ai = toByte(alpha);
+
+        vc.vertex(mat, -radius, 0.0F, -radius).color(ri, gi, bi, ai).uv(0.0F, 0.0F)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+        vc.vertex(mat, -radius, 0.0F, radius).color(ri, gi, bi, ai).uv(0.0F, 1.0F)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+        vc.vertex(mat, radius, 0.0F, radius).color(ri, gi, bi, ai).uv(1.0F, 1.0F)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+        vc.vertex(mat, radius, 0.0F, -radius).color(ri, gi, bi, ai).uv(1.0F, 0.0F)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+
+        poseStack.popPose();
+    }
+
+    private static void renderTiltedDisc(PoseStack poseStack, VertexConsumer vc,
+                                         float centerY, float radius, float tiltXDeg, float tiltZDeg, float spinRad,
+                                         float r, float g, float b, float alpha) {
+        if (alpha <= 0.01F || radius <= 0.05F) {
+            return;
+        }
+        poseStack.pushPose();
+        poseStack.translate(0.0F, centerY, 0.0F);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(tiltZDeg));
+        poseStack.mulPose(Axis.XP.rotationDegrees(tiltXDeg));
+        poseStack.mulPose(Axis.YP.rotation(spinRad));
+
+        Matrix4f mat = poseStack.last().pose();
+        Matrix3f norm = poseStack.last().normal();
+        int ri = toByte(r);
+        int gi = toByte(g);
+        int bi = toByte(b);
+        int ai = toByte(alpha);
+
+        vc.vertex(mat, -radius, 0.0F, -radius).color(ri, gi, bi, ai).uv(0.0F, 0.0F)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+        vc.vertex(mat, -radius, 0.0F, radius).color(ri, gi, bi, ai).uv(0.0F, 1.0F)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+        vc.vertex(mat, radius, 0.0F, radius).color(ri, gi, bi, ai).uv(1.0F, 1.0F)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+        vc.vertex(mat, radius, 0.0F, -radius).color(ri, gi, bi, ai).uv(1.0F, 0.0F)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+
+        poseStack.popPose();
+    }
+
+    private static void renderBillboardQuad(PoseStack poseStack, VertexConsumer vc, float halfSize,
+                                            float r, float g, float b, float alpha) {
+        if (alpha <= 0.01F || halfSize <= 0.02F) {
+            return;
+        }
+        Matrix4f mat = poseStack.last().pose();
+        Matrix3f norm = poseStack.last().normal();
+        int ri = toByte(r);
+        int gi = toByte(g);
+        int bi = toByte(b);
+        int ai = toByte(alpha);
+
+        vc.vertex(mat, -halfSize, -halfSize, 0.0F).color(ri, gi, bi, ai).uv(0.0F, 1.0F)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 0.0F, 1.0F).endVertex();
+        vc.vertex(mat, halfSize, -halfSize, 0.0F).color(ri, gi, bi, ai).uv(1.0F, 1.0F)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 0.0F, 1.0F).endVertex();
+        vc.vertex(mat, halfSize, halfSize, 0.0F).color(ri, gi, bi, ai).uv(1.0F, 0.0F)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 0.0F, 1.0F).endVertex();
+        vc.vertex(mat, -halfSize, halfSize, 0.0F).color(ri, gi, bi, ai).uv(0.0F, 0.0F)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 0.0F, 1.0F).endVertex();
+    }
+
+    /**
+     * 领域边界 5 段通透升腾光幕：底环 (k=0) 与顶环 (k=rings) 顶点 Alpha 强制为 0，绝不切平边。
+     */
+    private static void renderDomainVeil(PoseStack poseStack, VertexConsumer vc,
+                                         float radius, float height, float vScroll,
+                                         float r, float g, float b, float alpha) {
+        if (alpha <= 0.01F || radius <= 0.2F || height <= 0.1F) {
+            return;
+        }
+        final int segments = 28;
+        final int rings = 5;
+        Matrix4f mat = poseStack.last().pose();
+        Matrix3f norm = poseStack.last().normal();
+        int ri = toByte(r);
+        int gi = toByte(g);
+        int bi = toByte(b);
+
+        for (int s = 0; s < segments; s++) {
+            float a0 = (float) (s * 2.0 * Math.PI / segments);
+            float a1 = (float) ((s + 1) * 2.0 * Math.PI / segments);
+            float u0 = (float) s / segments * 3.0F;
+            float u1 = (float) (s + 1) / segments * 3.0F;
+
+            float nx = Mth.cos((a0 + a1) * 0.5F);
+            float nz = Mth.sin((a0 + a1) * 0.5F);
+
+            for (int k = 0; k < rings; k++) {
+                float f0 = (float) k / rings;
+                float f1 = (float) (k + 1) / rings;
+
+                float y0 = height * f0;
+                float y1 = height * f1;
+                // 底环严格 0、中下部最柔和显形、顶环严格 0
+                float af0 = Mth.sin(f0 * Mth.PI);
+                float af1 = Mth.sin(f1 * Mth.PI);
+                int ai0 = (k == 0) ? 0 : toByte(alpha * af0);
+                int ai1 = (k + 1 == rings) ? 0 : toByte(alpha * af1);
+
+                float rad0 = radius * (1.0F - 0.06F * f0);
+                float rad1 = radius * (1.0F - 0.06F * f1);
+
+                float v0 = f0 * 1.15F + vScroll;
+                float v1 = f1 * 1.15F + vScroll;
+
+                vc.vertex(mat, Mth.cos(a0) * rad0, y0, Mth.sin(a0) * rad0)
+                        .color(ri, gi, bi, ai0).uv(u0, v0)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, nx, 0.0F, nz).endVertex();
+                vc.vertex(mat, Mth.cos(a1) * rad0, y0, Mth.sin(a1) * rad0)
+                        .color(ri, gi, bi, ai0).uv(u1, v0)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, nx, 0.0F, nz).endVertex();
+                vc.vertex(mat, Mth.cos(a1) * rad1, y1, Mth.sin(a1) * rad1)
+                        .color(ri, gi, bi, ai1).uv(u1, v1)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, nx, 0.0F, nz).endVertex();
+                vc.vertex(mat, Mth.cos(a0) * rad1, y1, Mth.sin(a0) * rad1)
+                        .color(ri, gi, bi, ai1).uv(u0, v1)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, nx, 0.0F, nz).endVertex();
+            }
+        }
+    }
+
+    /**
+     * 10 条从地面八角法阵螺旋抽升卷入悬空奇点的向心引力丝带（强化 A 与 B 的连结）。
+     */
+    private static void renderGravityStreams(PoseStack poseStack, VertexConsumer vc,
+                                             float startRadius, float targetY, float curTime,
+                                             float spinMul, float alpha) {
+        if (alpha <= 0.02F || startRadius <= 0.4F) {
+            return;
+        }
+        final int streams = 10;
+        final int steps = 4;
+        Matrix4f mat = poseStack.last().pose();
+        Matrix3f norm = poseStack.last().normal();
+        int ri = toByte(0.88F);
+        int gi = toByte(0.68F);
+        int bi = toByte(1.00F);
+
+        for (int i = 0; i < streams; i++) {
+            float baseAngle = (float) (i * 2.0 * Math.PI / streams) + curTime * 0.045F * spinMul;
+            for (int s = 0; s < steps; s++) {
+                float f0 = (float) s / steps;
+                float f1 = (float) (s + 1) / steps;
+                float r0 = Mth.lerp(f0, startRadius, 0.35F);
+                float r1 = Mth.lerp(f1, startRadius, 0.35F);
+                float a0 = baseAngle + f0 * 1.4F;
+                float a1 = baseAngle + f1 * 1.4F;
+                float y0 = Mth.lerp(f0 * f0, 0.12F, targetY);
+                float y1 = Mth.lerp(f1 * f1, 0.12F, targetY);
+
+                float w0 = 0.055F;
+                float w1 = 0.025F;
+                int ai0 = toByte(alpha * 0.34F * Mth.sin(f0 * Mth.PI));
+                int ai1 = toByte(alpha * 0.34F * Mth.sin(f1 * Mth.PI));
+
+                float x0 = Mth.cos(a0) * r0;
+                float z0 = Mth.sin(a0) * r0;
+                float x1 = Mth.cos(a1) * r1;
+                float z1 = Mth.sin(a1) * r1;
+
+                float px0 = -Mth.sin(a0) * w0;
+                float pz0 = Mth.cos(a0) * w0;
+                float px1 = -Mth.sin(a1) * w1;
+                float pz1 = Mth.cos(a1) * w1;
+
+                vc.vertex(mat, x0 - px0, y0, z0 - pz0).color(ri, gi, bi, ai0).uv(0.2F, f0)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+                vc.vertex(mat, x0 + px0, y0, z0 + pz0).color(ri, gi, bi, ai0).uv(0.8F, f0)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+                vc.vertex(mat, x1 + px1, y1, z1 + pz1).color(ri, gi, bi, ai1).uv(0.8F, f1)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+                vc.vertex(mat, x1 - px1, y1, z1 - pz1).color(ri, gi, bi, ai1).uv(0.2F, f1)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+            }
+        }
+    }
+
+    private static int toByte(float v) {
+        return Mth.clamp(Math.round(v * 255.0F), 0, 255);
+    }
+
+    /**
+     * 全部星渊渲染管线显式采用 {@code COLOR_WRITE} + {@code LEQUAL_DEPTH_TEST} + {@code NO_CULL}，
+     * 确保领域内实体、粒子与多领域叠放时互不切割遮挡。
+     */
+    private static final class AbyssalRenderType extends RenderType {
+
+        private static final Map<ResourceLocation, RenderType> ADDITIVE_CACHE = new ConcurrentHashMap<>();
+        private static final Map<ResourceLocation, RenderType> TRANSLUCENT_CACHE = new ConcurrentHashMap<>();
+
+        private AbyssalRenderType(String name, VertexFormat format, VertexFormat.Mode mode,
+                                  int bufferSize, boolean affectsCrumbling, boolean sortOnUpload,
+                                  Runnable setupState, Runnable clearState) {
+            super(name, format, mode, bufferSize, affectsCrumbling, sortOnUpload, setupState, clearState);
+        }
+
+        private static RenderType additive(ResourceLocation texture) {
+            return ADDITIVE_CACHE.computeIfAbsent(texture, tex -> RenderType.create(
+                    "goetyarcana_abyssal_add_" + tex.getPath(),
+                    DefaultVertexFormat.NEW_ENTITY,
+                    VertexFormat.Mode.QUADS,
+                    256,
+                    false,
+                    true,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER)
+                            .setTextureState(new TextureStateShard(tex, false, false))
+                            .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                            .setCullState(NO_CULL)
+                            .setLightmapState(LIGHTMAP)
+                            .setOverlayState(OVERLAY)
+                            .setDepthTestState(LEQUAL_DEPTH_TEST)
+                            .setWriteMaskState(COLOR_WRITE)
+                            .createCompositeState(false)
+            ));
+        }
+
+        private static RenderType translucent(ResourceLocation texture) {
+            return TRANSLUCENT_CACHE.computeIfAbsent(texture, tex -> RenderType.create(
+                    "goetyarcana_abyssal_trans_" + tex.getPath(),
+                    DefaultVertexFormat.NEW_ENTITY,
+                    VertexFormat.Mode.QUADS,
+                    256,
+                    false,
+                    true,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER)
+                            .setTextureState(new TextureStateShard(tex, false, false))
+                            .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                            .setCullState(NO_CULL)
+                            .setLightmapState(LIGHTMAP)
+                            .setOverlayState(OVERLAY)
+                            .setDepthTestState(LEQUAL_DEPTH_TEST)
+                            .setWriteMaskState(COLOR_WRITE)
+                            .createCompositeState(false)
+            ));
+        }
+    }
+
+    private static final class ActiveDomain {
+        final double x;
+        final double y;
+        final double z;
+        final float radius;
+        final int maxAge;
+        final float coreHeight;
+        final float seed;
+        int age;
+
+        private ActiveDomain(double x, double y, double z, float radius,
+                             int maxAge, float coreHeight, float seed) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.radius = radius;
+            this.maxAge = maxAge;
+            this.coreHeight = coreHeight;
+            this.seed = seed;
+        }
+    }
+}

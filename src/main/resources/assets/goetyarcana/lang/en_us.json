@@ -96,5 +96,8 @@
   "entity.goetyarcana.infernal_pillar": "Fire Pillar",
   "item.goetyarcana.brimstone_rain_focus.info": "Calls ten to twenty gravity-bound infernal meteors down on your crosshair.",
   "item.goetyarcana.brimstone_rain_focus.lore.1": "\"It is not fire. It is a verdict, falling.\"",
-  "item.goetyarcana.brimstone_rain_focus.lore.2": "Unholy robes and hat make that verdict heavier."
+  "item.goetyarcana.brimstone_rain_focus.lore.2": "Unholy robes and hat make that verdict heavier.",
+  "key.goetyarcana.abyssal_collapse": "Abyssal Collapse",
+  "effect.goetyarcana.abyssal_collapse": "Abyssal Collapse",
+  "effect.goetyarcana.abyssal_collapse.description": "Enemies in the domain are dragged, slowed and wounded; you take 70% less damage."
 }

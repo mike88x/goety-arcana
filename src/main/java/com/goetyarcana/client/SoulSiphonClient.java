@@ -29,6 +29,13 @@ import org.lwjgl.glfw.GLFW;
         bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class SoulSiphonClient {
 
+    public static final KeyMapping KEY_ABYSSAL = new KeyMapping(
+            "key.goetyarcana.abyssal_collapse",
+            KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_V,
+            "key.categories.goetyarcana");
+
     public static final KeyMapping KEY_SOUL_SIPHON = new KeyMapping(
             "key.goetyarcana.soul_siphon",
             KeyConflictContext.IN_GAME,
@@ -41,6 +48,7 @@ public final class SoulSiphonClient {
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(KEY_SOUL_SIPHON);
+        event.register(KEY_ABYSSAL);
     }
 
     /** 客户端每 tick：按键施法 + 魂流 + 引导姿态回调。 */
@@ -71,6 +79,11 @@ public final class SoulSiphonClient {
             LocalPlayer player = mc.player;
             if (player == null || mc.level == null) {
                 return;
+            }
+            while (KEY_ABYSSAL.consumeClick()) {
+                if (mc.screen == null) {
+                    ModNetwork.sendAbyssalCollapseCast();
+                }
             }
             while (KEY_SOUL_SIPHON.consumeClick()) {
                 if (SoulArmor.isFullSet(player) && mc.screen == null) {

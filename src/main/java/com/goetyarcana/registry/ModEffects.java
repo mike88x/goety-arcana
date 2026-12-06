@@ -12,6 +12,11 @@ public final class ModEffects {
     public static final DeferredRegister<MobEffect> EFFECTS =
             DeferredRegister.create(ForgeRegistries.MOB_EFFECTS, GoetyArcanaMod.MOD_ID);
 
+    /** 星渊坍缩：虚空套主动技的领域状态。 */
+    public static final RegistryObject<MobEffect> ABYSSAL_COLLAPSE =
+            EFFECTS.register("abyssal_collapse",
+                    com.goetyarcana.effect.AbyssalCollapseEffect::new);
+
     /** 灵魂溢流：10 秒内消耗灵魂不扣。 */
     public static final RegistryObject<MobEffect> SOUL_OVERFLOW =
             EFFECTS.register("soul_overflow", com.goetyarcana.effect.SoulOverflowEffect::new);
