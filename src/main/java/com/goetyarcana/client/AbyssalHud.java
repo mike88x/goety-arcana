@@ -19,7 +19,9 @@ import net.minecraftforge.fml.common.Mod;
 public final class AbyssalHud implements IGuiOverlay {
 
     private static final ResourceLocation ICON =
-            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/mob_effect/abyssal_collapse.png");
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/gui/abyssal_collapse_hud.png");
+    private static final ResourceLocation ICON_CD =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/gui/abyssal_collapse_hud_cd.png");
     private static final int SIZE = 16;
     private static final int GAP = 22;
 
@@ -50,10 +52,11 @@ public final class AbyssalHud implements IGuiOverlay {
 
         int x = screenWidth / 2 - 91 - 6 - SIZE - GAP;
         int y = screenHeight - 22;
+        ResourceLocation tex = remaining > 0 ? ICON_CD : ICON;
         graphics.pose().pushPose();
         graphics.pose().translate(x, y, 0.0F);
         graphics.pose().scale(SIZE / 18.0F, SIZE / 18.0F, 1.0F);
-        graphics.blit(ICON, 0, 0, 0, 0, 18, 18, 18, 18);
+        graphics.blit(tex, 0, 0, 0, 0, 18, 18, 18, 18);
         graphics.pose().popPose();
 
         if (remaining > 0) {

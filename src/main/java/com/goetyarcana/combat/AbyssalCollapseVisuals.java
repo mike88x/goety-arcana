@@ -20,6 +20,22 @@ public final class AbyssalCollapseVisuals {
     public static final int DEFAULT_DURATION_TICKS = 120;
     public static final float DEFAULT_CORE_HEIGHT = 3.05F;
 
+    /** 星渊坍缩终结清算基础百分比伤害（目标最大生命值 10%）。 */
+    public static final float BASE_DETONATE_PERCENT = 0.10F;
+    /** 每个负面/中性状态提供的额外最大生命百分比伤害（+1%）。 */
+    public static final float PER_HARMFUL_EFFECT_PERCENT = 0.01F;
+    /** 每个正面状态燃料提供的额外最大生命百分比伤害（+2%）。 */
+    public static final float PER_BENEFICIAL_EFFECT_PERCENT = 0.02F;
+    /** 对免疫药水 Boss 的保底「星渊扭曲」等效单层加成（+1.5%）。 */
+    public static final float PER_IMMUNE_STACK_PERCENT = 0.015F;
+    /** 终结清算最大生命百分比伤害总上限（35%）。 */
+    public static final float MAX_DETONATE_PERCENT = 0.35F;
+    /** 低血量杂兵保底固定爆发伤害（确保清杂手感稳定）。 */
+    public static final float MIN_FLAT_DETONATE_DAMAGE = 12.0F;
+    /** 领域内每秒施加随机效果的间隔与状态持续时间（Ticks）。 */
+    public static final int CHAOS_EFFECT_INTERVAL_TICKS = 20;
+    public static final int CHAOS_EFFECT_DURATION_TICKS = 140;
+
     private AbyssalCollapseVisuals() {
     }
 
@@ -61,5 +77,25 @@ public final class AbyssalCollapseVisuals {
                 SoundSource.PLAYERS, 1.0F, 0.62F);
         level.playSound(null, x, y, z, SoundEvents.GENERIC_EXPLODE,
                 SoundSource.PLAYERS, 0.72F, 0.78F);
+    }
+
+    /**
+     * 计算终结坍缩的总百分比系数（基础 10% + 负面/中性各 +1% + 正面各 +2% + 免疫保底各 +1.5%，上限 35%）。
+     */
+    public static float computeDetonatePercent(int harmfulOrNeutralCount, int beneficialCount, int immuneStacks) {
+        float total = BASE_DETONATE_PERCENT
+                + Math.max(0, harmfulOrNeutralCount) * PER_HARMFUL_EFFECT_PERCENT
+                + Math.max(0, beneficialCount) * PER_BENEFICIAL_EFFECT_PERCENT
+                + Math.max(0, immuneStacks) * PER_IMMUNE_STACK_PERCENT;
+        return Math.min(MAX_DETONATE_PERCENT, total);
+    }
+
+    /**
+     * 计算对单个目标造成的终结清算总伤害（按最大生命值百分比与 {@link #MIN_FLAT_DETONATE_DAMAGE} 取较大值）。
+     */
+    public static float computeDetonateDamage(float maxHealth, int harmfulOrNeutralCount,
+                                              int beneficialCount, int immuneStacks) {
+        float percent = computeDetonatePercent(harmfulOrNeutralCount, beneficialCount, immuneStacks);
+        return Math.max(MIN_FLAT_DETONATE_DAMAGE, Math.max(0.0F, maxHealth) * percent);
     }
 }

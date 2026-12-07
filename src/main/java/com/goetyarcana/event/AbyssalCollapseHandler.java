@@ -53,6 +53,17 @@ public final class AbyssalCollapseHandler {
 
     private static final String CAST_START = "goetyarcana.abyss_start";
     private static final String CAST_END = "goetyarcana.abyss_last_end";
+    private static final java.util.Map<java.util.UUID, Integer> IMMUNE_STACKS = new java.util.HashMap<>();
+    private static final net.minecraft.world.effect.MobEffect[] BENEFICIAL_POOL = {
+            MobEffects.MOVEMENT_SPEED, MobEffects.JUMP, MobEffects.SLOW_FALLING,
+            MobEffects.REGENERATION, MobEffects.ABSORPTION, MobEffects.DAMAGE_BOOST,
+            MobEffects.FIRE_RESISTANCE, MobEffects.WATER_BREATHING, MobEffects.NIGHT_VISION
+    };
+    private static final net.minecraft.world.effect.MobEffect[] HARMFUL_POOL = {
+            MobEffects.MOVEMENT_SLOWDOWN, MobEffects.WEAKNESS, MobEffects.BLINDNESS,
+            MobEffects.WITHER, MobEffects.DIG_SLOWDOWN, MobEffects.GLOWING,
+            ModEffects.VOID_MARK.get(), ModEffects.BLEED.get()
+    };
 
     private AbyssalCollapseHandler() {
     }
@@ -131,6 +142,10 @@ public final class AbyssalCollapseHandler {
             return;
         }
 
+        if (elapsed % 20 == 0) {
+            applyChaos(caster, level);
+        }
+
         AABB box = caster.getBoundingBox().inflate(RADIUS);
         DamageSource source = ModDamageTypes.source(level, ModDamageTypes.VOID_BLAST, caster, caster);
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box)) {
@@ -162,6 +177,30 @@ public final class AbyssalCollapseHandler {
                 SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 0.25F, 0.8F);
     }
 
+    /** 领域内敌人每秒随机获得一个正面/负面效果；被完全免疫的目标累计「星渊扭曲」层数。 */
+    private static void applyChaos(ServerPlayer caster, ServerLevel level) {
+        AABB box = caster.getBoundingBox().inflate(RADIUS);
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box)) {
+            if (target == caster || target instanceof Player || !target.isAlive()) {
+                continue;
+            }
+            boolean beneficial = level.random.nextBoolean();
+            var pool = beneficial ? BENEFICIAL_POOL : HARMFUL_POOL;
+            var effect = pool[level.random.nextInt(pool.length)];
+            if (target.hasEffect(effect)) {
+                continue;
+            }
+            var instance = new MobEffectInstance(effect,
+                    com.goetyarcana.combat.AbyssalCollapseVisuals.CHAOS_EFFECT_DURATION_TICKS,
+                    effect == MobEffects.MOVEMENT_SLOWDOWN ? 1 : 0, false, false, true);
+            if (target.canBeAffected(instance) && target.addEffect(instance)) {
+                IMMUNE_STACKS.remove(target.getUUID());
+            } else {
+                IMMUNE_STACKS.merge(target.getUUID(), 1, Integer::sum);
+            }
+        }
+    }
+
     private static void finish(ServerPlayer caster, ServerLevel level, boolean completed) {
         long start = caster.getPersistentData().getLong(CAST_START);
         if (start == 0L) {
@@ -171,7 +210,7 @@ public final class AbyssalCollapseHandler {
         if (!completed) {
             return;
         }
-        // 终结爆炸：领域内所有敌人 25% 生命上限的虚空伤害
+        // 终结清算：10% 基础 + 身上效果加成（正面 +2% / 负面 +1% / 免疫保底 +1.5%），上限 35%
         DamageSource source = ModDamageTypes.source(level, ModDamageTypes.VOID_BLAST, caster, caster);
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
                 caster.getBoundingBox().inflate(RADIUS))) {
@@ -181,8 +220,24 @@ public final class AbyssalCollapseHandler {
             if (target.distanceToSqr(caster) > RADIUS * RADIUS) {
                 continue;
             }
+            int harmful = 0;
+            int beneficialCount = 0;
+            java.util.List<net.minecraft.world.effect.MobEffect> toBurn = new java.util.ArrayList<>();
+            for (MobEffectInstance inst : target.getActiveEffects()) {
+                if (inst.getEffect().getCategory() == net.minecraft.world.effect.MobEffectCategory.BENEFICIAL) {
+                    beneficialCount++;
+                    toBurn.add(inst.getEffect());
+                } else {
+                    harmful++;
+                }
+            }
+            int immune = IMMUNE_STACKS.getOrDefault(target.getUUID(), 0);
+            float damage = com.goetyarcana.combat.AbyssalCollapseVisuals.computeDetonateDamage(
+                    target.getMaxHealth(), harmful, beneficialCount, immune);
             target.invulnerableTime = 0;
-            target.hurt(source, target.getMaxHealth() * FINAL_DAMAGE_RATIO);
+            target.hurt(source, damage);
+            toBurn.forEach(target::removeEffect);
+            IMMUNE_STACKS.remove(target.getUUID());
         }
         AbyssalCollapseVisuals.onDetonate(level,
                 caster.getX(), caster.getY(), caster.getZ(), (float) RADIUS, 1);
