@@ -54,16 +54,21 @@ public final class AbyssalCollapseHandler {
     private static final String CAST_START = "goetyarcana.abyss_start";
     private static final String CAST_END = "goetyarcana.abyss_last_end";
     private static final java.util.Map<java.util.UUID, Integer> IMMUNE_STACKS = new java.util.HashMap<>();
-    private static final net.minecraft.world.effect.MobEffect[] BENEFICIAL_POOL = {
-            MobEffects.MOVEMENT_SPEED, MobEffects.JUMP, MobEffects.SLOW_FALLING,
-            MobEffects.REGENERATION, MobEffects.ABSORPTION, MobEffects.DAMAGE_BOOST,
-            MobEffects.FIRE_RESISTANCE, MobEffects.WATER_BREATHING, MobEffects.NIGHT_VISION
-    };
-    private static final net.minecraft.world.effect.MobEffect[] HARMFUL_POOL = {
-            MobEffects.MOVEMENT_SLOWDOWN, MobEffects.WEAKNESS, MobEffects.BLINDNESS,
-            MobEffects.WITHER, MobEffects.DIG_SLOWDOWN, MobEffects.GLOWING,
-            ModEffects.VOID_MARK.get(), ModEffects.BLEED.get()
-    };
+    private static net.minecraft.world.effect.MobEffect[] beneficialPool() {
+        return new net.minecraft.world.effect.MobEffect[]{
+                MobEffects.MOVEMENT_SPEED, MobEffects.JUMP, MobEffects.SLOW_FALLING,
+                MobEffects.REGENERATION, MobEffects.ABSORPTION, MobEffects.DAMAGE_BOOST,
+                MobEffects.FIRE_RESISTANCE, MobEffects.WATER_BREATHING, MobEffects.NIGHT_VISION
+        };
+    }
+
+    private static net.minecraft.world.effect.MobEffect[] harmfulPool() {
+        return new net.minecraft.world.effect.MobEffect[]{
+                MobEffects.MOVEMENT_SLOWDOWN, MobEffects.WEAKNESS, MobEffects.BLINDNESS,
+                MobEffects.WITHER, MobEffects.DIG_SLOWDOWN, MobEffects.GLOWING,
+                ModEffects.VOID_MARK.get(), ModEffects.BLEED.get()
+        };
+    }
 
     private AbyssalCollapseHandler() {
     }
@@ -185,7 +190,7 @@ public final class AbyssalCollapseHandler {
                 continue;
             }
             boolean beneficial = level.random.nextBoolean();
-            var pool = beneficial ? BENEFICIAL_POOL : HARMFUL_POOL;
+            var pool = beneficial ? beneficialPool() : harmfulPool();
             var effect = pool[level.random.nextInt(pool.length)];
             if (target.hasEffect(effect)) {
                 continue;
