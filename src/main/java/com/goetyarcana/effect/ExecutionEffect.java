@@ -2,7 +2,6 @@ package com.goetyarcana.effect;
 
 import com.goetyarcana.VoidScytheBalance;
 import com.goetyarcana.combat.CombatTier;
-import com.goetyarcana.entity.ExecutionSlashEntity;
 import com.goetyarcana.network.ModNetwork;
 import com.goetyarcana.registry.ModDamageTypes;
 import com.goetyarcana.registry.ModEffects;
@@ -144,7 +143,6 @@ public class ExecutionEffect extends MobEffect {
         }
 
         // 先播放专属斩击动画，再延迟结算；动画实体由客户端渲染成一把巨型虚空镰刀。
-        serverLevel.addFreshEntity(new ExecutionSlashEntity(serverLevel, target));
         serverLevel.sendParticles(ModParticles.VOID_FLAME.get(),
                 target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
                 28, 0.45D, 0.6D, 0.45D, 0.03D);

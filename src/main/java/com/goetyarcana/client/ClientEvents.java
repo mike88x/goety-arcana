@@ -45,7 +45,6 @@ public final class ClientEvents {
         event.registerEntityRenderer(ModEntities.SCYTHE_WAVE.get(), ScytheWaveRenderer::new);
         event.registerEntityRenderer(ModEntities.VOID_BOLT.get(), VoidBoltRenderer::new);
         event.registerEntityRenderer(ModEntities.VOID_EXPLOSION.get(), VoidExplosionRenderer::new);
-        event.registerEntityRenderer(ModEntities.EXECUTION_SLASH.get(), ExecutionSlashRenderer::new);
         event.registerEntityRenderer(ModEntities.BRAMBLE_SEED.get(), BrambleSeedRenderer::new);
         event.registerEntityRenderer(ModEntities.BRAMBLE_VINES.get(), BrambleVinesRenderer::new);
         event.registerEntityRenderer(ModEntities.VOID_CREEPER_SERVANT.get(), VoidCreeperServantRenderer::new);

@@ -1,7 +1,6 @@
 package com.goetyarcana.registry;
 
 import com.goetyarcana.GoetyArcanaMod;
-import com.goetyarcana.entity.ExecutionSlashEntity;
 import com.goetyarcana.entity.ScytheWaveEntity;
 import com.goetyarcana.entity.BrimstoneRainEntity;
 import com.goetyarcana.entity.InfernalFireballEntity;
@@ -80,13 +79,6 @@ public final class ModEntities {
                     .build(GoetyArcanaMod.MOD_ID + ":void_explosion"));
 
     /** 处决 debuff 结束时的专属斩击动画 */
-    public static final RegistryObject<EntityType<ExecutionSlashEntity>> EXECUTION_SLASH =
-            ENTITY_TYPES.register("execution_slash", () -> EntityType.Builder
-                    .<ExecutionSlashEntity>of(ExecutionSlashEntity::new, MobCategory.MISC)
-                    .sized(0.5F, 0.5F)
-                    .clientTrackingRange(10)
-                    .updateInterval(1)
-                    .build(GoetyArcanaMod.MOD_ID + ":execution_slash"));
 
     /** 虚空苦力怕仆从 */
     public static final RegistryObject<EntityType<VoidCreeperServant>> VOID_CREEPER_SERVANT =
