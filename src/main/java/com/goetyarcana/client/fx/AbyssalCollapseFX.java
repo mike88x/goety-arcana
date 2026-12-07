@@ -70,8 +70,8 @@ public final class AbyssalCollapseFX {
             return;
         }
         float clampedRadius = Math.max(3.0F, Math.min(20.0F, radius));
-        int maxAge = Math.max(40, Math.min(400, durationTicks));
-        float clampedHeight = Math.max(1.2F, Math.min(5.0F, coreHeight));
+        int baseDuration = Math.max(40, Math.min(400, durationTicks));
+        float clampedHeight = Math.max(1.2F, Math.min(6.0F, coreHeight));
         long bits = Double.doubleToRawLongBits(x * 41.0 + z * 23.0 + y * 13.0);
         float seed = Math.abs((float) (bits % 1000L)) / 1000.0F;
 
@@ -79,7 +79,7 @@ public final class AbyssalCollapseFX {
             if (ACTIVE.size() >= MAX_CONCURRENT) {
                 ACTIVE.remove(0);
             }
-            ACTIVE.add(new ActiveDomain(x, y, z, clampedRadius, maxAge, clampedHeight, seed));
+            ACTIVE.add(new ActiveDomain(x, y, z, clampedRadius, baseDuration, clampedHeight, seed));
         }
     }
 
@@ -103,7 +103,7 @@ public final class AbyssalCollapseFX {
             Iterator<ActiveDomain> it = ACTIVE.iterator();
             while (it.hasNext()) {
                 ActiveDomain d = it.next();
-                if (++d.age >= d.maxAge) {
+                if (++d.age >= d.totalMaxAge) {
                     it.remove();
                 }
             }
@@ -142,13 +142,14 @@ public final class AbyssalCollapseFX {
     private static void renderDomain(PoseStack poseStack, MultiBufferSource buffers, RenderLevelStageEvent event,
                                      Vec3 camPos, ActiveDomain d, float partialTick) {
         float ageF = d.age + partialTick;
-        float progress = Mth.clamp(ageF / d.maxAge, 0.0F, 1.0F);
+        float progress = Mth.clamp(ageF / d.baseDuration, 0.0F, 1.0F);
+        boolean detonating = ageF >= d.detonateStart;
 
-        // 四阶段归一化时间轴：
+        // 四阶段归一化时间轴（前 3 段严格对齐 baseDuration，终结爆破延长余韵）：
         // [0.00 - 0.10] 展开破空
         // [0.10 - 0.80] 领域压制 + 奇点稳定运转
         // [0.80 - 0.91] 向心极限坍缩蓄能
-        // [0.91 - 1.00] 奇点爆裂 + 冲击波横扫清算
+        // [detonateStart - totalMaxAge] 奇点爆裂 + 三重冲击波横扫清算
         float domainRadiusScale;
         float veilHeightScale;
         float coreScale;
@@ -173,8 +174,8 @@ public final class AbyssalCollapseFX {
             diskScale = breath;
             domainAlpha = 1.0F;
             spinMul = 1.0F;
-        } else if (progress < 0.91F) {
-            float t = (progress - 0.80F) / 0.11F;
+        } else if (!detonating) {
+            float t = Mth.clamp((progress - 0.80F) / 0.11F, 0.0F, 1.0F);
             float sq = t * t;
             domainRadiusScale = Mth.lerp(sq, 1.0F, 0.36F);
             veilHeightScale = Mth.lerp(t, 1.0F, 1.30F);
@@ -183,12 +184,12 @@ public final class AbyssalCollapseFX {
             domainAlpha = 1.0F;
             spinMul = Mth.lerp(t, 1.0F, 3.2F);
         } else {
-            float t = (progress - 0.91F) / 0.09F;
+            float tDet = Mth.clamp((ageF - d.detonateStart) / d.waveDuration, 0.0F, 1.0F);
             domainRadiusScale = 0.0F;
             veilHeightScale = 0.0F;
-            coreScale = Math.max(0.0F, 1.0F - t * 1.45F);
+            coreScale = Math.max(0.0F, 1.25F - tDet * 1.9F);
             diskScale = 0.0F;
-            domainAlpha = Math.max(0.0F, 1.0F - t * 1.15F);
+            domainAlpha = Math.max(0.0F, 1.0F - tDet * 1.35F);
             spinMul = 3.2F;
         }
 
@@ -198,78 +199,89 @@ public final class AbyssalCollapseFX {
         poseStack.pushPose();
         poseStack.translate(d.x - camPos.x, d.y - camPos.y, d.z - camPos.z);
 
-        // 1. A 地面巨型八角星渊法阵（双层反旋）
+        // 1. A 地面巨型八角星渊法阵（深渊电紫主色 + 克制辉光，防止强光下偏粉白）
         if (curRadius > 0.2F && domainAlpha > 0.02F) {
-            float sigilAlpha = (progress > 0.80F ? 0.95F : 0.78F) * domainAlpha;
+            float sigilAlpha = (progress > 0.80F ? 0.94F : 0.82F) * domainAlpha;
             renderHorizontalDisc(poseStack, buffers.getBuffer(AbyssalRenderType.translucent(SIGIL_TEX)),
-                    0.04F, curRadius, curTime * 0.018F, 0.95F, 0.82F, 1.0F, sigilAlpha);
+                    0.04F, curRadius, curTime * 0.018F, 0.80F, 0.52F, 1.0F, sigilAlpha);
             renderHorizontalDisc(poseStack, buffers.getBuffer(AbyssalRenderType.additive(SIGIL_TEX)),
-                    0.07F, curRadius * 0.98F, -curTime * 0.025F, 0.88F, 0.65F, 1.0F, sigilAlpha * 0.38F);
+                    0.07F, curRadius * 0.98F, -curTime * 0.025F, 0.70F, 0.34F, 1.0F,
+                    sigilAlpha * (progress > 0.80F ? 0.36F : 0.22F));
         }
 
         // 2. A 领域边界通透升腾紫雾光幕（低 Alpha，绝不阻挡视野）
         if (curRadius > 0.3F && veilHeightScale > 0.05F && domainAlpha > 0.02F) {
             float veilH = 2.15F * veilHeightScale;
             float vScroll = -curTime * 0.032F;
-            float veilAlpha = (progress > 0.80F ? 0.38F : 0.26F) * domainAlpha;
+            float veilAlpha = (progress > 0.80F ? 0.42F : 0.30F) * domainAlpha;
             renderDomainVeil(poseStack, buffers.getBuffer(AbyssalRenderType.translucent(VEIL_TEX)),
-                    curRadius * 0.92F, veilH, vScroll, 0.85F, 0.52F, 1.0F, veilAlpha);
+                    curRadius * 0.92F, veilH, vScroll, 0.76F, 0.40F, 1.0F, veilAlpha);
         }
 
-        // 3. B 悬空吞光黑核 + 光子环 + 双层倾斜螺旋吸积盘 + 向心抽升流丝
+        // 3. B 悬空吞光黑核 + 光子环 + 收拢凝练的双层倾斜螺旋吸积盘 + 螺旋向心流丝
         if (coreScale > 0.02F) {
             float bhY = d.coreHeight;
 
-            // 3a. 悬空双层倾斜吸积盘
+            // 3a. 悬空双层倾斜吸积盘（收紧半径与倾角，更凝练）
             if (diskScale > 0.02F) {
-                float mainDiskR = Math.min(4.2F, d.radius * 0.44F) * diskScale;
-                float subDiskR = mainDiskR * 0.78F;
+                float mainDiskR = Math.min(3.10F, d.radius * 0.32F) * diskScale;
+                float subDiskR = mainDiskR * 0.80F;
                 float diskSpin = curTime * 0.14F * spinMul;
 
-                // 副吸积盘（大倾角交错）
+                // 副吸积盘（温和交错倾角）
                 renderTiltedDisc(poseStack, buffers.getBuffer(AbyssalRenderType.additive(DISK_TEX)),
-                        bhY, subDiskR, -28.0F, 52.0F, -diskSpin * 1.25F,
-                        0.82F, 0.45F, 1.0F, 0.40F * domainAlpha);
+                        bhY, subDiskR, -18.0F, 28.0F, -diskSpin * 1.25F,
+                        0.76F, 0.38F, 1.0F, 0.36F * domainAlpha);
 
-                // 主吸积盘（略倾斜，正面质感最清晰）
+                // 主吸积盘
                 renderTiltedDisc(poseStack, buffers.getBuffer(AbyssalRenderType.translucent(DISK_TEX)),
-                        bhY, mainDiskR, 17.0F, -12.0F, diskSpin,
-                        0.96F, 0.82F, 1.0F, 0.88F * domainAlpha);
+                        bhY, mainDiskR, 14.0F, -10.0F, diskSpin,
+                        0.90F, 0.70F, 1.0F, 0.86F * domainAlpha);
             }
 
             // 3b. 吞光事件视界黑核 + 光子环（始终面向相机 Billboard）
-            float coreSize = Math.min(2.15F, d.radius * 0.23F) * coreScale;
+            float coreSize = Math.min(1.95F, d.radius * 0.21F) * coreScale;
             poseStack.pushPose();
             poseStack.translate(0.0F, bhY, 0.0F);
             poseStack.mulPose(event.getCamera().rotation());
             renderBillboardQuad(poseStack, buffers.getBuffer(AbyssalRenderType.translucent(RING_TEX)),
                     coreSize, 1.0F, 0.95F, 1.0F, domainAlpha);
-            if (progress >= 0.78F && progress <= 0.94F) {
+            if (progress >= 0.78F && (!detonating || (ageF - d.detonateStart) < d.waveDuration * 0.25F)) {
                 float overcharge = 0.55F * domainAlpha;
                 renderBillboardQuad(poseStack, buffers.getBuffer(AbyssalRenderType.additive(RING_TEX)),
                         coreSize * 1.22F, 0.95F, 0.78F, 1.0F, overcharge);
             }
             poseStack.popPose();
 
-            // 3c. 从地面法阵螺旋卷升入悬空奇点的引力流丝（仅在领域运转与坍缩阶段）
-            if (progress >= 0.06F && progress < 0.91F) {
+            // 3c. 从地面法阵螺旋卷升入悬空奇点的引力丝带（仅在领域运转与坍缩阶段）
+            if (progress >= 0.06F && !detonating) {
                 renderGravityStreams(poseStack, buffers.getBuffer(AbyssalRenderType.additive(VEIL_TEX)),
                         curRadius * 0.82F, bhY, curTime, spinMul, domainAlpha);
             }
         }
 
-        // 4. 终结阶段 [0.91 - 1.00]：双层水平冲击波横扫全领域（引爆全范围印记）
-        if (progress >= 0.91F) {
-            float tDet = (progress - 0.91F) / 0.09F;
+        // 4. 终结阶段 [detonateStart - totalMaxAge]：三重冲击波横扫全领域（延长收尾余韵）
+        if (detonating) {
+            float tDet = Mth.clamp((ageF - d.detonateStart) / d.waveDuration, 0.0F, 1.0F);
             float waveEase = 1.0F - (1.0F - tDet) * (1.0F - tDet);
             float waveAlpha = Math.max(0.0F, (1.0F - tDet) * (1.0F - tDet * 0.35F));
-            float waveR = d.radius * Mth.lerp(waveEase, 0.22F, 1.18F);
+            float waveR = d.radius * Mth.lerp(waveEase, 0.20F, 1.22F);
 
-            // 地面横扫冲击波 + 奇点高度横扫冲击波
+            // 地面主冲击波 + 奇点高度主冲击波
             renderHorizontalDisc(poseStack, buffers.getBuffer(AbyssalRenderType.additive(WAVE_TEX)),
-                    0.08F, waveR, curTime * 0.04F, 0.96F, 0.80F, 1.0F, waveAlpha * 0.92F);
+                    0.08F, waveR, curTime * 0.04F, 0.94F, 0.72F, 1.0F, waveAlpha * 0.95F);
             renderHorizontalDisc(poseStack, buffers.getBuffer(AbyssalRenderType.additive(WAVE_TEX)),
-                    d.coreHeight, waveR * 0.85F, -curTime * 0.05F, 1.0F, 0.88F, 1.0F, waveAlpha * 0.82F);
+                    d.coreHeight, waveR * 0.84F, -curTime * 0.05F, 0.98F, 0.84F, 1.0F, waveAlpha * 0.85F);
+
+            // 滞后次级地面余波
+            if (tDet > 0.14F) {
+                float tSub = (tDet - 0.14F) / 0.86F;
+                float subEase = 1.0F - (1.0F - tSub) * (1.0F - tSub);
+                float subAlpha = Math.max(0.0F, 1.0F - tSub);
+                float subR = d.radius * Mth.lerp(subEase, 0.18F, 1.12F);
+                renderHorizontalDisc(poseStack, buffers.getBuffer(AbyssalRenderType.additive(WAVE_TEX)),
+                        0.14F, subR, -curTime * 0.03F, 0.74F, 0.36F, 1.0F, subAlpha * 0.68F);
+            }
         }
 
         poseStack.popPose();
@@ -418,7 +430,7 @@ public final class AbyssalCollapseFX {
     }
 
     /**
-     * 10 条从地面八角法阵螺旋抽升卷入悬空奇点的向心引力丝带（强化 A 与 B 的连结）。
+     * 8 条从地面八角法阵螺旋抽升卷入悬空奇点的向心引力丝带（12 段平滑扭转 + 动态 UV 卷吸，消除折线感）。
      */
     private static void renderGravityStreams(PoseStack poseStack, VertexConsumer vc,
                                              float startRadius, float targetY, float curTime,
@@ -426,12 +438,12 @@ public final class AbyssalCollapseFX {
         if (alpha <= 0.02F || startRadius <= 0.4F) {
             return;
         }
-        final int streams = 10;
-        final int steps = 4;
+        final int streams = 8;
+        final int steps = 12;
         Matrix4f mat = poseStack.last().pose();
         Matrix3f norm = poseStack.last().normal();
-        int ri = toByte(0.88F);
-        int gi = toByte(0.68F);
+        int ri = toByte(0.76F);
+        int gi = toByte(0.44F);
         int bi = toByte(1.00F);
 
         for (int i = 0; i < streams; i++) {
@@ -439,17 +451,17 @@ public final class AbyssalCollapseFX {
             for (int s = 0; s < steps; s++) {
                 float f0 = (float) s / steps;
                 float f1 = (float) (s + 1) / steps;
-                float r0 = Mth.lerp(f0, startRadius, 0.35F);
-                float r1 = Mth.lerp(f1, startRadius, 0.35F);
-                float a0 = baseAngle + f0 * 1.4F;
-                float a1 = baseAngle + f1 * 1.4F;
-                float y0 = Mth.lerp(f0 * f0, 0.12F, targetY);
-                float y1 = Mth.lerp(f1 * f1, 0.12F, targetY);
+                float r0 = Mth.lerp((float) Math.pow(f0, 0.85D), startRadius, 0.28F);
+                float r1 = Mth.lerp((float) Math.pow(f1, 0.85D), startRadius, 0.28F);
+                float a0 = baseAngle + f0 * 2.65F;
+                float a1 = baseAngle + f1 * 2.65F;
+                float y0 = Mth.lerp(f0 * f0 * (1.35F - 0.35F * f0), 0.08F, targetY);
+                float y1 = Mth.lerp(f1 * f1 * (1.35F - 0.35F * f1), 0.08F, targetY);
 
-                float w0 = 0.055F;
-                float w1 = 0.025F;
-                int ai0 = toByte(alpha * 0.34F * Mth.sin(f0 * Mth.PI));
-                int ai1 = toByte(alpha * 0.34F * Mth.sin(f1 * Mth.PI));
+                float w0 = Mth.lerp(f0, 0.095F, 0.022F);
+                float w1 = Mth.lerp(f1, 0.095F, 0.022F);
+                int ai0 = (s == 0) ? 0 : toByte(alpha * 0.28F * Mth.sin(f0 * Mth.PI));
+                int ai1 = (s + 1 == steps) ? 0 : toByte(alpha * 0.28F * Mth.sin(f1 * Mth.PI));
 
                 float x0 = Mth.cos(a0) * r0;
                 float z0 = Mth.sin(a0) * r0;
@@ -458,16 +470,21 @@ public final class AbyssalCollapseFX {
 
                 float px0 = -Mth.sin(a0) * w0;
                 float pz0 = Mth.cos(a0) * w0;
+                float wy0 = w0 * 0.50F;
                 float px1 = -Mth.sin(a1) * w1;
                 float pz1 = Mth.cos(a1) * w1;
+                float wy1 = w1 * 0.50F;
 
-                vc.vertex(mat, x0 - px0, y0, z0 - pz0).color(ri, gi, bi, ai0).uv(0.2F, f0)
+                float v0 = f0 * 1.6F - curTime * 0.08F;
+                float v1 = f1 * 1.6F - curTime * 0.08F;
+
+                vc.vertex(mat, x0 - px0, y0 - wy0, z0 - pz0).color(ri, gi, bi, ai0).uv(0.2F, v0)
                         .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-                vc.vertex(mat, x0 + px0, y0, z0 + pz0).color(ri, gi, bi, ai0).uv(0.8F, f0)
+                vc.vertex(mat, x0 + px0, y0 + wy0, z0 + pz0).color(ri, gi, bi, ai0).uv(0.8F, v0)
                         .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-                vc.vertex(mat, x1 + px1, y1, z1 + pz1).color(ri, gi, bi, ai1).uv(0.8F, f1)
+                vc.vertex(mat, x1 + px1, y1 + wy1, z1 + pz1).color(ri, gi, bi, ai1).uv(0.8F, v1)
                         .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-                vc.vertex(mat, x1 - px1, y1, z1 - pz1).color(ri, gi, bi, ai1).uv(0.2F, f1)
+                vc.vertex(mat, x1 - px1, y1 - wy1, z1 - pz1).color(ri, gi, bi, ai1).uv(0.2F, v1)
                         .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
             }
         }
@@ -540,18 +557,24 @@ public final class AbyssalCollapseFX {
         final double y;
         final double z;
         final float radius;
-        final int maxAge;
+        final int baseDuration;
+        final float detonateStart;
+        final float waveDuration;
+        final int totalMaxAge;
         final float coreHeight;
         final float seed;
         int age;
 
         private ActiveDomain(double x, double y, double z, float radius,
-                             int maxAge, float coreHeight, float seed) {
+                             int baseDuration, float coreHeight, float seed) {
             this.x = x;
             this.y = y;
             this.z = z;
             this.radius = radius;
-            this.maxAge = maxAge;
+            this.baseDuration = baseDuration;
+            this.detonateStart = baseDuration * 0.91F;
+            this.waveDuration = Math.max(16.0F, baseDuration * 0.14F);
+            this.totalMaxAge = Math.max(baseDuration + 1, Math.round(detonateStart + waveDuration));
             this.coreHeight = coreHeight;
             this.seed = seed;
         }

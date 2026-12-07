@@ -18,7 +18,7 @@ public final class AbyssalCollapseVisuals {
 
     public static final float DEFAULT_RADIUS = 8.0F;
     public static final int DEFAULT_DURATION_TICKS = 120;
-    public static final float DEFAULT_CORE_HEIGHT = 2.4F;
+    public static final float DEFAULT_CORE_HEIGHT = 3.05F;
 
     private AbyssalCollapseVisuals() {
     }
