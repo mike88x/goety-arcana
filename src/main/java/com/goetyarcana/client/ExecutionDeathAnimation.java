@@ -56,7 +56,10 @@ public final class ExecutionDeathAnimation {
     private static final ResourceLocation VOID_SCYTHE_ID = new ResourceLocation("goetyarcana", "void_scythe");
     private static final ResourceLocation VOID_EXPLOSION_SOUND = new ResourceLocation("goetyarcana", "void_explosion");
 
-    private static final ResourceLocation SPR_SLASH_BIG = new ResourceLocation("goetyarcana", "item/fx_slash_big");
+    private static final ResourceLocation SPR_SLASH_CORE =
+            new ResourceLocation("goetyarcana", "textures/effect/void_slash_core.png");
+    private static final ResourceLocation SPR_SLASH_GLOW =
+            new ResourceLocation("goetyarcana", "textures/effect/void_slash_glow.png");
     private static final ResourceLocation SPR_IMPACT_RING = new ResourceLocation("goetyarcana", "item/fx_impact_ring");
     private static final ResourceLocation SPR_VOID_RIFT = new ResourceLocation("goetyarcana", "item/fx_rift");
 
@@ -220,9 +223,9 @@ public final class ExecutionDeathAnimation {
             if (elapsed >= 4.2F && elapsed <= 11.5F) {
                 if (closeUp) {
                     // 近身时改成小幅弧光，仍能看见"斩"，但不会糊屏
-                    renderSlashArc(poseStack, buffers, fx, elapsed, 0.45F, (float) camDistance);
+                    renderSlashArc3D(poseStack, buffers, fx, elapsed, 0.45F, (float) camDistance);
                 } else {
-                    renderSlashArc(poseStack, buffers, fx, elapsed, 1.0F, (float) camDistance);
+                    renderSlashArc3D(poseStack, buffers, fx, elapsed, 1.0F, (float) camDistance);
                 }
             }
 
@@ -337,27 +340,83 @@ public final class ExecutionDeathAnimation {
         pose.popPose();
     }
 
-    private static void renderSlashArc(PoseStack pose, MultiBufferSource buffers, ExecutionEffect fx,
-                                       float elapsed, float scaleMul, float camDist) {
+    /**
+     * 3D 弧形刀光：24 段带厚度与轴向抬升的弧带，双 Pass（黑芯 + 加法外锋）。
+     * 与旧平面贴片的区别是它真的在空间里弯，不再永远正对镜头。
+     */
+    private static void renderSlashArc3D(PoseStack pose, MultiBufferSource buffers, ExecutionEffect fx,
+                                         float elapsed, float scaleMul, float camDist) {
         float u = Mth.clamp((elapsed - 4.2F) / 7.3F, 0.0F, 1.0F);
         float expand = easeOutExpo(u);
         float alpha = (u < 0.22F) ? (u / 0.22F) : (1.0F - smoothstep((u - 0.22F) / 0.78F));
-        if (alpha <= 0.01F) return;
+        if (alpha <= 0.01F) {
+            return;
+        }
 
-        float halfSize = (1.35F + 0.85F * expand) * Mth.clamp(fx.height / 1.85F, 0.85F, 1.8F) * scaleMul;
-        // 相机还在特效内部时，超大的 quad 会把整个屏幕糊成一块颜色：
-        // 这里按距离夹紧，保证 quad 始终在相机前方“有边”。
-        halfSize = Math.min(halfSize, Math.max(0.35F, camDist * 0.55F));
+        float radius = (2.35F + 1.05F * expand) * Mth.clamp(fx.height / 1.85F, 0.85F, 1.8F) * scaleMul;
+        radius = Math.min(radius, Math.max(0.6F, camDist * 0.9F));
+        float arcSpan = (float) Math.toRadians(210.0D);
+        float start = (float) Math.toRadians(-105.0D);
+        float thickness = radius * 0.42F;
+        int segments = 24;
 
         pose.pushPose();
         pose.translate(0.0F, fx.height * 0.58F, 0.0F);
         pose.mulPose(Axis.YP.rotationDegrees(-fx.slashYaw + 20.0F));
-        pose.mulPose(Axis.ZP.rotationDegrees(-18.0F));
+        pose.mulPose(Axis.XP.rotationDegrees(-18.0F));
         pose.mulPose(Axis.YP.rotationDegrees(90.0F));
         pose.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(expand, 35.0F, -28.0F)));
 
-        drawSpriteQuad(pose, buffers, SPR_SLASH_BIG, halfSize, halfSize, 1.0F, 0.92F, 1.0F, alpha);
+        Matrix4f m = pose.last().pose();
+        Matrix3f n = pose.last().normal();
+
+        // 黑芯（半透明压暗）
+        VertexConsumer core = buffers.getBuffer(RenderType.entityTranslucent(SPR_SLASH_CORE));
+        emitArcBand(core, m, n, radius, thickness, start, arcSpan, segments, alpha * 0.95F, 1.0F, 1.0F, 1.0F);
+        // 外锋（加法）
+        VertexConsumer glow = buffers.getBuffer(RenderType.eyes(SPR_SLASH_GLOW));
+        emitArcBand(glow, m, n, radius * 1.03F, thickness * 1.12F, start, arcSpan, segments,
+                alpha, 0.92F, 0.78F, 1.0F);
         pose.popPose();
+    }
+
+    private static void emitArcBand(VertexConsumer consumer, Matrix4f m, Matrix3f n,
+                                    float radius, float thickness, float start, float span,
+                                    int segments, float alpha, float r, float g, float b) {
+        int a = Mth.clamp((int) (alpha * 255.0F), 0, 255);
+        for (int i = 0; i < segments; i++) {
+            float t0 = i / (float) segments;
+            float t1 = (i + 1) / (float) segments;
+            float a0 = start + span * t0;
+            float a1 = start + span * t1;
+            // 弧带沿 Y 轴加一点起伏，避免完全平面
+            float y0 = Mth.sin(t0 * Mth.PI) * radius * 0.16F;
+            float y1 = Mth.sin(t1 * Mth.PI) * radius * 0.16F;
+            float innerR = radius - thickness * 0.5F;
+            float outerR = radius + thickness * 0.5F;
+
+            float x0i = Mth.cos(a0) * innerR, z0i = Mth.sin(a0) * innerR;
+            float x0o = Mth.cos(a0) * outerR, z0o = Mth.sin(a0) * outerR;
+            float x1i = Mth.cos(a1) * innerR, z1i = Mth.sin(a1) * innerR;
+            float x1o = Mth.cos(a1) * outerR, z1o = Mth.sin(a1) * outerR;
+
+            vertex(consumer, m, n, x0i, y0, z0i, t0, 0.0F, r, g, b, a);
+            vertex(consumer, m, n, x0o, y0, z0o, t0, 1.0F, r, g, b, a);
+            vertex(consumer, m, n, x1o, y1, z1o, t1, 1.0F, r, g, b, a);
+            vertex(consumer, m, n, x1i, y1, z1i, t1, 0.0F, r, g, b, a);
+        }
+    }
+
+    private static void vertex(VertexConsumer consumer, Matrix4f m, Matrix3f n,
+                               float x, float y, float z, float u, float v,
+                               float r, float g, float b, int a) {
+        consumer.vertex(m, x, y, z)
+                .color(r, g, b, a / 255.0F)
+                .uv(u, v)
+                .overlayCoords(OverlayTexture.NO_OVERLAY)
+                .uv2(LightTexture.FULL_BRIGHT)
+                .normal(n, 0.0F, 1.0F, 0.0F)
+                .endVertex();
     }
 
     private static void renderImpactRing(PoseStack pose, MultiBufferSource buffers, ExecutionEffect fx, float elapsed) {
