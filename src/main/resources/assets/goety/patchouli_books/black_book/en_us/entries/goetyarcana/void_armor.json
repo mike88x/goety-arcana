@@ -16,6 +16,11 @@
       "text": "The marks it leaves on enemies are not wounds but promises - five of them, and the promise comes due."
     },
     {
+      "type": "patchouli:text",
+      "title": "Active: Abyssal Collapse",
+      "text": "One who wears the full set may press $(bold)V$() and let a small piece of the world begin to fall inward.$(br2)It costs two hundred soul. Within ten blocks the ground raises an eight-pointed sigil, violet mist climbs the boundary, and a dark violet shell closes over the sky - the sun is still there, it simply no longer shines on you.$(br2)Things inside are dragged slowly toward the centre, their footing softens, and effects that are not theirs surface one after another: sometimes strength, sometimes weakness, as if the world were rifling through their pockets.$(br2)For those eight seconds you are nearly untouchable (seven tenths of all damage is swallowed), and every drop of blood they lose returns a thread of soul to you.$(br2)When the eight seconds end the whole domain folds inward with a dull report and settles the account: $(thing)the more effects they carry - harmful or beneficial - the harder it hits$(), up to thirty-five percent of their maximum health."
+    },
+    {
       "type": "goety:ritual",
       "recipe": "goetyarcana:void_helmet"
     },
@@ -33,9 +38,9 @@
     }
   ],
   "extra_recipe_mappings": {
-    "goetyarcana:void_helmet": 3,
-    "goetyarcana:void_chestplate": 4,
-    "goetyarcana:void_leggings": 5,
-    "goetyarcana:void_boots": 6
+    "goetyarcana:void_helmet": 4,
+    "goetyarcana:void_chestplate": 5,
+    "goetyarcana:void_leggings": 6,
+    "goetyarcana:void_boots": 7
   }
 }

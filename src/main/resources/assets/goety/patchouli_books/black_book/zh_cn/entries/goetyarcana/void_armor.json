@@ -16,6 +16,11 @@
       "text": "它在敌人身上留下的不是伤口，而是约定——五道之后，约定到期。"
     },
     {
+      "type": "patchouli:text",
+      "title": "主动：星渊坍缩",
+      "text": "穿齐整套、按下 $(bold)V$() 的人可以让一小片世界开始往里塌。$(br2)代价是二百点灵魂。十格之内，地面会浮起八角星渊法阵，边界升起紫雾，天空被一层暗紫的壳罩住——太阳还在，只是不再照在你身上。$(br2)领域内的东西会被慢慢拖向中心，脚下发软，身上一阵一阵地冒出不属于自己的状态：有时是力气，有时是虚弱，像是世界在随手翻你的口袋。$(br2)这八秒里你自己几乎不会受伤（七成伤害都被吞掉），而它们每掉一滴血，都会有一丝还给你。$(br2)八秒结束时，整片领域向内收成一声闷响，按它们身上的东西清算：$()负面越多、正面越多，炸得越狠$()，最多三成半的生命。"
+    },
+    {
       "type": "goety:ritual",
       "recipe": "goetyarcana:void_helmet"
     },
@@ -33,9 +38,9 @@
     }
   ],
   "extra_recipe_mappings": {
-    "goetyarcana:void_helmet": 3,
-    "goetyarcana:void_chestplate": 4,
-    "goetyarcana:void_leggings": 5,
-    "goetyarcana:void_boots": 6
+    "goetyarcana:void_helmet": 4,
+    "goetyarcana:void_chestplate": 5,
+    "goetyarcana:void_leggings": 6,
+    "goetyarcana:void_boots": 7
   }
 }
