@@ -1,6 +1,7 @@
 package com.goetyarcana.event;
 
 import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.log.ArcanaLog;
 import com.goetyarcana.registry.ModDamageTypes;
 import com.goetyarcana.registry.ModEffects;
 import com.goetyarcana.registry.ModItems;
@@ -123,6 +124,39 @@ public final class VoidArmorEvents {
                 data.put("goetyarcana.void.dr", dr);
             }
         }
+    }
+
+    /**
+     * 技能 7：虚空类仆从击杀敌人时，把该次致命伤害的 150%（虚空苦力怕仆从 300%）
+     * 作为灵魂返还给穿齐虚空套的主人。
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onServantKill(net.minecraftforge.event.entity.living.LivingDamageEvent event) {
+        if (event.getEntity().level().isClientSide()) {
+            return;
+        }
+        LivingEntity victim = event.getEntity();
+        float lethal = victim.getHealth() - event.getAmount();
+        if (lethal > 0.0F) {
+            return;
+        }
+        net.minecraft.world.entity.Entity killer = event.getSource().getEntity();
+        if (!(killer instanceof com.goetyarcana.entity.VoidCreeperServant servant)) {
+            return;
+        }
+        if (!(servant.getTrueOwner() instanceof Player player) || !isFullSet(player)) {
+            return;
+        }
+        boolean creeper = servant instanceof com.goetyarcana.entity.EnchantedVoidCreeperServant
+                || servant.getType() == com.goetyarcana.registry.ModEntities.VOID_CREEPER_SERVANT.get();
+        float ratio = creeper ? 3.0F : 1.5F;
+        float dealt = Math.max(0.0F, event.getAmount());
+        if (dealt <= 0.0F) {
+            return;
+        }
+        com.goetyarcana.combat.SoulArmor.addSoul(player, Math.max(1, Math.round(dealt * ratio)));
+        ArcanaLog.debug(ArcanaLog.Cat.ARMOR, "void servant kill refund=%.1f creeper=%s",
+                dealt * ratio, creeper);
     }
 
     /** 虚空印记自然结束时，把减防/减伤修饰器还回去。 */

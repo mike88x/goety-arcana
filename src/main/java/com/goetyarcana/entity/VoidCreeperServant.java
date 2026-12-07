@@ -362,9 +362,6 @@ public class VoidCreeperServant extends com.Polarice3.Goety.common.entities.ally
             this.applyCurse(victim, now);
         }
 
-        // 虚空套：自爆把灵魂带回给主人（造成伤害的 125%）
-        returnSoul(owner, dealtTotal);
-
         this.clearAggro(server);
         com.goetyarcana.combat.VoidBlastVisuals.explode(server,
                 this.getX(), this.getY() + 0.5D, this.getZ(),
@@ -375,21 +372,6 @@ public class VoidCreeperServant extends com.Polarice3.Goety.common.entities.ally
     /** 爆炸视觉品阶：普通为 0，附魔覆写为 2。 */
     protected int blastVisualVariant() {
         return com.goetyarcana.combat.VoidBlastVisuals.VARIANT_NORMAL;
-    }
-
-    /** 虚空套：自爆仆从把造成伤害的 125% 作为灵魂能量还给主人。 */
-    private void returnSoul(LivingEntity owner, float dealt) {
-        if (!(owner instanceof net.minecraft.world.entity.player.Player player) || dealt <= 0.0F) {
-            return;
-        }
-        if (!com.goetyarcana.event.VoidArmorEvents.isFullSet(player)) {
-            return;
-        }
-        int gain = Math.max(1, Math.round(dealt * 1.25F));
-        player.getCapability(
-                        com.Polarice3.Goety.common.capabilities.soulenergy.SEProvider.CAPABILITY)
-                .ifPresent(energy -> energy.increaseSE(gain));
-        this.debug("soul returned=" + gain);
     }
 
     /** 爆炸伤害：附魔版覆写成闪电苦力怕的 75%。 */
