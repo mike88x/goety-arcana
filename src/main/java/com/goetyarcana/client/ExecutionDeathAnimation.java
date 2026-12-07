@@ -372,9 +372,9 @@ public final class ExecutionDeathAnimation {
         Matrix3f n = pose.last().normal();
 
         // 单层加法外锋（贴图本身带亮边，双 Pass 会被拉成白块）
-        VertexConsumer glow = buffers.getBuffer(RenderType.eyes(SPR_SLASH_GLOW));
+        VertexConsumer glow = buffers.getBuffer(RenderType.entityTranslucentEmissive(SPR_SLASH_GLOW));
         emitArcBand(glow, m, n, radius * 1.03F, thickness * 1.12F, start, arcSpan, segments,
-                alpha * 0.85F, 0.62F, 0.38F, 1.0F, 0.02F, 0.20F);
+                alpha * 0.72F, 0.58F, 0.30F, 1.0F, 0.02F, 0.20F);
         pose.popPose();
     }
 
