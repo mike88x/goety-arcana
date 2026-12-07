@@ -374,13 +374,14 @@ public final class ExecutionDeathAnimation {
         // 单层加法外锋（贴图本身带亮边，双 Pass 会被拉成白块）
         VertexConsumer glow = buffers.getBuffer(RenderType.eyes(SPR_SLASH_GLOW));
         emitArcBand(glow, m, n, radius * 1.03F, thickness * 1.12F, start, arcSpan, segments,
-                alpha, 0.92F, 0.78F, 1.0F);
+                alpha * 0.85F, 0.62F, 0.38F, 1.0F, 0.02F, 0.20F);
         pose.popPose();
     }
 
     private static void emitArcBand(VertexConsumer consumer, Matrix4f m, Matrix3f n,
                                     float radius, float thickness, float start, float span,
-                                    int segments, float alpha, float r, float g, float b) {
+                                    int segments, float alpha, float r, float g, float b,
+                                    float vMin, float vMax) {
         int a = Mth.clamp((int) (alpha * 255.0F), 0, 255);
         for (int i = 0; i < segments; i++) {
             float t0 = i / (float) segments;
@@ -400,15 +401,15 @@ public final class ExecutionDeathAnimation {
             float y0i = Mth.sin(a0) * innerR, y0o = Mth.sin(a0) * outerR;
             float y1i = Mth.sin(a1) * innerR, y1o = Mth.sin(a1) * outerR;
 
-            vertex(consumer, m, n, x0i, y0i, z0, t0, 0.0F, r, g, b, a);
-            vertex(consumer, m, n, x0o, y0o, z0, t0, 1.0F, r, g, b, a);
-            vertex(consumer, m, n, x1o, y1o, z1, t1, 1.0F, r, g, b, a);
-            vertex(consumer, m, n, x1i, y1i, z1, t1, 0.0F, r, g, b, a);
+            vertex(consumer, m, n, x0i, y0i, z0, t0, vMin, r, g, b, a);
+            vertex(consumer, m, n, x0o, y0o, z0, t0, vMax, r, g, b, a);
+            vertex(consumer, m, n, x1o, y1o, z1, t1, vMax, r, g, b, a);
+            vertex(consumer, m, n, x1i, y1i, z1, t1, vMin, r, g, b, a);
             // 背面：反向绕序，保证从任意角度都可见
-            vertex(consumer, m, n, x1i, y1i, z1, t1, 0.0F, r, g, b, a);
-            vertex(consumer, m, n, x1o, y1o, z1, t1, 1.0F, r, g, b, a);
-            vertex(consumer, m, n, x0o, y0o, z0, t0, 1.0F, r, g, b, a);
-            vertex(consumer, m, n, x0i, y0i, z0, t0, 0.0F, r, g, b, a);
+            vertex(consumer, m, n, x1i, y1i, z1, t1, vMin, r, g, b, a);
+            vertex(consumer, m, n, x1o, y1o, z1, t1, vMax, r, g, b, a);
+            vertex(consumer, m, n, x0o, y0o, z0, t0, vMax, r, g, b, a);
+            vertex(consumer, m, n, x0i, y0i, z0, t0, vMin, r, g, b, a);
         }
     }
 
