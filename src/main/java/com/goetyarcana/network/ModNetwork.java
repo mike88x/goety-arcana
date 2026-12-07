@@ -72,6 +72,12 @@ public final class ModNetwork {
                 .consumerMainThread(SoulPursuitPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(AbyssalCooldownPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(AbyssalCooldownPacket::encode)
+                .decoder(AbyssalCooldownPacket::decode)
+                .consumerMainThread(AbyssalCooldownPacket::handle)
+                .add();
+
         CHANNEL.messageBuilder(AbyssalCollapsePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(AbyssalCollapsePacket::encode)
                 .decoder(AbyssalCollapsePacket::decode)
@@ -126,6 +132,30 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 星渊坍缩冷却同步（HUD 读条）。 */
+    public static void sendAbyssalCooldown(ServerPlayer player, int remaining, int total) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                new AbyssalCooldownPacket(remaining, total));
+    }
+
+    public record AbyssalCooldownPacket(int remaining, int total) {
+        public static void encode(AbyssalCooldownPacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.remaining());
+            b.writeVarInt(p.total());
+        }
+
+        public static AbyssalCooldownPacket decode(FriendlyByteBuf b) {
+            return new AbyssalCooldownPacket(b.readVarInt(), b.readVarInt());
+        }
+
+        public static void handle(AbyssalCooldownPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.client.AbyssalHud.setCooldown(p.remaining(), p.total())));
+            c.setPacketHandled(true);
+        }
     }
 
     /** 星渊坍缩领域（96 格内广播）。 */

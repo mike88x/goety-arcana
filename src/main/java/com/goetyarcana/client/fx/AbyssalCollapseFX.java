@@ -17,6 +17,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -33,6 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 虚空套主动技「星渊坍缩（Abyssal Collapse）」纯原生 3D 世界渲染器：
  * <ul>
  *   <li>融合 A（定点八角星渊法阵 + 通透升腾紫雾边界光幕）与 B（悬空吞光黑核 + 光子环 + 双层倾斜螺旋吸积盘）；</li>
+ *   <li>v3 新增纯原生「星渊日食」效果：仅在客户端天空与雾色阶段将天空压暗为深渊紫夜并附带微光极光星屑，零 Mixin、不改真实昼夜；</li>
  *   <li>全图层采用 {@code COLOR_WRITE} + {@code LEQUAL_DEPTH_TEST}，不写入深度缓冲，领域内怪物与队友零遮挡切割；</li>
  *   <li>边界紫雾光幕纵向 5 段且顶底环顶点 Alpha 严格归零，彻底杜绝平切方桶边。</li>
  * </ul>
@@ -112,7 +114,9 @@ public final class AbyssalCollapseFX {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+        RenderLevelStageEvent.Stage stage = event.getStage();
+        if (stage != RenderLevelStageEvent.Stage.AFTER_SKY
+                && stage != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             return;
         }
         List<ActiveDomain> snapshot;
@@ -133,10 +137,49 @@ public final class AbyssalCollapseFX {
         Vec3 camPos = event.getCamera().getPosition();
         float partialTick = event.getPartialTick();
 
+        if (stage == RenderLevelStageEvent.Stage.AFTER_SKY) {
+            EclipseState eclipse = computeEclipseState(snapshot, camPos, partialTick);
+            if (eclipse.strength > 0.005F) {
+                renderEclipseSky(poseStack, buffers, eclipse);
+            }
+            return;
+        }
+
         for (ActiveDomain domain : snapshot) {
             renderDomain(poseStack, buffers, event, camPos, domain, partialTick);
         }
         buffers.endBatch();
+    }
+
+    @SubscribeEvent
+    public static void onComputeFogColor(ViewportEvent.ComputeFogColor event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return;
+        }
+        List<ActiveDomain> snapshot;
+        synchronized (ACTIVE) {
+            if (ACTIVE.isEmpty()) {
+                return;
+            }
+            snapshot = new ArrayList<>(ACTIVE);
+        }
+
+        Vec3 camPos = event.getCamera().getPosition();
+        float partialTick = (float) event.getPartialTick();
+        EclipseState eclipse = computeEclipseState(snapshot, camPos, partialTick);
+        if (eclipse.strength <= 0.005F) {
+            return;
+        }
+
+        float fogMix = Mth.clamp(eclipse.strength * 0.84F, 0.0F, 0.88F);
+        float targetR = 0.055F + eclipse.flash * 0.16F;
+        float targetG = 0.022F + eclipse.flash * 0.07F;
+        float targetB = 0.115F + eclipse.flash * 0.24F;
+
+        event.setRed(Mth.lerp(fogMix, event.getRed(), targetR));
+        event.setGreen(Mth.lerp(fogMix, event.getGreen(), targetG));
+        event.setBlue(Mth.lerp(fogMix, event.getBlue(), targetB));
     }
 
     private static void renderDomain(PoseStack poseStack, MultiBufferSource buffers, RenderLevelStageEvent event,
@@ -490,6 +533,282 @@ public final class AbyssalCollapseFX {
         }
     }
 
+    private static EclipseState computeEclipseState(List<ActiveDomain> snapshot, Vec3 camPos, float partialTick) {
+        float bestStrength = 0.0F;
+        float bestFlash = 0.0F;
+        float bestDirX = 0.0F;
+        float bestDirY = 0.35F;
+        float bestDirZ = 1.0F;
+        float bestTime = 0.0F;
+
+        for (ActiveDomain d : snapshot) {
+            float ageF = d.age + partialTick;
+            float progress = Mth.clamp(ageF / d.baseDuration, 0.0F, 1.0F);
+            boolean detonating = ageF >= d.detonateStart;
+
+            float timeStrength;
+            float localFlash = 0.0F;
+            if (progress < 0.10F) {
+                float t = progress / 0.10F;
+                float ease = 1.0F - (1.0F - t) * (1.0F - t) * (1.0F - t);
+                timeStrength = 0.88F * ease;
+            } else if (progress < 0.80F) {
+                timeStrength = 0.88F + 0.035F * Mth.sin(ageF * 0.18F + d.seed * 6.28F);
+            } else if (!detonating) {
+                float t = Mth.clamp((progress - 0.80F) / 0.11F, 0.0F, 1.0F);
+                timeStrength = Mth.lerp(t, 0.88F, 1.00F);
+            } else {
+                float tDet = Mth.clamp((ageF - d.detonateStart) / d.waveDuration, 0.0F, 1.0F);
+                float recover = Mth.clamp(tDet / 0.65F, 0.0F, 1.0F);
+                float remain = 1.0F - recover;
+                timeStrength = remain * remain;
+                if (tDet < 0.22F) {
+                    localFlash = (1.0F - tDet / 0.22F) * 0.35F;
+                }
+            }
+
+            double dx = d.x - camPos.x;
+            double dy = (d.y + d.coreHeight) - camPos.y;
+            double dz = d.z - camPos.z;
+            double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            double fullDist = Math.max(24.0D, d.radius * 3.0D);
+            double fadeDist = fullDist + 24.0D;
+
+            float distFade;
+            if (dist <= fullDist) {
+                distFade = 1.0F;
+            } else if (dist >= fadeDist) {
+                distFade = 0.0F;
+            } else {
+                double u = 1.0D - (dist - fullDist) / (fadeDist - fullDist);
+                distFade = (float) (u * u * (3.0D - 2.0D * u));
+            }
+
+            float strength = timeStrength * distFade;
+            float flash = localFlash * distFade;
+            if (flash > bestFlash) {
+                bestFlash = flash;
+            }
+            if (strength > bestStrength) {
+                bestStrength = strength;
+                bestTime = ageF + d.seed * 60.0F;
+                if (dist > 0.001D) {
+                    bestDirX = (float) (dx / dist);
+                    bestDirY = (float) (dy / dist);
+                    bestDirZ = (float) (dz / dist);
+                }
+            }
+        }
+
+        return new EclipseState(bestStrength, bestFlash, bestDirX, bestDirY, bestDirZ, bestTime);
+    }
+
+    /**
+     * 在 {@code AFTER_SKY} 阶段绘制包裹相机原点的星渊日食天幕与微光星屑极光，
+     * 并在末尾立即 {@code endBatch} 落盘，确保完全压暗蓝天太阳却零遮挡地形与生物。
+     */
+    private static void renderEclipseSky(PoseStack poseStack, MultiBufferSource.BufferSource buffers,
+                                         EclipseState state) {
+        float strength = state.strength;
+        float flash = state.flash;
+        float curTime = state.curTime;
+        final float skyRadius = 48.0F;
+
+        poseStack.pushPose();
+        Matrix4f mat = poseStack.last().pose();
+
+        // 1. 深渊暗紫吞光天穹球壳（天顶深黑紫，地平线带日食暮紫晕）
+        VertexConsumer domeVc = buffers.getBuffer(AbyssalRenderType.SKY_DOME);
+        final int slices = 20;
+        final int stacks = 10;
+        for (int i = 0; i < stacks; i++) {
+            float phi0 = (float) (-Math.PI * 0.5 + i * Math.PI / stacks);
+            float phi1 = (float) (-Math.PI * 0.5 + (i + 1) * Math.PI / stacks);
+            float cosPhi0 = Mth.cos(phi0);
+            float sinPhi0 = Mth.sin(phi0);
+            float cosPhi1 = Mth.cos(phi1);
+            float sinPhi1 = Mth.sin(phi1);
+
+            for (int j = 0; j < slices; j++) {
+                float theta0 = (float) (j * 2.0 * Math.PI / slices);
+                float theta1 = (float) ((j + 1) * 2.0 * Math.PI / slices);
+
+                emitSkyVertex(domeVc, mat, skyRadius, cosPhi0 * Mth.cos(theta0), sinPhi0, cosPhi0 * Mth.sin(theta0),
+                        strength, flash, state);
+                emitSkyVertex(domeVc, mat, skyRadius, cosPhi0 * Mth.cos(theta1), sinPhi0, cosPhi0 * Mth.sin(theta1),
+                        strength, flash, state);
+                emitSkyVertex(domeVc, mat, skyRadius, cosPhi1 * Mth.cos(theta1), sinPhi1, cosPhi1 * Mth.sin(theta1),
+                        strength, flash, state);
+                emitSkyVertex(domeVc, mat, skyRadius, cosPhi1 * Mth.cos(theta0), sinPhi1, cosPhi1 * Mth.sin(theta0),
+                        strength, flash, state);
+            }
+        }
+
+        // 2. 高空星渊极光带与星屑菱形（克制提气，不抢地面奇点主视觉）
+        VertexConsumer glowVc = buffers.getBuffer(AbyssalRenderType.SKY_GLOW);
+        renderSkyAuroraBand(glowVc, mat, skyRadius * 0.96F, 0.48F, 0.72F,
+                curTime * 0.014F, 0.62F, 0.30F, 0.96F, 0.14F * strength, curTime);
+        renderSkyAuroraBand(glowVc, mat, skyRadius * 0.95F, 0.68F, 0.90F,
+                -curTime * 0.011F + 1.4F, 0.45F, 0.24F, 0.90F, 0.11F * strength, curTime + 20.0F);
+        renderSkyStars(glowVc, mat, skyRadius * 0.93F, strength, flash, curTime);
+
+        poseStack.popPose();
+
+        buffers.endBatch(AbyssalRenderType.SKY_DOME);
+        buffers.endBatch(AbyssalRenderType.SKY_GLOW);
+    }
+
+    private static void emitSkyVertex(VertexConsumer vc, Matrix4f mat, float skyRadius,
+                                      float nx, float ny, float nz,
+                                      float strength, float flash, EclipseState state) {
+        float r;
+        float g;
+        float b;
+        float baseAlpha;
+
+        if (ny < 0.0F) {
+            float below = Mth.clamp(-ny, 0.0F, 1.0F);
+            r = Mth.lerp(below, 0.115F, 0.045F);
+            g = Mth.lerp(below, 0.040F, 0.018F);
+            b = Mth.lerp(below, 0.215F, 0.095F);
+            baseAlpha = Mth.lerp(below, 0.78F, 0.62F);
+        } else if (ny < 0.35F) {
+            float k = ny / 0.35F;
+            r = Mth.lerp(k, 0.115F, 0.068F);
+            g = Mth.lerp(k, 0.040F, 0.025F);
+            b = Mth.lerp(k, 0.215F, 0.145F);
+            baseAlpha = Mth.lerp(k, 0.78F, 0.84F);
+        } else {
+            float k = Mth.clamp((ny - 0.35F) / 0.65F, 0.0F, 1.0F);
+            r = Mth.lerp(k, 0.068F, 0.032F);
+            g = Mth.lerp(k, 0.025F, 0.012F);
+            b = Mth.lerp(k, 0.145F, 0.072F);
+            baseAlpha = Mth.lerp(k, 0.84F, 0.88F);
+        }
+
+        // 朝向黑洞奇点的天空方向微微叠加暮紫日蚀光晕
+        float dirDot = Math.max(0.0F, nx * state.dirX + ny * state.dirY + nz * state.dirZ);
+        float halo = dirDot * dirDot * (1.0F - Math.abs(ny) * 0.45F);
+        r = Mth.clamp(r + halo * 0.075F + flash * 0.30F, 0.0F, 1.0F);
+        g = Mth.clamp(g + halo * 0.028F + flash * 0.16F, 0.0F, 1.0F);
+        b = Mth.clamp(b + halo * 0.135F + flash * 0.42F, 0.0F, 1.0F);
+        float alpha = Mth.clamp(baseAlpha * strength, 0.0F, 0.94F);
+
+        vc.vertex(mat, nx * skyRadius, ny * skyRadius, nz * skyRadius)
+                .color(toByte(r), toByte(g), toByte(b), toByte(alpha))
+                .endVertex();
+    }
+
+    private static void renderSkyAuroraBand(VertexConsumer vc, Matrix4f mat, float radius,
+                                            float phiLow, float phiHigh, float rotOffset,
+                                            float r, float g, float b, float maxAlpha, float curTime) {
+        if (maxAlpha <= 0.005F) {
+            return;
+        }
+        final int segs = 24;
+        float phiMid = (phiLow + phiHigh) * 0.5F;
+        int ri = toByte(r);
+        int gi = toByte(g);
+        int bi = toByte(b);
+
+        for (int s = 0; s < segs; s++) {
+            float a0 = (float) (s * 2.0 * Math.PI / segs) + rotOffset;
+            float a1 = (float) ((s + 1) * 2.0 * Math.PI / segs) + rotOffset;
+
+            float wave0 = 0.55F + 0.45F * Mth.sin(a0 * 3.0F + curTime * 0.05F);
+            float wave1 = 0.55F + 0.45F * Mth.sin(a1 * 3.0F + curTime * 0.05F);
+            int am0 = toByte(maxAlpha * wave0);
+            int am1 = toByte(maxAlpha * wave1);
+
+            float tilt0 = 0.06F * Mth.sin(a0 * 2.0F - rotOffset);
+            float tilt1 = 0.06F * Mth.sin(a1 * 2.0F - rotOffset);
+
+            float pL0 = phiLow + tilt0;
+            float pL1 = phiLow + tilt1;
+            float pM0 = phiMid + tilt0;
+            float pM1 = phiMid + tilt1;
+            float pH0 = phiHigh + tilt0;
+            float pH1 = phiHigh + tilt1;
+
+            // 下半带（下缘 Alpha 严格归 0 -> 中线亮）
+            vc.vertex(mat, Mth.cos(pL0) * Mth.cos(a0) * radius, Mth.sin(pL0) * radius, Mth.cos(pL0) * Mth.sin(a0) * radius)
+                    .color(ri, gi, bi, 0).endVertex();
+            vc.vertex(mat, Mth.cos(pL1) * Mth.cos(a1) * radius, Mth.sin(pL1) * radius, Mth.cos(pL1) * Mth.sin(a1) * radius)
+                    .color(ri, gi, bi, 0).endVertex();
+            vc.vertex(mat, Mth.cos(pM1) * Mth.cos(a1) * radius, Mth.sin(pM1) * radius, Mth.cos(pM1) * Mth.sin(a1) * radius)
+                    .color(ri, gi, bi, am1).endVertex();
+            vc.vertex(mat, Mth.cos(pM0) * Mth.cos(a0) * radius, Mth.sin(pM0) * radius, Mth.cos(pM0) * Mth.sin(a0) * radius)
+                    .color(ri, gi, bi, am0).endVertex();
+
+            // 上半带（中线亮 -> 上缘 Alpha 严格归 0）
+            vc.vertex(mat, Mth.cos(pM0) * Mth.cos(a0) * radius, Mth.sin(pM0) * radius, Mth.cos(pM0) * Mth.sin(a0) * radius)
+                    .color(ri, gi, bi, am0).endVertex();
+            vc.vertex(mat, Mth.cos(pM1) * Mth.cos(a1) * radius, Mth.sin(pM1) * radius, Mth.cos(pM1) * Mth.sin(a1) * radius)
+                    .color(ri, gi, bi, am1).endVertex();
+            vc.vertex(mat, Mth.cos(pH1) * Mth.cos(a1) * radius, Mth.sin(pH1) * radius, Mth.cos(pH1) * Mth.sin(a1) * radius)
+                    .color(ri, gi, bi, 0).endVertex();
+            vc.vertex(mat, Mth.cos(pH0) * Mth.cos(a0) * radius, Mth.sin(pH0) * radius, Mth.cos(pH0) * Mth.sin(a0) * radius)
+                    .color(ri, gi, bi, 0).endVertex();
+        }
+    }
+
+    private static void renderSkyStars(VertexConsumer vc, Matrix4f mat, float radius,
+                                       float strength, float flash, float curTime) {
+        final int starCount = 36;
+        for (int i = 0; i < starCount; i++) {
+            float h1 = fractSin((i + 1) * 12.9898F);
+            float h2 = fractSin((i + 1) * 78.233F);
+            float h3 = fractSin((i + 1) * 39.425F);
+
+            float theta = h1 * (float) (Math.PI * 2.0);
+            float phi = 0.24F + h2 * 1.16F;
+            float dx = Mth.cos(phi) * Mth.cos(theta);
+            float dy = Mth.sin(phi);
+            float dz = Mth.cos(phi) * Mth.sin(theta);
+
+            // 切平面正交基
+            float refX = Math.abs(dy) > 0.95F ? 1.0F : 0.0F;
+            float refY = Math.abs(dy) > 0.95F ? 0.0F : 1.0F;
+            float refZ = 0.0F;
+            float rx = refY * dz - refZ * dy;
+            float ry = refZ * dx - refX * dz;
+            float rz = refX * dy - refY * dx;
+            float rLen = Mth.sqrt(rx * rx + ry * ry + rz * rz);
+            if (rLen < 0.001F) {
+                continue;
+            }
+            rx /= rLen;
+            ry /= rLen;
+            rz /= rLen;
+
+            float ux = dy * rz - dz * ry;
+            float uy = dz * rx - dx * rz;
+            float uz = dx * ry - dy * rx;
+
+            float twinkle = 0.45F + 0.55F * Mth.sin(curTime * (0.09F + 0.06F * h3) + i * 1.7F);
+            float size = 0.22F + 0.24F * h3;
+            float cx = dx * radius;
+            float cy = dy * radius;
+            float cz = dz * radius;
+
+            float starAlpha = Mth.clamp((0.28F + 0.36F * twinkle) * strength + flash * 0.25F, 0.0F, 0.85F);
+            int ri = toByte(h3 > 0.65F ? 0.88F : 0.78F);
+            int gi = toByte(h3 > 0.65F ? 0.82F : 0.56F);
+            int bi = toByte(1.00F);
+            int ai = toByte(starAlpha);
+
+            vc.vertex(mat, cx + ux * size, cy + uy * size, cz + uz * size).color(ri, gi, bi, ai).endVertex();
+            vc.vertex(mat, cx + rx * size, cy + ry * size, cz + rz * size).color(ri, gi, bi, ai).endVertex();
+            vc.vertex(mat, cx - ux * size, cy - uy * size, cz - uz * size).color(ri, gi, bi, ai).endVertex();
+            vc.vertex(mat, cx - rx * size, cy - ry * size, cz - rz * size).color(ri, gi, bi, ai).endVertex();
+        }
+    }
+
+    private static float fractSin(float seed) {
+        double v = Math.sin(seed) * 43758.5453123D;
+        return (float) (v - Math.floor(v));
+    }
+
     private static int toByte(float v) {
         return Mth.clamp(Math.round(v * 255.0F), 0, 255);
     }
@@ -502,6 +821,38 @@ public final class AbyssalCollapseFX {
 
         private static final Map<ResourceLocation, RenderType> ADDITIVE_CACHE = new ConcurrentHashMap<>();
         private static final Map<ResourceLocation, RenderType> TRANSLUCENT_CACHE = new ConcurrentHashMap<>();
+
+        private static final RenderType SKY_DOME = RenderType.create(
+                "goetyarcana_abyssal_eclipse_sky",
+                DefaultVertexFormat.POSITION_COLOR,
+                VertexFormat.Mode.QUADS,
+                256,
+                false,
+                true,
+                RenderType.CompositeState.builder()
+                        .setShaderState(POSITION_COLOR_SHADER)
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setCullState(NO_CULL)
+                        .setDepthTestState(NO_DEPTH_TEST)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .createCompositeState(false)
+        );
+
+        private static final RenderType SKY_GLOW = RenderType.create(
+                "goetyarcana_abyssal_eclipse_glow",
+                DefaultVertexFormat.POSITION_COLOR,
+                VertexFormat.Mode.QUADS,
+                256,
+                false,
+                true,
+                RenderType.CompositeState.builder()
+                        .setShaderState(POSITION_COLOR_SHADER)
+                        .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                        .setCullState(NO_CULL)
+                        .setDepthTestState(NO_DEPTH_TEST)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .createCompositeState(false)
+        );
 
         private AbyssalRenderType(String name, VertexFormat format, VertexFormat.Mode mode,
                                   int bufferSize, boolean affectsCrumbling, boolean sortOnUpload,
@@ -549,6 +900,24 @@ public final class AbyssalCollapseFX {
                             .setWriteMaskState(COLOR_WRITE)
                             .createCompositeState(false)
             ));
+        }
+    }
+
+    private static final class EclipseState {
+        final float strength;
+        final float flash;
+        final float dirX;
+        final float dirY;
+        final float dirZ;
+        final float curTime;
+
+        private EclipseState(float strength, float flash, float dirX, float dirY, float dirZ, float curTime) {
+            this.strength = strength;
+            this.flash = flash;
+            this.dirX = dirX;
+            this.dirY = dirY;
+            this.dirZ = dirZ;
+            this.curTime = curTime;
         }
     }
 

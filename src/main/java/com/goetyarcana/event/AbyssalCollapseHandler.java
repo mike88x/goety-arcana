@@ -78,6 +78,7 @@ public final class AbyssalCollapseHandler {
         caster.getPersistentData().putLong(CAST_END, now + DURATION);
         caster.addEffect(new MobEffectInstance(ModEffects.ABYSSAL_COLLAPSE.get(),
                 DURATION, 0, false, true, true));
+        com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster, COOLDOWN, COOLDOWN);
 
         AbyssalCollapseVisuals.spawnDomain(caster.serverLevel(),
                 caster.getX(), caster.getY(), caster.getZ(), (float) RADIUS, DURATION);
@@ -116,6 +117,14 @@ public final class AbyssalCollapseHandler {
         if (elapsed >= DURATION || !caster.isAlive()) {
             finish(caster, level, elapsed >= DURATION);
             return;
+        }
+
+        // 冷却读条：每 20 tick 同步一次
+        long endAt = caster.getPersistentData().getLong(CAST_END) + COOLDOWN;
+        int remain = (int) (endAt - caster.level().getGameTime());
+        if (caster.tickCount % 20 == 0) {
+            com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster,
+                    Math.max(0, remain), COOLDOWN);
         }
 
         if (elapsed % TICK_INTERVAL != 0) {
