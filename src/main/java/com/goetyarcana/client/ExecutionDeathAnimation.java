@@ -353,7 +353,7 @@ public final class ExecutionDeathAnimation {
             return;
         }
 
-        float radius = (2.35F + 1.05F * expand) * Mth.clamp(fx.height / 1.85F, 0.85F, 1.8F) * scaleMul;
+        float radius = (2.15F + 0.65F * expand) * Mth.clamp(fx.height / 1.85F, 0.85F, 1.8F) * scaleMul;
         radius = Math.min(radius, Math.max(0.6F, camDist * 0.9F));
         float arcSpan = (float) Math.toRadians(210.0D);
         float start = (float) Math.toRadians(-105.0D);
@@ -362,18 +362,16 @@ public final class ExecutionDeathAnimation {
 
         pose.pushPose();
         pose.translate(0.0F, fx.height * 0.58F, 0.0F);
-        pose.mulPose(Axis.YP.rotationDegrees(-fx.slashYaw + 20.0F));
-        pose.mulPose(Axis.XP.rotationDegrees(-18.0F));
-        pose.mulPose(Axis.YP.rotationDegrees(90.0F));
+        // 以相机朝向为基准（保证永远看得到正面），再绕视线滚出斜斩
+        pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
         pose.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(expand, 35.0F, -28.0F)));
+        // 弧面本身带一点纵深弯曲，避免像贴纸
+        pose.mulPose(Axis.XP.rotationDegrees(18.0F));
 
         Matrix4f m = pose.last().pose();
         Matrix3f n = pose.last().normal();
 
-        // 黑芯（半透明压暗）
-        VertexConsumer core = buffers.getBuffer(RenderType.entityTranslucent(SPR_SLASH_CORE));
-        emitArcBand(core, m, n, radius, thickness, start, arcSpan, segments, alpha * 0.95F, 1.0F, 1.0F, 1.0F);
-        // 外锋（加法）
+        // 单层加法外锋（贴图本身带亮边，双 Pass 会被拉成白块）
         VertexConsumer glow = buffers.getBuffer(RenderType.eyes(SPR_SLASH_GLOW));
         emitArcBand(glow, m, n, radius * 1.03F, thickness * 1.12F, start, arcSpan, segments,
                 alpha, 0.92F, 0.78F, 1.0F);
@@ -390,20 +388,27 @@ public final class ExecutionDeathAnimation {
             float a0 = start + span * t0;
             float a1 = start + span * t1;
             // 弧带沿 Y 轴加一点起伏，避免完全平面
-            float y0 = Mth.sin(t0 * Mth.PI) * radius * 0.16F;
-            float y1 = Mth.sin(t1 * Mth.PI) * radius * 0.16F;
+            float z0 = Mth.sin(t0 * Mth.PI) * radius * 0.22F;
+            float z1 = Mth.sin(t1 * Mth.PI) * radius * 0.22F;
             float innerR = radius - thickness * 0.5F;
             float outerR = radius + thickness * 0.5F;
 
-            float x0i = Mth.cos(a0) * innerR, z0i = Mth.sin(a0) * innerR;
-            float x0o = Mth.cos(a0) * outerR, z0o = Mth.sin(a0) * outerR;
-            float x1i = Mth.cos(a1) * innerR, z1i = Mth.sin(a1) * innerR;
-            float x1o = Mth.cos(a1) * outerR, z1o = Mth.sin(a1) * outerR;
+            float x0i = Mth.cos(a0) * innerR, z0i = 0.0F;
+            float x0o = Mth.cos(a0) * outerR, z0o = 0.0F;
+            float x1i = Mth.cos(a1) * innerR, z1i = 0.0F;
+            float x1o = Mth.cos(a1) * outerR, z1o = 0.0F;
+            float y0i = Mth.sin(a0) * innerR, y0o = Mth.sin(a0) * outerR;
+            float y1i = Mth.sin(a1) * innerR, y1o = Mth.sin(a1) * outerR;
 
-            vertex(consumer, m, n, x0i, y0, z0i, t0, 0.0F, r, g, b, a);
-            vertex(consumer, m, n, x0o, y0, z0o, t0, 1.0F, r, g, b, a);
-            vertex(consumer, m, n, x1o, y1, z1o, t1, 1.0F, r, g, b, a);
-            vertex(consumer, m, n, x1i, y1, z1i, t1, 0.0F, r, g, b, a);
+            vertex(consumer, m, n, x0i, y0i, z0, t0, 0.0F, r, g, b, a);
+            vertex(consumer, m, n, x0o, y0o, z0, t0, 1.0F, r, g, b, a);
+            vertex(consumer, m, n, x1o, y1o, z1, t1, 1.0F, r, g, b, a);
+            vertex(consumer, m, n, x1i, y1i, z1, t1, 0.0F, r, g, b, a);
+            // 背面：反向绕序，保证从任意角度都可见
+            vertex(consumer, m, n, x1i, y1i, z1, t1, 0.0F, r, g, b, a);
+            vertex(consumer, m, n, x1o, y1o, z1, t1, 1.0F, r, g, b, a);
+            vertex(consumer, m, n, x0o, y0o, z0, t0, 1.0F, r, g, b, a);
+            vertex(consumer, m, n, x0i, y0i, z0, t0, 0.0F, r, g, b, a);
         }
     }
 
