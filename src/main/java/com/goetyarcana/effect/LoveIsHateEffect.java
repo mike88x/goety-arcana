@@ -7,6 +7,6 @@ import net.minecraft.world.effect.MobEffectCategory;
 public class LoveIsHateEffect extends MobEffect {
 
     public LoveIsHateEffect() {
-        super(MobEffectCategory.HARMFUL, 0xB03A6E);
+        super(MobEffectCategory.HARMFUL, 0x9E142D);
     }
 }
