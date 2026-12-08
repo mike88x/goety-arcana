@@ -61,5 +61,5 @@
 
 ## 顺手可做的
 - [ ] README 规划一节更新为上面这批内容
-- [ ] 处决刀光白色块（目标身上那坨）定位并修掉
+- [x] 处决刀光白色块：删掉 `ParticleTypes.EXPLOSION` 白闪，改由 `exec_slash_rift` 收尾
 - [ ] 虚空套 HUD 图标与灵魂套 HUD 的间距统一

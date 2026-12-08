@@ -572,7 +572,6 @@ public final class ExecutionDeathAnimation {
                 level.addParticle(ParticleTypes.PORTAL, fx.x, cy, fx.z, vx * 1.4, vy * 1.2, vz * 1.4);
             }
         }
-        level.addParticle(ParticleTypes.EXPLOSION, fx.x, cy, fx.z, 0.0, 0.0, 0.0);
     }
 
     private static void playImpactSound(ClientLevel level, ExecutionEffect fx) {
