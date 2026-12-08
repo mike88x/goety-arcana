@@ -79,8 +79,9 @@ public final class AbyssalCollapseHandler {
             return false;
         }
         long now = player.level().getGameTime();
-        long last = player.getPersistentData().getLong(CAST_END);
-        return now - last >= COOLDOWN && SoulArmor.soulEnergy(player) >= SOUL_COST;
+        long cdEnd = player.getPersistentData().getLong(CD_END);
+        // CD_END 为 0 表示从未施放；否则必须等到冷却结束
+        return (cdEnd == 0L || now >= cdEnd) && SoulArmor.soulEnergy(player) >= SOUL_COST;
     }
 
     public static void cast(ServerPlayer caster) {
@@ -127,6 +128,10 @@ public final class AbyssalCollapseHandler {
         }
         // 冷却读条：独立于领域存活，领域结束后继续走完 40 秒
         long cdEnd = caster.getPersistentData().getLong(CD_END);
+        if (cdEnd > 0L && caster.tickCount % 20 == 0) {
+            com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster,
+                    (int) Math.max(0L, cdEnd - caster.level().getGameTime()), COOLDOWN);
+        }
         if (cdEnd > 0L) {
             long remain = cdEnd - caster.level().getGameTime();
             if (remain <= 0L) {
@@ -216,6 +221,10 @@ public final class AbyssalCollapseHandler {
     private static void finish(ServerPlayer caster, ServerLevel level, boolean completed) {
         // 冷却读条：独立于领域存活，领域结束后继续走完 40 秒
         long cdEnd = caster.getPersistentData().getLong(CD_END);
+        if (cdEnd > 0L && caster.tickCount % 20 == 0) {
+            com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster,
+                    (int) Math.max(0L, cdEnd - caster.level().getGameTime()), COOLDOWN);
+        }
         if (cdEnd > 0L) {
             long remain = cdEnd - caster.level().getGameTime();
             if (remain <= 0L) {
