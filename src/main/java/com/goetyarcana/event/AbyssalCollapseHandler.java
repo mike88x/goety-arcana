@@ -53,6 +53,7 @@ public final class AbyssalCollapseHandler {
 
     private static final String CAST_START = "goetyarcana.abyss_start";
     private static final String CAST_END = "goetyarcana.abyss_last_end";
+    private static final String CD_END = "goetyarcana.abyss_cd_end";
     private static final java.util.Map<java.util.UUID, Integer> IMMUNE_STACKS = new java.util.HashMap<>();
     private static net.minecraft.world.effect.MobEffect[] beneficialPool() {
         return new net.minecraft.world.effect.MobEffect[]{
@@ -92,6 +93,7 @@ public final class AbyssalCollapseHandler {
         long now = caster.level().getGameTime();
         caster.getPersistentData().putLong(CAST_START, now);
         caster.getPersistentData().putLong(CAST_END, now + DURATION);
+        caster.getPersistentData().putLong(CD_END, now + COOLDOWN);
         caster.addEffect(new MobEffectInstance(ModEffects.ABYSSAL_COLLAPSE.get(),
                 DURATION, 0, false, true, true));
         com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster, COOLDOWN, COOLDOWN);
@@ -123,6 +125,19 @@ public final class AbyssalCollapseHandler {
         if (!(event.player instanceof ServerPlayer caster)) {
             return;
         }
+        // 冷却读条：独立于领域存活，领域结束后继续走完 40 秒
+        long cdEnd = caster.getPersistentData().getLong(CD_END);
+        if (cdEnd > 0L) {
+            long remain = cdEnd - caster.level().getGameTime();
+            if (remain <= 0L) {
+                caster.getPersistentData().remove(CD_END);
+                com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster, 0, COOLDOWN);
+            } else if (caster.tickCount % 20 == 0) {
+                com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster,
+                        (int) remain, COOLDOWN);
+            }
+        }
+
         long start = caster.getPersistentData().getLong(CAST_START);
         if (start == 0L) {
             return;
@@ -133,14 +148,6 @@ public final class AbyssalCollapseHandler {
         if (elapsed >= DURATION || !caster.isAlive()) {
             finish(caster, level, elapsed >= DURATION);
             return;
-        }
-
-        // 冷却读条：每 20 tick 同步一次
-        long endAt = caster.getPersistentData().getLong(CAST_END) + COOLDOWN;
-        int remain = (int) (endAt - caster.level().getGameTime());
-        if (caster.tickCount % 20 == 0) {
-            com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster,
-                    Math.max(0, remain), COOLDOWN);
         }
 
         if (elapsed % TICK_INTERVAL != 0) {
@@ -207,6 +214,19 @@ public final class AbyssalCollapseHandler {
     }
 
     private static void finish(ServerPlayer caster, ServerLevel level, boolean completed) {
+        // 冷却读条：独立于领域存活，领域结束后继续走完 40 秒
+        long cdEnd = caster.getPersistentData().getLong(CD_END);
+        if (cdEnd > 0L) {
+            long remain = cdEnd - caster.level().getGameTime();
+            if (remain <= 0L) {
+                caster.getPersistentData().remove(CD_END);
+                com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster, 0, COOLDOWN);
+            } else if (caster.tickCount % 20 == 0) {
+                com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster,
+                        (int) remain, COOLDOWN);
+            }
+        }
+
         long start = caster.getPersistentData().getLong(CAST_START);
         if (start == 0L) {
             return;
