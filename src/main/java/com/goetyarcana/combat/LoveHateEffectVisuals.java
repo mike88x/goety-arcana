@@ -18,7 +18,31 @@ public final class LoveHateEffectVisuals {
     /** 同实体触发 S2C 爆发特效的最小间隔 tick，防止高频生命恢复/岩浆每 tick 刷屏。 */
     public static final int MIN_BURST_INTERVAL_TICKS = 2;
 
+    /** 常驻光环同步掩码：无光环。 */
+    public static final int AURA_NONE = 0;
+
+    /** 常驻光环同步掩码：爱既是恨。 */
+    public static final int AURA_LOVE_IS_HATE = 1;
+
+    /** 常驻光环同步掩码：恨既是爱。 */
+    public static final int AURA_HATE_IS_LOVE = 2;
+
+    /** 非玩家实体常驻光环同步的推荐客户端存活时长（tick），服务端每 10 ticks 续期一次即可。 */
+    public static final int DEFAULT_AURA_SYNC_TTL_TICKS = 20;
+
     private LoveHateEffectVisuals() {
+    }
+
+    /** 将两个布尔状态打包为常驻光环同步位掩码。 */
+    public static int packAuraMask(boolean hasLove, boolean hasHate) {
+        int mask = AURA_NONE;
+        if (hasLove) {
+            mask |= AURA_LOVE_IS_HATE;
+        }
+        if (hasHate) {
+            mask |= AURA_HATE_IS_LOVE;
+        }
+        return mask;
     }
 
     /**

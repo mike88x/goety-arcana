@@ -72,6 +72,12 @@ public final class ModNetwork {
                 .consumerMainThread(SoulPursuitPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(LoveHateAuraPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(LoveHateAuraPacket::encode)
+                .decoder(LoveHateAuraPacket::decode)
+                .consumerMainThread(LoveHateAuraPacket::handle)
+                .add();
+
         CHANNEL.messageBuilder(LoveHateBurstPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(LoveHateBurstPacket::encode)
                 .decoder(LoveHateBurstPacket::decode)
@@ -138,6 +144,35 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 爱恨常驻光环同步（非玩家实体，48 格内广播）。 */
+    public static void sendLoveHateAura(ServerLevel level, net.minecraft.world.entity.Entity entity,
+                                        int mask, int ttl) {
+        CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
+                        entity.getX(), entity.getY(), entity.getZ(),
+                        com.goetyarcana.combat.LoveHateEffectVisuals.SYNC_RADIUS, level.dimension())),
+                new LoveHateAuraPacket(entity.getId(), mask, ttl));
+    }
+
+    public record LoveHateAuraPacket(int entityId, int mask, int ttl) {
+        public static void encode(LoveHateAuraPacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.entityId());
+            b.writeVarInt(p.mask());
+            b.writeVarInt(p.ttl());
+        }
+
+        public static LoveHateAuraPacket decode(FriendlyByteBuf b) {
+            return new LoveHateAuraPacket(b.readVarInt(), b.readVarInt(), b.readVarInt());
+        }
+
+        public static void handle(LoveHateAuraPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.client.fx.LoveHateEffectFX.syncEntityAura(
+                            p.entityId(), p.mask(), p.ttl())));
+            c.setPacketHandled(true);
+        }
     }
 
     /** 爱恨效果的转化爆发（48 格内广播）。 */

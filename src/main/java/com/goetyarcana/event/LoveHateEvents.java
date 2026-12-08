@@ -68,6 +68,28 @@ public final class LoveHateEvents {
         }
     }
 
+    /** 非玩家实体的 MobEffect 不同步给客户端，每 10 tick 主动补一次光环掩码。 */
+    @SubscribeEvent
+    public static void onLivingTick(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event) {
+        LivingEntity entity = event.getEntity();
+        if (entity.level().isClientSide() || entity instanceof Player) {
+            return;
+        }
+        if (entity.tickCount % 10 != 0) {
+            return;
+        }
+        boolean love = entity.hasEffect(ModEffects.LOVE_IS_HATE.get());
+        boolean hate = entity.hasEffect(ModEffects.HATE_IS_LOVE.get());
+        if (!love && !hate) {
+            return;
+        }
+        if (entity.level() instanceof net.minecraft.server.level.ServerLevel server) {
+            int mask = com.goetyarcana.combat.LoveHateEffectVisuals.packAuraMask(love, hate);
+            com.goetyarcana.network.ModNetwork.sendLoveHateAura(server, entity, mask,
+                    com.goetyarcana.combat.LoveHateEffectVisuals.DEFAULT_AURA_SYNC_TTL_TICKS);
+        }
+    }
+
     /** 爱既是恨：治疗 → 伤害。 */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onHeal(LivingHealEvent event) {

@@ -58,6 +58,7 @@ public final class LoveHateEffectFX {
     private static final int FULL_LIGHT = 0xF000F0;
     private static final int MAX_CONCURRENT_BURSTS = 48;
     private static final List<ActiveBurst> ACTIVE_BURSTS = new ArrayList<>();
+    private static final Map<Integer, SyncedAura> SYNCED_AURAS = new ConcurrentHashMap<>();
 
     private static volatile Supplier<MobEffect> loveIsHateSupplier = () -> null;
     private static volatile Supplier<MobEffect> hateIsLoveSupplier = () -> null;
@@ -71,6 +72,28 @@ public final class LoveHateEffectFX {
     public static void bindEffects(Supplier<MobEffect> loveIsHate, Supplier<MobEffect> hateIsLove) {
         loveIsHateSupplier = loveIsHate != null ? loveIsHate : () -> null;
         hateIsLoveSupplier = hateIsLove != null ? hateIsLove : () -> null;
+    }
+
+    /**
+     * 同步指定实体的常驻光环状态（用于补足 MC 原版不同步怪物/Boss/其他玩家 {@code MobEffect} 给客户端的问题）。
+     *
+     * @param entityId 实体 ID（{@code entity.getId()}）
+     * @param mask     位掩码，参见 {@link LoveHateEffectVisuals#packAuraMask(boolean, boolean)}；传入 {@code 0} 立即移除
+     * @param ttlTicks 客户端过期续期上限（建议传 {@link LoveHateEffectVisuals#DEFAULT_AURA_SYNC_TTL_TICKS}，&le;0 时立即移除）
+     */
+    public static void syncEntityAura(int entityId, int mask, int ttlTicks) {
+        int cleanMask = mask & (LoveHateEffectVisuals.AURA_LOVE_IS_HATE | LoveHateEffectVisuals.AURA_HATE_IS_LOVE);
+        if (cleanMask == LoveHateEffectVisuals.AURA_NONE || ttlTicks <= 0) {
+            SYNCED_AURAS.remove(entityId);
+            return;
+        }
+        int clampedTtl = Math.min(200, ttlTicks);
+        SYNCED_AURAS.put(entityId, new SyncedAura(cleanMask, clampedTtl));
+    }
+
+    /** 便捷重载：直接以两个布尔值同步指定实体的常驻光环状态。 */
+    public static void syncEntityAura(int entityId, boolean hasLove, boolean hasHate, int ttlTicks) {
+        syncEntityAura(entityId, LoveHateEffectVisuals.packAuraMask(hasLove, hasHate), ttlTicks);
     }
 
     /**
@@ -118,6 +141,16 @@ public final class LoveHateEffectFX {
                 }
             }
         }
+        if (!SYNCED_AURAS.isEmpty()) {
+            Iterator<Map.Entry<Integer, SyncedAura>> auraIt = SYNCED_AURAS.entrySet().iterator();
+            while (auraIt.hasNext()) {
+                SyncedAura aura = auraIt.next().getValue();
+                aura.remainingTicks--;
+                if (aura.remainingTicks <= 0) {
+                    auraIt.remove();
+                }
+            }
+        }
     }
 
     @SubscribeEvent
@@ -125,6 +158,7 @@ public final class LoveHateEffectFX {
         synchronized (ACTIVE_BURSTS) {
             ACTIVE_BURSTS.clear();
         }
+        SYNCED_AURAS.clear();
     }
 
     @SubscribeEvent
@@ -141,12 +175,13 @@ public final class LoveHateEffectFX {
         MobEffect loveEff = loveIsHateSupplier.get();
         MobEffect hateEff = hateIsLoveSupplier.get();
         boolean hasBoundEffects = (loveEff != null || hateEff != null);
+        boolean hasAuraTargets = hasBoundEffects || !SYNCED_AURAS.isEmpty();
 
         List<ActiveBurst> burstSnapshot;
         synchronized (ACTIVE_BURSTS) {
             burstSnapshot = ACTIVE_BURSTS.isEmpty() ? List.of() : new ArrayList<>(ACTIVE_BURSTS);
         }
-        if (!hasBoundEffects && burstSnapshot.isEmpty()) {
+        if (!hasAuraTargets && burstSnapshot.isEmpty()) {
             return;
         }
 
@@ -157,16 +192,20 @@ public final class LoveHateEffectFX {
         float time = (level.getGameTime() & 0xFFFFFL) + partialTick;
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
 
-        // 1. 常驻环身效果（仅搜索视野 48 格内有效果的活体）
-        if (hasBoundEffects) {
+        // 1. 常驻环身效果（仅搜索视野 48 格内有效果的活体，合并本地 MobEffect 与 S2C 同步位掩码）
+        if (hasAuraTargets) {
             double r = LoveHateEffectVisuals.SYNC_RADIUS;
             AABB box = new AABB(camPos.x - r, camPos.y - r, camPos.z - r,
                     camPos.x + r, camPos.y + r, camPos.z + r);
             List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, box,
                     e -> e.isAlive() && !e.isSpectator() && e.distanceToSqr(camPos) <= r * r);
             for (LivingEntity entity : entities) {
-                boolean hasLove = loveEff != null && entity.hasEffect(loveEff);
-                boolean hasHate = hateEff != null && entity.hasEffect(hateEff);
+                SyncedAura synced = SYNCED_AURAS.get(entity.getId());
+                int syncedMask = synced != null ? synced.mask : LoveHateEffectVisuals.AURA_NONE;
+                boolean hasLove = (loveEff != null && entity.hasEffect(loveEff))
+                        || (syncedMask & LoveHateEffectVisuals.AURA_LOVE_IS_HATE) != 0;
+                boolean hasHate = (hateEff != null && entity.hasEffect(hateEff))
+                        || (syncedMask & LoveHateEffectVisuals.AURA_HATE_IS_LOVE) != 0;
                 if (!hasLove && !hasHate) {
                     continue;
                 }
@@ -543,6 +582,16 @@ public final class LoveHateEffectFX {
                             .setWriteMaskState(COLOR_WRITE)
                             .createCompositeState(false)
             ));
+        }
+    }
+
+    private static final class SyncedAura {
+        final int mask;
+        int remainingTicks;
+
+        private SyncedAura(int mask, int remainingTicks) {
+            this.mask = mask;
+            this.remainingTicks = remainingTicks;
         }
     }
 
