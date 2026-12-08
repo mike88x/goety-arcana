@@ -302,8 +302,69 @@ public class VoidCreeperServant extends com.Polarice3.Goety.common.entities.ally
         }
     }
 
+    /** 召唤时由施法者统一分配的目标（轮询分摊）。 */
+    @Nullable
+    private LivingEntity assignedTarget;
+
+    /** 冲锋/引爆期间锁定的目标，保证读条途中不换人。 */
+    @Nullable
+    private LivingEntity lockedTarget;
+
+    /** 全局“谁在追谁”的认领表：目标 UUID -> (仆从 id -> 过期 tick)。 */
+    private static final java.util.Map<java.util.UUID, java.util.Map<Integer, Long>> CLAIMS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final double CLAIM_PENALTY = 12.0D;
+    private static final int CLAIM_TTL_TICKS = 100;
+
+    /** 由虚空崩灭聚晶在召唤时调用，让 6 只仆从铺开打不同目标。 */
+    public void assignTarget(@Nullable LivingEntity target) {
+        this.assignedTarget = target;
+    }
+
+    private int claimCount(LivingEntity target, long now) {
+        java.util.Map<Integer, Long> map = CLAIMS.get(target.getUUID());
+        if (map == null) {
+            return 0;
+        }
+        map.entrySet().removeIf(e -> e.getValue() <= now);
+        return map.size();
+    }
+
+    private void claim(LivingEntity target, long now) {
+        CLAIMS.computeIfAbsent(target.getUUID(), k -> new java.util.concurrent.ConcurrentHashMap<>())
+                .put(this.getId(), now + CLAIM_TTL_TICKS);
+    }
+
+    private void releaseClaim(LivingEntity target) {
+        java.util.Map<Integer, Long> map = CLAIMS.get(target.getUUID());
+        if (map != null) {
+            map.remove(this.getId());
+            if (map.isEmpty()) {
+                CLAIMS.remove(target.getUUID());
+            }
+        }
+    }
+
     @Nullable
     private LivingEntity findTarget() {
+        // 引爆读条中：不换目标
+        if (this.lockedTarget != null && this.lockedTarget.isAlive()
+                && !this.lockedTarget.isRemoved()
+                && this.distanceToSqr(this.lockedTarget) <= VoidBlastBalance.SERVANT_RANGE * VoidBlastBalance.SERVANT_RANGE) {
+            return this.lockedTarget;
+        }
+
+        // 召唤时分配的目标仍然有效就直接用
+        if (this.assignedTarget != null) {
+            if (this.assignedTarget.isAlive() && !this.assignedTarget.isRemoved()
+                    && this.isHostileMob(this.assignedTarget)
+                    && !this.isAlliedTo(this.assignedTarget)) {
+                this.lockedTarget = this.assignedTarget;
+                return this.assignedTarget;
+            }
+            this.assignedTarget = null;
+        }
+
         AABB box = this.getBoundingBox().inflate(VoidBlastBalance.SERVANT_RANGE);
         List<LivingEntity> candidates = this.level().getEntitiesOfClass(LivingEntity.class, box,
                 entity -> entity != this
@@ -311,8 +372,31 @@ public class VoidCreeperServant extends com.Polarice3.Goety.common.entities.ally
                         && this.isHostileMob(entity)
                         && !this.isAlliedTo(entity)
                         && !(entity instanceof VoidCreeperServant));
-        candidates.sort(Comparator.comparingDouble(this::distanceToSqr));
-        return candidates.isEmpty() ? null : candidates.get(0);
+        if (candidates.isEmpty()) {
+            return null;
+        }
+
+        long now = this.level().getGameTime();
+        LivingEntity best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (LivingEntity candidate : candidates) {
+            double distance = Math.sqrt(this.distanceToSqr(candidate));
+            int claims = this.claimCount(candidate, now);
+            double score = distance + claims * CLAIM_PENALTY;
+            // 低血量小怪：已经有 1 只盯上就强烈劝退，避免 6 只炸一只残血小怪
+            if (claims >= 1 && candidate.getMaxHealth() <= 40.0F) {
+                score += CLAIM_PENALTY * 2.0D;
+            }
+            if (score < bestScore) {
+                bestScore = score;
+                best = candidate;
+            }
+        }
+        if (best != null) {
+            this.claim(best, now);
+            this.lockedTarget = best;
+        }
+        return best;
     }
 
     // ---------------------------------------------------------------- 爆炸
@@ -322,6 +406,10 @@ public class VoidCreeperServant extends com.Polarice3.Goety.common.entities.ally
             return;
         }
         this.exploded = true;
+        if (this.lockedTarget != null) {
+            this.releaseClaim(this.lockedTarget);
+            this.lockedTarget = null;
+        }
         int now = (int) server.getGameTime();
         double radius = VoidBlastBalance.EXPLOSION_RADIUS;
         AABB box = this.getBoundingBox().inflate(radius);

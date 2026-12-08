@@ -52,6 +52,16 @@ public class VoidRuptureSpell extends Spell {
                 : VoidBlastBalance.SUMMON_COUNT;
         Vec3 look = caster.getViewVector(1.0F);
         Vec3 base = caster.position().add(look.scale(2.0D));
+
+        // 召唤前统一搜一遍目标，按距离排序后轮询分摊（6 只怪 1v1，2 只 3+3，1 只集火）
+        java.util.List<net.minecraft.world.entity.LivingEntity> targets =
+                level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                        caster.getBoundingBox().inflate(VoidBlastBalance.SERVANT_RANGE),
+                        e -> e != caster && e.isAlive()
+                                && !(e instanceof net.minecraft.world.entity.player.Player)
+                                && !(e instanceof VoidCreeperServant)
+                                && !e.isAlliedTo(caster));
+        targets.sort(java.util.Comparator.comparingDouble(caster::distanceToSqr));
         for (int index = 0; index < count; index++) {
             double angle = caster.getYRot() * Math.PI / 180.0 + index * (Math.PI * 2.0 / count);
             double radius = count >= 6 ? 2.0D : 1.1D;
@@ -65,6 +75,9 @@ public class VoidRuptureSpell extends Spell {
             // 对着地面施法时会把仆从生成在方块里（半截入土），这里抬出来
             for (int i = 0; i < 12 && !level.noCollision(servant, servant.getBoundingBox()); i++) {
                 servant.setPos(spawn.x, spawn.y + 0.2D * (i + 1), spawn.z);
+            }
+            if (!targets.isEmpty()) {
+                servant.assignTarget(targets.get(index % targets.size()));
             }
             level.addFreshEntity(servant);
 
