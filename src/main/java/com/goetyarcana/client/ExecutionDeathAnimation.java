@@ -115,6 +115,7 @@ public final class ExecutionDeathAnimation {
 
         ExecutionEffect effect = new ExecutionEffect(entityId, x, y, z, Math.max(0.6F, width), Math.max(1.2F, height), slashYaw);
         ACTIVE.put(entityId, effect);
+        com.goetyarcana.client.fx.ExecutionSlash3DFX.spawn(x, y, z, effect.height, slashYaw);
 
         // 起势瞬间播放一声轻脆的虚空锁定音
         mc.level.playLocalSound(x, y + height * 0.5, z, SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.PLAYERS, 0.7F, 1.45F, false);
@@ -221,12 +222,7 @@ public final class ExecutionDeathAnimation {
 
             // (C) 3.2× 斜向自发光巨型刀光弧（4.2..11.5 tick）
             if (elapsed >= 4.2F && elapsed <= 11.5F) {
-                if (closeUp) {
-                    // 近身时改成小幅弧光，仍能看见"斩"，但不会糊屏
-                    renderSlashArc3D(poseStack, buffers, fx, elapsed, 0.45F, (float) camDistance);
-                } else {
-                    renderSlashArc3D(poseStack, buffers, fx, elapsed, 1.0F, (float) camDistance);
-                }
+                // 刀光已交给 ExecutionSlash3DFX（猫的 3D 月牙网格），旧弧带停用
             }
 
             // (D) 竖向空间裂隙（4.8..18 tick：爆开 -> 收束闭合）
