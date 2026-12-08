@@ -71,6 +71,9 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void onClientSetup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event) {
+        event.enqueueWork(() -> com.goetyarcana.client.fx.LoveHateEffectFX.bindEffects(
+                () -> com.goetyarcana.registry.ModEffects.LOVE_IS_HATE.get(),
+                () -> com.goetyarcana.registry.ModEffects.HATE_IS_LOVE.get()));
         event.enqueueWork(() -> {
             com.goetyarcana.client.SoulSiphonClient.initPoseCallbacks();
             com.goetyarcana.client.fx.SoulFormVisualHandler.setRemainRatioProvider(entity -> {

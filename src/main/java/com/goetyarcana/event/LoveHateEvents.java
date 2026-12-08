@@ -23,7 +23,49 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class LoveHateEvents {
 
+    private static final java.util.Map<java.util.UUID, Long> LAST_BURST = new java.util.HashMap<>();
+
     private LoveHateEvents() {
+    }
+
+    private static boolean throttle(LivingEntity entity) {
+        long now = entity.level().getGameTime();
+        Long last = LAST_BURST.get(entity.getUUID());
+        if (last != null && now - last < com.goetyarcana.combat.LoveHateEffectVisuals.MIN_BURST_INTERVAL_TICKS) {
+            return false;
+        }
+        LAST_BURST.put(entity.getUUID(), now);
+        if (LAST_BURST.size() > 512) {
+            LAST_BURST.clear();
+        }
+        return true;
+    }
+
+    private static void burst(LivingEntity entity, boolean hateToLove, float amount) {
+        if (!(entity.level() instanceof net.minecraft.server.level.ServerLevel server)) {
+            return;
+        }
+        if (!throttle(entity)) {
+            return;
+        }
+        double y = entity.getY() + entity.getBbHeight() * 0.55D;
+        com.goetyarcana.network.ModNetwork.sendLoveHateBurst(server,
+                entity.getX(), y, entity.getZ(), hateToLove, amount);
+        if (hateToLove) {
+            server.playSound(null, entity.getX(), y, entity.getZ(),
+                    net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 0.75F, 1.15F);
+            server.playSound(null, entity.getX(), y, entity.getZ(),
+                    net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 0.32F, 1.45F);
+        } else {
+            server.playSound(null, entity.getX(), y, entity.getZ(),
+                    net.minecraft.sounds.SoundEvents.GLASS_BREAK,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 0.45F, 1.35F);
+            server.playSound(null, entity.getX(), y, entity.getZ(),
+                    net.minecraft.sounds.SoundEvents.WITHER_HURT,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 0.28F, 1.6F);
+        }
     }
 
     /** 爱既是恨：治疗 → 伤害。 */
@@ -46,6 +88,7 @@ public final class LoveHateEvents {
         event.setAmount(0.0F);
         entity.invulnerableTime = 0;
         entity.hurt(entity.damageSources().magic(), amount);
+        burst(entity, false, amount);
     }
 
     /** 恨既是爱：伤害 → 治疗。 */
@@ -65,6 +108,7 @@ public final class LoveHateEvents {
         event.setAmount(0.0F);
         float max = entity.getMaxHealth();
         entity.setHealth(Math.min(max, entity.getHealth() + amount));
+        burst(entity, true, amount);
         if (entity instanceof Player player) {
             com.goetyarcana.log.ArcanaLog.debug(com.goetyarcana.log.ArcanaLog.Cat.COMBAT,
                     "hate-is-love converted %.1f damage to health (%s)", amount,

@@ -72,6 +72,12 @@ public final class ModNetwork {
                 .consumerMainThread(SoulPursuitPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(LoveHateBurstPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(LoveHateBurstPacket::encode)
+                .decoder(LoveHateBurstPacket::decode)
+                .consumerMainThread(LoveHateBurstPacket::handle)
+                .add();
+
         CHANNEL.messageBuilder(AbyssalCooldownPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(AbyssalCooldownPacket::encode)
                 .decoder(AbyssalCooldownPacket::decode)
@@ -132,6 +138,38 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 爱恨效果的转化爆发（48 格内广播）。 */
+    public static void sendLoveHateBurst(ServerLevel level, double x, double y, double z,
+                                         boolean hateToLove, float amount) {
+        CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
+                        x, y, z, com.goetyarcana.combat.LoveHateEffectVisuals.SYNC_RADIUS,
+                        level.dimension())),
+                new LoveHateBurstPacket(hateToLove, x, y, z, amount));
+    }
+
+    public record LoveHateBurstPacket(boolean hateToLove, double x, double y, double z, float amount) {
+        public static void encode(LoveHateBurstPacket p, FriendlyByteBuf b) {
+            b.writeBoolean(p.hateToLove());
+            b.writeDouble(p.x());
+            b.writeDouble(p.y());
+            b.writeDouble(p.z());
+            b.writeFloat(p.amount());
+        }
+
+        public static LoveHateBurstPacket decode(FriendlyByteBuf b) {
+            return new LoveHateBurstPacket(b.readBoolean(), b.readDouble(), b.readDouble(),
+                    b.readDouble(), b.readFloat());
+        }
+
+        public static void handle(LoveHateBurstPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.client.fx.LoveHateEffectFX.spawnConversionBurst(
+                            p.hateToLove(), p.x(), p.y(), p.z(), p.amount())));
+            c.setPacketHandled(true);
+        }
     }
 
     /** 星渊坍缩冷却同步（HUD 读条）。 */
