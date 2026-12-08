@@ -12,6 +12,14 @@ public final class ModEffects {
     public static final DeferredRegister<MobEffect> EFFECTS =
             DeferredRegister.create(ForgeRegistries.MOB_EFFECTS, GoetyArcanaMod.MOD_ID);
 
+    /** 爱既是恨：治疗转伤害。 */
+    public static final RegistryObject<MobEffect> LOVE_IS_HATE =
+            EFFECTS.register("love_is_hate", com.goetyarcana.effect.LoveIsHateEffect::new);
+
+    /** 恨既是爱：伤害转治疗。 */
+    public static final RegistryObject<MobEffect> HATE_IS_LOVE =
+            EFFECTS.register("hate_is_love", com.goetyarcana.effect.HateIsLoveEffect::new);
+
     /** 星渊坍缩：虚空套主动技的领域状态。 */
     public static final RegistryObject<MobEffect> ABYSSAL_COLLAPSE =
             EFFECTS.register("abyssal_collapse",

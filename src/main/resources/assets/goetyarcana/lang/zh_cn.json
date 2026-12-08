@@ -99,5 +99,9 @@
   "item.goetyarcana.brimstone_rain_focus.lore.2": "不洁的长袍与帽子会让这场审判变得更重。",
   "key.goetyarcana.abyssal_collapse": "星渊坍缩",
   "effect.goetyarcana.abyssal_collapse": "星渊坍缩",
-  "effect.goetyarcana.abyssal_collapse.description": "领域内敌人被拖拽、减速并持续受创；期间你受到的伤害降低 70%。"
+  "effect.goetyarcana.abyssal_collapse.description": "领域内敌人被拖拽、减速并持续受创；期间你受到的伤害降低 70%。",
+  "effect.goetyarcana.love_is_hate": "爱既是恨",
+  "effect.goetyarcana.love_is_hate.description": "受到的所有治疗都会转化为等量伤害。",
+  "effect.goetyarcana.hate_is_love": "恨既是爱",
+  "effect.goetyarcana.hate_is_love.description": "受到的所有伤害都会转化为等量治疗。"
 }

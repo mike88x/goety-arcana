@@ -99,5 +99,9 @@
   "item.goetyarcana.brimstone_rain_focus.lore.2": "Unholy robes and hat make that verdict heavier.",
   "key.goetyarcana.abyssal_collapse": "Abyssal Collapse",
   "effect.goetyarcana.abyssal_collapse": "Abyssal Collapse",
-  "effect.goetyarcana.abyssal_collapse.description": "Enemies in the domain are dragged, slowed and wounded; you take 70% less damage."
+  "effect.goetyarcana.abyssal_collapse.description": "Enemies in the domain are dragged, slowed and wounded; you take 70% less damage.",
+  "effect.goetyarcana.love_is_hate": "Love is Hate",
+  "effect.goetyarcana.love_is_hate.description": "All healing received is converted into equal damage.",
+  "effect.goetyarcana.hate_is_love": "Hate is Love",
+  "effect.goetyarcana.hate_is_love.description": "All damage taken is converted into equal healing."
 }

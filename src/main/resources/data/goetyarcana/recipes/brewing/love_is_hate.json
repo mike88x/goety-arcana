@@ -1,0 +1,10 @@
+{
+  "type": "goety:brewing",
+  "ingredient": {
+    "item": "goetyarcana:void_shard"
+  },
+  "effect": "goetyarcana:love_is_hate",
+  "soulCost": 25,
+  "capacityExtra": 4,
+  "duration": 3600
+}
