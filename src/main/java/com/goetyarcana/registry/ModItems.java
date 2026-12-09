@@ -6,6 +6,7 @@ import com.goetyarcana.item.VoidBoltItem;
 import com.goetyarcana.item.VoidCrossbowItem;
 import com.goetyarcana.item.VoidScytheItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -74,6 +75,14 @@ public final class ModItems {
             ITEMS.register("void_rupture_focus", com.goetyarcana.item.VoidRuptureFocus::new);
 
     /** 虚空碎片：虚空物品的合成材料 */
+    public static final RegistryObject<Item> BLIGHTED_HEART =
+            ITEMS.register("blighted_heart", () -> new Item(
+                    new Item.Properties().rarity(Rarity.RARE)));
+
+    public static final RegistryObject<Item> SANCTIFIED_HEART =
+            ITEMS.register("sanctified_heart", () -> new Item(
+                    new Item.Properties().rarity(Rarity.EPIC)));
+
     public static final RegistryObject<Item> VOID_SHARD =
             ITEMS.register("void_shard", () -> new Item(new Item.Properties()));
 

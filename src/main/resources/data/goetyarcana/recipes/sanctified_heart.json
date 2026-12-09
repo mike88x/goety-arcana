@@ -1,0 +1,33 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": {
+    "item": "minecraft:totem_of_undying"
+  },
+  "craftType": "magic",
+  "soulCost": 20,
+  "duration": 20,
+  "ingredients": [
+    {
+      "item": "goetyarcana:soul_iron_ingot"
+    },
+    {
+      "item": "goetyarcana:soul_iron_ingot"
+    },
+    {
+      "item": "minecraft:golden_apple"
+    },
+    {
+      "item": "minecraft:golden_apple"
+    },
+    {
+      "item": "minecraft:amethyst_shard"
+    },
+    {
+      "item": "minecraft:amethyst_shard"
+    }
+  ],
+  "result": {
+    "item": "goetyarcana:sanctified_heart"
+  }
+}

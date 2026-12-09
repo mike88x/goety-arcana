@@ -103,5 +103,7 @@
   "effect.goetyarcana.love_is_hate": "爱既是恨",
   "effect.goetyarcana.love_is_hate.description": "受到的所有治疗都会转化为等量伤害。",
   "effect.goetyarcana.hate_is_love": "恨既是爱",
-  "effect.goetyarcana.hate_is_love.description": "受到的所有伤害都会转化为等量治疗。"
+  "effect.goetyarcana.hate_is_love.description": "受到的所有伤害都会转化为等量治疗。",
+  "item.goetyarcana.blighted_heart": "怨毒之心",
+  "item.goetyarcana.sanctified_heart": "圣棘之心"
 }

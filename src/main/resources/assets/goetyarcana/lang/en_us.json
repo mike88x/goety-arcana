@@ -103,5 +103,7 @@
   "effect.goetyarcana.love_is_hate": "Love is Hate",
   "effect.goetyarcana.love_is_hate.description": "All healing received is converted into equal damage.",
   "effect.goetyarcana.hate_is_love": "Hate is Love",
-  "effect.goetyarcana.hate_is_love.description": "All damage taken is converted into equal healing."
+  "effect.goetyarcana.hate_is_love.description": "All damage taken is converted into equal healing.",
+  "item.goetyarcana.blighted_heart": "Blighted Heart",
+  "item.goetyarcana.sanctified_heart": "Sanctified Heart"
 }

@@ -1,10 +1,10 @@
 {
   "type": "goety:brewing",
   "ingredient": {
-    "item": "goetyarcana:soul_iron_ingot"
+    "item": "goetyarcana:sanctified_heart"
   },
   "effect": "goetyarcana:hate_is_love",
-  "soulCost": 25,
-  "capacityExtra": 6,
-  "duration": 1200
+  "soulCost": 400,
+  "capacityExtra": 8,
+  "duration": 400
 }

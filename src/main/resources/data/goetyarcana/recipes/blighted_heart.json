@@ -1,0 +1,30 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": {
+    "item": "minecraft:glistering_melon_slice"
+  },
+  "craftType": "magic",
+  "soulCost": 15,
+  "duration": 15,
+  "ingredients": [
+    {
+      "item": "goetyarcana:void_shard"
+    },
+    {
+      "item": "goetyarcana:void_shard"
+    },
+    {
+      "item": "minecraft:fermented_spider_eye"
+    },
+    {
+      "item": "minecraft:fermented_spider_eye"
+    },
+    {
+      "item": "minecraft:wither_rose"
+    }
+  ],
+  "result": {
+    "item": "goetyarcana:blighted_heart"
+  }
+}

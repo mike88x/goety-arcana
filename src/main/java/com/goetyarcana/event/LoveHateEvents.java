@@ -24,6 +24,8 @@ import net.minecraftforge.fml.common.Mod;
 public final class LoveHateEvents {
 
     private static final java.util.Map<java.util.UUID, Long> LAST_BURST = new java.util.HashMap<>();
+    /** 「恨既是爱」每瓶期间累计转化上限，防站桩无限无敌。 */
+    private static final java.util.Map<java.util.UUID, Float> ABSORBED = new java.util.HashMap<>();
 
     private LoveHateEvents() {
     }
@@ -65,6 +67,21 @@ public final class LoveHateEvents {
             server.playSound(null, entity.getX(), y, entity.getZ(),
                     net.minecraft.sounds.SoundEvents.WITHER_HURT,
                     net.minecraft.sounds.SoundSource.PLAYERS, 0.28F, 1.6F);
+        }
+    }
+
+    /** 带「恨既是爱」的滞留药水云直接不落地，防止无限续秒无敌。 */
+    @SubscribeEvent
+    public static void onCloudJoin(net.minecraftforge.event.entity.EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide()
+                || !(event.getEntity() instanceof net.minecraft.world.entity.AreaEffectCloud cloud)) {
+            return;
+        }
+        for (var inst : cloud.getPotion().getEffects()) {
+            if (inst.getEffect() == ModEffects.HATE_IS_LOVE.get()) {
+                event.setCanceled(true);
+                return;
+            }
         }
     }
 
@@ -123,13 +140,26 @@ public final class LoveHateEvents {
         if (!entity.hasEffect(ModEffects.HATE_IS_LOVE.get())) {
             return;
         }
+        // 虚空/击杀命令等绕过无敌的伤害不转化，避免越打越满
+        if (event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return;
+        }
         float amount = event.getAmount();
         if (amount <= 0.0F) {
             return;
         }
+        float cap = Math.max(60.0F, entity.getMaxHealth() * 2.0F);
+        float absorbed = ABSORBED.getOrDefault(entity.getUUID(), 0.0F);
+        if (absorbed >= cap) {
+            ABSORBED.remove(entity.getUUID());
+            entity.removeEffect(ModEffects.HATE_IS_LOVE.get());
+            return;
+        }
+        float accepted = Math.min(amount, cap - absorbed);
+        ABSORBED.put(entity.getUUID(), absorbed + accepted);
         event.setAmount(0.0F);
         float max = entity.getMaxHealth();
-        entity.setHealth(Math.min(max, entity.getHealth() + amount));
+        entity.setHealth(Math.min(max, entity.getHealth() + accepted));
         burst(entity, true, amount);
         if (entity instanceof Player player) {
             com.goetyarcana.log.ArcanaLog.debug(com.goetyarcana.log.ArcanaLog.Cat.COMBAT,
