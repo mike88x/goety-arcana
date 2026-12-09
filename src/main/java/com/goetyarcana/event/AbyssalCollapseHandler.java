@@ -58,6 +58,8 @@ public final class AbyssalCollapseHandler {
 
     private static final String CAST_START = "goetyarcana.abyss_start";
     private static final String CD_END = "goetyarcana.abyss_cd_end";
+    private static final java.util.UUID KNOCKBACK_UUID =
+            java.util.UUID.fromString("6b1f4b9e-6f0a-4a2c-9a7e-2f5f3d0c8a11");
     private static final String CX = "goetyarcana.abyss_x";
     private static final String CY = "goetyarcana.abyss_y";
     private static final String CZ = "goetyarcana.abyss_z";
@@ -110,6 +112,17 @@ public final class AbyssalCollapseHandler {
         caster.addEffect(new MobEffectInstance(ModEffects.ABYSSAL_COLLAPSE.get(),
                 DURATION, 0, false, true, true));
         syncCooldown(caster);
+
+        // 领域期间免疫击退（击退抗性 100%）
+        var knockback = caster.getAttribute(
+                net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE);
+        if (knockback != null) {
+            knockback.removeModifier(KNOCKBACK_UUID);
+            knockback.addTransientModifier(
+                    new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                            KNOCKBACK_UUID, "goetyarcana:abyss_knockback", 1.0D,
+                            net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION));
+        }
 
         // 施放反馈：极短微浮空 + 挥手
         caster.setDeltaMovement(caster.getDeltaMovement().x, 0.25D, caster.getDeltaMovement().z);
@@ -188,8 +201,9 @@ public final class AbyssalCollapseHandler {
         ServerLevel level = caster.serverLevel();
         Vec3 center = new Vec3(data.getDouble(CX), data.getDouble(CY), data.getDouble(CZ));
 
-        if (elapsed >= DURATION || !caster.isAlive()) {
-            finish(caster, level, center, elapsed >= DURATION);
+        if (elapsed >= DURATION || !caster.isAlive()
+                || !caster.hasEffect(ModEffects.ABYSSAL_COLLAPSE.get())) {
+            finish(caster, level, center, elapsed >= DURATION && caster.isAlive());
             return;
         }
 
@@ -289,6 +303,11 @@ public final class AbyssalCollapseHandler {
         data.remove(CX);
         data.remove(CY);
         data.remove(CZ);
+        var knockback = caster.getAttribute(
+                net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE);
+        if (knockback != null) {
+            knockback.removeModifier(KNOCKBACK_UUID);
+        }
         if (!completed) {
             return;
         }
