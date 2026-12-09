@@ -107,6 +107,33 @@ public final class LoveHateEvents {
         }
     }
 
+    /** 额度打满：效果碎裂、清空累计、播盾碎音。 */
+    private static void breakEffect(LivingEntity entity) {
+        ABSORBED.remove(entity.getUUID());
+        entity.removeEffect(ModEffects.HATE_IS_LOVE.get());
+        if (entity.level() instanceof net.minecraft.server.level.ServerLevel server) {
+            server.playSound(null, entity.getX(), entity.getY() + entity.getBbHeight() * 0.5D, entity.getZ(),
+                    net.minecraft.sounds.SoundEvents.SHIELD_BREAK,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 0.9F, 1.1F);
+        }
+    }
+
+    /** 效果过期或被人为移除时清空累计额度，避免旧账带到下一瓶。 */
+    @SubscribeEvent
+    public static void onEffectExpired(net.minecraftforge.event.entity.living.MobEffectEvent.Expired event) {
+        if (event.getEffectInstance() != null
+                && event.getEffectInstance().getEffect() == ModEffects.HATE_IS_LOVE.get()) {
+            ABSORBED.remove(event.getEntity().getUUID());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEffectRemoved(net.minecraftforge.event.entity.living.MobEffectEvent.Remove event) {
+        if (event.getEffect() == ModEffects.HATE_IS_LOVE.get()) {
+            ABSORBED.remove(event.getEntity().getUUID());
+        }
+    }
+
     /** 爱既是恨：治疗 → 伤害。 */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onHeal(LivingHealEvent event) {
@@ -148,18 +175,26 @@ public final class LoveHateEvents {
         if (amount <= 0.0F) {
             return;
         }
-        float cap = Math.max(60.0F, entity.getMaxHealth() * 2.0F);
+        var instance = entity.getEffect(ModEffects.HATE_IS_LOVE.get());
+        if (instance == null) {
+            return;
+        }
+        int amp = instance.getAmplifier();
+        float cap = Math.max(200.0F, entity.getMaxHealth() * 8.0F) * (1.0F + amp * 0.5F);
         float absorbed = ABSORBED.getOrDefault(entity.getUUID(), 0.0F);
         if (absorbed >= cap) {
-            ABSORBED.remove(entity.getUUID());
-            entity.removeEffect(ModEffects.HATE_IS_LOVE.get());
+            breakEffect(entity);
             return;
         }
         float accepted = Math.min(amount, cap - absorbed);
-        ABSORBED.put(entity.getUUID(), absorbed + accepted);
+        float total = absorbed + accepted;
+        ABSORBED.put(entity.getUUID(), total);
         event.setAmount(0.0F);
         float max = entity.getMaxHealth();
         entity.setHealth(Math.min(max, entity.getHealth() + accepted));
+        if (total >= cap) {
+            breakEffect(entity);
+        }
         burst(entity, true, amount);
         if (entity instanceof Player player) {
             com.goetyarcana.log.ArcanaLog.debug(com.goetyarcana.log.ArcanaLog.Cat.COMBAT,
