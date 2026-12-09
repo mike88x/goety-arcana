@@ -32,10 +32,23 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DevCommands {
 
+    private static int msg(net.minecraft.commands.CommandSourceStack source, String text) {
+        source.sendSuccess(() -> net.minecraft.network.chat.Component.literal(text), true);
+        return 1;
+    }
+
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         dispatcher.register(Commands.literal("goetyarcana")
+                .then(Commands.literal("dev")
+                        .then(Commands.literal("shriek_night")
+                                .then(Commands.literal("on").executes(ctx ->
+                                        msg(ctx.getSource(), com.goetyarcana.event.ShriekNightManager.devToggle(
+                                                ctx.getSource().getServer().overworld(), true))))
+                                .then(Commands.literal("off").executes(ctx ->
+                                        msg(ctx.getSource(), com.goetyarcana.event.ShriekNightManager.devToggle(
+                                                ctx.getSource().getServer().overworld(), false))))))
                 .then(Commands.literal("dev")
                         .requires(src -> src.hasPermission(2))
                         .then(Commands.literal("soul_form").executes(ctx -> soulForm(ctx.getSource())))

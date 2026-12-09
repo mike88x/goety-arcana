@@ -34,6 +34,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.BRAMBLE_BIND_FOCUS.get());
                         output.accept(ModItems.VOID_RUPTURE_FOCUS.get());
                         output.accept(ModItems.VOID_SHARD.get());
+        output.accept(ModItems.SHRIEK_ALTAR.get());
+        output.accept(ModItems.SHRIEK_PILLAR.get());
+        output.accept(ModItems.SHRIEK_BRAZIER.get());
         output.accept(ModItems.BLIGHTED_HEART.get());
         output.accept(ModItems.SANCTIFIED_HEART.get());
                         output.accept(ModItems.VOID_CREEPER_HEAD.get());

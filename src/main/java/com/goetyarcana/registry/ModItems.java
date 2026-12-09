@@ -75,6 +75,18 @@ public final class ModItems {
             ITEMS.register("void_rupture_focus", com.goetyarcana.item.VoidRuptureFocus::new);
 
     /** 虚空碎片：虚空物品的合成材料 */
+    public static final RegistryObject<Item> SHRIEK_ALTAR =
+            ITEMS.register("shriek_altar", () -> new net.minecraft.world.item.BlockItem(
+                    ModBlocks.SHRIEK_ALTAR.get(), new Item.Properties()));
+
+    public static final RegistryObject<Item> SHRIEK_PILLAR =
+            ITEMS.register("shriek_pillar", () -> new net.minecraft.world.item.BlockItem(
+                    ModBlocks.SHRIEK_PILLAR.get(), new Item.Properties()));
+
+    public static final RegistryObject<Item> SHRIEK_BRAZIER =
+            ITEMS.register("shriek_brazier", () -> new net.minecraft.world.item.BlockItem(
+                    ModBlocks.SHRIEK_BRAZIER.get(), new Item.Properties()));
+
     public static final RegistryObject<Item> BLIGHTED_HEART =
             ITEMS.register("blighted_heart", () -> new Item(
                     new Item.Properties().rarity(Rarity.RARE)));

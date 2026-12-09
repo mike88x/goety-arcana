@@ -105,5 +105,16 @@
   "effect.goetyarcana.hate_is_love": "恨既是爱",
   "effect.goetyarcana.hate_is_love.description": "受到的所有伤害都会转化为等量治疗。",
   "item.goetyarcana.blighted_heart": "怨毒之心",
-  "item.goetyarcana.sanctified_heart": "圣棘之心"
+  "item.goetyarcana.sanctified_heart": "圣棘之心",
+  "block.goetyarcana.shriek_altar": "悲鸣石碑",
+  "block.goetyarcana.shriek_pillar": "怨纹石柱",
+  "block.goetyarcana.shriek_brazier": "幽鸣火盆",
+  "message.goetyarcana.shriek_night.start": "幽青裂月撕开了夜幕……尖啸之夜降临了！",
+  "message.goetyarcana.shriek_night.end": "黎明微光抚平了裂月，尖啸之夜渐渐退散。",
+  "message.goetyarcana.shriek_altar.missing.base": "祭坛底座不完整：需要 5×5 深板岩砖。",
+  "message.goetyarcana.shriek_altar.missing.pillar": "缺少怨纹石柱：四角各需 2 根。",
+  "message.goetyarcana.shriek_altar.missing.brazier": "缺少幽鸣火盆：四角顶各需 1 座。",
+  "message.goetyarcana.shriek_altar.daytime": "只有在黑夜里才能唤醒尖啸之夜。",
+  "message.goetyarcana.shriek_altar.echo": "需要手持回响碎片才能激活祭坛。",
+  "message.goetyarcana.shriek_altar.active": "尖啸之夜已经降临。"
 }

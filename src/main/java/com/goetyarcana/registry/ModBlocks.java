@@ -25,6 +25,36 @@ public final class ModBlocks {
                             .sound(SoundType.WOOL)
                             .noOcclusion()));
 
+    /** 尖啸之夜祭坛三件套。 */
+    public static final RegistryObject<Block> SHRIEK_ALTAR =
+            BLOCKS.register("shriek_altar", () -> new com.goetyarcana.block.ShriekAltarBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.DEEPSLATE)
+                            .strength(4.5F, 12.0F)
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.DEEPSLATE_BRICKS)
+                            .lightLevel(state -> state.getValue(com.goetyarcana.block.ShriekAltarBlock.ACTIVE) ? 13 : 2)));
+
+    public static final RegistryObject<Block> SHRIEK_PILLAR =
+            BLOCKS.register("shriek_pillar", () -> new com.goetyarcana.block.ShriekPillarBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.DEEPSLATE)
+                            .strength(3.5F, 8.0F)
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.DEEPSLATE_BRICKS)
+                            .noOcclusion()
+                            .lightLevel(state -> state.getValue(com.goetyarcana.block.ShriekPillarBlock.ACTIVE) ? 10 : 0)));
+
+    public static final RegistryObject<Block> SHRIEK_BRAZIER =
+            BLOCKS.register("shriek_brazier", () -> new com.goetyarcana.block.ShriekBrazierBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.DEEPSLATE)
+                            .strength(3.5F, 8.0F)
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.DEEPSLATE_BRICKS)
+                            .noOcclusion()
+                            .lightLevel(state -> state.getValue(com.goetyarcana.block.ShriekBrazierBlock.ACTIVE) ? 15 : 0)));
+
     private ModBlocks() {
     }
 

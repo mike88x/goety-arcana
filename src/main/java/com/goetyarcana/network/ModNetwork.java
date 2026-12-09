@@ -72,6 +72,17 @@ public final class ModNetwork {
                 .consumerMainThread(SoulPursuitPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(ShriekNightStatePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ShriekNightStatePacket::encode)
+                .decoder(ShriekNightStatePacket::decode)
+                .consumerMainThread(ShriekNightStatePacket::handle)
+                .add();
+        CHANNEL.messageBuilder(ShriekAltarRitualPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ShriekAltarRitualPacket::encode)
+                .decoder(ShriekAltarRitualPacket::decode)
+                .consumerMainThread(ShriekAltarRitualPacket::handle)
+                .add();
+
         CHANNEL.messageBuilder(LoveHateAuraPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(LoveHateAuraPacket::encode)
                 .decoder(LoveHateAuraPacket::decode)
@@ -144,6 +155,61 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 尖啸之夜状态同步。 */
+    public static void sendShriekNightState(ServerPlayer player, boolean active, float intensity) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                new ShriekNightStatePacket(active, intensity));
+    }
+
+    public record ShriekNightStatePacket(boolean active, float intensity) {
+        public static void encode(ShriekNightStatePacket p, FriendlyByteBuf b) {
+            b.writeBoolean(p.active());
+            b.writeFloat(p.intensity());
+        }
+
+        public static ShriekNightStatePacket decode(FriendlyByteBuf b) {
+            return new ShriekNightStatePacket(b.readBoolean(), b.readFloat());
+        }
+
+        public static void handle(ShriekNightStatePacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.event.ShriekNightVisuals.applyNightState(
+                            p.active(), p.intensity())));
+            c.setPacketHandled(true);
+        }
+    }
+
+    /** 祭坛仪式演出（96 格内广播）。 */
+    public static void sendShriekAltarRitual(ServerLevel level, double x, double y, double z, int ticks) {
+        CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
+                        x, y, z, com.goetyarcana.event.ShriekNightVisuals.RITUAL_SYNC_RANGE,
+                        level.dimension())),
+                new ShriekAltarRitualPacket(x, y, z, ticks));
+    }
+
+    public record ShriekAltarRitualPacket(double x, double y, double z, int ticks) {
+        public static void encode(ShriekAltarRitualPacket p, FriendlyByteBuf b) {
+            b.writeDouble(p.x());
+            b.writeDouble(p.y());
+            b.writeDouble(p.z());
+            b.writeVarInt(p.ticks());
+        }
+
+        public static ShriekAltarRitualPacket decode(FriendlyByteBuf b) {
+            return new ShriekAltarRitualPacket(b.readDouble(), b.readDouble(), b.readDouble(),
+                    b.readVarInt());
+        }
+
+        public static void handle(ShriekAltarRitualPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.event.ShriekNightVisuals.triggerAltarRitual(
+                            p.x(), p.y(), p.z(), p.ticks())));
+            c.setPacketHandled(true);
+        }
     }
 
     /** 爱恨常驻光环同步（非玩家实体，48 格内广播）。 */

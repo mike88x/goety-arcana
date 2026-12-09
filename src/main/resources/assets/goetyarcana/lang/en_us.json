@@ -105,5 +105,16 @@
   "effect.goetyarcana.hate_is_love": "Hate is Love",
   "effect.goetyarcana.hate_is_love.description": "All damage taken is converted into equal healing.",
   "item.goetyarcana.blighted_heart": "Blighted Heart",
-  "item.goetyarcana.sanctified_heart": "Sanctified Heart"
+  "item.goetyarcana.sanctified_heart": "Sanctified Heart",
+  "block.goetyarcana.shriek_altar": "Shriek Altar",
+  "block.goetyarcana.shriek_pillar": "Wailing Pillar",
+  "block.goetyarcana.shriek_brazier": "Soul-Shriek Brazier",
+  "message.goetyarcana.shriek_night.start": "A cyan rift splits the moon... Shriek Night has begun!",
+  "message.goetyarcana.shriek_night.end": "Dawn mends the rifted sky as Shriek Night recedes.",
+  "message.goetyarcana.shriek_altar.missing.base": "The altar base is incomplete: 5x5 deepslate bricks required.",
+  "message.goetyarcana.shriek_altar.missing.pillar": "Missing Wailing Pillars: two at each corner.",
+  "message.goetyarcana.shriek_altar.missing.brazier": "Missing Soul-Shriek Braziers: one atop each corner.",
+  "message.goetyarcana.shriek_altar.daytime": "Shriek Night can only be woken in the dark.",
+  "message.goetyarcana.shriek_altar.echo": "An Echo Shard is required to activate the altar.",
+  "message.goetyarcana.shriek_altar.active": "Shriek Night has already fallen."
 }
