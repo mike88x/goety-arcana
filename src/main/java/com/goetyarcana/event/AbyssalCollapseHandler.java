@@ -7,20 +7,23 @@ import com.goetyarcana.effect.AbyssalCollapseEffect;
 import com.goetyarcana.log.ArcanaLog;
 import com.goetyarcana.registry.ModDamageTypes;
 import com.goetyarcana.registry.ModEffects;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -31,11 +34,11 @@ import net.minecraftforge.fml.common.Mod;
  *
  * <ul>
  *   <li>消耗 200 灵魂，冷却 40 秒；</li>
- *   <li>以自身为圆心半径 10 格展开星渊领域，持续 8 秒；</li>
- *   <li>领域内敌人持续受到虚空伤害 + 减速 + 向心牵引；</li>
+ *   <li>以施放点为圆心半径 10 格展开星渊领域，持续 8 秒；</li>
+ *   <li>领域内敌人每 tick 被向心牵引、减速、降攻频，并持续受到虚空伤害；</li>
  *   <li>施法者期间减伤 70%；</li>
  *   <li>敌人每吃一次伤害，按其伤害的 125% 返还灵魂；</li>
- *   <li>结束时对领域内所有敌人来一次终结爆炸（25% 生命上限）。</li>
+ *   <li>结束时按目标身上效果数量清算（10% 基础，上限 35%）。</li>
  * </ul>
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -48,13 +51,20 @@ public final class AbyssalCollapseHandler {
     private static final int TICK_INTERVAL = 10;
     private static final float TICK_DAMAGE = 2.0F;
     private static final float SOUL_RETURN = 1.25F;
-    private static final float FINAL_DAMAGE_RATIO = 0.25F;
     private static final int SLOW_TICKS = 40;
+    private static final double PULL_DEAD_ZONE = 1.2D;
+    private static final double PULL_SPEED = 0.22D;
+    private static final int ATTACK_INTERVAL_TICKS = 38;
 
     private static final String CAST_START = "goetyarcana.abyss_start";
-    private static final String CAST_END = "goetyarcana.abyss_last_end";
     private static final String CD_END = "goetyarcana.abyss_cd_end";
+    private static final String CX = "goetyarcana.abyss_x";
+    private static final String CY = "goetyarcana.abyss_y";
+    private static final String CZ = "goetyarcana.abyss_z";
+
     private static final java.util.Map<java.util.UUID, Integer> IMMUNE_STACKS = new java.util.HashMap<>();
+    private static final java.util.Map<java.util.UUID, Long> LAST_ATTACK = new java.util.HashMap<>();
+
     private static net.minecraft.world.effect.MobEffect[] beneficialPool() {
         return new net.minecraft.world.effect.MobEffect[]{
                 MobEffects.MOVEMENT_SPEED, MobEffects.JUMP, MobEffects.SLOW_FALLING,
@@ -80,7 +90,6 @@ public final class AbyssalCollapseHandler {
         }
         long now = player.level().getGameTime();
         long cdEnd = player.getPersistentData().getLong(CD_END);
-        // CD_END 为 0 表示从未施放；否则必须等到冷却结束
         return (cdEnd == 0L || now >= cdEnd) && SoulArmor.soulEnergy(player) >= SOUL_COST;
     }
 
@@ -92,12 +101,20 @@ public final class AbyssalCollapseHandler {
             return;
         }
         long now = caster.level().getGameTime();
-        caster.getPersistentData().putLong(CAST_START, now);
-        caster.getPersistentData().putLong(CAST_END, now + DURATION);
-        caster.getPersistentData().putLong(CD_END, now + COOLDOWN);
+        var data = caster.getPersistentData();
+        data.putLong(CAST_START, now);
+        data.putLong(CD_END, now + COOLDOWN);
+        data.putDouble(CX, caster.getX());
+        data.putDouble(CY, caster.getY());
+        data.putDouble(CZ, caster.getZ());
         caster.addEffect(new MobEffectInstance(ModEffects.ABYSSAL_COLLAPSE.get(),
                 DURATION, 0, false, true, true));
-        com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster, COOLDOWN, COOLDOWN);
+        syncCooldown(caster);
+
+        // 施放反馈：极短微浮空 + 挥手
+        caster.setDeltaMovement(caster.getDeltaMovement().x, 0.25D, caster.getDeltaMovement().z);
+        caster.hurtMarked = true;
+        caster.swing(InteractionHand.MAIN_HAND, true);
 
         AbyssalCollapseVisuals.spawnDomain(caster.serverLevel(),
                 caster.getX(), caster.getY(), caster.getZ(), (float) RADIUS, DURATION);
@@ -118,6 +135,40 @@ public final class AbyssalCollapseHandler {
         }
     }
 
+    /** 领域内攻击者出手间隔硬限制（1.9 秒一下）。 */
+    @SubscribeEvent
+    public static void onLivingAttack(LivingAttackEvent event) {
+        if (!(event.getSource().getEntity() instanceof LivingEntity attacker)
+                || attacker instanceof Player || attacker.level().isClientSide()) {
+            return;
+        }
+        Vec3 center = centerOf(attacker);
+        if (center == null || attacker.position().distanceToSqr(center) > RADIUS * RADIUS) {
+            return;
+        }
+        long now = attacker.level().getGameTime();
+        Long last = LAST_ATTACK.get(attacker.getUUID());
+        LAST_ATTACK.put(attacker.getUUID(), now);
+        if (last != null && now - last < ATTACK_INTERVAL_TICKS) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** 领域内射出的投射物初速度减半。 */
+    @SubscribeEvent
+    public static void onProjectileJoin(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide() || !(event.getEntity() instanceof Projectile projectile)) {
+            return;
+        }
+        Vec3 center = centerOf(projectile);
+        if (center == null || projectile.position().distanceToSqr(center) > RADIUS * RADIUS) {
+            return;
+        }
+        Vec3 motion = projectile.getDeltaMovement();
+        projectile.setDeltaMovement(motion.x * 0.5D, motion.y * 0.5D, motion.z * 0.5D);
+        projectile.hurtMarked = true;
+    }
+
     @SubscribeEvent
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide()) {
@@ -126,33 +177,40 @@ public final class AbyssalCollapseHandler {
         if (!(event.player instanceof ServerPlayer caster)) {
             return;
         }
-        // 冷却读条：独立于领域存活，领域结束后继续走完 40 秒
-        long cdEnd = caster.getPersistentData().getLong(CD_END);
-        if (cdEnd > 0L && caster.tickCount % 20 == 0) {
-            com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster,
-                    (int) Math.max(0L, cdEnd - caster.level().getGameTime()), COOLDOWN);
-        }
-        if (cdEnd > 0L) {
-            long remain = cdEnd - caster.level().getGameTime();
-            if (remain <= 0L) {
-                caster.getPersistentData().remove(CD_END);
-                com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster, 0, COOLDOWN);
-            } else if (caster.tickCount % 20 == 0) {
-                com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster,
-                        (int) remain, COOLDOWN);
-            }
-        }
+        syncCooldown(caster);
 
-        long start = caster.getPersistentData().getLong(CAST_START);
+        var data = caster.getPersistentData();
+        long start = data.getLong(CAST_START);
         if (start == 0L) {
             return;
         }
         long elapsed = caster.level().getGameTime() - start;
         ServerLevel level = caster.serverLevel();
+        Vec3 center = new Vec3(data.getDouble(CX), data.getDouble(CY), data.getDouble(CZ));
 
         if (elapsed >= DURATION || !caster.isAlive()) {
-            finish(caster, level, elapsed >= DURATION);
+            finish(caster, level, center, elapsed >= DURATION);
             return;
+        }
+
+        // 每 tick 持续向心牵引（留 1.2 格死区防抖）
+        AABB pullBox = new AABB(center, center).inflate(RADIUS);
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, pullBox)) {
+            if (target == caster || target instanceof Player || !target.isAlive()) {
+                continue;
+            }
+            double distSqr = target.position().distanceToSqr(center);
+            if (distSqr > RADIUS * RADIUS || distSqr < PULL_DEAD_ZONE * PULL_DEAD_ZONE) {
+                continue;
+            }
+            Vec3 toward = center.subtract(target.position());
+            Vec3 dir = toward.normalize().scale(PULL_SPEED);
+            Vec3 velocity = target.getDeltaMovement();
+            target.setDeltaMovement(velocity.x * 0.45D + dir.x, velocity.y, velocity.z * 0.45D + dir.z);
+            target.hurtMarked = true;
+            if (target instanceof Mob mob) {
+                mob.getNavigation().stop();
+            }
         }
 
         if (elapsed % TICK_INTERVAL != 0) {
@@ -160,45 +218,49 @@ public final class AbyssalCollapseHandler {
         }
 
         if (elapsed % 20 == 0) {
-            applyChaos(caster, level);
+            applyChaos(center, level);
         }
 
-        AABB box = caster.getBoundingBox().inflate(RADIUS);
         DamageSource source = ModDamageTypes.source(level, ModDamageTypes.VOID_BLAST, caster, caster);
-        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box)) {
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, pullBox)) {
             if (target == caster || target instanceof Player || !target.isAlive()) {
                 continue;
             }
-            if (target.distanceToSqr(caster) > RADIUS * RADIUS) {
+            if (target.position().distanceToSqr(center) > RADIUS * RADIUS) {
                 continue;
             }
-            // 向心牵引 + 减速
-            Vec3 toCenter = caster.position().subtract(target.position()).normalize().scale(0.18D);
-            target.setDeltaMovement(target.getDeltaMovement().add(toCenter.x, 0.0D, toCenter.z));
-            target.hurtMarked = true;
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, 1,
+                    false, true, true));
+            target.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, SLOW_TICKS, 2,
                     false, true, true));
             if (target instanceof Mob mob) {
                 mob.getNavigation().stop();
             }
 
+            // 记录受伤前速度，hurt() 之后恢复，抵消原版击退把怪往外推
+            Vec3 beforeVel = target.getDeltaMovement();
             target.invulnerableTime = 0;
             float before = target.getHealth();
             target.hurt(source, TICK_DAMAGE);
+            target.setDeltaMovement(beforeVel);
+            target.hurtMarked = true;
             float dealt = Math.max(0.0F, before - target.getHealth());
             if (dealt > 0.0F) {
                 SoulArmor.addSoul(caster, Math.round(dealt * 20.0F * SOUL_RETURN));
             }
         }
-        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+        level.playSound(null, center.x, center.y, center.z,
                 SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 0.25F, 0.8F);
     }
 
     /** 领域内敌人每秒随机获得一个正面/负面效果；被完全免疫的目标累计「星渊扭曲」层数。 */
-    private static void applyChaos(ServerPlayer caster, ServerLevel level) {
-        AABB box = caster.getBoundingBox().inflate(RADIUS);
+    private static void applyChaos(Vec3 center, ServerLevel level) {
+        AABB box = new AABB(center, center).inflate(RADIUS);
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box)) {
-            if (target == caster || target instanceof Player || !target.isAlive()) {
+            if (target instanceof Player || !target.isAlive()) {
+                continue;
+            }
+            if (target.position().distanceToSqr(center) > RADIUS * RADIUS) {
                 continue;
             }
             boolean beneficial = level.random.nextBoolean();
@@ -208,7 +270,7 @@ public final class AbyssalCollapseHandler {
                 continue;
             }
             var instance = new MobEffectInstance(effect,
-                    com.goetyarcana.combat.AbyssalCollapseVisuals.CHAOS_EFFECT_DURATION_TICKS,
+                    AbyssalCollapseVisuals.CHAOS_EFFECT_DURATION_TICKS,
                     effect == MobEffects.MOVEMENT_SLOWDOWN ? 1 : 0, false, false, true);
             if (target.canBeAffected(instance) && target.addEffect(instance)) {
                 IMMUNE_STACKS.remove(target.getUUID());
@@ -218,40 +280,25 @@ public final class AbyssalCollapseHandler {
         }
     }
 
-    private static void finish(ServerPlayer caster, ServerLevel level, boolean completed) {
-        // 冷却读条：独立于领域存活，领域结束后继续走完 40 秒
-        long cdEnd = caster.getPersistentData().getLong(CD_END);
-        if (cdEnd > 0L && caster.tickCount % 20 == 0) {
-            com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster,
-                    (int) Math.max(0L, cdEnd - caster.level().getGameTime()), COOLDOWN);
-        }
-        if (cdEnd > 0L) {
-            long remain = cdEnd - caster.level().getGameTime();
-            if (remain <= 0L) {
-                caster.getPersistentData().remove(CD_END);
-                com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster, 0, COOLDOWN);
-            } else if (caster.tickCount % 20 == 0) {
-                com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(caster,
-                        (int) remain, COOLDOWN);
-            }
-        }
-
-        long start = caster.getPersistentData().getLong(CAST_START);
-        if (start == 0L) {
+    private static void finish(ServerPlayer caster, ServerLevel level, Vec3 center, boolean completed) {
+        var data = caster.getPersistentData();
+        if (data.getLong(CAST_START) == 0L) {
             return;
         }
-        caster.getPersistentData().remove(CAST_START);
+        data.remove(CAST_START);
+        data.remove(CX);
+        data.remove(CY);
+        data.remove(CZ);
         if (!completed) {
             return;
         }
-        // 终结清算：10% 基础 + 身上效果加成（正面 +2% / 负面 +1% / 免疫保底 +1.5%），上限 35%
         DamageSource source = ModDamageTypes.source(level, ModDamageTypes.VOID_BLAST, caster, caster);
-        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
-                caster.getBoundingBox().inflate(RADIUS))) {
+        AABB box = new AABB(center, center).inflate(RADIUS);
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box)) {
             if (target == caster || target instanceof Player || !target.isAlive()) {
                 continue;
             }
-            if (target.distanceToSqr(caster) > RADIUS * RADIUS) {
+            if (target.position().distanceToSqr(center) > RADIUS * RADIUS) {
                 continue;
             }
             int harmful = 0;
@@ -266,16 +313,50 @@ public final class AbyssalCollapseHandler {
                 }
             }
             int immune = IMMUNE_STACKS.getOrDefault(target.getUUID(), 0);
-            float damage = com.goetyarcana.combat.AbyssalCollapseVisuals.computeDetonateDamage(
+            float damage = AbyssalCollapseVisuals.computeDetonateDamage(
                     target.getMaxHealth(), harmful, beneficialCount, immune);
+            Vec3 beforeVel = target.getDeltaMovement();
             target.invulnerableTime = 0;
             target.hurt(source, damage);
+            target.setDeltaMovement(beforeVel);
             toBurn.forEach(target::removeEffect);
             IMMUNE_STACKS.remove(target.getUUID());
         }
-        AbyssalCollapseVisuals.onDetonate(level,
-                caster.getX(), caster.getY(), caster.getZ(), (float) RADIUS, 1);
-        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+        AbyssalCollapseVisuals.onDetonate(level, center.x, center.y, center.z, (float) RADIUS, 1);
+        level.playSound(null, center.x, center.y, center.z,
                 SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.0F, 0.7F);
+    }
+
+    private static void syncCooldown(ServerPlayer player) {
+        long cdEnd = player.getPersistentData().getLong(CD_END);
+        if (cdEnd <= 0L) {
+            return;
+        }
+        long now = player.level().getGameTime();
+        long remain = cdEnd - now;
+        if (remain <= 0L) {
+            player.getPersistentData().remove(CD_END);
+            com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(player, 0, COOLDOWN);
+        } else if (player.tickCount % 20 == 0) {
+            com.goetyarcana.network.ModNetwork.sendAbyssalCooldown(player, (int) remain, COOLDOWN);
+        }
+    }
+
+    /** 从附近施法者身上找领域圆心（用于攻击限制/投射物减速这类没有施法者引用的场景）。 */
+    private static Vec3 centerOf(net.minecraft.world.entity.Entity entity) {
+        if (!(entity.level() instanceof ServerLevel level)) {
+            return null;
+        }
+        for (ServerPlayer player : level.players()) {
+            var data = player.getPersistentData();
+            if (data.getLong(CAST_START) == 0L) {
+                continue;
+            }
+            Vec3 center = new Vec3(data.getDouble(CX), data.getDouble(CY), data.getDouble(CZ));
+            if (entity.position().distanceToSqr(center) <= RADIUS * RADIUS) {
+                return center;
+            }
+        }
+        return null;
     }
 }
