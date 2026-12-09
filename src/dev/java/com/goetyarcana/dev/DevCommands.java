@@ -42,15 +42,14 @@ public final class DevCommands {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         dispatcher.register(Commands.literal("goetyarcana")
                 .then(Commands.literal("dev")
+                        .requires(src -> src.hasPermission(2))
                         .then(Commands.literal("shriek_night")
                                 .then(Commands.literal("on").executes(ctx ->
                                         msg(ctx.getSource(), com.goetyarcana.event.ShriekNightManager.devToggle(
                                                 ctx.getSource().getServer().overworld(), true))))
                                 .then(Commands.literal("off").executes(ctx ->
                                         msg(ctx.getSource(), com.goetyarcana.event.ShriekNightManager.devToggle(
-                                                ctx.getSource().getServer().overworld(), false))))))
-                .then(Commands.literal("dev")
-                        .requires(src -> src.hasPermission(2))
+                                                ctx.getSource().getServer().overworld(), false)))))
                         .then(Commands.literal("soul_form").executes(ctx -> soulForm(ctx.getSource())))
                         .then(Commands.literal("execute")
                                 .executes(ctx -> execute(ctx.getSource(), 8.0D))
