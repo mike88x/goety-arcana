@@ -5,6 +5,12 @@ import com.goetyarcana.block.ShriekAltarBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.GameRules;
@@ -144,10 +150,54 @@ public final class ShriekNightManager {
         data.pendingStartAt = 0L;
         data.setDirty();
         broadcast(level);
-        String key = forcedByDaytimeAltar
+        announceStart(level, forcedByDaytimeAltar);
+    }
+
+    private static void announceStart(ServerLevel level, boolean forcedByDaytimeAltar) {
+        Style cyanBold = Style.EMPTY.withColor(TextColor.fromRgb(0x52F0FF)).withBold(true);
+        Style iceSub = Style.EMPTY.withColor(TextColor.fromRgb(0xC6E2EE)).withItalic(true);
+        Style purpleName = Style.EMPTY.withColor(TextColor.fromRgb(0xB084FF)).withBold(true);
+        Style mistText = Style.EMPTY.withColor(TextColor.fromRgb(0xB7CAD8));
+        Component title = Component.translatable("title.goetyarcana.shriek_night.main").withStyle(cyanBold);
+        Component subtitle = Component.translatable(forcedByDaytimeAltar
+                ? "title.goetyarcana.shriek_night.sub_forced"
+                : "title.goetyarcana.shriek_night.sub_start").withStyle(iceSub);
+        ClientboundSetTitlesAnimationPacket anim = new ClientboundSetTitlesAnimationPacket(15, 55, 25);
+        ClientboundSetTitleTextPacket titlePkt = new ClientboundSetTitleTextPacket(title);
+        ClientboundSetSubtitleTextPacket subPkt = new ClientboundSetSubtitleTextPacket(subtitle);
+        for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
+            player.connection.send(anim);
+            player.connection.send(subPkt);
+            player.connection.send(titlePkt);
+        }
+        Component eventName = Component.translatable("message.goetyarcana.shriek_night.name")
+                .withStyle(purpleName);
+        String chatKey = forcedByDaytimeAltar
                 ? "message.goetyarcana.shriek_night.forced_by_altar"
                 : "message.goetyarcana.shriek_night.start";
-        level.getServer().getPlayerList().broadcastSystemMessage(Component.translatable(key), false);
+        Component chatLine = Component.literal("✦ ").withStyle(cyanBold)
+                .append(Component.translatable(chatKey, eventName).withStyle(mistText));
+        level.getServer().getPlayerList().broadcastSystemMessage(chatLine, false);
+    }
+
+    private static void announceEnd(ServerLevel level) {
+        Style cyanGlow = Style.EMPTY.withColor(TextColor.fromRgb(0x52F0FF)).withBold(true);
+        Style dawnText = Style.EMPTY.withColor(TextColor.fromRgb(0xB7CAD8));
+        Style softCyan = Style.EMPTY.withColor(TextColor.fromRgb(0x8ED6E6));
+        Style dimLog = Style.EMPTY.withColor(TextColor.fromRgb(0x8EA0AE));
+        Component name = Component.translatable("message.goetyarcana.shriek_night.name")
+                .withStyle(softCyan);
+        Component bar = Component.literal("✦ ").withStyle(cyanGlow)
+                .append(Component.translatable("message.goetyarcana.shriek_night.end_bar", name)
+                        .withStyle(dawnText));
+        ClientboundSetActionBarTextPacket barPkt = new ClientboundSetActionBarTextPacket(bar);
+        for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
+            player.connection.send(barPkt);
+        }
+        Component chatLog = Component.literal("✦ ").withStyle(softCyan)
+                .append(Component.translatable("message.goetyarcana.shriek_night.end_bar", name)
+                        .withStyle(dimLog));
+        level.getServer().getPlayerList().broadcastSystemMessage(chatLog, false);
     }
 
     public static void stop(ServerLevel level) {
@@ -163,8 +213,7 @@ public final class ShriekNightManager {
                     new BlockPos(data.altarX, data.altarY, data.altarZ), false);
         }
         broadcast(level);
-        level.getServer().getPlayerList().broadcastSystemMessage(
-                Component.translatable("message.goetyarcana.shriek_night.end"), false);
+        announceEnd(level);
     }
 
     /** 突破原版 20 tick 一次的时间同步限制，让日落每 tick 都丝滑。 */

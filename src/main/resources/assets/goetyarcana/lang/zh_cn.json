@@ -109,7 +109,7 @@
   "block.goetyarcana.shriek_altar": "悲鸣石碑",
   "block.goetyarcana.shriek_pillar": "怨纹石柱",
   "block.goetyarcana.shriek_brazier": "幽鸣火盆",
-  "message.goetyarcana.shriek_night.start": "幽青裂月撕开了夜幕……尖啸之夜降临了！",
+  "message.goetyarcana.shriek_night.start": "裂月撕开了夜幕，%s 降临了。",
   "message.goetyarcana.shriek_night.end": "黎明微光抚平了裂月，尖啸之夜渐渐退散。",
   "message.goetyarcana.shriek_altar.missing.base": "祭坛底座不完整：需要 5×5 深板岩砖。",
   "message.goetyarcana.shriek_altar.missing.pillar": "缺少怨纹石柱：四角各需 2 根。",
@@ -123,5 +123,10 @@
   "subtitles.goetyarcana.shriek_night_start": "尖啸之夜：裂月长啸",
   "subtitles.goetyarcana.shriek_night_ambient": "尖啸之夜：远渊回响",
   "subtitles.goetyarcana.shriek_night_end": "尖啸之夜：裂月退散",
-  "message.goetyarcana.shriek_night.forced_by_altar": "悲鸣石碑吞噬了白昼，尖啸之夜强行降临！"
+  "message.goetyarcana.shriek_night.forced_by_altar": "悲鸣石碑吞噬了白昼，%s 强行降临！",
+  "title.goetyarcana.shriek_night.main": "尖 啸 之 夜",
+  "title.goetyarcana.shriek_night.sub_start": "裂月撕开了夜幕……",
+  "title.goetyarcana.shriek_night.sub_forced": "悲鸣石碑吞噬了白昼……",
+  "message.goetyarcana.shriek_night.name": "尖啸之夜",
+  "message.goetyarcana.shriek_night.end_bar": "裂月沉落，%s 随晨光退散。"
 }
