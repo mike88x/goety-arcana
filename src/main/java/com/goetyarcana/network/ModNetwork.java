@@ -157,27 +157,35 @@ public final class ModNetwork {
                 .add();
     }
 
-    /** 尖啸之夜状态同步。 */
-    public static void sendShriekNightState(ServerPlayer player, boolean active, float intensity) {
+    /** 尖啸之夜状态同步（含祭坛坐标，重连后也能看到常驻棱晶）。 */
+    public static void sendShriekNightState(ServerPlayer player, boolean active, float intensity,
+                                            boolean hasAltar, double altarX, double altarY, double altarZ) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
-                new ShriekNightStatePacket(active, intensity));
+                new ShriekNightStatePacket(active, intensity, hasAltar, altarX, altarY, altarZ));
     }
 
-    public record ShriekNightStatePacket(boolean active, float intensity) {
+    public record ShriekNightStatePacket(boolean active, float intensity, boolean hasAltar,
+                                         double altarX, double altarY, double altarZ) {
         public static void encode(ShriekNightStatePacket p, FriendlyByteBuf b) {
             b.writeBoolean(p.active());
             b.writeFloat(p.intensity());
+            b.writeBoolean(p.hasAltar());
+            b.writeDouble(p.altarX());
+            b.writeDouble(p.altarY());
+            b.writeDouble(p.altarZ());
         }
 
         public static ShriekNightStatePacket decode(FriendlyByteBuf b) {
-            return new ShriekNightStatePacket(b.readBoolean(), b.readFloat());
+            return new ShriekNightStatePacket(b.readBoolean(), b.readFloat(), b.readBoolean(),
+                    b.readDouble(), b.readDouble(), b.readDouble());
         }
 
         public static void handle(ShriekNightStatePacket p, Supplier<NetworkEvent.Context> ctx) {
             NetworkEvent.Context c = ctx.get();
             c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
                     () -> () -> com.goetyarcana.event.ShriekNightVisuals.applyNightState(
-                            p.active(), p.intensity())));
+                            p.active(), p.intensity(), p.hasAltar(),
+                            p.altarX(), p.altarY(), p.altarZ())));
             c.setPacketHandled(true);
         }
     }

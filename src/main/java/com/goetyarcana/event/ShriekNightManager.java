@@ -5,6 +5,9 @@ import com.goetyarcana.block.ShriekAltarBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,7 +33,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class ShriekNightManager {
 
     public static final String DATA_NAME = "goetyarcana_shriek_night";
-    private static final int ALTAR_RITUAL_DELAY = 50;
+    private static final int ALTAR_RITUAL_DELAY = 60;
     private static final int NATURAL_WINDOW_START = 13000;
     private static final int NATURAL_WINDOW_END = 13200;
     private static final float NATURAL_CHANCE = 0.10F;
@@ -46,6 +49,9 @@ public final class ShriekNightManager {
         public long lastRolledDay = -1L;
         public long pendingStartAt;
         public boolean pendingForcedNight;
+        public long timeWarpBeginTick;
+        public long timeWarpStartDayTime;
+        public long timeWarpTargetDayTime;
         public int altarX = Integer.MIN_VALUE;
         public int altarY;
         public int altarZ;
@@ -59,6 +65,9 @@ public final class ShriekNightManager {
             d.lastRolledDay = tag.getLong("lastRolledDay");
             d.pendingStartAt = tag.getLong("pendingStartAt");
             d.pendingForcedNight = tag.getBoolean("pendingForcedNight");
+            d.timeWarpBeginTick = tag.getLong("timeWarpBeginTick");
+            d.timeWarpStartDayTime = tag.getLong("timeWarpStartDayTime");
+            d.timeWarpTargetDayTime = tag.getLong("timeWarpTargetDayTime");
             d.altarX = tag.getInt("altarX");
             d.altarY = tag.getInt("altarY");
             d.altarZ = tag.getInt("altarZ");
@@ -73,6 +82,9 @@ public final class ShriekNightManager {
             tag.putLong("lastRolledDay", lastRolledDay);
             tag.putLong("pendingStartAt", pendingStartAt);
             tag.putBoolean("pendingForcedNight", pendingForcedNight);
+            tag.putLong("timeWarpBeginTick", timeWarpBeginTick);
+            tag.putLong("timeWarpStartDayTime", timeWarpStartDayTime);
+            tag.putLong("timeWarpTargetDayTime", timeWarpTargetDayTime);
             tag.putInt("altarX", altarX);
             tag.putInt("altarY", altarY);
             tag.putInt("altarZ", altarZ);
@@ -95,8 +107,20 @@ public final class ShriekNightManager {
         data.altarX = center.getX();
         data.altarY = center.getY();
         data.altarZ = center.getZ();
-        data.pendingStartAt = level.getGameTime() + ALTAR_RITUAL_DELAY;
-        data.pendingForcedNight = level.isDay();
+        long nowGameTime = level.getGameTime();
+        data.pendingStartAt = nowGameTime + ALTAR_RITUAL_DELAY;
+        if (level.isDay()) {
+            long curDayTime = level.getDayTime();
+            long day = curDayTime / 24000L;
+            long tod = curDayTime % 24000L;
+            data.pendingForcedNight = true;
+            data.timeWarpBeginTick = nowGameTime;
+            data.timeWarpStartDayTime = curDayTime;
+            data.timeWarpTargetDayTime = (tod < 13000L ? day : day + 1L) * 24000L + 13000L;
+        } else {
+            data.pendingForcedNight = false;
+            data.timeWarpBeginTick = 0L;
+        }
         data.setDirty();
         level.playSound(null, center, com.goetyarcana.registry.ModSounds.SHRIEK_ALTAR_RITUAL.get(),
                 SoundSource.BLOCKS, 1.0F, 1.0F);
@@ -107,6 +131,10 @@ public final class ShriekNightManager {
 
     /** dev 入口 / 祭坛到点后真正开启。 */
     public static void start(ServerLevel level, float intensity) {
+        start(level, intensity, false);
+    }
+
+    public static void start(ServerLevel level, float intensity, boolean forcedByDaytimeAltar) {
         Data data = data(level.getServer());
         if (data.active) {
             return;
@@ -116,8 +144,10 @@ public final class ShriekNightManager {
         data.pendingStartAt = 0L;
         data.setDirty();
         broadcast(level);
-        level.getServer().getPlayerList().broadcastSystemMessage(
-                Component.translatable("message.goetyarcana.shriek_night.start"), false);
+        String key = forcedByDaytimeAltar
+                ? "message.goetyarcana.shriek_night.forced_by_altar"
+                : "message.goetyarcana.shriek_night.start";
+        level.getServer().getPlayerList().broadcastSystemMessage(Component.translatable(key), false);
     }
 
     public static void stop(ServerLevel level) {
@@ -137,14 +167,29 @@ public final class ShriekNightManager {
                 Component.translatable("message.goetyarcana.shriek_night.end"), false);
     }
 
+    /** 突破原版 20 tick 一次的时间同步限制，让日落每 tick 都丝滑。 */
+    private static void syncWorldTimeNow(ServerLevel level) {
+        ClientboundSetTimePacket pkt = new ClientboundSetTimePacket(
+                level.getGameTime(), level.getDayTime(),
+                level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT));
+        for (ServerPlayer player : level.players()) {
+            player.connection.send(pkt);
+        }
+    }
+
     private static long day(ServerLevel level) {
         return level.getDayTime() / 24000L;
     }
 
     public static void broadcast(ServerLevel level) {
         Data data = data(level.getServer());
+        boolean hasAltar = data.altarX != Integer.MIN_VALUE;
+        double ax = data.altarX + 0.5D;
+        double ay = data.altarY;
+        double az = data.altarZ + 0.5D;
         for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
-            com.goetyarcana.network.ModNetwork.sendShriekNightState(player, data.active, data.intensity);
+            com.goetyarcana.network.ModNetwork.sendShriekNightState(player, data.active,
+                    data.intensity, hasAltar, ax, ay, az);
         }
     }
 
@@ -154,26 +199,41 @@ public final class ShriekNightManager {
             return;
         }
         MinecraftServer server = event.getServer();
-        if (server.getTickCount() % 20 != 0) {
-            return;
-        }
         ServerLevel overworld = server.overworld();
         Data data = data(server);
 
-        if (data.pendingStartAt > 0L && overworld.getGameTime() >= data.pendingStartAt) {
-            boolean forcedNight = data.pendingForcedNight || overworld.isDay();
-            if (forcedNight) {
-                long day = overworld.getDayTime() / 24000L;
-                long tod = overworld.getDayTime() % 24000L;
-                long targetTime = (tod < 13000L ? day : day + 1L) * 24000L + 13000L;
-                overworld.setDayTime(targetTime);
+        // 蓄力阶段（每 tick）：平滑推进日落
+        if (data.pendingStartAt > 0L) {
+            long gameTime = overworld.getGameTime();
+            if (data.pendingForcedNight && data.timeWarpTargetDayTime > data.timeWarpStartDayTime) {
+                long span = Math.max(1L, data.pendingStartAt - data.timeWarpBeginTick);
+                float p = Mth.clamp((float) (gameTime - data.timeWarpBeginTick) / (float) span,
+                        0.0F, 1.0F);
+                float smooth = p * p * (3.0F - 2.0F * p);
+                long newDayTime = data.timeWarpStartDayTime + Math.round(
+                        (data.timeWarpTargetDayTime - data.timeWarpStartDayTime) * (double) smooth);
+                overworld.setDayTime(newDayTime);
+                syncWorldTimeNow(overworld);
             }
-            data.pendingForcedNight = false;
-            start(overworld, 1.0F);
-            if (forcedNight) {
-                overworld.getServer().getPlayerList().broadcastSystemMessage(
-                        Component.translatable("message.goetyarcana.shriek_night.forced_by_altar"), false);
+            if (gameTime >= data.pendingStartAt) {
+                boolean forcedNight = data.pendingForcedNight;
+                if (!forcedNight && overworld.isDay()) {
+                    long curDayTime = overworld.getDayTime();
+                    long day = curDayTime / 24000L;
+                    long tod = curDayTime % 24000L;
+                    overworld.setDayTime((tod < 13000L ? day : day + 1L) * 24000L + 13000L);
+                    syncWorldTimeNow(overworld);
+                    forcedNight = true;
+                }
+                data.pendingForcedNight = false;
+                data.timeWarpBeginTick = 0L;
+                data.timeWarpStartDayTime = 0L;
+                data.timeWarpTargetDayTime = 0L;
+                start(overworld, 1.0F, forcedNight);
             }
+            return;
+        }
+        if (server.getTickCount() % 20 != 0) {
             return;
         }
         if (data.active) {
@@ -218,7 +278,9 @@ public final class ShriekNightManager {
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             Data data = data(player.getServer());
-            com.goetyarcana.network.ModNetwork.sendShriekNightState(player, data.active, data.intensity);
+            boolean hasAltar = data.altarX != Integer.MIN_VALUE;
+            com.goetyarcana.network.ModNetwork.sendShriekNightState(player, data.active,
+                    data.intensity, hasAltar, data.altarX + 0.5D, data.altarY, data.altarZ + 0.5D);
         }
     }
 
@@ -226,7 +288,9 @@ public final class ShriekNightManager {
     public static void onDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             Data data = data(player.getServer());
-            com.goetyarcana.network.ModNetwork.sendShriekNightState(player, data.active, data.intensity);
+            boolean hasAltar = data.altarX != Integer.MIN_VALUE;
+            com.goetyarcana.network.ModNetwork.sendShriekNightState(player, data.active,
+                    data.intensity, hasAltar, data.altarX + 0.5D, data.altarY, data.altarZ + 0.5D);
         }
     }
 
