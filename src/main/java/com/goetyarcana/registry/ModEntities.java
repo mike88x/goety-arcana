@@ -23,6 +23,16 @@ public final class ModEntities {
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, GoetyArcanaMod.MOD_ID);
 
+    /** 尖啸之夜跨维度裂隙（3D 外观由客户端绘制，实体本身不渲染）。 */
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.ShriekRiftEntity>> SHRIEK_RIFT =
+            ENTITY_TYPES.register("shriek_rift", () -> EntityType.Builder
+                    .<com.goetyarcana.entity.ShriekRiftEntity>of(
+                            com.goetyarcana.entity.ShriekRiftEntity::new, MobCategory.MISC)
+                    .sized(1.2F, 2.5F)
+                    .clientTrackingRange(10)
+                    .updateInterval(5)
+                    .build(GoetyArcanaMod.MOD_ID + ":shriek_rift"));
+
     /** 灵魂弹 */
     public static final RegistryObject<EntityType<SoulBurstEntity>> SOUL_BURST =
             ENTITY_TYPES.register("soul_burst", () -> EntityType.Builder

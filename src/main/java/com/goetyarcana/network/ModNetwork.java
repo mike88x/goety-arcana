@@ -72,6 +72,27 @@ public final class ModNetwork {
                 .consumerMainThread(SoulPursuitPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(ShriekEntityStatePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ShriekEntityStatePacket::encode)
+                .decoder(ShriekEntityStatePacket::decode)
+                .consumerMainThread(ShriekEntityStatePacket::handle)
+                .add();
+        CHANNEL.messageBuilder(ShriekEntityBurstPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ShriekEntityBurstPacket::encode)
+                .decoder(ShriekEntityBurstPacket::decode)
+                .consumerMainThread(ShriekEntityBurstPacket::handle)
+                .add();
+        CHANNEL.messageBuilder(ShriekRiftSyncPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ShriekRiftSyncPacket::encode)
+                .decoder(ShriekRiftSyncPacket::decode)
+                .consumerMainThread(ShriekRiftSyncPacket::handle)
+                .add();
+        CHANNEL.messageBuilder(ShriekRiftEventPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ShriekRiftEventPacket::encode)
+                .decoder(ShriekRiftEventPacket::decode)
+                .consumerMainThread(ShriekRiftEventPacket::handle)
+                .add();
+
         CHANNEL.messageBuilder(ShriekNightStatePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ShriekNightStatePacket::encode)
                 .decoder(ShriekNightStatePacket::decode)
@@ -155,6 +176,141 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    // ---------------------------------------------------------------- 尖啸之夜 Phase 2A
+
+    public static void sendShriekEntityState(ServerLevel level, int entityId, int flags,
+                                             float shieldRatio, int ttl) {
+        CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
+                        0, 0, 0, 96.0D, level.dimension())),
+                new ShriekEntityStatePacket(entityId, flags, shieldRatio, ttl));
+    }
+
+    public record ShriekEntityStatePacket(int entityId, int flags, float shieldRatio, int ttl) {
+        public static void encode(ShriekEntityStatePacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.entityId());
+            b.writeVarInt(p.flags());
+            b.writeFloat(p.shieldRatio());
+            b.writeVarInt(p.ttl());
+        }
+
+        public static ShriekEntityStatePacket decode(FriendlyByteBuf b) {
+            return new ShriekEntityStatePacket(b.readVarInt(), b.readVarInt(), b.readFloat(),
+                    b.readVarInt());
+        }
+
+        public static void handle(ShriekEntityStatePacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.event.ShriekPhase2AVisuals.applyEntityState(
+                            p.entityId(), p.flags(), p.shieldRatio(), p.ttl())));
+            c.setPacketHandled(true);
+        }
+    }
+
+    public static void sendShriekEntityBurst(ServerLevel level, int burstType, int entityId,
+                                             double x, double y, double z, float width, float height) {
+        CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
+                        x, y, z, com.goetyarcana.event.ShriekPhase2AVisuals.SYNC_RADIUS,
+                        level.dimension())),
+                new ShriekEntityBurstPacket(burstType, entityId, x, y, z, width, height));
+    }
+
+    public record ShriekEntityBurstPacket(int burstType, int entityId, double x, double y, double z,
+                                          float width, float height) {
+        public static void encode(ShriekEntityBurstPacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.burstType());
+            b.writeVarInt(p.entityId());
+            b.writeDouble(p.x());
+            b.writeDouble(p.y());
+            b.writeDouble(p.z());
+            b.writeFloat(p.width());
+            b.writeFloat(p.height());
+        }
+
+        public static ShriekEntityBurstPacket decode(FriendlyByteBuf b) {
+            return new ShriekEntityBurstPacket(b.readVarInt(), b.readVarInt(), b.readDouble(),
+                    b.readDouble(), b.readDouble(), b.readFloat(), b.readFloat());
+        }
+
+        public static void handle(ShriekEntityBurstPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.event.ShriekPhase2AVisuals.triggerEntityBurst(
+                            p.burstType(), p.entityId(), p.x(), p.y(), p.z(), p.width(), p.height())));
+            c.setPacketHandled(true);
+        }
+    }
+
+    public static void sendShriekRiftSync(ServerLevel level, int riftId, int dimType,
+                                          double x, double y, double z, float hpRatio,
+                                          float lifeRatio, boolean remove) {
+        CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
+                        x, y, z, com.goetyarcana.event.ShriekPhase2AVisuals.RIFT_SYNC_RADIUS,
+                        level.dimension())),
+                new ShriekRiftSyncPacket(riftId, dimType, x, y, z, hpRatio, lifeRatio, remove));
+    }
+
+    public record ShriekRiftSyncPacket(int riftId, int dimType, double x, double y, double z,
+                                       float hpRatio, float lifeRatio, boolean remove) {
+        public static void encode(ShriekRiftSyncPacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.riftId());
+            b.writeVarInt(p.dimType());
+            b.writeDouble(p.x());
+            b.writeDouble(p.y());
+            b.writeDouble(p.z());
+            b.writeFloat(p.hpRatio());
+            b.writeFloat(p.lifeRatio());
+            b.writeBoolean(p.remove());
+        }
+
+        public static ShriekRiftSyncPacket decode(FriendlyByteBuf b) {
+            return new ShriekRiftSyncPacket(b.readVarInt(), b.readVarInt(), b.readDouble(),
+                    b.readDouble(), b.readDouble(), b.readFloat(), b.readFloat(), b.readBoolean());
+        }
+
+        public static void handle(ShriekRiftSyncPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.event.ShriekPhase2AVisuals.syncRift(
+                            p.riftId(), p.dimType(), p.x(), p.y(), p.z(),
+                            p.hpRatio(), p.lifeRatio(), p.remove())));
+            c.setPacketHandled(true);
+        }
+    }
+
+    public static void sendShriekRiftEvent(ServerLevel level, int eventType, int riftId,
+                                           int dimType, double x, double y, double z) {
+        CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
+                        x, y, z, com.goetyarcana.event.ShriekPhase2AVisuals.RIFT_SYNC_RADIUS,
+                        level.dimension())),
+                new ShriekRiftEventPacket(eventType, riftId, dimType, x, y, z));
+    }
+
+    public record ShriekRiftEventPacket(int eventType, int riftId, int dimType,
+                                        double x, double y, double z) {
+        public static void encode(ShriekRiftEventPacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.eventType());
+            b.writeVarInt(p.riftId());
+            b.writeVarInt(p.dimType());
+            b.writeDouble(p.x());
+            b.writeDouble(p.y());
+            b.writeDouble(p.z());
+        }
+
+        public static ShriekRiftEventPacket decode(FriendlyByteBuf b) {
+            return new ShriekRiftEventPacket(b.readVarInt(), b.readVarInt(), b.readVarInt(),
+                    b.readDouble(), b.readDouble(), b.readDouble());
+        }
+
+        public static void handle(ShriekRiftEventPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.event.ShriekPhase2AVisuals.triggerRiftEvent(
+                            p.eventType(), p.riftId(), p.dimType(), p.x(), p.y(), p.z())));
+            c.setPacketHandled(true);
+        }
     }
 
     /** 尖啸之夜状态同步（含祭坛坐标，重连后也能看到常驻棱晶）。 */

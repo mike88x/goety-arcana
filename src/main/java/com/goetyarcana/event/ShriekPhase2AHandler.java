@@ -1,0 +1,256 @@
+package com.goetyarcana.event;
+
+import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.entity.ShriekRiftEntity;
+import com.goetyarcana.network.ModNetwork;
+import com.goetyarcana.registry.ModEntities;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerSleepInBedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.UUID;
+
+/**
+ * 尖啸之夜 Phase 2A 服务端逻辑：
+ * <ul>
+ *   <li>夜间怪物强化 25%~45%，30% 概率携带「灵魂盾」（护盾量 = 最大生命 45%）；</li>
+ *   <li>破盾/受击特效与同步；</li>
+ *   <li>怪物死亡 75% 原地凝结半血残魂（防套娃、无掉落）；</li>
+ *   <li>禁止睡眠跳过尖啸之夜；</li>
+ *   <li>夜间周期性撕开跨维度裂隙。</li>
+ * </ul>
+ */
+@Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class ShriekPhase2AHandler {
+
+    private static final String TAG_SHIELD = "goetyarcana.shriek_shield";
+    private static final String TAG_SHIELD_MAX = "goetyarcana.shriek_shield_max";
+    private static final String TAG_ECHO = "goetyarcana.shriek_echo";
+    private static final String TAG_BUFFED = "goetyarcana.shriek_buffed";
+    private static final UUID HEALTH_UUID = UUID.fromString("8a51c1e0-3a3a-4b6e-9e7a-4c2c1b0e9f21");
+    private static final UUID ATTACK_UUID = UUID.fromString("8a51c1e0-3a3a-4b6e-9e7a-4c2c1b0e9f22");
+    private static final double SHIELD_RATIO = 0.45D;
+    private static final float BUFF_MIN = 1.25F;
+    private static final float BUFF_MAX = 1.45F;
+    private static final float ECHO_CHANCE = 0.75F;
+
+    private ShriekPhase2AHandler() {
+    }
+
+    private static boolean active(LivingEntity entity) {
+        return entity.level() instanceof ServerLevel server && ShriekNightManager.isActive(server);
+    }
+
+    /** 夜间新加入的怪物：属性强化 + 概率灵魂盾。 */
+    @SubscribeEvent
+    public static void onEntityJoin(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide() || !(event.getEntity() instanceof Mob mob)) {
+            return;
+        }
+        if (!(mob.level() instanceof ServerLevel server) || !ShriekNightManager.isActive(server)) {
+            return;
+        }
+        if (!(mob instanceof Monster) || mob.getPersistentData().getBoolean(TAG_BUFFED)) {
+            return;
+        }
+        mob.getPersistentData().putBoolean(TAG_BUFFED, true);
+        float factor = BUFF_MIN + server.random.nextFloat() * (BUFF_MAX - BUFF_MIN);
+        var health = mob.getAttribute(Attributes.MAX_HEALTH);
+        if (health != null) {
+            health.removeModifier(HEALTH_UUID);
+            health.addPermanentModifier(new AttributeModifier(HEALTH_UUID,
+                    "goetyarcana:shriek_health", factor - 1.0D,
+                    AttributeModifier.Operation.MULTIPLY_TOTAL));
+        }
+        var attack = mob.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (attack != null) {
+            attack.removeModifier(ATTACK_UUID);
+            attack.addPermanentModifier(new AttributeModifier(ATTACK_UUID,
+                    "goetyarcana:shriek_attack", factor - 1.0D,
+                    AttributeModifier.Operation.MULTIPLY_TOTAL));
+        }
+        mob.setHealth(mob.getMaxHealth());
+        if (server.random.nextFloat() < 0.30F) {
+            float shield = (float) (mob.getMaxHealth() * SHIELD_RATIO);
+            mob.getPersistentData().putFloat(TAG_SHIELD, shield);
+            mob.getPersistentData().putFloat(TAG_SHIELD_MAX, shield);
+            syncState(mob);
+        }
+    }
+
+    /** 定时同步护盾状态（盾值变化/破盾时即时发）。 */
+    @SubscribeEvent
+    public static void onLivingTick(LivingEvent.LivingTickEvent event) {
+        LivingEntity entity = event.getEntity();
+        if (!(entity.level() instanceof ServerLevel) || entity.tickCount % 10 != 0) {
+            return;
+        }
+        if (entity.getPersistentData().getFloat(TAG_SHIELD) > 0.0F || isEcho(entity)) {
+            syncState(entity);
+        }
+    }
+
+    /** 灵魂盾抵伤。 */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onHurt(LivingHurtEvent event) {
+        LivingEntity entity = event.getEntity();
+        if (entity.level().isClientSide()) {
+            return;
+        }
+        var data = entity.getPersistentData();
+        float shield = data.getFloat(TAG_SHIELD);
+        if (shield <= 0.0F) {
+            return;
+        }
+        float amount = event.getAmount();
+        float absorbed = Math.min(shield, amount);
+        shield -= absorbed;
+        data.putFloat(TAG_SHIELD, shield);
+        event.setAmount(amount - absorbed);
+        ServerLevel server = (ServerLevel) entity.level();
+        if (shield <= 0.0F) {
+            ModNetwork.sendShriekEntityBurst(server, ShriekPhase2AVisuals.BURST_SHIELD_BREAK,
+                    entity.getId(), entity.getX(), entity.getY() + entity.getBbHeight() * 0.5D,
+                    entity.getZ(), entity.getBbWidth(), entity.getBbHeight());
+            server.playSound(null, entity.blockPosition(),
+                    com.goetyarcana.registry.ModSounds.SHRIEK_SHIELD_BREAK.get(),
+                    net.minecraft.sounds.SoundSource.HOSTILE, 1.0F, 1.0F);
+        } else {
+            ModNetwork.sendShriekEntityBurst(server, ShriekPhase2AVisuals.BURST_SHIELD_HIT,
+                    entity.getId(), entity.getX(), entity.getY() + entity.getBbHeight() * 0.5D,
+                    entity.getZ(), entity.getBbWidth(), entity.getBbHeight());
+            server.playSound(null, entity.blockPosition(),
+                    com.goetyarcana.registry.ModSounds.SHRIEK_SHIELD_HIT.get(),
+                    net.minecraft.sounds.SoundSource.HOSTILE, 0.8F, 1.1F);
+        }
+        syncState(entity);
+    }
+
+    /** 死亡凝结半血残魂。 */
+    @SubscribeEvent
+    public static void onDeath(LivingDeathEvent event) {
+        LivingEntity dead = event.getEntity();
+        if (!(dead.level() instanceof ServerLevel server) || !ShriekNightManager.isActive(server)) {
+            return;
+        }
+        if (!(dead instanceof Mob mob) || isEcho(dead) || mob.isBaby()) {
+            return;
+        }
+        if (mob.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER
+                && server.random.nextFloat() > ECHO_CHANCE) {
+            return;
+        }
+        if (!mob.getType().getCategory().isFriendly() && !canEcho(mob)) {
+            return;
+        }
+        EntityType<?> type = mob.getType();
+        Entity echo = type.create(server);
+        if (!(echo instanceof Mob echoMob)) {
+            return;
+        }
+        echoMob.moveTo(mob.getX(), mob.getY(), mob.getZ(), mob.getYRot(), 0.0F);
+        echoMob.getPersistentData().putBoolean(TAG_ECHO, true);
+        echoMob.setCustomName(net.minecraft.network.chat.Component.translatable(
+                "entity.goetyarcana.shriek_echo"));
+        echoMob.setHealth(echoMob.getMaxHealth() * 0.5F);
+        var healthAttr = echoMob.getAttribute(Attributes.MAX_HEALTH);
+        if (healthAttr != null) {
+            healthAttr.setBaseValue(Math.max(1.0D, healthAttr.getBaseValue() * 0.5D));
+        }
+        var attackAttr = echoMob.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (attackAttr != null) {
+            attackAttr.setBaseValue(Math.max(1.0D, attackAttr.getBaseValue() * 0.55D));
+        }
+        echoMob.setHealth(echoMob.getMaxHealth());
+        for (var slot : echoMob.getHandSlots()) {
+            slot.setCount(0);
+        }
+        echoMob.setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND, 0.0F);
+        echoMob.setDropChance(net.minecraft.world.entity.EquipmentSlot.OFFHAND, 0.0F);
+        echoMob.setDropChance(net.minecraft.world.entity.EquipmentSlot.HEAD, 0.0F);
+        echoMob.setDropChance(net.minecraft.world.entity.EquipmentSlot.CHEST, 0.0F);
+        echoMob.setDropChance(net.minecraft.world.entity.EquipmentSlot.LEGS, 0.0F);
+        echoMob.setDropChance(net.minecraft.world.entity.EquipmentSlot.FEET, 0.0F);
+        server.addFreshEntity(echoMob);
+        ModNetwork.sendShriekEntityBurst(server, ShriekPhase2AVisuals.BURST_ECHO_SPAWN,
+                echoMob.getId(), echoMob.getX(), echoMob.getY(), echoMob.getZ(),
+                echoMob.getBbWidth(), echoMob.getBbHeight());
+        server.playSound(null, echoMob.blockPosition(),
+                com.goetyarcana.registry.ModSounds.SHRIEK_ECHO_SPAWN.get(),
+                net.minecraft.sounds.SoundSource.HOSTILE, 1.0F, 1.0F);
+        syncState(echoMob);
+    }
+
+    /** 残魂不产出任何掉落（不依赖 setLootTable 的可见性）。 */
+    @SubscribeEvent
+    public static void onEchoDrops(net.minecraftforge.event.entity.living.LivingDropsEvent event) {
+        if (event.getEntity().getPersistentData().getBoolean(TAG_ECHO)) {
+            event.getDrops().clear();
+        }
+    }
+
+    private static boolean canEcho(Mob mob) {
+        // 排除 Boss、驯服/召唤物与已命名特殊怪
+        return !mob.getType().getCategory().isFriendly()
+                && !(mob instanceof net.minecraft.world.entity.OwnableEntity)
+                && !mob.isPersistenceRequired();
+    }
+
+    private static boolean isEcho(LivingEntity entity) {
+        return entity.getPersistentData().getBoolean(TAG_ECHO);
+    }
+
+    /** 阻止睡床跳过尖啸之夜。 */
+    @SubscribeEvent
+    public static void onSleep(PlayerSleepInBedEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player
+                && player.level() instanceof ServerLevel server
+                && ShriekNightManager.isActive(server)) {
+            event.setResult(Player.BedSleepingProblem.OTHER_PROBLEM);
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                    "message.goetyarcana.shriek_night.sleep_blocked"), true);
+        }
+    }
+
+    private static void syncState(LivingEntity entity) {
+        if (!(entity.level() instanceof ServerLevel server)) {
+            return;
+        }
+        var data = entity.getPersistentData();
+        float max = data.getFloat(TAG_SHIELD_MAX);
+        float shield = data.getFloat(TAG_SHIELD);
+        int flags = ShriekPhase2AVisuals.packFlags(shield > 0.0F, isEcho(entity));
+        ModNetwork.sendShriekEntityState(server, entity.getId(), flags,
+                max > 0.0F ? shield / max : 0.0F, ShriekPhase2AVisuals.DEFAULT_ENTITY_TTL_TICKS);
+    }
+
+    /** dev / 后续阶段用：在指定坐标撕开裂隙。 */
+    public static ShriekRiftEntity spawnRift(ServerLevel level, int dimType, double x, double y, double z) {
+        ShriekRiftEntity rift = new ShriekRiftEntity(level, dimType, x, y, z);
+        level.addFreshEntity(rift);
+        ModNetwork.sendShriekRiftEvent(level, ShriekPhase2AVisuals.RIFT_EVENT_OPEN,
+                rift.getId(), dimType, x, y, z);
+        level.playSound(null, x, y, z,
+                com.goetyarcana.registry.ModSounds.SHRIEK_RIFT_OPEN.get(),
+                net.minecraft.sounds.SoundSource.HOSTILE, 1.2F, 0.9F);
+        return rift;
+    }
+}

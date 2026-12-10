@@ -128,5 +128,19 @@
   "title.goetyarcana.shriek_night.sub_start": "裂月撕开了夜幕……",
   "title.goetyarcana.shriek_night.sub_forced": "悲鸣石碑吞噬了白昼……",
   "message.goetyarcana.shriek_night.name": "尖啸之夜",
-  "message.goetyarcana.shriek_night.end_bar": "裂月沉落，%s 随晨光退散。"
+  "message.goetyarcana.shriek_night.end_bar": "裂月沉落，%s 随晨光退散。",
+  "subtitles.goetyarcana.shriek_shield_hit": "灵魂盾：晶盾格挡",
+  "subtitles.goetyarcana.shriek_shield_break": "灵魂盾：晶盾碎裂",
+  "subtitles.goetyarcana.shriek_echo_spawn": "尖啸残魂：魂影凝形",
+  "subtitles.goetyarcana.shriek_rift_open": "尖啸裂隙：维度撕裂",
+  "subtitles.goetyarcana.shriek_rift_spawn": "尖啸裂隙：异界入侵",
+  "subtitles.goetyarcana.shriek_rift_close": "尖啸裂隙：裂隙封口",
+  "entity.goetyarcana.shriek_rift": "尖啸传送裂隙",
+  "message.goetyarcana.shriek_night.time_locked": "裂月正在锁死天穹，今夜无法用任何方式跳过黑夜。",
+  "message.goetyarcana.shriek_night.sleep_blocked": "刺骨的幽鸣盘踞在梦境之外，你无法在尖啸之夜入眠。",
+  "message.goetyarcana.shriek_rift.opened": "一道%s传送裂隙在附近撕开了！",
+  "message.goetyarcana.shriek_rift.sealed": "你强行击碎并封口了一道%s裂隙！",
+  "message.goetyarcana.shriek_rift.dim.nether": "炼狱炎界",
+  "message.goetyarcana.shriek_rift.dim.end": "末地虚空",
+  "message.goetyarcana.shriek_rift.dim.abyss": "幽渊深界"
 }

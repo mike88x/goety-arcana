@@ -128,5 +128,19 @@
   "title.goetyarcana.shriek_night.sub_start": "A fractured moon tears open the sky...",
   "title.goetyarcana.shriek_night.sub_forced": "The Shriek Altar devours the daylight...",
   "message.goetyarcana.shriek_night.name": "Shriek Night",
-  "message.goetyarcana.shriek_night.end_bar": "The fractured moon fades - %s recedes with the dawn."
+  "message.goetyarcana.shriek_night.end_bar": "The fractured moon fades - %s recedes with the dawn.",
+  "subtitles.goetyarcana.shriek_shield_hit": "Soul Shield blocks hit",
+  "subtitles.goetyarcana.shriek_shield_break": "Soul Shield shatters",
+  "subtitles.goetyarcana.shriek_echo_spawn": "Shriek Echo condenses",
+  "subtitles.goetyarcana.shriek_rift_open": "Shriek Rift tears open",
+  "subtitles.goetyarcana.shriek_rift_spawn": "Invader steps out of rift",
+  "subtitles.goetyarcana.shriek_rift_close": "Shriek Rift seals shut",
+  "entity.goetyarcana.shriek_rift": "Shriek Rift",
+  "message.goetyarcana.shriek_night.time_locked": "The fractured moon pins the sky in place; this night cannot be skipped.",
+  "message.goetyarcana.shriek_night.sleep_blocked": "Chilling shrieks prowl at the edge of sleep; you cannot rest tonight.",
+  "message.goetyarcana.shriek_rift.opened": "A %s rift has torn open nearby!",
+  "message.goetyarcana.shriek_rift.sealed": "You shattered and sealed the %s rift!",
+  "message.goetyarcana.shriek_rift.dim.nether": "Nether",
+  "message.goetyarcana.shriek_rift.dim.end": "End",
+  "message.goetyarcana.shriek_rift.dim.abyss": "Abyssal"
 }

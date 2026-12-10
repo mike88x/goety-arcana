@@ -79,5 +79,71 @@
         "volume": 0.86
       }
     ]
+  },
+  "shriek_shield_hit": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_shield_hit",
+    "sounds": [
+      {
+        "name": "goetyarcana:shriek_shield_hit",
+        "stream": false,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "shriek_shield_break": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_shield_break",
+    "sounds": [
+      {
+        "name": "goetyarcana:shriek_shield_break",
+        "stream": false,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "shriek_echo_spawn": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_echo_spawn",
+    "sounds": [
+      {
+        "name": "goetyarcana:shriek_echo_spawn",
+        "stream": false,
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "shriek_rift_open": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_rift_open",
+    "sounds": [
+      {
+        "name": "goetyarcana:shriek_rift_open",
+        "stream": false,
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "shriek_rift_spawn": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_rift_spawn",
+    "sounds": [
+      {
+        "name": "goetyarcana:shriek_rift_spawn",
+        "stream": false,
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "shriek_rift_close": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_rift_close",
+    "sounds": [
+      {
+        "name": "goetyarcana:shriek_rift_close",
+        "stream": false,
+        "attenuation_distance": 64
+      }
+    ]
   }
 }

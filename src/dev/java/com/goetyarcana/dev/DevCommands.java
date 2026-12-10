@@ -51,6 +51,36 @@ public final class DevCommands {
                                         msg(ctx.getSource(), com.goetyarcana.event.ShriekNightManager.devToggle(
                                                 ctx.getSource().getServer().overworld(), false)))))
                         .then(Commands.literal("soul_form").executes(ctx -> soulForm(ctx.getSource())))
+                        .then(Commands.literal("shriek_rift")
+                                .then(Commands.argument("dim", IntegerArgumentType.integer(0, 2))
+                                        .executes(ctx -> {
+                                            var src = ctx.getSource();
+                                            if (src.getEntity() == null) return 0;
+                                            int dim = IntegerArgumentType.getInteger(ctx, "dim");
+                                            var level = src.getServer().overworld();
+                                            var pos = src.getEntity().position();
+                                            int face = src.getEntity().getDirection().get2DDataValue();
+                                            double ox = (face == 0 ? 1 : face == 1 ? -1 : 0) * 3.0D;
+                                            double oz = (face == 2 ? 1 : face == 3 ? -1 : 0) * 3.0D;
+                                            com.goetyarcana.event.ShriekPhase2AHandler.spawnRift(level, dim,
+                                                    pos.x + ox, pos.y, pos.z + oz);
+                                            return 1;
+                                        })))
+                        .then(Commands.literal("shriek_shield").executes(ctx -> {
+                            var src = ctx.getSource();
+                            if (src.getEntity() == null) return 0;
+                            var e = src.getEntity();
+                            var mobs = e.level().getEntitiesOfClass(
+                                    net.minecraft.world.entity.Mob.class,
+                                    e.getBoundingBox().inflate(12.0D));
+                            for (var m : mobs) {
+                                float shield = (float) (m.getMaxHealth() * 0.45D);
+                                m.getPersistentData().putFloat("goetyarcana.shriek_shield", shield);
+                                m.getPersistentData().putFloat("goetyarcana.shriek_shield_max", shield);
+                            }
+                            msg(src, "shielded " + mobs.size() + " mobs");
+                            return 1;
+                        }))
                         .then(Commands.literal("execute")
                                 .executes(ctx -> execute(ctx.getSource(), 8.0D))
                                 .then(Commands.argument("radius", IntegerArgumentType.integer(2, 32))

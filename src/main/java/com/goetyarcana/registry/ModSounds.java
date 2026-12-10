@@ -8,7 +8,7 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
-/** 自定义音效与尖啸之夜音乐事件。 */
+/** 自定义音效与尖啸之夜音乐事件（含 Phase 2A 夜战基建音效）。 */
 public final class ModSounds {
 
     public static final DeferredRegister<SoundEvent> SOUND_EVENTS =
@@ -32,8 +32,30 @@ public final class ModSounds {
     /** 尖啸之夜黎明退散：纯五度清冷余韵。 */
     public static final RegistryObject<SoundEvent> SHRIEK_NIGHT_END = register("shriek_night_end");
 
-    /** 尖啸之夜 64 秒无缝循环氛围音乐（stream: true）。 */
+    /** 尖啸之夜 48 秒无缝循环结构化氛围音乐。 */
     public static final RegistryObject<SoundEvent> SHRIEK_NIGHT_BGM = register("shriek_night_bgm");
+
+    // -----------------------------------------------------------------------
+    // Phase 2A：灵魂盾 / 残魂 / 跨维度传送裂隙音效
+    // -----------------------------------------------------------------------
+
+    /** 怪物灵魂盾受击：清脆冰晶格挡音。 */
+    public static final RegistryObject<SoundEvent> SHRIEK_SHIELD_HIT = register("shriek_shield_hit");
+
+    /** 怪物灵魂盾击碎：脆裂瞬态与灵能泄压轰鸣。 */
+    public static final RegistryObject<SoundEvent> SHRIEK_SHIELD_BREAK = register("shriek_shield_break");
+
+    /** 死亡原地凝结残魂：冷幽风啸与空洞铜钟。 */
+    public static final RegistryObject<SoundEvent> SHRIEK_ECHO_SPAWN = register("shriek_echo_spawn");
+
+    /** 跨维度传送裂隙撕开：空间撕扯爆响与深渊回响。 */
+    public static final RegistryObject<SoundEvent> SHRIEK_RIFT_OPEN = register("shriek_rift_open");
+
+    /** 怪物自传送裂隙钻出：柔和空间跃迁吐出脉冲。 */
+    public static final RegistryObject<SoundEvent> SHRIEK_RIFT_SPAWN = register("shriek_rift_spawn");
+
+    /** 传送裂隙打爆封口或坍缩：晶核碎裂与封口回响。 */
+    public static final RegistryObject<SoundEvent> SHRIEK_RIFT_CLOSE = register("shriek_rift_close");
 
     private ModSounds() {
     }
