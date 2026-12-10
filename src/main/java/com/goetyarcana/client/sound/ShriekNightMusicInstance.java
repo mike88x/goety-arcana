@@ -7,18 +7,18 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 
 /**
- * 尖啸之夜客户端专属 64 秒无缝循环氛围 BGM 实例（零 Mixin）。
+ * 尖啸之夜客户端专属 64 秒无缝循环深渊夜风环境声景实例（零 Mixin）。
  *
- * <p>挂载在 {@code SoundSource.MUSIC} 通道下，受原版“音乐”音量滑条直接控制，
+ * <p>挂载在 {@code SoundSource.AMBIENT} 通道下，受原版“环境/氛围”音量滑条直接控制，
  * 支持入夜平滑淡入、天亮/切维度平滑淡出并在音量归零时自动停止释放。</p>
  */
 public final class ShriekNightMusicInstance extends AbstractTickableSoundInstance {
 
-    private float targetVolume = 0.85F;
+    private float targetVolume = 0.60F;
     private boolean fadingOut = false;
 
     public ShriekNightMusicInstance(SoundEvent soundEvent) {
-        super(soundEvent, SoundSource.MUSIC, SoundInstance.createUnseededRandom());
+        super(soundEvent, SoundSource.AMBIENT, SoundInstance.createUnseededRandom());
         this.looping = true;
         this.delay = 0;
         this.volume = 0.02F;

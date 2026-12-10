@@ -71,12 +71,12 @@
     ]
   },
   "shriek_night_bgm": {
-    "category": "music",
+    "category": "ambient",
     "sounds": [
       {
         "name": "goetyarcana:shriek_night_bgm",
         "stream": true,
-        "volume": 0.85
+        "volume": 0.72
       }
     ]
   }

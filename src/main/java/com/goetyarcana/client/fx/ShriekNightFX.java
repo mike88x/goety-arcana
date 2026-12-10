@@ -202,7 +202,7 @@ public final class ShriekNightFX {
             if (clientAge % 40L == 0L) {
                 mc.getMusicManager().stopPlaying();
             }
-            float bgmTarget = 0.65F + 0.25F * Mth.clamp(targetStrength, 0.0F, 1.0F);
+            float bgmTarget = 0.48F + 0.14F * Mth.clamp(targetStrength, 0.0F, 1.0F);
             if (bgmInstance == null || bgmInstance.isStopped()) {
                 bgmInstance = new ShriekNightMusicInstance(ModSounds.SHRIEK_NIGHT_BGM.get());
                 bgmInstance.setTargetVolume(bgmTarget);
