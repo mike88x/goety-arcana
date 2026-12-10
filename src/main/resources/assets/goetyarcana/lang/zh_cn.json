@@ -142,5 +142,6 @@
   "message.goetyarcana.shriek_rift.sealed": "你强行击碎并封口了一道%s裂隙！",
   "message.goetyarcana.shriek_rift.dim.nether": "炼狱炎界",
   "message.goetyarcana.shriek_rift.dim.end": "末地虚空",
-  "message.goetyarcana.shriek_rift.dim.abyss": "幽渊深界"
+  "message.goetyarcana.shriek_rift.dim.abyss": "幽渊深界",
+  "entity.goetyarcana.shriek_echo": "尖啸残魂"
 }

@@ -180,11 +180,10 @@ public final class ModNetwork {
 
     // ---------------------------------------------------------------- 尖啸之夜 Phase 2A
 
-    public static void sendShriekEntityState(ServerLevel level, int entityId, int flags,
+    public static void sendShriekEntityState(net.minecraft.world.entity.Entity entity, int flags,
                                              float shieldRatio, int ttl) {
-        CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
-                        0, 0, 0, 96.0D, level.dimension())),
-                new ShriekEntityStatePacket(entityId, flags, shieldRatio, ttl));
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> entity),
+                new ShriekEntityStatePacket(entity.getId(), flags, shieldRatio, ttl));
     }
 
     public record ShriekEntityStatePacket(int entityId, int flags, float shieldRatio, int ttl) {

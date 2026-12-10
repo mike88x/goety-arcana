@@ -142,5 +142,6 @@
   "message.goetyarcana.shriek_rift.sealed": "You shattered and sealed the %s rift!",
   "message.goetyarcana.shriek_rift.dim.nether": "Nether",
   "message.goetyarcana.shriek_rift.dim.end": "End",
-  "message.goetyarcana.shriek_rift.dim.abyss": "Abyssal"
+  "message.goetyarcana.shriek_rift.dim.abyss": "Abyssal",
+  "entity.goetyarcana.shriek_echo": "Shriek Echo"
 }

@@ -68,7 +68,8 @@ public final class ShriekPhase2AHandler {
         if (!(mob.level() instanceof ServerLevel server) || !ShriekNightManager.isActive(server)) {
             return;
         }
-        if (!(mob instanceof Monster) || mob.getPersistentData().getBoolean(TAG_BUFFED)) {
+        if (!(mob instanceof Monster) || isEcho(mob)
+                || mob.getPersistentData().getBoolean(TAG_BUFFED)) {
             return;
         }
         mob.getPersistentData().putBoolean(TAG_BUFFED, true);
@@ -154,6 +155,10 @@ public final class ShriekPhase2AHandler {
         if (!(dead instanceof Mob mob) || isEcho(dead) || mob.isBaby()) {
             return;
         }
+        if (dead.getPersistentData().getBoolean("goetyarcana.echo_spawned")) {
+            return;
+        }
+        dead.getPersistentData().putBoolean("goetyarcana.echo_spawned", true);
         if (mob.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER
                 && server.random.nextFloat() > ECHO_CHANCE) {
             return;
@@ -238,8 +243,88 @@ public final class ShriekPhase2AHandler {
         float max = data.getFloat(TAG_SHIELD_MAX);
         float shield = data.getFloat(TAG_SHIELD);
         int flags = ShriekPhase2AVisuals.packFlags(shield > 0.0F, isEcho(entity));
-        ModNetwork.sendShriekEntityState(server, entity.getId(), flags,
+        ModNetwork.sendShriekEntityState(entity, flags,
                 max > 0.0F ? shield / max : 0.0F, ShriekPhase2AVisuals.DEFAULT_ENTITY_TTL_TICKS);
+    }
+
+    /** 尖啸之夜：额外波次刷怪 + 周期性撕开裂隙。 */
+    @SubscribeEvent
+    public static void onServerTick(net.minecraftforge.event.TickEvent.ServerTickEvent event) {
+        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) {
+            return;
+        }
+        var server = event.getServer();
+        if (server.getTickCount() % 50 != 0) {
+            return;
+        }
+        ServerLevel level = server.overworld();
+        if (!ShriekNightManager.isActive(level)) {
+            return;
+        }
+        for (ServerPlayer player : level.players()) {
+            spawnWaveNear(player);
+            if (server.getTickCount() % 600 == 0
+                    && level.random.nextFloat() < 0.6F) {
+                trySpawnRift(level, player);
+            }
+        }
+    }
+
+    private static void spawnWaveNear(ServerPlayer player) {
+        ServerLevel level = (ServerLevel) player.level();
+        int existing = level.getEntitiesOfClass(Monster.class,
+                player.getBoundingBox().inflate(48.0D)).size();
+        if (existing >= 44) {
+            return;
+        }
+        int count = 2 + level.random.nextInt(3);
+        for (int i = 0; i < count; i++) {
+            double angle = level.random.nextDouble() * Math.PI * 2.0D;
+            double dist = 22.0D + level.random.nextDouble() * 18.0D;
+            int x = (int) (player.getX() + Math.cos(angle) * dist);
+            int z = (int) (player.getZ() + Math.sin(angle) * dist);
+            int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            var pos = new net.minecraft.core.BlockPos(x, y, z);
+            if (!level.isLoaded(pos) || !level.canSeeSky(pos)) {
+                continue;
+            }
+            EntityType<?> type = switch (level.random.nextInt(4)) {
+                case 0 -> EntityType.ZOMBIE;
+                case 1 -> EntityType.SKELETON;
+                case 2 -> EntityType.SPIDER;
+                default -> EntityType.HUSK;
+            };
+            Entity spawned = type.create(level);
+            if (spawned == null) {
+                continue;
+            }
+            spawned.moveTo(x + 0.5D, y, z + 0.5D, level.random.nextFloat() * 360.0F, 0.0F);
+            level.addFreshEntity(spawned);
+        }
+    }
+
+    private static void trySpawnRift(ServerLevel level, ServerPlayer player) {
+        long rifts = level.getEntitiesOfClass(ShriekRiftEntity.class,
+                player.getBoundingBox().inflate(48.0D)).size();
+        if (rifts >= 2) {
+            return;
+        }
+        for (int attempt = 0; attempt < 8; attempt++) {
+            double angle = level.random.nextDouble() * Math.PI * 2.0D;
+            double dist = 18.0D + level.random.nextDouble() * 18.0D;
+            int x = (int) (player.getX() + Math.cos(angle) * dist);
+            int z = (int) (player.getZ() + Math.sin(angle) * dist);
+            int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            var pos = new net.minecraft.core.BlockPos(x, y, z);
+            if (!level.isLoaded(pos) || !level.canSeeSky(pos)) {
+                continue;
+            }
+            int dim = level.random.nextInt(3);
+            spawnRift(level, dim, x + 0.5D, y, z + 0.5D);
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                    "message.goetyarcana.shriek_rift.opened"), true);
+            return;
+        }
     }
 
     /** dev / 后续阶段用：在指定坐标撕开裂隙。 */
@@ -248,9 +333,7 @@ public final class ShriekPhase2AHandler {
         level.addFreshEntity(rift);
         ModNetwork.sendShriekRiftEvent(level, ShriekPhase2AVisuals.RIFT_EVENT_OPEN,
                 rift.getId(), dimType, x, y, z);
-        level.playSound(null, x, y, z,
-                com.goetyarcana.registry.ModSounds.SHRIEK_RIFT_OPEN.get(),
-                net.minecraft.sounds.SoundSource.HOSTILE, 1.2F, 0.9F);
+        ModNetwork.sendShriekRiftSync(level, rift.getId(), dimType, x, y, z, 1.0F, 1.0F, false);
         return rift;
     }
 }
