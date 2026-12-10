@@ -133,7 +133,6 @@ public class ShriekAltarBlock extends Block {
             return InteractionResult.PASS;
         }
         ItemStack stack = player.getItemInHand(hand);
-        boolean night = !server.isDay();
 
         String missing = missingPart(server, pos);
         if (missing != null) {
@@ -147,17 +146,12 @@ public class ShriekAltarBlock extends Block {
         if (state.getValue(STAGE) == ShriekAltarStage.DORMANT) {
             evaluateStructure(server, pos, player);
         }
-        if (!night) {
-            player.displayClientMessage(Component.translatable(
-                    "message.goetyarcana.shriek_altar.daytime"), true);
-            return InteractionResult.CONSUME;
-        }
         if (stack.getItem() != Items.ECHO_SHARD && !player.isCreative()) {
             player.displayClientMessage(Component.translatable(
                     "message.goetyarcana.shriek_altar.echo"), true);
             return InteractionResult.CONSUME;
         }
-        if (ShriekNightManager.isActive(server)) {
+        if (ShriekNightManager.isActive(server) || state.getValue(STAGE) == ShriekAltarStage.ACTIVE) {
             player.displayClientMessage(Component.translatable(
                     "message.goetyarcana.shriek_altar.active"), true);
             return InteractionResult.CONSUME;

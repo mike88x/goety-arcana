@@ -45,6 +45,7 @@ public final class ShriekNightManager {
         public long cooldownUntilDay;
         public long lastRolledDay = -1L;
         public long pendingStartAt;
+        public boolean pendingForcedNight;
         public int altarX = Integer.MIN_VALUE;
         public int altarY;
         public int altarZ;
@@ -57,6 +58,7 @@ public final class ShriekNightManager {
             d.cooldownUntilDay = tag.getLong("cooldownUntilDay");
             d.lastRolledDay = tag.getLong("lastRolledDay");
             d.pendingStartAt = tag.getLong("pendingStartAt");
+            d.pendingForcedNight = tag.getBoolean("pendingForcedNight");
             d.altarX = tag.getInt("altarX");
             d.altarY = tag.getInt("altarY");
             d.altarZ = tag.getInt("altarZ");
@@ -70,6 +72,7 @@ public final class ShriekNightManager {
             tag.putLong("cooldownUntilDay", cooldownUntilDay);
             tag.putLong("lastRolledDay", lastRolledDay);
             tag.putLong("pendingStartAt", pendingStartAt);
+            tag.putBoolean("pendingForcedNight", pendingForcedNight);
             tag.putInt("altarX", altarX);
             tag.putInt("altarY", altarY);
             tag.putInt("altarZ", altarZ);
@@ -93,6 +96,7 @@ public final class ShriekNightManager {
         data.altarY = center.getY();
         data.altarZ = center.getZ();
         data.pendingStartAt = level.getGameTime() + ALTAR_RITUAL_DELAY;
+        data.pendingForcedNight = level.isDay();
         data.setDirty();
         level.playSound(null, center, com.goetyarcana.registry.ModSounds.SHRIEK_ALTAR_RITUAL.get(),
                 SoundSource.BLOCKS, 1.0F, 1.0F);
@@ -157,7 +161,19 @@ public final class ShriekNightManager {
         Data data = data(server);
 
         if (data.pendingStartAt > 0L && overworld.getGameTime() >= data.pendingStartAt) {
+            boolean forcedNight = data.pendingForcedNight || overworld.isDay();
+            if (forcedNight) {
+                long day = overworld.getDayTime() / 24000L;
+                long tod = overworld.getDayTime() % 24000L;
+                long targetTime = (tod < 13000L ? day : day + 1L) * 24000L + 13000L;
+                overworld.setDayTime(targetTime);
+            }
+            data.pendingForcedNight = false;
             start(overworld, 1.0F);
+            if (forcedNight) {
+                overworld.getServer().getPlayerList().broadcastSystemMessage(
+                        Component.translatable("message.goetyarcana.shriek_night.forced_by_altar"), false);
+            }
             return;
         }
         if (data.active) {

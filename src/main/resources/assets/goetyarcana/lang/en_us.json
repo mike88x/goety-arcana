@@ -122,5 +122,6 @@
   "subtitles.goetyarcana.shriek_altar_ritual": "Shriek Altar ritual surges",
   "subtitles.goetyarcana.shriek_night_start": "Shriek Night tears open the sky",
   "subtitles.goetyarcana.shriek_night_ambient": "Distant wail echoes in the dark",
-  "subtitles.goetyarcana.shriek_night_end": "Shriek Night recedes with the dawn"
+  "subtitles.goetyarcana.shriek_night_end": "Shriek Night recedes with the dawn",
+  "message.goetyarcana.shriek_night.forced_by_altar": "The Shriek Altar devours the daylight - Shriek Night descends by force!"
 }

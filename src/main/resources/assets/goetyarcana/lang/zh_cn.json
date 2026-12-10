@@ -122,5 +122,6 @@
   "subtitles.goetyarcana.shriek_altar_ritual": "尖啸祭坛：仪式轰鸣",
   "subtitles.goetyarcana.shriek_night_start": "尖啸之夜：裂月长啸",
   "subtitles.goetyarcana.shriek_night_ambient": "尖啸之夜：远渊回响",
-  "subtitles.goetyarcana.shriek_night_end": "尖啸之夜：裂月退散"
+  "subtitles.goetyarcana.shriek_night_end": "尖啸之夜：裂月退散",
+  "message.goetyarcana.shriek_night.forced_by_altar": "悲鸣石碑吞噬了白昼，尖啸之夜强行降临！"
 }
