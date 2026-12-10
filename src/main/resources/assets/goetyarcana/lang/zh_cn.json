@@ -116,5 +116,11 @@
   "message.goetyarcana.shriek_altar.missing.brazier": "缺少幽鸣火盆：四角顶各需 1 座。",
   "message.goetyarcana.shriek_altar.daytime": "只有在黑夜里才能唤醒尖啸之夜。",
   "message.goetyarcana.shriek_altar.echo": "需要手持回响碎片才能激活祭坛。",
-  "message.goetyarcana.shriek_altar.active": "尖啸之夜已经降临。"
+  "message.goetyarcana.shriek_altar.active": "尖啸之夜已经降临。",
+  "message.goetyarcana.shriek_altar.formed": "悲鸣祭坛已共鸣成型，静待夜幕下以回响碎片唤醒。",
+  "subtitles.goetyarcana.shriek_altar_formed": "尖啸祭坛：共鸣成型",
+  "subtitles.goetyarcana.shriek_altar_ritual": "尖啸祭坛：仪式轰鸣",
+  "subtitles.goetyarcana.shriek_night_start": "尖啸之夜：裂月长啸",
+  "subtitles.goetyarcana.shriek_night_ambient": "尖啸之夜：远渊回响",
+  "subtitles.goetyarcana.shriek_night_end": "尖啸之夜：裂月退散"
 }

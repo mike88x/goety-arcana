@@ -33,7 +33,11 @@ public final class ModBlocks {
                             .strength(4.5F, 12.0F)
                             .requiresCorrectToolForDrops()
                             .sound(SoundType.DEEPSLATE_BRICKS)
-                            .lightLevel(state -> state.getValue(com.goetyarcana.block.ShriekAltarBlock.ACTIVE) ? 13 : 2)));
+                            .lightLevel(state -> switch (state.getValue(com.goetyarcana.block.ShriekAltarBlock.STAGE)) {
+                        case DORMANT -> 2;
+                        case READY -> 6;
+                        case ACTIVE -> 13;
+                    })));
 
     public static final RegistryObject<Block> SHRIEK_PILLAR =
             BLOCKS.register("shriek_pillar", () -> new com.goetyarcana.block.ShriekPillarBlock(
@@ -43,7 +47,11 @@ public final class ModBlocks {
                             .requiresCorrectToolForDrops()
                             .sound(SoundType.DEEPSLATE_BRICKS)
                             .noOcclusion()
-                            .lightLevel(state -> state.getValue(com.goetyarcana.block.ShriekPillarBlock.ACTIVE) ? 10 : 0)));
+                            .lightLevel(state -> switch (state.getValue(com.goetyarcana.block.ShriekPillarBlock.STAGE)) {
+                        case DORMANT -> 0;
+                        case READY -> 5;
+                        case ACTIVE -> 10;
+                    })));
 
     public static final RegistryObject<Block> SHRIEK_BRAZIER =
             BLOCKS.register("shriek_brazier", () -> new com.goetyarcana.block.ShriekBrazierBlock(
@@ -53,7 +61,11 @@ public final class ModBlocks {
                             .requiresCorrectToolForDrops()
                             .sound(SoundType.DEEPSLATE_BRICKS)
                             .noOcclusion()
-                            .lightLevel(state -> state.getValue(com.goetyarcana.block.ShriekBrazierBlock.ACTIVE) ? 15 : 0)));
+                            .lightLevel(state -> switch (state.getValue(com.goetyarcana.block.ShriekBrazierBlock.STAGE)) {
+                        case DORMANT -> 0;
+                        case READY -> 5;
+                        case ACTIVE -> 15;
+                    })));
 
     private ModBlocks() {
     }

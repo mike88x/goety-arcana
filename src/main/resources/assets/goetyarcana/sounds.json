@@ -9,5 +9,75 @@
         "attenuation_distance": 48
       }
     ]
+  },
+  "shriek_altar_formed": {
+    "category": "block",
+    "subtitle": "subtitles.goetyarcana.shriek_altar_formed",
+    "sounds": [
+      {
+        "name": "goetyarcana:shriek_altar_formed",
+        "stream": false,
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "shriek_altar_ritual": {
+    "category": "block",
+    "subtitle": "subtitles.goetyarcana.shriek_altar_ritual",
+    "sounds": [
+      {
+        "name": "goetyarcana:shriek_altar_ritual",
+        "stream": false,
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "shriek_night_start": {
+    "category": "weather",
+    "subtitle": "subtitles.goetyarcana.shriek_night_start",
+    "sounds": [
+      {
+        "name": "goetyarcana:shriek_night_start",
+        "stream": false
+      }
+    ]
+  },
+  "shriek_night_ambient": {
+    "category": "ambient",
+    "subtitle": "subtitles.goetyarcana.shriek_night_ambient",
+    "sounds": [
+      {
+        "name": "goetyarcana:shriek_night_ambient_1",
+        "stream": false,
+        "attenuation_distance": 48,
+        "volume": 0.72
+      },
+      {
+        "name": "goetyarcana:shriek_night_ambient_2",
+        "stream": false,
+        "attenuation_distance": 48,
+        "volume": 0.68
+      }
+    ]
+  },
+  "shriek_night_end": {
+    "category": "weather",
+    "subtitle": "subtitles.goetyarcana.shriek_night_end",
+    "sounds": [
+      {
+        "name": "goetyarcana:shriek_night_end",
+        "stream": false
+      }
+    ]
+  },
+  "shriek_night_bgm": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "goetyarcana:shriek_night_bgm",
+        "stream": true,
+        "volume": 0.85
+      }
+    ]
   }
 }

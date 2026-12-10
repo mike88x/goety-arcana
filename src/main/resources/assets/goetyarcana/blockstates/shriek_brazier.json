@@ -1,9 +1,12 @@
 {
   "variants": {
-    "active=false": {
+    "stage=dormant": {
       "model": "goetyarcana:block/shriek_brazier_dormant"
     },
-    "active=true": {
+    "stage=ready": {
+      "model": "goetyarcana:block/shriek_brazier_ready"
+    },
+    "stage=active": {
       "model": "goetyarcana:block/shriek_brazier_active"
     }
   }

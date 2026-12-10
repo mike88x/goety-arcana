@@ -1,7 +1,9 @@
 package com.goetyarcana.client.fx;
 
 import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.client.sound.ShriekNightMusicInstance;
 import com.goetyarcana.event.ShriekNightVisuals;
+import com.goetyarcana.registry.ModSounds;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -9,10 +11,13 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -31,13 +36,14 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 尖啸之夜（Shriek Night）纯原生 3D 世界与天穹渲染器（零 Mixin、零第三方库）：
+ * 尖啸之夜（Shriek Night）纯原生 3D 世界、天穹与音频客户端控制器（零 Mixin、零第三方库）：
  * <ul>
  *   <li>{@code AFTER_SKY} 阶段：深寒幽青天穹 + 极光星屑 + 严格对齐原版月道坐标的「幽青灵魂裂月」与脉动外冕，
- *       并在末尾立即 {@code endBatch} 落盘，确保地形与建筑自然遮挡月亮，绝不穿帮透视；</li>
+ *       并在末尾立即 {@code endBatch} 落盘，确保地形与建筑自然遮挡月亮；</li>
  *   <li>{@code ComputeFogColor / RenderFog}：幽青鬼雾调色与温和景深压近，保留战斗清晰视野；</li>
- *   <li>{@code AFTER_PARTICLES} 阶段：5×5×4 尖啸祭坛激活时的四柱能量汇流丝带、冲天尖啸光柱与扩散音波环；</li>
- *   <li>全图层显式使用 {@code COLOR_WRITE}，世界层使用 {@code LEQUAL_DEPTH_TEST}，天空层使用 {@code NO_DEPTH_TEST}。</li>
+ *   <li>{@code AFTER_PARTICLES} 阶段：5×5×4 祭坛 5 秒点火演出 + 尖啸之夜期间常驻的 3D 悬浮棱晶、双符文环与四柱流动魂丝；</li>
+ *   <li>客户端全自动音频：全局降临/退散音、祭坛仪式音效、随机方位远啸氛围音与 64s 无缝循环 BGM 淡入淡出；</li>
+ *   <li>全图层显式 {@code COLOR_WRITE}，发光层严格使用 {@code LIGHTNING_TRANSPARENCY}（禁用忽略 Alpha 的纯加权混合）；</li>
  * </ul>
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT)
@@ -47,6 +53,8 @@ public final class ShriekNightFX {
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/shriek_moon.png");
     private static final ResourceLocation CORONA_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/shriek_moon_corona.png");
+    private static final ResourceLocation BEAM_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/shriek_beam.png");
     private static final ResourceLocation WAVE_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/shriek_wave.png");
 
@@ -61,26 +69,75 @@ public final class ShriekNightFX {
     private static float prevStrength = 0.0F;
     private static long clientAge = 0L;
 
+    // 当前激活祭坛的常驻 3D 核心坐标（随仪式启动记录，天亮淡出并清除）
+    private static volatile boolean hasActiveAltar = false;
+    private static volatile double activeAltarX = 0.0D;
+    private static volatile double activeAltarY = 0.0D;
+    private static volatile double activeAltarZ = 0.0D;
+
+    // 专属 BGM 与氛围音效调度状态
+    private static ShriekNightMusicInstance bgmInstance = null;
+    private static int nextAmbientDelay = 360;
+
     static {
         ShriekNightVisuals.bindNightStateSink(ShriekNightFX::setNightState);
+        ShriekNightVisuals.bindNightStateWithAltarSink(ShriekNightFX::setNightStateWithAltar);
         ShriekNightVisuals.bindAltarRitualSink(ShriekNightFX::spawnAltarRitual);
     }
 
     private ShriekNightFX() {
     }
 
-    /** 设置客户端尖啸之夜状态；强度会在约 60 tick 内平滑淡入淡出。 */
+    /** 设置客户端尖啸之夜状态（兼容双参数版本）。 */
     public static void setNightState(boolean active, float intensity) {
-        nightActive = active;
-        targetStrength = active ? Mth.clamp(intensity, 0.0F, 1.0F) : 0.0F;
+        setNightStateWithAltar(active, intensity, false, 0.0D, 0.0D, 0.0D);
     }
 
-    /** 在悲鸣石碑方块坐标中心 (x, y, z) 触发祭坛激活光柱与四柱能量连线。 */
-    public static void spawnAltarRitual(double x, double y, double z, int durationTicks) {
+    /** 设置客户端尖啸之夜状态，同时可选同步激活祭坛坐标并触发降临/退散全局音效。 */
+    public static void setNightStateWithAltar(boolean active, float intensity,
+                                              boolean hasAltar, double altarX, double altarY, double altarZ) {
+        boolean wasActive = nightActive;
+        nightActive = active;
+        targetStrength = active ? Mth.clamp(intensity, 0.0F, 1.0F) : 0.0F;
+
+        if (active && hasAltar) {
+            hasActiveAltar = true;
+            activeAltarX = altarX;
+            activeAltarY = altarY;
+            activeAltarZ = altarZ;
+        } else if (!active) {
+            hasActiveAltar = false;
+        }
+
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             return;
         }
+        if (!wasActive && active) {
+            nextAmbientDelay = 300 + mc.level.random.nextInt(320);
+            mc.getSoundManager().play(
+                    SimpleSoundInstance.forUI(ModSounds.SHRIEK_NIGHT_START.get(), 1.0F, 0.85F));
+        } else if (wasActive && !active) {
+            mc.getSoundManager().play(
+                    SimpleSoundInstance.forUI(ModSounds.SHRIEK_NIGHT_END.get(), 1.0F, 0.72F));
+            if (bgmInstance != null) {
+                bgmInstance.beginFadeOut();
+            }
+        }
+    }
+
+    /** 在悲鸣石碑方块坐标中心 (x, y, z) 触发祭坛激活光柱与四柱能量连线，并播放仪式音效。 */
+    public static void spawnAltarRitual(double x, double y, double z, int durationTicks) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null) {
+            return;
+        }
+        hasActiveAltar = true;
+        activeAltarX = x;
+        activeAltarY = y;
+        activeAltarZ = z;
+
         int clamped = Math.max(40, Math.min(240, durationTicks));
         synchronized (RITUALS) {
             if (RITUALS.size() >= MAX_ACTIVE_RITUALS) {
@@ -88,6 +145,8 @@ public final class ShriekNightFX {
             }
             RITUALS.add(new ActiveRitual(x, y, z, clamped));
         }
+        level.playLocalSound(x, y + 1.0D, z, ModSounds.SHRIEK_ALTAR_RITUAL.get(),
+                SoundSource.BLOCKS, 1.15F, 1.0F, false);
     }
 
     @SubscribeEvent
@@ -103,6 +162,8 @@ public final class ShriekNightFX {
             currentStrength = 0.0F;
             prevStrength = 0.0F;
             clientAge = 0L;
+            hasActiveAltar = false;
+            stopAndClearBgm();
             synchronized (RITUALS) {
                 RITUALS.clear();
             }
@@ -129,6 +190,56 @@ public final class ShriekNightFX {
                     it.remove();
                 }
             }
+        }
+
+        tickNightAudio(mc, level);
+    }
+
+    private static void tickNightAudio(Minecraft mc, ClientLevel level) {
+        boolean skyActive = nightActive && level.dimensionType().hasSkyLight();
+        if (skyActive) {
+            // 压住原版夜晚 BGM，防止串台
+            if (clientAge % 40L == 0L) {
+                mc.getMusicManager().stopPlaying();
+            }
+            float bgmTarget = 0.65F + 0.25F * Mth.clamp(targetStrength, 0.0F, 1.0F);
+            if (bgmInstance == null || bgmInstance.isStopped()) {
+                bgmInstance = new ShriekNightMusicInstance(ModSounds.SHRIEK_NIGHT_BGM.get());
+                bgmInstance.setTargetVolume(bgmTarget);
+                mc.getSoundManager().play(bgmInstance);
+            } else {
+                bgmInstance.setTargetVolume(bgmTarget);
+            }
+
+            // 每 24~44 秒在玩家周围随机方位播放远啸/寒风环境音
+            if (--nextAmbientDelay <= 0) {
+                nextAmbientDelay = 480 + level.random.nextInt(400);
+                LocalPlayer player = mc.player;
+                if (player != null) {
+                    double angle = level.random.nextDouble() * Math.PI * 2.0D;
+                    double dist = 16.0D + level.random.nextDouble() * 12.0D;
+                    double ax = player.getX() + Math.cos(angle) * dist;
+                    double ay = player.getY() + 4.0D + level.random.nextDouble() * 8.0D;
+                    double az = player.getZ() + Math.sin(angle) * dist;
+                    float pitch = 0.90F + level.random.nextFloat() * 0.20F;
+                    level.playLocalSound(ax, ay, az, ModSounds.SHRIEK_NIGHT_AMBIENT.get(),
+                            SoundSource.AMBIENT, 0.72F, pitch, false);
+                }
+            }
+        } else if (bgmInstance != null) {
+            if (!bgmInstance.isFadingOut()) {
+                bgmInstance.beginFadeOut();
+            }
+            if (bgmInstance.isStopped()) {
+                bgmInstance = null;
+            }
+        }
+    }
+
+    private static void stopAndClearBgm() {
+        if (bgmInstance != null) {
+            bgmInstance.stopImmediately();
+            bgmInstance = null;
         }
     }
 
@@ -163,14 +274,20 @@ public final class ShriekNightFX {
         if (stage == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             List<ActiveRitual> snapshot;
             synchronized (RITUALS) {
-                if (RITUALS.isEmpty()) {
-                    return;
-                }
-                snapshot = new ArrayList<>(RITUALS);
+                snapshot = RITUALS.isEmpty() ? List.of() : new ArrayList<>(RITUALS);
             }
+            float nightStrength = getDisplayStrength(level, partialTick);
+            boolean renderCore = hasActiveAltar && (nightActive || nightStrength > 0.01F);
+            if (snapshot.isEmpty() && !renderCore) {
+                return;
+            }
+
             Vec3 camPos = event.getCamera().getPosition();
             for (ActiveRitual ritual : snapshot) {
                 renderAltarRitual(poseStack, buffers, camPos, ritual, partialTick);
+            }
+            if (renderCore) {
+                renderPersistentAltarCore(poseStack, buffers, camPos, nightStrength, partialTick);
             }
             buffers.endBatch();
         }
@@ -247,28 +364,27 @@ public final class ShriekNightFX {
             }
         }
 
-        // [2] 高空幽青极光带与魂星
+        // [2] 高空轻薄幽青极光带与魂星（配合 LIGHTNING_TRANSPARENCY 实现真正边缘零羽化）
         VertexConsumer glowVc = buffers.getBuffer(ShriekRenderType.SKY_GLOW);
         renderAuroraBand(glowVc, domeMat, skyRadius * 0.96F, 0.36F, 0.64F,
-                time * 0.011F, 0.14F, 0.85F, 0.94F, 0.18F * strength, time);
+                time * 0.011F, 0.14F, 0.85F, 0.94F, 0.095F * strength, time);
         renderAuroraBand(glowVc, domeMat, skyRadius * 0.94F, 0.56F, 0.82F,
-                -time * 0.009F + 1.9F, 0.45F, 0.32F, 0.95F, 0.12F * strength, time + 18.0F);
+                -time * 0.009F + 1.9F, 0.45F, 0.32F, 0.95F, 0.065F * strength, time + 18.0F);
         renderSkyStars(glowVc, domeMat, skyRadius * 0.92F, strength, time);
 
         poseStack.popPose();
 
-        // [3] 幽青灵魂裂月（与原版 LevelRenderer 月亮轨道完全同角同向，近距球壳前渲染完全遮盖原版月面）
+        // [3] 幽青灵魂裂月（像素方月，比例克制，完全盖住原版月面且自然协调）
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotationDegrees(-90.0F));
         poseStack.mulPose(Axis.XP.rotationDegrees(level.getTimeOfDay(partialTick) * 360.0F));
 
         Matrix4f moonMat = poseStack.last().pose();
         final float moonY = -44.0F;
-        float pulse = 1.0F + 0.035F * Mth.sin(time * 0.07F);
-        float moonHalf = 13.5F * pulse;
-        float coronaHalf = 25.5F * (1.0F + 0.06F * Mth.sin(time * 0.05F + 1.0F));
+        float pulse = 1.0F + 0.025F * Mth.sin(time * 0.06F);
+        float moonHalf = 8.0F * pulse;
+        float coronaHalf = 14.2F * (1.0F + 0.04F * Mth.sin(time * 0.05F + 1.0F));
 
-        // 裂月本体（Translucent 遮盖原版月亮，四顶点全亮）
         VertexConsumer moonVc = buffers.getBuffer(ShriekRenderType.skyMoonTranslucent(MOON_TEX));
         int mAlpha = toByte(Mth.clamp(strength * 1.05F, 0.0F, 1.0F));
         moonVc.vertex(moonMat, -moonHalf, moonY, -moonHalf).color(235, 252, 255, mAlpha).uv(0.0F, 0.0F).endVertex();
@@ -276,13 +392,12 @@ public final class ShriekNightFX {
         moonVc.vertex(moonMat, moonHalf, moonY, moonHalf).color(235, 252, 255, mAlpha).uv(1.0F, 1.0F).endVertex();
         moonVc.vertex(moonMat, -moonHalf, moonY, moonHalf).color(235, 252, 255, mAlpha).uv(0.0F, 1.0F).endVertex();
 
-        // 裂月外冕光晕（绕月球法线 Y 轴缓慢自转）
         poseStack.pushPose();
         poseStack.translate(0.0F, moonY + 0.25F, 0.0F);
         poseStack.mulPose(Axis.YP.rotation(time * 0.008F));
         Matrix4f corMat = poseStack.last().pose();
         VertexConsumer corVc = buffers.getBuffer(ShriekRenderType.skyMoonAdditive(CORONA_TEX));
-        int cAlpha = toByte(Mth.clamp(strength * 0.88F, 0.0F, 0.92F));
+        int cAlpha = toByte(Mth.clamp(strength * 0.42F, 0.0F, 0.48F));
         corVc.vertex(corMat, -coronaHalf, 0.0F, -coronaHalf).color(180, 248, 255, cAlpha).uv(0.0F, 0.0F).endVertex();
         corVc.vertex(corMat, coronaHalf, 0.0F, -coronaHalf).color(180, 248, 255, cAlpha).uv(1.0F, 0.0F).endVertex();
         corVc.vertex(corMat, coronaHalf, 0.0F, coronaHalf).color(180, 248, 255, cAlpha).uv(1.0F, 1.0F).endVertex();
@@ -425,7 +540,7 @@ public final class ShriekNightFX {
     }
 
     // -----------------------------------------------------------------------
-    // 2. AFTER_PARTICLES：5×5×4 尖啸祭坛点火能量汇流、冲天光柱与音波环
+    // 2. AFTER_PARTICLES：5×5×4 尖啸祭坛点火能量汇流 + 常驻 3D 棱晶核心
     // -----------------------------------------------------------------------
 
     private static void renderAltarRitual(PoseStack poseStack, MultiBufferSource buffers,
@@ -442,22 +557,23 @@ public final class ShriekNightFX {
         poseStack.pushPose();
         poseStack.translate(r.x - camPos.x, r.y - camPos.y, r.z - camPos.z);
 
-        // [1] 四角火盆 (±2, +2.75, ±2) -> 悲鸣石碑顶 (0, +1.05, 0) 的 4 条幽青紫能量丝带
-        VertexConsumer lineVc = buffers.getBuffer(ShriekRenderType.WORLD_GLOW);
+        // [1] 四角火盆 -> 悲鸣石碑顶的 4 条双层贴图流动魂丝
+        VertexConsumer beamVc = buffers.getBuffer(ShriekRenderType.worldBeamAdditive(BEAM_TEX));
         Matrix4f mat = poseStack.last().pose();
+        Matrix3f norm = poseStack.last().normal();
         float[][] corners = {{-2.0F, -2.0F}, {2.0F, -2.0F}, {-2.0F, 2.0F}, {2.0F, 2.0F}};
         for (int c = 0; c < corners.length; c++) {
             float sx = corners[c][0];
             float sz = corners[c][1];
-            renderEnergyArc(lineVc, mat, sx, 2.75F, sz, 0.0F, 1.05F, 0.0F, ageF, c * 1.57F, alpha);
+            renderEnergyArc(beamVc, mat, norm, sx, 2.75F, sz, 0.0F, 1.05F, 0.0F, ageF, c * 1.57F, alpha, 1.0F);
         }
 
-        // [2] 石碑顶部冲天尖啸光柱（分段多环柱，底顶 Alpha 严格渐隐）
+        // [2] 石碑顶部双层流动尖啸光柱
         float beamHeight = Mth.lerp(Mth.clamp(progress / 0.35F, 0.0F, 1.0F), 2.5F, 34.0F);
-        float beamRadius = 0.28F + 0.16F * Mth.sin(ageF * 0.28F);
-        renderSkywardBeam(lineVc, mat, 0.95F, beamHeight, beamRadius, ageF, alpha);
+        float coreRadius = 0.16F + 0.05F * Mth.sin(ageF * 0.24F);
+        renderSkywardBeam(beamVc, mat, norm, 0.95F, beamHeight, coreRadius, ageF, alpha);
 
-        // [3] 蓄力中后段释放 3 道扩散尖啸音波环（使用 shriek_wave.png）
+        // [3] 蓄力中后段释放 3 道扩散尖啸音波环
         VertexConsumer waveVc = buffers.getBuffer(ShriekRenderType.worldWaveAdditive(WAVE_TEX));
         for (int w = 0; w < 3; w++) {
             float triggerP = 0.32F + w * 0.16F;
@@ -466,7 +582,7 @@ public final class ShriekNightFX {
                 float ease = 1.0F - (1.0F - wt) * (1.0F - wt);
                 float waveR = Mth.lerp(ease, 0.8F, 7.5F);
                 float waveY = 1.15F + wt * 2.2F;
-                float waveA = (1.0F - wt) * alpha * 0.90F;
+                float waveA = (1.0F - wt) * alpha * 0.72F;
                 renderHorizontalWave(poseStack, waveVc, waveY, waveR, ageF * (0.04F + w * 0.015F), waveA);
             }
         }
@@ -474,64 +590,218 @@ public final class ShriekNightFX {
         poseStack.popPose();
     }
 
-    private static void renderEnergyArc(VertexConsumer vc, Matrix4f mat,
-                                        float sx, float sy, float sz,
-                                        float ex, float ey, float ez,
-                                        float time, float phase, float alpha) {
-        final int steps = 14;
-        for (int i = 0; i < steps; i++) {
-            float f0 = (float) i / steps;
-            float f1 = (float) (i + 1) / steps;
-            float x0 = Mth.lerp(f0, sx, ex);
-            float z0 = Mth.lerp(f0, sz, ez);
-            float y0 = Mth.lerp(f0, sy, ey) + Mth.sin(f0 * Mth.PI) * 0.65F;
-            float x1 = Mth.lerp(f1, sx, ex);
-            float z1 = Mth.lerp(f1, sz, ez);
-            float y1 = Mth.lerp(f1, sy, ey) + Mth.sin(f1 * Mth.PI) * 0.65F;
+    /**
+     * 激活祭坛在整场尖啸之夜期间的常驻 3D 表现：
+     * <ul>
+     *   <li>石碑上方自转浮沉的 3D 幽青像素八面体棱晶（深青实面 + 亮青加光外棱）；</li>
+     *   <li>棱晶外围两道克制尺寸的交错旋转符文环；</li>
+     *   <li>四角火盆汇往核心棱晶的 4 条极细流动幽青魂丝（全用 LIGHTNING_TRANSPARENCY）。</li>
+     * </ul>
+     */
+    private static void renderPersistentAltarCore(PoseStack poseStack, MultiBufferSource buffers,
+                                                  Vec3 camPos, float strength, float partialTick) {
+        double dx = activeAltarX - camPos.x;
+        double dy = activeAltarY - camPos.y;
+        double dz = activeAltarZ - camPos.z;
+        // 超出 144 格时跳过绘制以节省客户端开销
+        if (dx * dx + dy * dy + dz * dz > 144.0D * 144.0D) {
+            return;
+        }
 
-            float pulse0 = 0.55F + 0.45F * Mth.sin(f0 * 8.0F - time * 0.32F + phase);
-            float pulse1 = 0.55F + 0.45F * Mth.sin(f1 * 8.0F - time * 0.32F + phase);
-            float halfW0 = 0.085F * Mth.sin(f0 * Mth.PI) + 0.025F;
-            float halfW1 = 0.085F * Mth.sin(f1 * Mth.PI) + 0.025F;
+        float time = clientAge + partialTick;
+        float coreAlpha = Mth.clamp(Math.max(0.35F, strength), 0.0F, 1.0F);
+        float bobY = 1.65F + 0.11F * Mth.sin(time * 0.075F);
 
-            int a0 = toByte(alpha * 0.78F * pulse0);
-            int a1 = toByte(alpha * 0.78F * pulse1);
+        poseStack.pushPose();
+        poseStack.translate(dx, dy, dz);
 
-            vc.vertex(mat, x0, y0 - halfW0, z0).color(75, 238, 255, a0).endVertex();
-            vc.vertex(mat, x0, y0 + halfW0, z0).color(165, 110, 255, a0).endVertex();
-            vc.vertex(mat, x1, y1 + halfW1, z1).color(165, 110, 255, a1).endVertex();
-            vc.vertex(mat, x1, y1 - halfW1, z1).color(75, 238, 255, a1).endVertex();
+        // [1] 四角火盆 -> 悬浮棱晶的 4 条极细常驻魂丝（克制柔光，不与 5 秒爆发光柱打架）
+        VertexConsumer beamVc = buffers.getBuffer(ShriekRenderType.worldBeamAdditive(BEAM_TEX));
+        Matrix4f baseMat = poseStack.last().pose();
+        Matrix3f baseNorm = poseStack.last().normal();
+        float[][] corners = {{-2.0F, -2.0F}, {2.0F, -2.0F}, {-2.0F, 2.0F}, {2.0F, 2.0F}};
+        for (int c = 0; c < corners.length; c++) {
+            renderEnergyArc(beamVc, baseMat, baseNorm,
+                    corners[c][0], 2.65F, corners[c][1],
+                    0.0F, bobY, 0.0F,
+                    time, c * 1.57F, coreAlpha * 0.56F, 0.52F);
+        }
 
-            vc.vertex(mat, x0 - halfW0, y0, z0 + halfW0).color(95, 248, 255, a0).endVertex();
-            vc.vertex(mat, x0 + halfW0, y0, z0 - halfW0).color(150, 95, 255, a0).endVertex();
-            vc.vertex(mat, x1 + halfW1, y1, z1 - halfW1).color(150, 95, 255, a1).endVertex();
-            vc.vertex(mat, x1 - halfW1, y1, z1 + halfW1).color(95, 248, 255, a1).endVertex();
+        // [2] 棱晶外围 2 道交错慢旋幽青符文环
+        VertexConsumer waveVc = buffers.getBuffer(ShriekRenderType.worldWaveAdditive(WAVE_TEX));
+        renderTiltedHaloRing(poseStack, waveVc, bobY, 0.62F, 0.24F, time * 0.032F, coreAlpha * 0.58F);
+        renderTiltedHaloRing(poseStack, waveVc, bobY, 0.84F, -0.32F, -time * 0.022F + 1.1F, coreAlpha * 0.36F);
+
+        // [3] 中心自转 3D 幽青像素棱晶八面体
+        poseStack.pushPose();
+        poseStack.translate(0.0F, bobY, 0.0F);
+        poseStack.mulPose(Axis.YP.rotation(time * 0.045F));
+        poseStack.mulPose(Axis.XP.rotation(0.22F * Mth.sin(time * 0.035F)));
+        Matrix4f crystalMat = poseStack.last().pose();
+
+        VertexConsumer faceVc = buffers.getBuffer(ShriekRenderType.WORLD_CRYSTAL_TRANS);
+        emitOctahedronFaces(faceVc, crystalMat, 0.24F, 0.36F, 24, 152, 182, toByte(coreAlpha * 0.72F));
+
+        VertexConsumer edgeVc = buffers.getBuffer(ShriekRenderType.WORLD_CRYSTAL_ADD);
+        float glowPulse = 0.75F + 0.25F * Mth.sin(time * 0.14F);
+        emitOctahedronFaces(edgeVc, crystalMat, 0.29F, 0.43F, 120, 246, 255, toByte(coreAlpha * 0.44F * glowPulse));
+
+        poseStack.popPose();
+        poseStack.popPose();
+    }
+
+    private static void renderTiltedHaloRing(PoseStack poseStack, VertexConsumer vc,
+                                             float yOffset, float radius, float tiltX,
+                                             float spinY, float alpha) {
+        if (alpha <= 0.01F) {
+            return;
+        }
+        poseStack.pushPose();
+        poseStack.translate(0.0F, yOffset, 0.0F);
+        poseStack.mulPose(Axis.XP.rotation(tiltX));
+        poseStack.mulPose(Axis.YP.rotation(spinY));
+        Matrix4f mat = poseStack.last().pose();
+        Matrix3f norm = poseStack.last().normal();
+        int ai = toByte(alpha);
+
+        vc.vertex(mat, -radius, 0.0F, -radius).color(145, 242, 255, ai).uv(0.0F, 0.0F)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+        vc.vertex(mat, -radius, 0.0F, radius).color(145, 242, 255, ai).uv(0.0F, 1.0F)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+        vc.vertex(mat, radius, 0.0F, radius).color(145, 242, 255, ai).uv(1.0F, 1.0F)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+        vc.vertex(mat, radius, 0.0F, -radius).color(145, 242, 255, ai).uv(1.0F, 0.0F)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+        poseStack.popPose();
+    }
+
+    private static void emitOctahedronFaces(VertexConsumer vc, Matrix4f mat,
+                                            float r, float h,
+                                            int cr, int cg, int cb, int ca) {
+        // 8 个标准三角面组成尖锐水晶八面体
+        float[][] eq = {{r, 0.0F, 0.0F}, {0.0F, 0.0F, r}, {-r, 0.0F, 0.0F}, {0.0F, 0.0F, -r}};
+        for (int i = 0; i < 4; i++) {
+            float[] a = eq[i];
+            float[] b = eq[(i + 1) & 3];
+            // 上半球（略提亮顶部渐变）
+            vc.vertex(mat, 0.0F, h, 0.0F).color(Math.min(255, cr + 35), Math.min(255, cg + 25), Math.min(255, cb), ca).endVertex();
+            vc.vertex(mat, a[0], a[1], a[2]).color(cr, cg, cb, ca).endVertex();
+            vc.vertex(mat, b[0], b[1], b[2]).color(cr, cg, cb, ca).endVertex();
+
+            // 下半球（略压暗底部保留体块层次）
+            vc.vertex(mat, 0.0F, -h, 0.0F).color(cr / 2, cg * 3 / 4, cb, ca).endVertex();
+            vc.vertex(mat, b[0], b[1], b[2]).color(cr, cg, cb, ca).endVertex();
+            vc.vertex(mat, a[0], a[1], a[2]).color(cr, cg, cb, ca).endVertex();
         }
     }
 
-    private static void renderSkywardBeam(VertexConsumer vc, Matrix4f mat,
+    private static void renderEnergyArc(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
+                                        float sx, float sy, float sz,
+                                        float ex, float ey, float ez,
+                                        float time, float phase, float alpha, float widthScale) {
+        final int steps = 16;
+        float[] widths = {0.13F * widthScale, 0.055F * widthScale};
+        float[] alphaMul = {0.42F, 0.82F};
+        int[][] tint = {{135, 195, 255}, {205, 252, 255}};
+
+        for (int layer = 0; layer < 2; layer++) {
+            float baseW = widths[layer];
+            float mul = alphaMul[layer];
+            int rr = tint[layer][0];
+            int gg = tint[layer][1];
+            int bb = tint[layer][2];
+
+            for (int i = 0; i < steps; i++) {
+                float f0 = (float) i / steps;
+                float f1 = (float) (i + 1) / steps;
+                float x0 = Mth.lerp(f0, sx, ex);
+                float z0 = Mth.lerp(f0, sz, ez);
+                float y0 = Mth.lerp(f0, sy, ey) + Mth.sin(f0 * Mth.PI) * 0.62F;
+                float x1 = Mth.lerp(f1, sx, ex);
+                float z1 = Mth.lerp(f1, sz, ez);
+                float y1 = Mth.lerp(f1, sy, ey) + Mth.sin(f1 * Mth.PI) * 0.62F;
+
+                float env0 = Mth.sin(f0 * Mth.PI);
+                float env1 = Mth.sin(f1 * Mth.PI);
+                float halfW0 = baseW * (0.35F + 0.65F * env0);
+                float halfW1 = baseW * (0.35F + 0.65F * env1);
+
+                int a0 = (i == 0) ? 0 : toByte(alpha * mul * env0);
+                int a1 = (i + 1 == steps) ? 0 : toByte(alpha * mul * env1);
+
+                float v0 = f0 * 2.2F - time * (0.12F + layer * 0.05F) + phase;
+                float v1 = f1 * 2.2F - time * (0.12F + layer * 0.05F) + phase;
+
+                vc.vertex(mat, x0, y0 - halfW0, z0).color(rr, gg, bb, a0).uv(0.0F, v0)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+                vc.vertex(mat, x0, y0 + halfW0, z0).color(rr, gg, bb, a0).uv(1.0F, v0)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+                vc.vertex(mat, x1, y1 + halfW1, z1).color(rr, gg, bb, a1).uv(1.0F, v1)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+                vc.vertex(mat, x1, y1 - halfW1, z1).color(rr, gg, bb, a1).uv(0.0F, v1)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+
+                vc.vertex(mat, x0 - halfW0, y0, z0 + halfW0).color(rr, gg, bb, a0).uv(0.0F, v0)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+                vc.vertex(mat, x0 + halfW0, y0, z0 - halfW0).color(rr, gg, bb, a0).uv(1.0F, v0)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+                vc.vertex(mat, x1 + halfW1, y1, z1 - halfW1).color(rr, gg, bb, a1).uv(1.0F, v1)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+                vc.vertex(mat, x1 - halfW1, y1, z1 + halfW1).color(rr, gg, bb, a1).uv(0.0F, v1)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+            }
+        }
+    }
+
+    private static void renderSkywardBeam(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
                                           float startY, float height, float baseRadius,
                                           float time, float alpha) {
         final int sides = 10;
-        final int rings = 6;
-        for (int s = 0; s < sides; s++) {
-            float a0 = (float) (s * 2.0 * Math.PI / sides) + time * 0.04F;
-            float a1 = (float) ((s + 1) * 2.0 * Math.PI / sides) + time * 0.04F;
-            for (int k = 0; k < rings; k++) {
-                float f0 = (float) k / rings;
-                float f1 = (float) (k + 1) / rings;
-                float y0 = startY + height * f0;
-                float y1 = startY + height * f1;
-                float r0 = baseRadius * (1.0F + f0 * 0.85F);
-                float r1 = baseRadius * (1.0F + f1 * 0.85F);
+        final int rings = 8;
+        float[] radScale = {2.15F, 1.00F};
+        float[] alphaMul = {0.26F, 0.56F};
+        float[] spinSpeed = {-0.032F, 0.055F};
+        float[] uvSpeed = {-0.075F, -0.145F};
+        int[][] tint = {{145, 130, 255}, {170, 248, 255}};
 
-                int al0 = (k == 0) ? 0 : toByte(alpha * 0.42F * (1.0F - f0 * 0.65F));
-                int al1 = (k + 1 == rings) ? 0 : toByte(alpha * 0.42F * (1.0F - f1 * 0.65F));
+        for (int layer = 0; layer < 2; layer++) {
+            float spin = time * spinSpeed[layer];
+            float uvScroll = time * uvSpeed[layer];
+            float mul = alphaMul[layer];
+            float rBase = baseRadius * radScale[layer];
+            int rr = tint[layer][0];
+            int gg = tint[layer][1];
+            int bb = tint[layer][2];
 
-                vc.vertex(mat, Mth.cos(a0) * r0, y0, Mth.sin(a0) * r0).color(72, 235, 255, al0).endVertex();
-                vc.vertex(mat, Mth.cos(a1) * r0, y0, Mth.sin(a1) * r0).color(145, 95, 255, al0).endVertex();
-                vc.vertex(mat, Mth.cos(a1) * r1, y1, Mth.sin(a1) * r1).color(145, 95, 255, al1).endVertex();
-                vc.vertex(mat, Mth.cos(a0) * r1, y1, Mth.sin(a0) * r1).color(72, 235, 255, al1).endVertex();
+            for (int s = 0; s < sides; s++) {
+                float a0 = (float) (s * 2.0 * Math.PI / sides) + spin;
+                float a1 = (float) ((s + 1) * 2.0 * Math.PI / sides) + spin;
+                float u0 = (float) s / sides * 2.0F;
+                float u1 = (float) (s + 1) / sides * 2.0F;
+
+                for (int k = 0; k < rings; k++) {
+                    float f0 = (float) k / rings;
+                    float f1 = (float) (k + 1) / rings;
+                    float y0 = startY + height * f0;
+                    float y1 = startY + height * f1;
+                    float r0 = rBase * (1.0F + f0 * 0.65F);
+                    float r1 = rBase * (1.0F + f1 * 0.65F);
+
+                    int al0 = (k == 0) ? 0 : toByte(alpha * mul * (1.0F - f0 * 0.72F));
+                    int al1 = (k + 1 == rings) ? 0 : toByte(alpha * mul * (1.0F - f1 * 0.72F));
+
+                    float v0 = f0 * 4.5F + uvScroll;
+                    float v1 = f1 * 4.5F + uvScroll;
+
+                    vc.vertex(mat, Mth.cos(a0) * r0, y0, Mth.sin(a0) * r0).color(rr, gg, bb, al0).uv(u0, v0)
+                            .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+                    vc.vertex(mat, Mth.cos(a1) * r0, y0, Mth.sin(a1) * r0).color(rr, gg, bb, al0).uv(u1, v0)
+                            .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+                    vc.vertex(mat, Mth.cos(a1) * r1, y1, Mth.sin(a1) * r1).color(rr, gg, bb, al1).uv(u1, v1)
+                            .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+                    vc.vertex(mat, Mth.cos(a0) * r1, y1, Mth.sin(a0) * r1).color(rr, gg, bb, al1).uv(u0, v1)
+                            .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+                }
             }
         }
     }
@@ -576,6 +846,7 @@ public final class ShriekNightFX {
 
         private static final Map<ResourceLocation, RenderType> SKY_MOON_TRANS_CACHE = new ConcurrentHashMap<>();
         private static final Map<ResourceLocation, RenderType> SKY_MOON_ADD_CACHE = new ConcurrentHashMap<>();
+        private static final Map<ResourceLocation, RenderType> WORLD_BEAM_ADD_CACHE = new ConcurrentHashMap<>();
         private static final Map<ResourceLocation, RenderType> WORLD_WAVE_ADD_CACHE = new ConcurrentHashMap<>();
 
         private static final RenderType SKY_DOME = RenderType.create(
@@ -603,23 +874,39 @@ public final class ShriekNightFX {
                 true,
                 RenderType.CompositeState.builder()
                         .setShaderState(POSITION_COLOR_SHADER)
-                        .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                        .setTransparencyState(LIGHTNING_TRANSPARENCY)
                         .setCullState(NO_CULL)
                         .setDepthTestState(NO_DEPTH_TEST)
                         .setWriteMaskState(COLOR_WRITE)
                         .createCompositeState(false)
         );
 
-        private static final RenderType WORLD_GLOW = RenderType.create(
-                "goetyarcana_shriek_world_glow",
+        private static final RenderType WORLD_CRYSTAL_TRANS = RenderType.create(
+                "goetyarcana_shriek_crystal_trans",
                 DefaultVertexFormat.POSITION_COLOR,
-                VertexFormat.Mode.QUADS,
+                VertexFormat.Mode.TRIANGLES,
                 256,
                 false,
                 true,
                 RenderType.CompositeState.builder()
                         .setShaderState(POSITION_COLOR_SHADER)
-                        .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setCullState(NO_CULL)
+                        .setDepthTestState(LEQUAL_DEPTH_TEST)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .createCompositeState(false)
+        );
+
+        private static final RenderType WORLD_CRYSTAL_ADD = RenderType.create(
+                "goetyarcana_shriek_crystal_add",
+                DefaultVertexFormat.POSITION_COLOR,
+                VertexFormat.Mode.TRIANGLES,
+                256,
+                false,
+                true,
+                RenderType.CompositeState.builder()
+                        .setShaderState(POSITION_COLOR_SHADER)
+                        .setTransparencyState(LIGHTNING_TRANSPARENCY)
                         .setCullState(NO_CULL)
                         .setDepthTestState(LEQUAL_DEPTH_TEST)
                         .setWriteMaskState(COLOR_WRITE)
@@ -662,9 +949,30 @@ public final class ShriekNightFX {
                     RenderType.CompositeState.builder()
                             .setShaderState(POSITION_COLOR_TEX_SHADER)
                             .setTextureState(new TextureStateShard(t, false, false))
-                            .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                            .setTransparencyState(LIGHTNING_TRANSPARENCY)
                             .setCullState(NO_CULL)
                             .setDepthTestState(NO_DEPTH_TEST)
+                            .setWriteMaskState(COLOR_WRITE)
+                            .createCompositeState(false)
+            ));
+        }
+
+        private static RenderType worldBeamAdditive(ResourceLocation tex) {
+            return WORLD_BEAM_ADD_CACHE.computeIfAbsent(tex, t -> RenderType.create(
+                    "goetyarcana_shriek_beam_add_" + t.getPath(),
+                    DefaultVertexFormat.NEW_ENTITY,
+                    VertexFormat.Mode.QUADS,
+                    256,
+                    false,
+                    true,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER)
+                            .setTextureState(new TextureStateShard(t, false, false))
+                            .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                            .setCullState(NO_CULL)
+                            .setLightmapState(LIGHTMAP)
+                            .setOverlayState(OVERLAY)
+                            .setDepthTestState(LEQUAL_DEPTH_TEST)
                             .setWriteMaskState(COLOR_WRITE)
                             .createCompositeState(false)
             ));
@@ -681,7 +989,7 @@ public final class ShriekNightFX {
                     RenderType.CompositeState.builder()
                             .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER)
                             .setTextureState(new TextureStateShard(t, false, false))
-                            .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                            .setTransparencyState(LIGHTNING_TRANSPARENCY)
                             .setCullState(NO_CULL)
                             .setLightmapState(LIGHTMAP)
                             .setOverlayState(OVERLAY)

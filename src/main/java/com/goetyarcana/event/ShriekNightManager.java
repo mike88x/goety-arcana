@@ -94,6 +94,8 @@ public final class ShriekNightManager {
         data.altarZ = center.getZ();
         data.pendingStartAt = level.getGameTime() + ALTAR_RITUAL_DELAY;
         data.setDirty();
+        level.playSound(null, center, com.goetyarcana.registry.ModSounds.SHRIEK_ALTAR_RITUAL.get(),
+                SoundSource.BLOCKS, 1.0F, 1.0F);
         com.goetyarcana.network.ModNetwork.sendShriekAltarRitual(level,
                 center.getX() + 0.5D, center.getY(), center.getZ() + 0.5D,
                 ShriekNightVisuals.DEFAULT_ALTAR_RITUAL_TICKS);
@@ -112,8 +114,6 @@ public final class ShriekNightManager {
         broadcast(level);
         level.getServer().getPlayerList().broadcastSystemMessage(
                 Component.translatable("message.goetyarcana.shriek_night.start"), false);
-        level.playSound(null, level.getSharedSpawnPos(), SoundEvents.WARDEN_SONIC_BOOM,
-                SoundSource.WEATHER, 1.0F, 0.55F);
     }
 
     public static void stop(ServerLevel level) {
@@ -176,6 +176,25 @@ public final class ShriekNightManager {
             if (overworld.random.nextFloat() < NATURAL_CHANCE) {
                 start(overworld, 1.0F);
             }
+        }
+    }
+
+    /** 玩家先摆石碑/柱子、最后铺底座时，也能触发成型检测。 */
+    @SubscribeEvent
+    public static void onBlockPlace(net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent event) {
+        if (event.getLevel() instanceof ServerLevel server
+                && com.goetyarcana.block.ShriekAltarBlock.isValidBaseBlock(event.getPlacedBlock())) {
+            net.minecraft.world.entity.player.Player actor =
+                    event.getEntity() instanceof net.minecraft.world.entity.player.Player p ? p : null;
+            com.goetyarcana.block.ShriekAltarBlock.refreshNearbyAltars(server, event.getPos(), actor);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onBlockBreak(net.minecraftforge.event.level.BlockEvent.BreakEvent event) {
+        if (event.getLevel() instanceof ServerLevel server
+                && com.goetyarcana.block.ShriekAltarBlock.isValidBaseBlock(event.getState())) {
+            com.goetyarcana.block.ShriekAltarBlock.refreshNearbyAltars(server, event.getPos(), null);
         }
     }
 

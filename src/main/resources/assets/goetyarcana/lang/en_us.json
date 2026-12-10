@@ -116,5 +116,11 @@
   "message.goetyarcana.shriek_altar.missing.brazier": "Missing Soul-Shriek Braziers: one atop each corner.",
   "message.goetyarcana.shriek_altar.daytime": "Shriek Night can only be woken in the dark.",
   "message.goetyarcana.shriek_altar.echo": "An Echo Shard is required to activate the altar.",
-  "message.goetyarcana.shriek_altar.active": "Shriek Night has already fallen."
+  "message.goetyarcana.shriek_altar.active": "Shriek Night has already fallen.",
+  "message.goetyarcana.shriek_altar.formed": "The Shriek Altar resonates - awaken it at night with an Echo Shard.",
+  "subtitles.goetyarcana.shriek_altar_formed": "Shriek Altar resonates",
+  "subtitles.goetyarcana.shriek_altar_ritual": "Shriek Altar ritual surges",
+  "subtitles.goetyarcana.shriek_night_start": "Shriek Night tears open the sky",
+  "subtitles.goetyarcana.shriek_night_ambient": "Distant wail echoes in the dark",
+  "subtitles.goetyarcana.shriek_night_end": "Shriek Night recedes with the dawn"
 }

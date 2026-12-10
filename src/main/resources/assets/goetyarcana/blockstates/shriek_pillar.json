@@ -1,9 +1,12 @@
 {
   "variants": {
-    "active=false": {
+    "stage=dormant": {
       "model": "goetyarcana:block/shriek_pillar_dormant"
     },
-    "active=true": {
+    "stage=ready": {
+      "model": "goetyarcana:block/shriek_pillar_ready"
+    },
+    "stage=active": {
       "model": "goetyarcana:block/shriek_pillar_active"
     }
   }
