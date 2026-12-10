@@ -75,7 +75,7 @@
     "sounds": [
       {
         "name": "goetyarcana:shriek_night_bgm",
-        "stream": true,
+        "stream": false,
         "volume": 0.72
       }
     ]
