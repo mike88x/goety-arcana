@@ -173,8 +173,6 @@ public final class ShriekPhase2AHandler {
         }
         echoMob.moveTo(mob.getX(), mob.getY(), mob.getZ(), mob.getYRot(), 0.0F);
         echoMob.getPersistentData().putBoolean(TAG_ECHO, true);
-        echoMob.setCustomName(net.minecraft.network.chat.Component.translatable(
-                "entity.goetyarcana.shriek_echo"));
         echoMob.setHealth(echoMob.getMaxHealth() * 0.5F);
         var healthAttr = echoMob.getAttribute(Attributes.MAX_HEALTH);
         if (healthAttr != null) {
