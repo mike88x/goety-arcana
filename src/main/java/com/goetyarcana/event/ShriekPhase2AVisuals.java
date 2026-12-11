@@ -23,8 +23,8 @@ public final class ShriekPhase2AVisuals {
     /** 裂隙刷怪前向两侧撕宽张开的前摇时长（0.8 秒 = 16 ticks）。 */
     public static final int RIFT_SPAWN_PREPARE_TICKS = 16;
 
-    /** 悬空裂隙相对地表的建议抬高偏移（格），中心位于离地约 2.35 格低空，近战可挥砍封口。 */
-    public static final double RIFT_HOVER_OFFSET_Y = 1.1D;
+    /** 悬空裂隙相对地表的建议抬高偏移（格），保持悬空且近战挥砍不容易从下方漏空。 */
+    public static final double RIFT_HOVER_OFFSET_Y = 0.75D;
 
     // -----------------------------------------------------------------------
     // 实体状态位掩码

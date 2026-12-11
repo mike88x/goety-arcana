@@ -28,7 +28,7 @@ public final class ModEntities {
             ENTITY_TYPES.register("shriek_rift", () -> EntityType.Builder
                     .<com.goetyarcana.entity.ShriekRiftEntity>of(
                             com.goetyarcana.entity.ShriekRiftEntity::new, MobCategory.MISC)
-                    .sized(1.2F, 2.5F)
+                    .sized(1.6F, 2.6F)
                     .clientTrackingRange(10)
                     .updateInterval(5)
                     .build(GoetyArcanaMod.MOD_ID + ":shriek_rift"));

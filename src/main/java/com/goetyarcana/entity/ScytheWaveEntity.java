@@ -214,6 +214,16 @@ public class ScytheWaveEntity extends Projectile {
 
         DamageSource source = ModDamageTypes.source(level,
                 ModDamageTypes.VOID_WAVE, this, owner);
+        // 虚空剑气也能斩中尖啸裂隙
+        float waveDmg = Math.max(8.0F, 20.0F * Mth.lerp(this.getCharge(),
+                VoidScytheBalance.WAVE_MIN_PERCENT, VoidScytheBalance.WAVE_MAX_PERCENT));
+        for (com.goetyarcana.entity.ShriekRiftEntity rift : level.getEntitiesOfClass(
+                com.goetyarcana.entity.ShriekRiftEntity.class, area)) {
+            if (this.hitEntities.add(rift.getUUID())) {
+                rift.hurt(this.damageSources().indirectMagic(this, this.getOwner()), waveDmg);
+            }
+        }
+
         float percent = Mth.lerp(this.getCharge(),
                 VoidScytheBalance.WAVE_MIN_PERCENT,
                 VoidScytheBalance.WAVE_MAX_PERCENT);

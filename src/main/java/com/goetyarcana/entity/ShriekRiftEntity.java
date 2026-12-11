@@ -22,7 +22,7 @@ import net.minecraft.world.phys.AABB;
  */
 public class ShriekRiftEntity extends Entity {
 
-    private static final float MAX_HP = 100.0F;
+    private static final float MAX_HP = 50.0F;
     private static final int MAX_LIFE = 900;
     private static final int SPAWN_INTERVAL = 90;
     private static final int MAX_SPAWNS = 5;
@@ -61,6 +61,11 @@ public class ShriekRiftEntity extends Entity {
     @Override
     public boolean isPushable() {
         return false;
+    }
+
+    @Override
+    public float getPickRadius() {
+        return 0.35F;
     }
 
     @Override
@@ -133,6 +138,13 @@ public class ShriekRiftEntity extends Entity {
         ModNetwork.sendShriekRiftEvent(server, ShriekPhase2AVisuals.RIFT_EVENT_HIT,
                 this.getId(), this.dimType, this.getX(), this.getY(), this.getZ());
         sync(server);
+        if (source.getEntity() instanceof net.minecraft.world.entity.player.Player player
+                && this.hp > 0.0F) {
+            int pct = Math.max(1, Math.round((this.hp / MAX_HP) * 100.0F));
+            player.displayClientMessage(
+                    net.minecraft.network.chat.Component.literal("\u00A7b\u8936\u9699\u7A33\u5B9A\u6027\uFF1A" + pct + "%"),
+                    true);
+        }
         if (this.hp <= 0.0F) {
             destroy(server, source);
         }
