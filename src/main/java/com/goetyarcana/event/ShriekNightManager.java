@@ -58,6 +58,8 @@ public final class ShriekNightManager {
         public long timeWarpBeginTick;
         public long timeWarpStartDayTime;
         public long timeWarpTargetDayTime;
+        public long expectedDayTime;
+        public long lastTimeLockWarn;
         public int altarX = Integer.MIN_VALUE;
         public int altarY;
         public int altarZ;
@@ -74,6 +76,7 @@ public final class ShriekNightManager {
             d.timeWarpBeginTick = tag.getLong("timeWarpBeginTick");
             d.timeWarpStartDayTime = tag.getLong("timeWarpStartDayTime");
             d.timeWarpTargetDayTime = tag.getLong("timeWarpTargetDayTime");
+            d.expectedDayTime = tag.getLong("expectedDayTime");
             d.altarX = tag.getInt("altarX");
             d.altarY = tag.getInt("altarY");
             d.altarZ = tag.getInt("altarZ");
@@ -91,6 +94,7 @@ public final class ShriekNightManager {
             tag.putLong("timeWarpBeginTick", timeWarpBeginTick);
             tag.putLong("timeWarpStartDayTime", timeWarpStartDayTime);
             tag.putLong("timeWarpTargetDayTime", timeWarpTargetDayTime);
+            tag.putLong("expectedDayTime", expectedDayTime);
             tag.putInt("altarX", altarX);
             tag.putInt("altarY", altarY);
             tag.putInt("altarZ", altarZ);
@@ -148,6 +152,7 @@ public final class ShriekNightManager {
         data.active = true;
         data.intensity = Math.max(0.2F, intensity);
         data.pendingStartAt = 0L;
+        data.expectedDayTime = level.getDayTime();
         data.setDirty();
         broadcast(level);
         announceStart(level, forcedByDaytimeAltar);
@@ -206,6 +211,7 @@ public final class ShriekNightManager {
             return;
         }
         data.active = false;
+        data.expectedDayTime = level.getDayTime();
         data.cooldownUntilDay = day(level) + NATURAL_COOLDOWN_DAYS;
         data.setDirty();
         if (data.altarX != Integer.MIN_VALUE) {
@@ -224,6 +230,32 @@ public final class ShriekNightManager {
         for (ServerPlayer player : level.players()) {
             player.connection.send(pkt);
         }
+    }
+
+    /** 尖啸之夜期间禁止一切时间跳跃：只允许每 tick +1，偏离则拉回并提示。 */
+    private static void timeLockGuard(ServerLevel overworld, Data data) {
+        long actual = overworld.getDayTime();
+        if (data.expectedDayTime == 0L) {
+            data.expectedDayTime = actual;
+            return;
+        }
+        long expected = data.expectedDayTime + 1L;
+        if (Math.abs(actual - expected) > 20L) {
+            overworld.setDayTime(expected);
+            syncWorldTimeNow(overworld);
+            data.expectedDayTime = expected;
+            data.setDirty();
+            long now = overworld.getGameTime();
+            if (now - data.lastTimeLockWarn >= 60L) {
+                data.lastTimeLockWarn = now;
+                for (ServerPlayer player : overworld.players()) {
+                    player.displayClientMessage(Component.translatable(
+                            "message.goetyarcana.shriek_night.time_locked"), true);
+                }
+            }
+            return;
+        }
+        data.expectedDayTime = actual;
     }
 
     private static long day(ServerLevel level) {
@@ -286,6 +318,7 @@ public final class ShriekNightManager {
             return;
         }
         if (data.active) {
+            timeLockGuard(overworld, data);
             if (overworld.isDay()) {
                 stop(overworld);
             }
