@@ -120,6 +120,11 @@ public class ShriekRiftEntity extends Entity {
                 : (server.random.nextDouble() - 0.5D);
         double len = Math.max(0.01D, Math.hypot(dx, dz));
         spawnedEntity.setDeltaMovement((dx / len) * 0.34D, 0.16D, (dz / len) * 0.34D);
+        if (spawnedEntity instanceof Mob spawnedMob) {
+            spawnedMob.finalizeSpawn(server,
+                    server.getCurrentDifficultyAt(spawnedMob.blockPosition()),
+                    net.minecraft.world.entity.MobSpawnType.EVENT, null, null);
+        }
         server.addFreshEntity(spawnedEntity);
         this.spawned++;
         ModNetwork.sendShriekRiftEvent(server, ShriekPhase2AVisuals.RIFT_EVENT_SPAWN_MOB,
@@ -142,7 +147,7 @@ public class ShriekRiftEntity extends Entity {
                 && this.hp > 0.0F) {
             int pct = Math.max(1, Math.round((this.hp / MAX_HP) * 100.0F));
             player.displayClientMessage(
-                    net.minecraft.network.chat.Component.literal("\u00A7b\u8936\u9699\u7A33\u5B9A\u6027\uFF1A" + pct + "%"),
+                    net.minecraft.network.chat.Component.literal("\u00A7b\u88C2\u9699\u7A33\u5B9A\u6027\uFF1A" + pct + "%"),
                     true);
         }
         if (this.hp <= 0.0F) {

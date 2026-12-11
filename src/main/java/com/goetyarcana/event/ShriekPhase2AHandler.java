@@ -204,8 +204,12 @@ public final class ShriekPhase2AHandler {
             attackAttr.setBaseValue(Math.max(1.0D, attackAttr.getBaseValue() * 0.55D));
         }
         echoMob.setHealth(echoMob.getMaxHealth());
-        for (var slot : echoMob.getHandSlots()) {
-            slot.setCount(0);
+        echoMob.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,
+                mob.getMainHandItem().copy());
+        echoMob.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND,
+                mob.getOffhandItem().copy());
+        if (echoMob instanceof net.minecraft.world.entity.monster.AbstractSkeleton skel) {
+            skel.reassessWeaponGoal();
         }
         echoMob.setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND, 0.0F);
         echoMob.setDropChance(net.minecraft.world.entity.EquipmentSlot.OFFHAND, 0.0F);
@@ -315,6 +319,11 @@ public final class ShriekPhase2AHandler {
                 continue;
             }
             spawned.moveTo(x + 0.5D, y, z + 0.5D, level.random.nextFloat() * 360.0F, 0.0F);
+            if (spawned instanceof Mob spawnedMob) {
+                spawnedMob.finalizeSpawn(level,
+                        level.getCurrentDifficultyAt(spawnedMob.blockPosition()),
+                        net.minecraft.world.entity.MobSpawnType.EVENT, null, null);
+            }
             level.addFreshEntity(spawned);
         }
     }
