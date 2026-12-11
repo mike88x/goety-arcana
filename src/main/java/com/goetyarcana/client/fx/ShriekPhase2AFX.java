@@ -252,12 +252,13 @@ public final class ShriekPhase2AFX {
             }
             case ShriekPhase2AVisuals.RIFT_EVENT_HIT -> {
                 if (rift != null) {
-                    rift.hitTicks = 7;
+                    rift.hitTicks = 10;
                 }
-                spawnShards(level, x, y + 1.25D, z, 6, 0.15F,
-                        pal.coreR, pal.coreG, pal.coreB, pal.edgeR, pal.edgeG, pal.edgeB);
+                addRiftBurst(new RiftBurst(eventType, dim, x, y, z, 10));
+                spawnShards(level, x, y + 1.25D, z, 10, 0.18F,
+                        1.00F, 0.92F, 0.90F, pal.coreR, pal.coreG, pal.coreB);
                 level.playLocalSound(x, y + 1.25D, z, ModSounds.SHRIEK_SHIELD_HIT.get(),
-                        SoundSource.HOSTILE, 0.78F, 0.74F + level.random.nextFloat() * 0.12F, false);
+                        SoundSource.HOSTILE, 0.85F, 0.76F + level.random.nextFloat() * 0.14F, false);
             }
             case ShriekPhase2AVisuals.RIFT_EVENT_DESTROYED -> {
                 RIFTS.remove(riftId);
@@ -1024,39 +1025,42 @@ public final class ShriekPhase2AFX {
                 ? Mth.sin(Mth.clamp((rift.spawnPulseTicks - partialTick) / 14.0F, 0.0F, 1.0F) * Mth.PI) * 0.22F
                 : 0.0F;
         float hitFlash = rift.hitTicks > 0
-                ? Mth.clamp((rift.hitTicks - partialTick) / 7.0F, 0.0F, 1.0F)
+                ? Mth.clamp((rift.hitTicks - partialTick) / 10.0F, 0.0F, 1.0F)
                 : 0.0F;
         float prepShake = rift.prepareTicks > 0 ? 0.055F * Mth.sin(time * 2.8F) : 0.0F;
-        float lowHpWarn = rift.hpRatio < 0.35F
-                ? (0.5F + 0.5F * Mth.sin(time * 0.68F)) * (1.0F - rift.hpRatio / 0.35F)
+        float lowHpWarn = rift.hpRatio < 0.40F
+                ? (0.5F + 0.5F * Mth.sin(time * 0.78F)) * (1.0F - rift.hpRatio / 0.40F)
                 : 0.0F;
 
-        float jitterX = (hitFlash > 0.01F ? Mth.sin(time * 2.1F) * 0.09F * hitFlash : 0.0F) + prepShake;
-        float jitterZ = (hitFlash > 0.01F ? Mth.cos(time * 2.4F) * 0.09F * hitFlash : 0.0F) - prepShake * 0.7F;
+        float jitterX = (hitFlash > 0.01F ? Mth.sin(time * 2.4F) * 0.18F * hitFlash : 0.0F) + prepShake;
+        float jitterZ = (hitFlash > 0.01F ? Mth.cos(time * 2.7F) * 0.18F * hitFlash : 0.0F) - prepShake * 0.7F;
         float scale = (0.42F + 0.58F * openEase) * (1.0F + spawnBoost);
         float bobY = 0.10F * Mth.sin(time * 0.08F);
 
-        float cr = Mth.lerp(Math.max(hitFlash * 0.85F, lowHpWarn * 0.4F), pal.coreR, 1.00F);
-        float cg = Mth.lerp(Math.max(hitFlash * 0.85F, lowHpWarn * 0.4F), pal.coreG, 1.00F);
-        float cb = Mth.lerp(Math.max(hitFlash * 0.85F, lowHpWarn * 0.4F), pal.coreB, 1.00F);
+        float flashMix = Math.max(hitFlash * 0.92F, lowHpWarn * 0.48F);
+        float cr = Mth.lerp(flashMix, pal.coreR, 1.00F);
+        float cg = Mth.lerp(flashMix, pal.coreG, hitFlash > 0.05F ? 0.78F : 0.94F);
+        float cb = Mth.lerp(flashMix, pal.coreB, hitFlash > 0.05F ? 0.76F : 0.92F);
 
         // 统一锚定于悬空裂隙中心 (rift.y + 1.25D + bobY)，彻底脱离地面
         poseStack.pushPose();
         poseStack.translate(rift.x - camPos.x + jitterX, rift.y + 1.25D + bobY - camPos.y, rift.z - camPos.z + jitterZ);
 
-        // [1] 围绕裂核中部的倾斜悬浮 3D 血量进度光环（底轨淡弧 + 现存血量亮弧）
+        // [1] 围绕裂核中部的倾斜悬浮 3D 血量进度光环（深暗底槽 + 加粗残血亮弧，一眼看出掉血缺口）
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotation(time * 0.022F));
         poseStack.mulPose(Axis.XP.rotation(0.38F));
-        VertexConsumer ringVc = buffers.getBuffer(Phase2ARenderType.PURE_COLOR_LIGHTNING);
         float hpRingR = (0.98F + 0.24F * jaw) * scale;
-        emitProgressRing(ringVc, poseStack.last().pose(), hpRingR, 0.065F, 1.0F,
-                pal.edgeR, pal.edgeG, pal.edgeB, 0.18F);
-        float barR = Mth.lerp(lowHpWarn, pal.coreR, 1.00F);
-        float barG = Mth.lerp(lowHpWarn, pal.coreG, 0.92F);
-        float barB = Mth.lerp(lowHpWarn, pal.coreB, 0.72F);
-        emitProgressRing(ringVc, poseStack.last().pose(), hpRingR, 0.088F, Math.max(0.04F, rift.hpRatio),
-                barR, barG, barB, 0.88F);
+        VertexConsumer trackVc = buffers.getBuffer(Phase2ARenderType.PURE_COLOR_TRANS);
+        emitProgressRing(trackVc, poseStack.last().pose(), hpRingR, 0.072F, 1.0F,
+                0.06F, 0.08F, 0.12F, 0.62F);
+        VertexConsumer ringVc = buffers.getBuffer(Phase2ARenderType.PURE_COLOR_LIGHTNING);
+        float barWarn = Math.max(hitFlash * 0.85F, lowHpWarn);
+        float barR = Mth.lerp(barWarn, pal.coreR, 1.00F);
+        float barG = Mth.lerp(barWarn, pal.coreG, hitFlash > 0.05F ? 0.62F : 0.86F);
+        float barB = Mth.lerp(barWarn, pal.coreB, hitFlash > 0.05F ? 0.56F : 0.64F);
+        emitProgressRing(ringVc, poseStack.last().pose(), hpRingR, 0.105F, Math.max(0.04F, rift.hpRatio),
+                barR, barG, barB, 0.94F);
         poseStack.popPose();
 
         // [2] 3 片 60° 交叉竖向撕裂空间幕布：待机收成细暗缝，出怪前猛地向两侧撕宽
@@ -1232,6 +1236,14 @@ public final class ShriekPhase2AFX {
                         0.11F * wa, 1.0F, pal.edgeR, pal.edgeG, pal.edgeB, 0.84F * wa);
                 poseStack.popPose();
             }
+        } else if (b.eventType == ShriekPhase2AVisuals.RIFT_EVENT_HIT) {
+            // 受击瞬间：面向镜头快速扩张一道炽白微红冲击波环，强化斩中手感
+            poseStack.pushPose();
+            poseStack.mulPose(camRot);
+            poseStack.mulPose(Axis.XP.rotation((float) (Math.PI * 0.5D)));
+            emitProgressRing(ringVc, poseStack.last().pose(), Mth.lerp(ease, 0.35F, 1.95F),
+                    0.12F * alpha, 1.0F, 1.00F, 0.76F, 0.72F, 0.92F * alpha);
+            poseStack.popPose();
         } else {
             poseStack.pushPose();
             poseStack.mulPose(Axis.XP.rotation(0.45F));
