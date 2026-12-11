@@ -131,6 +131,33 @@ public final class ShriekPhase2AHandler {
             ModNetwork.sendShriekEntityBurst(server, ShriekPhase2AVisuals.BURST_SHIELD_BREAK,
                     entity.getId(), entity.getX(), entity.getY() + entity.getBbHeight() * 0.5D,
                     entity.getZ(), entity.getBbWidth(), entity.getBbHeight());
+            // 破盾冲击波：无伤害炸退半径 4.5 格内的周围生物（不含自身）
+            double radius = 4.5D;
+            var targets = server.getEntitiesOfClass(LivingEntity.class,
+                    entity.getBoundingBox().inflate(radius, 2.5D, radius),
+                    t -> t != entity && t.isAlive() && !t.isSpectator()
+                            && (!(t instanceof Player p) || !p.isCreative()));
+            for (LivingEntity target : targets) {
+                double dx = target.getX() - entity.getX();
+                double dz = target.getZ() - entity.getZ();
+                double dist = Math.hypot(dx, dz);
+                if (dist > radius) {
+                    continue;
+                }
+                if (dist < 1.0E-4D) {
+                    double ang = server.random.nextDouble() * Math.PI * 2.0D;
+                    dx = Math.cos(ang);
+                    dz = Math.sin(ang);
+                    dist = 1.0D;
+                }
+                double falloff = 1.0D - (dist / radius) * 0.55D;
+                double resist = target.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
+                double scale = Math.max(0.15D, 1.0D - resist);
+                double horiz = 1.05D * falloff * scale;
+                double vert = 0.30D * falloff * scale;
+                target.push((dx / dist) * horiz, vert, (dz / dist) * horiz);
+                target.hurtMarked = true;
+            }
         } else {
             ModNetwork.sendShriekEntityBurst(server, ShriekPhase2AVisuals.BURST_SHIELD_HIT,
                     entity.getId(), entity.getX(), entity.getY() + entity.getBbHeight() * 0.5D,

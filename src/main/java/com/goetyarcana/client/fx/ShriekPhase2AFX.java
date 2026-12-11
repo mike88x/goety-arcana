@@ -936,9 +936,9 @@ public final class ShriekPhase2AFX {
 
             Matrix4f mat = poseStack.last().pose();
             Matrix3f norm = poseStack.last().normal();
-            emitCurvedShieldQuad(transVc, mat, norm, panelHalf, panelHalf * 1.18F, 0.11F,
+            emitCurvedShieldQuad(transVc, mat, norm, panelHalf, panelHalf * 1.28F, 0.06F,
                     r, g, b, Mth.clamp(baseAlpha, 0.0F, 0.92F));
-            emitCurvedShieldQuad(addVc, mat, norm, panelHalf * 1.05F, panelHalf * 1.24F, 0.12F,
+            emitCurvedShieldQuad(addVc, mat, norm, panelHalf * 1.05F, panelHalf * 1.34F, 0.07F,
                     0.55F, 0.96F, 1.00F, Mth.clamp(0.32F + hitFlash * 0.45F, 0.0F, 0.85F));
             poseStack.popPose();
         }
