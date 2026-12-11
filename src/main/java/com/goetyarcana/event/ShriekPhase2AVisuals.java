@@ -20,6 +20,12 @@ public final class ShriekPhase2AVisuals {
     /** 传送裂隙客户端默认 TTL（tick），建议服务端每 15~20 ticks 同步一次血量与残余寿命。 */
     public static final int DEFAULT_RIFT_TTL_TICKS = 40;
 
+    /** 裂隙刷怪前向两侧撕宽张开的前摇时长（0.8 秒 = 16 ticks）。 */
+    public static final int RIFT_SPAWN_PREPARE_TICKS = 16;
+
+    /** 悬空裂隙相对地表的建议抬高偏移（格），中心位于离地约 2.35 格低空，近战可挥砍封口。 */
+    public static final double RIFT_HOVER_OFFSET_Y = 1.1D;
+
     // -----------------------------------------------------------------------
     // 实体状态位掩码
     // -----------------------------------------------------------------------
@@ -73,6 +79,9 @@ public final class ShriekPhase2AVisuals {
 
     /** 裂隙事件：自然耗尽坍缩闭合。 */
     public static final int RIFT_EVENT_EXPIRED = 4;
+
+    /** 裂隙事件：刷怪前 0.8s 震颤蓄力并从细缝向两侧撕宽。 */
+    public static final int RIFT_EVENT_PREPARE_SPAWN = 5;
 
     // -----------------------------------------------------------------------
     // 客户端接收回调接口

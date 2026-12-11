@@ -51,8 +51,8 @@ import java.util.regex.Pattern;
  *   <li><b>怪物灵魂盾</b>：实体外围 2~4 面公转的 3D 弧面六角晶盾 + 受击闪耀扩散环 + 破盾飞溅 3D 棱晶碎块；</li>
  *   <li><b>死亡半血残魂（方案 A）</b>：通用 {@code RenderLivingEvent.Pre} 半透明幽青染色接管（保留原怪模型与盔甲轮廓）
  *       + 脚底旋转魂雾环与升腾魂烟；</li>
- *   <li><b>跨维度 3D 传送裂隙（方案 A 可打爆）</b>：下界焰橙红 / 末地虚空紫 / 深渊幽青三套色板，含 3 片交叉竖向裂幕、
- *       漩涡核、中心八面体裂核、3D 血量进度光环、以及受击/出怪/打爆封口/坍缩完整爆发演出；</li>
+ *   <li><b>跨维度 3D 传送裂隙（方案 A-v2 悬空可打爆）</b>：低空悬浮（不贴地）且三维度独立配色；平时收束成细长暗缝，
+ *       刷怪前 0.8s 向两侧猛地撕宽，怪物带维度光丝拖尾钻出后再平滑闭合；带悬浮斜向 3D 血量环与击碎封口爆发；</li>
  *   <li>全图层显式 {@code COLOR_WRITE} + {@code LEQUAL_DEPTH_TEST}，全部发光层严格使用 {@code LIGHTNING_TRANSPARENCY}。</li>
  * </ul>
  */
@@ -73,6 +73,7 @@ public final class ShriekPhase2AFX {
     private static final int FULL_LIGHT = 0xF000F0;
     private static final int MAX_BURSTS = 48;
     private static final int MAX_SHARDS = 160;
+    private static final int MAX_EMERGING_TRAILS = 32;
     private static final int MAX_ECHO_PARTICLES_PER_TICK = 22;
 
     private static final Map<Integer, EntityVisualState> ENTITY_STATES = new ConcurrentHashMap<>();
@@ -81,6 +82,7 @@ public final class ShriekPhase2AFX {
     private static final List<EchoBurst> ECHO_BURSTS = new ArrayList<>();
     private static final List<RiftBurst> RIFT_BURSTS = new ArrayList<>();
     private static final List<FlyingShard> SHARDS = new ArrayList<>();
+    private static final List<EmergingTrail> EMERGING_TRAILS = new ArrayList<>();
 
     private static final ThreadLocal<Boolean> RENDERING_ECHO = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private static final Pattern TEXTURE_IN_RENDERTYPE = Pattern.compile("([a-z0-9_.-]+:[a-z0-9_./-]+\\.png)");
@@ -217,43 +219,93 @@ public final class ShriekPhase2AFX {
             case ShriekPhase2AVisuals.RIFT_EVENT_OPEN -> {
                 if (rift != null) {
                     rift.openTicks = 0;
+                    rift.jawOpen = 0.72F;
+                    rift.prevJawOpen = 0.25F;
+                    rift.wideHoldTicks = 12;
                 }
                 addRiftBurst(new RiftBurst(eventType, dim, x, y, z, 20));
-                level.playLocalSound(x, y + 1.2D, z, ModSounds.SHRIEK_RIFT_OPEN.get(),
+                level.playLocalSound(x, y + 1.25D, z, ModSounds.SHRIEK_RIFT_OPEN.get(),
                         SoundSource.HOSTILE, 1.10F, 0.96F + level.random.nextFloat() * 0.08F, false);
+            }
+            case ShriekPhase2AVisuals.RIFT_EVENT_PREPARE_SPAWN -> {
+                if (rift != null) {
+                    rift.prepareTicks = ShriekPhase2AVisuals.RIFT_SPAWN_PREPARE_TICKS;
+                    rift.wideHoldTicks = 0;
+                }
+                level.playLocalSound(x, y + 1.25D, z, ModSounds.SHRIEK_RIFT_OPEN.get(),
+                        SoundSource.HOSTILE, 0.48F, 1.35F + level.random.nextFloat() * 0.12F, false);
             }
             case ShriekPhase2AVisuals.RIFT_EVENT_SPAWN_MOB -> {
                 if (rift != null) {
-                    rift.spawnPulseTicks = 12;
+                    rift.prepareTicks = 0;
+                    rift.wideHoldTicks = 28;
+                    rift.jawOpen = Math.max(rift.jawOpen, 1.08F);
+                    rift.spawnPulseTicks = 14;
+                    rift.scanSpawnWindowTicks = 6;
                 }
-                addRiftBurst(new RiftBurst(eventType, dim, x, y, z, 14));
-                level.playLocalSound(x, y + 1.0D, z, ModSounds.SHRIEK_RIFT_SPAWN.get(),
-                        SoundSource.HOSTILE, 0.85F, 0.92F + level.random.nextFloat() * 0.16F, false);
+                addRiftBurst(new RiftBurst(eventType, dim, x, y, z, 16));
+                spawnShards(level, x, y + 1.25D, z, 8, 0.22F,
+                        pal.coreR, pal.coreG, pal.coreB, pal.edgeR, pal.edgeG, pal.edgeB);
+                captureEmergingMobs(level, dim, x, y, z);
+                level.playLocalSound(x, y + 1.25D, z, ModSounds.SHRIEK_RIFT_SPAWN.get(),
+                        SoundSource.HOSTILE, 0.88F, 0.92F + level.random.nextFloat() * 0.16F, false);
             }
             case ShriekPhase2AVisuals.RIFT_EVENT_HIT -> {
                 if (rift != null) {
                     rift.hitTicks = 7;
                 }
-                spawnShards(level, x, y + 1.35D, z, 6, 0.15F,
+                spawnShards(level, x, y + 1.25D, z, 6, 0.15F,
                         pal.coreR, pal.coreG, pal.coreB, pal.edgeR, pal.edgeG, pal.edgeB);
-                level.playLocalSound(x, y + 1.2D, z, ModSounds.SHRIEK_SHIELD_HIT.get(),
+                level.playLocalSound(x, y + 1.25D, z, ModSounds.SHRIEK_SHIELD_HIT.get(),
                         SoundSource.HOSTILE, 0.78F, 0.74F + level.random.nextFloat() * 0.12F, false);
             }
             case ShriekPhase2AVisuals.RIFT_EVENT_DESTROYED -> {
                 RIFTS.remove(riftId);
                 addRiftBurst(new RiftBurst(eventType, dim, x, y, z, 28));
-                spawnShards(level, x, y + 1.35D, z, 20, 0.28F,
+                spawnShards(level, x, y + 1.25D, z, 20, 0.28F,
                         pal.coreR, pal.coreG, pal.coreB, 0.95F, 0.96F, 1.00F);
-                level.playLocalSound(x, y + 1.2D, z, ModSounds.SHRIEK_RIFT_CLOSE.get(),
+                level.playLocalSound(x, y + 1.25D, z, ModSounds.SHRIEK_RIFT_CLOSE.get(),
                         SoundSource.HOSTILE, 1.15F, 1.00F, false);
             }
             case ShriekPhase2AVisuals.RIFT_EVENT_EXPIRED -> {
                 RIFTS.remove(riftId);
                 addRiftBurst(new RiftBurst(eventType, dim, x, y, z, 20));
-                level.playLocalSound(x, y + 1.2D, z, ModSounds.SHRIEK_RIFT_CLOSE.get(),
+                level.playLocalSound(x, y + 1.25D, z, ModSounds.SHRIEK_RIFT_CLOSE.get(),
                         SoundSource.HOSTILE, 0.65F, 0.80F, false);
             }
             default -> {
+            }
+        }
+    }
+
+    private static void captureEmergingMobs(ClientLevel level, int dim, double rx, double ry, double rz) {
+        double cx = rx;
+        double cy = ry + 1.25D;
+        double cz = rz;
+        AABB box = new AABB(cx - 3.6D, cy - 3.2D, cz - 3.6D, cx + 3.6D, cy + 3.2D, cz + 3.6D);
+        List<LivingEntity> nearby = level.getEntitiesOfClass(LivingEntity.class, box,
+                e -> !(e instanceof Player) && e.isAlive() && e.tickCount <= 14);
+        if (nearby.isEmpty()) {
+            return;
+        }
+        synchronized (EMERGING_TRAILS) {
+            for (LivingEntity mob : nearby) {
+                boolean alreadyTracked = false;
+                for (EmergingTrail t : EMERGING_TRAILS) {
+                    if (t.entityId == mob.getId()) {
+                        alreadyTracked = true;
+                        break;
+                    }
+                }
+                if (alreadyTracked) {
+                    continue;
+                }
+                if (EMERGING_TRAILS.size() >= MAX_EMERGING_TRAILS) {
+                    EMERGING_TRAILS.remove(0);
+                }
+                EMERGING_TRAILS.add(new EmergingTrail(
+                        mob.getId(), dim, cx, cy, cz,
+                        mob.getX(), mob.getY() + mob.getBbHeight() * 0.55D, mob.getZ(), 16));
             }
         }
     }
@@ -319,6 +371,9 @@ public final class ShriekPhase2AFX {
         synchronized (SHARDS) {
             SHARDS.clear();
         }
+        synchronized (EMERGING_TRAILS) {
+            EMERGING_TRAILS.clear();
+        }
         clientAge = 0L;
     }
 
@@ -375,7 +430,7 @@ public final class ShriekPhase2AFX {
             }
         }
 
-        // 2. 传送裂隙 TTL 与微弱环境粒子
+        // 2. 传送裂隙 TTL、细缝<->张开插值推进与悬空环境微粒
         Iterator<Map.Entry<Integer, RiftVisualState>> rIt = RIFTS.entrySet().iterator();
         while (rIt.hasNext()) {
             RiftVisualState r = rIt.next().getValue();
@@ -392,11 +447,38 @@ public final class ShriekPhase2AFX {
             if (r.spawnPulseTicks > 0) {
                 r.spawnPulseTicks--;
             }
-            if (localPlayer != null && localPlayer.distanceToSqr(r.x, r.y, r.z) <= 48.0D * 48.0D
+
+            r.prevJawOpen = r.jawOpen;
+            float targetJaw = 0.0F;
+            if (r.prepareTicks > 0) {
+                r.prepareTicks--;
+                if (r.prepareTicks > 10) {
+                    targetJaw = 0.08F;
+                } else {
+                    float u = (10.0F - r.prepareTicks) / 10.0F;
+                    targetJaw = Mth.lerp(u * u, 0.08F, 0.96F);
+                }
+            } else if (r.wideHoldTicks > 0) {
+                r.wideHoldTicks--;
+                if (r.wideHoldTicks >= 14) {
+                    targetJaw = 1.06F;
+                } else {
+                    float u = r.wideHoldTicks / 14.0F;
+                    targetJaw = u * u;
+                }
+            }
+            r.jawOpen = Mth.lerp(0.38F, r.jawOpen, targetJaw);
+
+            if (r.scanSpawnWindowTicks > 0) {
+                r.scanSpawnWindowTicks--;
+                captureEmergingMobs(level, r.dimType, r.x, r.y, r.z);
+            }
+
+            if (localPlayer != null && localPlayer.distanceToSqr(r.x, r.y + 1.25D, r.z) <= 48.0D * 48.0D
                     && (clientAge + r.riftId) % 3L == 0L) {
                 double ang = level.random.nextDouble() * Math.PI * 2.0D;
-                double dist = 0.55D + level.random.nextDouble() * 0.75D;
-                double py = r.y + 0.35D + level.random.nextDouble() * 2.1D;
+                double dist = 0.40D + level.random.nextDouble() * 0.65D;
+                double py = r.y + 0.35D + level.random.nextDouble() * 1.85D;
                 var pType = switch (r.dimType) {
                     case ShriekPhase2AVisuals.RIFT_DIM_NETHER -> ParticleTypes.FLAME;
                     case ShriekPhase2AVisuals.RIFT_DIM_END -> ParticleTypes.PORTAL;
@@ -404,14 +486,15 @@ public final class ShriekPhase2AFX {
                 };
                 level.addParticle(pType,
                         r.x + Math.cos(ang) * dist, py, r.z + Math.sin(ang) * dist,
-                        -Math.cos(ang) * 0.03D, 0.03D, -Math.sin(ang) * 0.03D);
+                        -Math.cos(ang) * 0.03D, 0.025D, -Math.sin(ang) * 0.03D);
             }
         }
 
-        // 3. 推进爆发与飞溅晶块
+        // 3. 推进爆发、怪物钻出拖尾与飞溅晶块
         tickShieldBursts();
         tickEchoBursts();
         tickRiftBursts();
+        tickEmergingTrails(level);
         tickShards();
     }
 
@@ -445,6 +528,24 @@ public final class ShriekPhase2AFX {
             while (it.hasNext()) {
                 RiftBurst b = it.next();
                 if (++b.age >= b.maxAge) {
+                    it.remove();
+                }
+            }
+        }
+    }
+
+    private static void tickEmergingTrails(ClientLevel level) {
+        synchronized (EMERGING_TRAILS) {
+            Iterator<EmergingTrail> it = EMERGING_TRAILS.iterator();
+            while (it.hasNext()) {
+                EmergingTrail tr = it.next();
+                Entity ent = level.getEntity(tr.entityId);
+                if (ent != null && ent.isAlive()) {
+                    tr.mobX = ent.getX();
+                    tr.mobY = ent.getY() + ent.getBbHeight() * 0.55D;
+                    tr.mobZ = ent.getZ();
+                }
+                if (++tr.age >= tr.maxAge) {
                     it.remove();
                 }
             }
@@ -695,10 +796,14 @@ public final class ShriekPhase2AFX {
         synchronized (SHARDS) {
             shardSnap = SHARDS.isEmpty() ? List.of() : new ArrayList<>(SHARDS);
         }
+        List<EmergingTrail> trailSnap;
+        synchronized (EMERGING_TRAILS) {
+            trailSnap = EMERGING_TRAILS.isEmpty() ? List.of() : new ArrayList<>(EMERGING_TRAILS);
+        }
 
         if (ENTITY_STATES.isEmpty() && RIFTS.isEmpty()
                 && shieldBurstSnap.isEmpty() && echoBurstSnap.isEmpty()
-                && riftBurstSnap.isEmpty() && shardSnap.isEmpty()) {
+                && riftBurstSnap.isEmpty() && shardSnap.isEmpty() && trailSnap.isEmpty()) {
             return;
         }
 
@@ -772,10 +877,14 @@ public final class ShriekPhase2AFX {
             }
         }
         for (RiftBurst b : riftBurstSnap) {
-            if (camPos.distanceToSqr(b.x, b.y, b.z) <= 96.0D * 96.0D) {
+            if (camPos.distanceToSqr(b.x, b.y + 1.25D, b.z) <= 96.0D * 96.0D) {
                 renderRiftBurst(poseStack, buffers, camPos, camRot, b, partialTick);
                 renderedAnything = true;
             }
+        }
+        if (!trailSnap.isEmpty()) {
+            renderEmergingTrails(poseStack, buffers, camPos, trailSnap, partialTick, time);
+            renderedAnything = true;
         }
         if (!shardSnap.isEmpty()) {
             renderFlyingShards(poseStack, buffers, camPos, camRot, shardSnap, partialTick);
@@ -901,7 +1010,7 @@ public final class ShriekPhase2AFX {
     }
 
     // -----------------------------------------------------------------------
-    // 2C. 跨维度可打爆 3D 传送裂隙（三维度配色 + 立体裂幕 + 血量光环）
+    // 2C. 跨维度可打爆悬空 3D 传送裂隙（三维度配色 + 细缝<->撕宽 + 斜向悬浮血量光环）
     // -----------------------------------------------------------------------
 
     private static void renderRift(PoseStack poseStack, MultiBufferSource buffers,
@@ -910,96 +1019,88 @@ public final class ShriekPhase2AFX {
         RiftPalette pal = paletteForDim(rift.dimType);
         float openU = Mth.clamp((rift.openTicks + partialTick) / 18.0F, 0.0F, 1.0F);
         float openEase = 1.0F - (float) Math.pow(1.0D - openU, 3.0D);
+        float jaw = Mth.clamp(Mth.lerp(partialTick, rift.prevJawOpen, rift.jawOpen), 0.0F, 1.15F);
         float spawnBoost = rift.spawnPulseTicks > 0
-                ? Mth.sin(Mth.clamp((rift.spawnPulseTicks - partialTick) / 12.0F, 0.0F, 1.0F) * Mth.PI) * 0.24F
+                ? Mth.sin(Mth.clamp((rift.spawnPulseTicks - partialTick) / 14.0F, 0.0F, 1.0F) * Mth.PI) * 0.22F
                 : 0.0F;
         float hitFlash = rift.hitTicks > 0
                 ? Mth.clamp((rift.hitTicks - partialTick) / 7.0F, 0.0F, 1.0F)
                 : 0.0F;
+        float prepShake = rift.prepareTicks > 0 ? 0.055F * Mth.sin(time * 2.8F) : 0.0F;
         float lowHpWarn = rift.hpRatio < 0.35F
                 ? (0.5F + 0.5F * Mth.sin(time * 0.68F)) * (1.0F - rift.hpRatio / 0.35F)
                 : 0.0F;
 
-        float jitterX = hitFlash > 0.01F ? Mth.sin(time * 2.1F) * 0.09F * hitFlash : 0.0F;
-        float jitterZ = hitFlash > 0.01F ? Mth.cos(time * 2.4F) * 0.09F * hitFlash : 0.0F;
-        float scale = (0.35F + 0.65F * openEase) * (1.0F + spawnBoost);
-        float coreH = 2.15F * scale;
-        float coreHalfW = 0.68F * scale;
+        float jitterX = (hitFlash > 0.01F ? Mth.sin(time * 2.1F) * 0.09F * hitFlash : 0.0F) + prepShake;
+        float jitterZ = (hitFlash > 0.01F ? Mth.cos(time * 2.4F) * 0.09F * hitFlash : 0.0F) - prepShake * 0.7F;
+        float scale = (0.42F + 0.58F * openEase) * (1.0F + spawnBoost);
+        float bobY = 0.10F * Mth.sin(time * 0.08F);
 
         float cr = Mth.lerp(Math.max(hitFlash * 0.85F, lowHpWarn * 0.4F), pal.coreR, 1.00F);
         float cg = Mth.lerp(Math.max(hitFlash * 0.85F, lowHpWarn * 0.4F), pal.coreG, 1.00F);
         float cb = Mth.lerp(Math.max(hitFlash * 0.85F, lowHpWarn * 0.4F), pal.coreB, 1.00F);
 
+        // 统一锚定于悬空裂隙中心 (rift.y + 1.25D + bobY)，彻底脱离地面
         poseStack.pushPose();
-        poseStack.translate(rift.x - camPos.x + jitterX, rift.y - camPos.y, rift.z - camPos.z + jitterZ);
+        poseStack.translate(rift.x - camPos.x + jitterX, rift.y + 1.25D + bobY - camPos.y, rift.z - camPos.z + jitterZ);
 
-        // [1] 贴地维度召唤阵 + 3D 残余血量分段弧环
+        // [1] 围绕裂核中部的倾斜悬浮 3D 血量进度光环（底轨淡弧 + 现存血量亮弧）
         poseStack.pushPose();
-        poseStack.translate(0.0F, 0.06F, 0.0F);
-        poseStack.mulPose(Axis.YP.rotation(time * 0.028F));
-        VertexConsumer groundWave = buffers.getBuffer(Phase2ARenderType.lightning(WAVE_TEX));
-        emitHorizontalQuad(groundWave, poseStack.last().pose(), poseStack.last().normal(),
-                1.45F * scale, pal.edgeR, pal.edgeG, pal.edgeB, 0.52F);
-        poseStack.popPose();
-
-        // 血量进度光环（高出地面 0.10 格，一眼看清裂隙还能抗几刀）
-        poseStack.pushPose();
-        poseStack.translate(0.0F, 0.10F, 0.0F);
+        poseStack.mulPose(Axis.YP.rotation(time * 0.022F));
+        poseStack.mulPose(Axis.XP.rotation(0.38F));
         VertexConsumer ringVc = buffers.getBuffer(Phase2ARenderType.PURE_COLOR_LIGHTNING);
-        float hpRingR = 1.32F * scale;
-        emitProgressRing(ringVc, poseStack.last().pose(), hpRingR, 0.075F, 1.0F,
-                pal.edgeR, pal.edgeG, pal.edgeB, 0.16F);
+        float hpRingR = (0.98F + 0.24F * jaw) * scale;
+        emitProgressRing(ringVc, poseStack.last().pose(), hpRingR, 0.065F, 1.0F,
+                pal.edgeR, pal.edgeG, pal.edgeB, 0.18F);
         float barR = Mth.lerp(lowHpWarn, pal.coreR, 1.00F);
         float barG = Mth.lerp(lowHpWarn, pal.coreG, 0.92F);
         float barB = Mth.lerp(lowHpWarn, pal.coreB, 0.72F);
-        emitProgressRing(ringVc, poseStack.last().pose(), hpRingR, 0.095F, Math.max(0.04F, rift.hpRatio),
+        emitProgressRing(ringVc, poseStack.last().pose(), hpRingR, 0.088F, Math.max(0.04F, rift.hpRatio),
                 barR, barG, barB, 0.88F);
         poseStack.popPose();
 
-        // [2] 3 片 60° 交叉竖向撕裂空间幕布（任意水平视角都有深邃立体裂口）
-        poseStack.pushPose();
-        poseStack.translate(0.0F, 1.35F * scale, 0.0F);
+        // [2] 3 片 60° 交叉竖向撕裂空间幕布：待机收成细暗缝，出怪前猛地向两侧撕宽
         VertexConsumer tearTrans = buffers.getBuffer(Phase2ARenderType.translucent(RIFT_TEAR_TEX));
         VertexConsumer tearAdd = buffers.getBuffer(Phase2ARenderType.lightning(RIFT_TEAR_TEX));
-        float tearHalfH = coreH * 0.64F;
+        float tearHalfW = (0.24F + 0.74F * jaw) * scale;
+        float tearHalfH = (1.38F + 0.18F * jaw) * scale;
         for (int p = 0; p < 3; p++) {
             poseStack.pushPose();
-            poseStack.mulPose(Axis.YP.rotation(p * ((float) Math.PI / 3.0F) + time * 0.015F));
+            poseStack.mulPose(Axis.YP.rotation(p * ((float) Math.PI / 3.0F) + time * 0.014F));
             Matrix4f mat = poseStack.last().pose();
             Matrix3f norm = poseStack.last().normal();
-            emitVerticalQuad(tearTrans, mat, norm, coreHalfW, tearHalfH, cr, cg, cb, 0.86F);
-            emitVerticalQuad(tearAdd, mat, norm, coreHalfW * 1.12F, tearHalfH * 1.04F,
-                    pal.edgeR, pal.edgeG, pal.edgeB, 0.56F + hitFlash * 0.35F);
+            emitVerticalQuad(tearTrans, mat, norm, tearHalfW, tearHalfH, cr, cg, cb, 0.84F + 0.14F * Math.min(1.0F, jaw));
+            emitVerticalQuad(tearAdd, mat, norm, tearHalfW * 1.12F, tearHalfH * 1.04F,
+                    pal.edgeR, pal.edgeG, pal.edgeB, 0.42F + 0.44F * Math.min(1.0F, jaw) + hitFlash * 0.30F);
             poseStack.popPose();
         }
 
-        // [3] 面朝相机的旋转漩涡核心（shriek_rift_core.png）
+        // [3] 面朝相机的旋转漩涡核心（待机微弱暗核，撕宽出怪时剧烈绽放）
         poseStack.pushPose();
         poseStack.mulPose(camRot);
-        poseStack.mulPose(Axis.ZP.rotation(-time * 0.048F));
-        float swirlHalf = 0.86F * scale * (1.0F + 0.06F * Mth.sin(time * 0.16F));
+        poseStack.mulPose(Axis.ZP.rotation(-time * (0.045F + 0.065F * jaw)));
+        float swirlHalf = (0.24F + 0.76F * jaw) * scale * (1.0F + 0.06F * Mth.sin(time * 0.16F));
+        float swirlAlpha = Mth.clamp(0.26F + 0.66F * Math.min(1.0F, jaw) + hitFlash * 0.22F, 0.0F, 1.0F);
         VertexConsumer coreVc = buffers.getBuffer(Phase2ARenderType.lightning(RIFT_CORE_TEX));
         emitBillboardQuad(coreVc, poseStack.last().pose(), poseStack.last().normal(),
-                swirlHalf, cr, cg, cb, 0.78F + hitFlash * 0.22F);
+                swirlHalf, cr, cg, cb, swirlAlpha);
         poseStack.popPose();
 
-        // [4] 中央悬浮自转 3D 裂核八面体（受击时泛白剧烈膨胀）
+        // [4] 中央悬浮自转 3D 裂核八面体（受击或撕宽时膨胀泛亮）
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotation(-time * 0.085F));
         poseStack.mulPose(Axis.XP.rotation(0.28F * Mth.sin(time * 0.06F)));
+        float gemXZ = (0.11F + 0.14F * jaw) * scale * (1.0F + hitFlash * 0.35F);
+        float gemY = (0.34F + 0.12F * jaw) * scale * (1.0F + hitFlash * 0.35F);
         VertexConsumer gemTrans = buffers.getBuffer(Phase2ARenderType.PURE_COLOR_TRANS);
-        emitOctahedronFaces(gemTrans, poseStack.last().pose(),
-                0.18F * scale * (1.0F + hitFlash * 0.35F),
-                0.38F * scale * (1.0F + hitFlash * 0.35F),
+        emitOctahedronFaces(gemTrans, poseStack.last().pose(), gemXZ, gemY,
                 toByte(cr * 0.35F), toByte(cg * 0.35F), toByte(cb * 0.35F), 215);
         VertexConsumer gemGlow = buffers.getBuffer(Phase2ARenderType.PURE_COLOR_LIGHTNING_TRI);
-        emitOctahedronFaces(gemGlow, poseStack.last().pose(),
-                0.23F * scale * (1.0F + hitFlash * 0.40F),
-                0.46F * scale * (1.0F + hitFlash * 0.40F),
-                toByte(pal.edgeR), toByte(pal.edgeG), toByte(pal.edgeB), toByte(0.55F + hitFlash * 0.40F));
+        emitOctahedronFaces(gemGlow, poseStack.last().pose(), gemXZ * 1.25F, gemY * 1.18F,
+                toByte(pal.edgeR), toByte(pal.edgeG), toByte(pal.edgeB),
+                toByte(Mth.clamp(0.42F + 0.38F * Math.min(1.0F, jaw) + hitFlash * 0.40F, 0.0F, 1.0F)));
         poseStack.popPose();
 
-        poseStack.popPose();
         poseStack.popPose();
     }
 
@@ -1074,46 +1175,146 @@ public final class ShriekPhase2AFX {
         float alpha = Mth.clamp((t < 0.14F ? t / 0.14F : 1.0F - (t - 0.14F) / 0.86F), 0.0F, 1.0F);
 
         poseStack.pushPose();
-        poseStack.translate(b.x - camPos.x, b.y + 0.12D - camPos.y, b.z - camPos.z);
+        poseStack.translate(b.x - camPos.x, b.y + 1.25D - camPos.y, b.z - camPos.z);
 
         VertexConsumer ringVc = buffers.getBuffer(Phase2ARenderType.PURE_COLOR_LIGHTNING);
         if (b.eventType == ShriekPhase2AVisuals.RIFT_EVENT_DESTROYED) {
-            // 打爆封口：0..0.24 剧烈内吸 -> 0.24..1.0 金青奖励冲击波扩散 + 裂核闪光
+            // 打爆封口：悬空中心剧烈内吸 -> 倾斜交叉金青奖励冲击波扩散
             if (t < 0.24F) {
                 float u = t / 0.24F;
-                emitProgressRing(ringVc, poseStack.last().pose(), Mth.lerp(u, 2.2F, 0.25F),
-                        0.15F, 1.0F, 1.00F, 0.96F, 0.82F, 0.95F);
+                poseStack.pushPose();
+                poseStack.mulPose(Axis.XP.rotation(0.45F));
+                emitProgressRing(ringVc, poseStack.last().pose(), Mth.lerp(u, 2.0F, 0.22F),
+                        0.14F, 1.0F, 1.00F, 0.96F, 0.82F, 0.95F);
+                poseStack.popPose();
             } else {
                 float u = (t - 0.24F) / 0.76F;
                 float uEase = 1.0F - (1.0F - u) * (1.0F - u);
                 float a = 1.0F - u;
-                emitProgressRing(ringVc, poseStack.last().pose(), Mth.lerp(uEase, 0.35F, 3.85F),
+                poseStack.pushPose();
+                poseStack.mulPose(Axis.XP.rotation(0.42F));
+                emitProgressRing(ringVc, poseStack.last().pose(), Mth.lerp(uEase, 0.35F, 3.65F),
                         0.20F * a, 1.0F, 0.42F, 0.96F, 1.00F, 0.95F * a);
-                emitProgressRing(ringVc, poseStack.last().pose(), Mth.lerp(uEase, 0.25F, 2.75F),
+                poseStack.popPose();
+
+                poseStack.pushPose();
+                poseStack.mulPose(Axis.ZP.rotation(0.48F));
+                emitProgressRing(ringVc, poseStack.last().pose(), Mth.lerp(uEase, 0.25F, 2.65F),
                         0.14F * a, 1.0F, 1.00F, 0.88F, 0.52F, 0.85F * a);
+                poseStack.popPose();
             }
             poseStack.pushPose();
-            poseStack.translate(0.0F, 1.25F, 0.0F);
             poseStack.mulPose(camRot);
             VertexConsumer waveVc = buffers.getBuffer(Phase2ARenderType.lightning(WAVE_TEX));
             emitBillboardQuad(waveVc, poseStack.last().pose(), poseStack.last().normal(),
                     Mth.lerp(ease, 0.45F, 2.45F), 0.75F, 0.98F, 1.00F, 0.85F * alpha);
             poseStack.popPose();
         } else if (b.eventType == ShriekPhase2AVisuals.RIFT_EVENT_OPEN) {
-            emitProgressRing(ringVc, poseStack.last().pose(), Mth.lerp(ease, 0.30F, 2.65F),
-                    0.16F * alpha, 1.0F, pal.edgeR, pal.edgeG, pal.edgeB, 0.88F * alpha);
-        } else if (b.eventType == ShriekPhase2AVisuals.RIFT_EVENT_SPAWN_MOB) {
             poseStack.pushPose();
-            poseStack.translate(0.0F, 0.95F, 0.0F);
-            emitProgressRing(ringVc, poseStack.last().pose(), Mth.lerp(ease, 0.40F, 1.65F),
-                    0.10F * alpha, 1.0F, pal.edgeR, pal.edgeG, pal.edgeB, 0.76F * alpha);
+            poseStack.mulPose(camRot);
+            poseStack.mulPose(Axis.XP.rotation((float) (Math.PI * 0.5D)));
+            emitProgressRing(ringVc, poseStack.last().pose(), Mth.lerp(ease, 0.25F, 2.20F),
+                    0.15F * alpha, 1.0F, pal.edgeR, pal.edgeG, pal.edgeB, 0.88F * alpha);
             poseStack.popPose();
+        } else if (b.eventType == ShriekPhase2AVisuals.RIFT_EVENT_SPAWN_MOB) {
+            // 生物从悬空裂隙跃出：推出 2 道面朝镜头的扩张次元门波环
+            for (int w = 0; w < 2; w++) {
+                float wt = Mth.clamp((t - w * 0.14F) / (1.0F - w * 0.14F), 0.0F, 1.0F);
+                float wa = (1.0F - wt) * alpha;
+                if (wa <= 0.01F) {
+                    continue;
+                }
+                poseStack.pushPose();
+                poseStack.mulPose(camRot);
+                poseStack.translate(0.0F, 0.0F, wt * (0.45F + w * 0.25F));
+                poseStack.mulPose(Axis.XP.rotation((float) (Math.PI * 0.5D)));
+                emitProgressRing(ringVc, poseStack.last().pose(), Mth.lerp(wt, 0.35F, 1.85F),
+                        0.11F * wa, 1.0F, pal.edgeR, pal.edgeG, pal.edgeB, 0.84F * wa);
+                poseStack.popPose();
+            }
         } else {
-            emitProgressRing(ringVc, poseStack.last().pose(), Mth.lerp(ease, 1.75F, 0.18F),
+            poseStack.pushPose();
+            poseStack.mulPose(Axis.XP.rotation(0.45F));
+            emitProgressRing(ringVc, poseStack.last().pose(), Mth.lerp(ease, 1.55F, 0.16F),
                     0.12F * alpha, 1.0F, pal.coreR, pal.coreG, pal.coreB, 0.72F * alpha);
+            poseStack.popPose();
         }
 
         poseStack.popPose();
+    }
+
+    /** 绘制怪物从悬空裂隙中心钻出时的维度光丝牵引拖尾与躯干涌出光环。 */
+    private static void renderEmergingTrails(PoseStack poseStack, MultiBufferSource buffers, Vec3 camPos,
+                                             List<EmergingTrail> trails, float partialTick, float time) {
+        VertexConsumer vc = buffers.getBuffer(Phase2ARenderType.PURE_COLOR_LIGHTNING);
+        Matrix4f mat = poseStack.last().pose();
+
+        for (EmergingTrail tr : trails) {
+            double rx = tr.riftX - camPos.x;
+            double ry = tr.riftY - camPos.y;
+            double rz = tr.riftZ - camPos.z;
+            if (rx * rx + ry * ry + rz * rz > 64.0D * 64.0D) {
+                continue;
+            }
+            float t = Mth.clamp((tr.age + partialTick) / tr.maxAge, 0.0F, 1.0F);
+            if (t >= 1.0F) {
+                continue;
+            }
+            float alpha = (1.0F - t * t) * 0.90F;
+            RiftPalette pal = paletteForDim(tr.dimType);
+
+            double mx = tr.mobX - camPos.x;
+            double my = tr.mobY - camPos.y;
+            double mz = tr.mobZ - camPos.z;
+
+            // 2 条螺旋维度光丝从裂隙核心牵引到新生怪物躯干
+            final int segs = 10;
+            for (int strand = 0; strand < 2; strand++) {
+                float phase = strand * (float) Math.PI + time * 0.18F;
+                float halfW = (strand == 0 ? 0.065F : 0.042F) * (1.0F - t * 0.45F);
+                float r = strand == 0 ? pal.edgeR : pal.coreR;
+                float g = strand == 0 ? pal.edgeG : pal.coreG;
+                float b = strand == 0 ? pal.edgeB : pal.coreB;
+
+                for (int i = 0; i < segs; i++) {
+                    float f0 = i / (float) segs;
+                    float f1 = (i + 1) / (float) segs;
+                    float swirl0 = Mth.sin(f0 * Mth.PI) * 0.22F;
+                    float swirl1 = Mth.sin(f1 * Mth.PI) * 0.22F;
+
+                    float x0 = (float) Mth.lerp(f0, rx, mx) + Mth.cos(phase + f0 * 5.0F) * swirl0;
+                    float y0 = (float) Mth.lerp(f0, ry, my) + Mth.sin(f0 * Mth.PI) * 0.16F;
+                    float z0 = (float) Mth.lerp(f0, rz, mz) + Mth.sin(phase + f0 * 5.0F) * swirl0;
+
+                    float x1 = (float) Mth.lerp(f1, rx, mx) + Mth.cos(phase + f1 * 5.0F) * swirl1;
+                    float y1 = (float) Mth.lerp(f1, ry, my) + Mth.sin(f1 * Mth.PI) * 0.16F;
+                    float z1 = (float) Mth.lerp(f1, rz, mz) + Mth.sin(phase + f1 * 5.0F) * swirl1;
+
+                    float env0 = Mth.sin(f0 * Mth.PI);
+                    float env1 = Mth.sin(f1 * Mth.PI);
+                    int ir = toByte(r), ig = toByte(g), ib = toByte(b);
+                    int a0 = toByte(alpha * (0.25F + 0.75F * env0));
+                    int a1 = toByte(alpha * (0.25F + 0.75F * env1));
+
+                    vc.vertex(mat, x0, y0 - halfW, z0).color(ir, ig, ib, a0).endVertex();
+                    vc.vertex(mat, x0, y0 + halfW, z0).color(ir, ig, ib, a0).endVertex();
+                    vc.vertex(mat, x1, y1 + halfW, z1).color(ir, ig, ib, a1).endVertex();
+                    vc.vertex(mat, x1, y1 - halfW, z1).color(ir, ig, ib, a1).endVertex();
+
+                    vc.vertex(mat, x0 - halfW, y0, z0 + halfW).color(ir, ig, ib, a0).endVertex();
+                    vc.vertex(mat, x0 + halfW, y0, z0 - halfW).color(ir, ig, ib, a0).endVertex();
+                    vc.vertex(mat, x1 + halfW, y1, z1 - halfW).color(ir, ig, ib, a1).endVertex();
+                    vc.vertex(mat, x1 - halfW, y1, z1 + halfW).color(ir, ig, ib, a1).endVertex();
+                }
+            }
+
+            // 怪物躯干外围的渐消维度破门光环
+            poseStack.pushPose();
+            poseStack.translate(mx, my, mz);
+            emitProgressRing(vc, poseStack.last().pose(), Mth.lerp(t, 0.35F, 1.15F),
+                    0.075F * (1.0F - t), 1.0F, pal.edgeR, pal.edgeG, pal.edgeB, alpha * 0.85F);
+            poseStack.popPose();
+        }
     }
 
     private static void renderFlyingShards(PoseStack poseStack, MultiBufferSource buffers,
@@ -1374,6 +1575,11 @@ public final class ShriekPhase2AFX {
         int openTicks = 18;
         int hitTicks = 0;
         int spawnPulseTicks = 0;
+        int prepareTicks = 0;
+        int wideHoldTicks = 0;
+        int scanSpawnWindowTicks = 0;
+        float jawOpen = 0.0F;
+        float prevJawOpen = 0.0F;
 
         private RiftVisualState(int riftId, int dimType, double x, double y, double z,
                                 float hpRatio, float lifeRatio) {
@@ -1434,6 +1640,28 @@ public final class ShriekPhase2AFX {
             this.x = x;
             this.y = y;
             this.z = z;
+            this.maxAge = maxAge;
+        }
+    }
+
+    private static final class EmergingTrail {
+        final int entityId;
+        final int dimType;
+        final double riftX, riftY, riftZ;
+        double mobX, mobY, mobZ;
+        final int maxAge;
+        int age;
+
+        private EmergingTrail(int entityId, int dimType, double riftX, double riftY, double riftZ,
+                              double mobX, double mobY, double mobZ, int maxAge) {
+            this.entityId = entityId;
+            this.dimType = dimType;
+            this.riftX = riftX;
+            this.riftY = riftY;
+            this.riftZ = riftZ;
+            this.mobX = mobX;
+            this.mobY = mobY;
+            this.mobZ = mobZ;
             this.maxAge = maxAge;
         }
     }

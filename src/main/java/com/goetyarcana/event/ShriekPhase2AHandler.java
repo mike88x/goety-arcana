@@ -131,16 +131,10 @@ public final class ShriekPhase2AHandler {
             ModNetwork.sendShriekEntityBurst(server, ShriekPhase2AVisuals.BURST_SHIELD_BREAK,
                     entity.getId(), entity.getX(), entity.getY() + entity.getBbHeight() * 0.5D,
                     entity.getZ(), entity.getBbWidth(), entity.getBbHeight());
-            server.playSound(null, entity.blockPosition(),
-                    com.goetyarcana.registry.ModSounds.SHRIEK_SHIELD_BREAK.get(),
-                    net.minecraft.sounds.SoundSource.HOSTILE, 1.0F, 1.0F);
         } else {
             ModNetwork.sendShriekEntityBurst(server, ShriekPhase2AVisuals.BURST_SHIELD_HIT,
                     entity.getId(), entity.getX(), entity.getY() + entity.getBbHeight() * 0.5D,
                     entity.getZ(), entity.getBbWidth(), entity.getBbHeight());
-            server.playSound(null, entity.blockPosition(),
-                    com.goetyarcana.registry.ModSounds.SHRIEK_SHIELD_HIT.get(),
-                    net.minecraft.sounds.SoundSource.HOSTILE, 0.8F, 1.1F);
         }
         syncState(entity);
     }
@@ -196,9 +190,6 @@ public final class ShriekPhase2AHandler {
         ModNetwork.sendShriekEntityBurst(server, ShriekPhase2AVisuals.BURST_ECHO_SPAWN,
                 echoMob.getId(), echoMob.getX(), echoMob.getY(), echoMob.getZ(),
                 echoMob.getBbWidth(), echoMob.getBbHeight());
-        server.playSound(null, echoMob.blockPosition(),
-                com.goetyarcana.registry.ModSounds.SHRIEK_ECHO_SPAWN.get(),
-                net.minecraft.sounds.SoundSource.HOSTILE, 1.0F, 1.0F);
         syncState(echoMob);
     }
 
@@ -318,7 +309,7 @@ public final class ShriekPhase2AHandler {
                 continue;
             }
             int dim = level.random.nextInt(3);
-            spawnRift(level, dim, x + 0.5D, y, z + 0.5D);
+            spawnRift(level, dim, x + 0.5D, y + ShriekPhase2AVisuals.RIFT_HOVER_OFFSET_Y, z + 0.5D);
             player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
                     "message.goetyarcana.shriek_rift.opened"), true);
             return;

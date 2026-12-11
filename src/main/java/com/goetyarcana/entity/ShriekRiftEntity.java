@@ -76,9 +76,16 @@ public class ShriekRiftEntity extends Entity {
         if (this.tickCount % 15 == 0) {
             sync(server);
         }
-        if (this.spawned < MAX_SPAWNS && --this.spawnCooldown <= 0) {
-            spawnCooldown = SPAWN_INTERVAL;
-            spawnMob(server);
+        if (this.spawned < MAX_SPAWNS) {
+            if (this.spawnCooldown == ShriekPhase2AVisuals.RIFT_SPAWN_PREPARE_TICKS) {
+                ModNetwork.sendShriekRiftEvent(server,
+                        ShriekPhase2AVisuals.RIFT_EVENT_PREPARE_SPAWN,
+                        this.getId(), this.dimType, this.getX(), this.getY(), this.getZ());
+            }
+            if (--this.spawnCooldown <= 0) {
+                spawnCooldown = SPAWN_INTERVAL;
+                spawnMob(server);
+            }
         }
         if (this.tickCount % 10 == 0) {
             server.sendParticles(ParticleTypes.REVERSE_PORTAL,
@@ -99,14 +106,17 @@ public class ShriekRiftEntity extends Entity {
         if (spawnedEntity == null) {
             return;
         }
-        spawnedEntity.moveTo(this.getX() + (server.random.nextDouble() - 0.5D) * 2.0D,
-                this.getY(), this.getZ() + (server.random.nextDouble() - 0.5D) * 2.0D,
+        spawnedEntity.moveTo(this.getX(), this.getY() + 0.35D, this.getZ(),
                 server.random.nextFloat() * 360.0F, 0.0F);
+        var nearest = server.getNearestPlayer(this, 36.0D);
+        double dx = nearest != null ? (nearest.getX() - this.getX())
+                : (server.random.nextDouble() - 0.5D);
+        double dz = nearest != null ? (nearest.getZ() - this.getZ())
+                : (server.random.nextDouble() - 0.5D);
+        double len = Math.max(0.01D, Math.hypot(dx, dz));
+        spawnedEntity.setDeltaMovement((dx / len) * 0.34D, 0.16D, (dz / len) * 0.34D);
         server.addFreshEntity(spawnedEntity);
         this.spawned++;
-        server.playSound(null, this.blockPosition(),
-                com.goetyarcana.registry.ModSounds.SHRIEK_RIFT_SPAWN.get(),
-                net.minecraft.sounds.SoundSource.HOSTILE, 1.0F, 1.0F);
         ModNetwork.sendShriekRiftEvent(server, ShriekPhase2AVisuals.RIFT_EVENT_SPAWN_MOB,
                 this.getId(), this.dimType, this.getX(), this.getY(), this.getZ());
     }
@@ -139,9 +149,6 @@ public class ShriekRiftEntity extends Entity {
     private void destroy(ServerLevel server, DamageSource source) {
         ModNetwork.sendShriekRiftEvent(server, ShriekPhase2AVisuals.RIFT_EVENT_DESTROYED,
                 this.getId(), this.dimType, this.getX(), this.getY(), this.getZ());
-        server.playSound(null, this.blockPosition(),
-                com.goetyarcana.registry.ModSounds.SHRIEK_RIFT_CLOSE.get(),
-                net.minecraft.sounds.SoundSource.HOSTILE, 1.0F, 1.0F);
         this.spawnAtLocation(new ItemStack(Items.ECHO_SHARD, 1 + server.random.nextInt(2)));
         this.spawnAtLocation(new ItemStack(Items.EXPERIENCE_BOTTLE, 1 + server.random.nextInt(2)));
         if (source.getEntity() instanceof net.minecraft.world.entity.player.Player player) {
