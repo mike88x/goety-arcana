@@ -42,6 +42,26 @@ public class ShriekmawItem extends SwordItem {
     }
 
     @Override
+    public com.google.common.collect.Multimap<net.minecraft.world.entity.ai.attributes.Attribute,
+            net.minecraft.world.entity.ai.attributes.AttributeModifier> getDefaultAttributeModifiers(
+            net.minecraft.world.entity.EquipmentSlot slot) {
+        var base = super.getDefaultAttributeModifiers(slot);
+        if (slot == net.minecraft.world.entity.EquipmentSlot.MAINHAND) {
+            var builder = com.google.common.collect.ImmutableMultimap
+                    .<net.minecraft.world.entity.ai.attributes.Attribute,
+                            net.minecraft.world.entity.ai.attributes.AttributeModifier>builder();
+            builder.putAll(base);
+            builder.put(net.minecraftforge.common.ForgeMod.ENTITY_REACH.get(),
+                    new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                            java.util.UUID.fromString("e4c5d6f7-8a9b-4c0d-9e1f-2a3b4c5d6e7f"),
+                            "goetyarcana:shriekmaw_reach", 2.5D,
+                            net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION));
+            return builder.build();
+        }
+        return base;
+    }
+
+    @Override
     public int getUseDuration(ItemStack stack) {
         return 72000;
     }
@@ -83,12 +103,47 @@ public class ShriekmawItem extends SwordItem {
                     eye.x, eye.y, eye.z, look.x, look.y, look.z, charged);
             level.playSound(null, player.blockPosition(),
                     ModSounds.SHRIEKMAW_CANNON.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
+            fireSonicBolt(player, eye, look, charged);
             if (charged) {
                 stack.getOrCreateTag().putBoolean(CHARGED, false);
             }
         } else {
             ShriekPhase3Visuals.syncShriekmawState(player.getId(),
                     ShriekPhase3Visuals.WEAPON_STATE_IDLE, false, 6);
+        }
+    }
+
+    private static void fireSonicBolt(Player player, Vec3 eye, Vec3 look, boolean charged) {
+        if (!(player.level() instanceof net.minecraft.server.level.ServerLevel server)) {
+            return;
+        }
+        double range = 16.0D;
+        Vec3 end = eye.add(look.scale(range));
+        var hit = server.clip(new net.minecraft.world.level.ClipContext(eye, end,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+        double limit = hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS
+                ? range : Math.sqrt(hit.getLocation().distanceToSqr(eye));
+        float damage = charged ? 18.0F : 10.0F;
+        for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class,
+                player.getBoundingBox().inflate(range), e -> e != player && e.isAlive())) {
+            Vec3 to = victim.getBoundingBox().getCenter().subtract(eye);
+            double dist = to.length();
+            if (dist > range || dist > limit + 2.0D) {
+                continue;
+            }
+            if (to.normalize().dot(look) < 0.92D) {
+                continue;
+            }
+            victim.invulnerableTime = 0;
+            victim.hurt(server.damageSources().magic(), damage);
+            if (charged) {
+                victim.push(look.x * 0.9D, 0.3D, look.z * 0.9D);
+                victim.hurtMarked = true;
+            }
+            if (victim instanceof com.goetyarcana.entity.ShriekAmalgamEntity amalgam) {
+                amalgam.onCannonHit();
+            }
         }
     }
 

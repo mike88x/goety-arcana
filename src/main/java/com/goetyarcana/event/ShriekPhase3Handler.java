@@ -198,7 +198,7 @@ public final class ShriekPhase3Handler {
                 continue;
             }
             victim.hurt(server.damageSources().playerAttack(player), charged ? 11.0F : 7.0F);
-            victim.knockback(0.5D, look.x, look.z);
+            victim.knockback(0.5D, -look.x, -look.z);
         }
     }
 
@@ -215,22 +215,61 @@ public final class ShriekPhase3Handler {
         }
         held.getOrCreateTag().putLong(BASH_CD, now + (long) BASH_COOLDOWN);
         Vec3 look = player.getLookAngle();
-        player.push(look.x * 0.9D, 0.35D, look.z * 0.9D);
-        player.hurtMarked = true;
-        Vec3 eye = player.getEyePosition().subtract(0, 0.35D, 0);
         ShriekPhase3Visuals.triggerShriekmawBash(player.getId(),
-                eye.x, eye.y, eye.z, look.x, 0.0D, look.z,
+                player.getX(), player.getEyeY() - 0.35D, player.getZ(),
+                look.x, 0.0D, look.z,
                 held.getOrCreateTag().getBoolean(ShriekmawItem.CHARGED), 10);
+        DASH.put(player.getUUID(), new DashState(look.x, look.z,
+                held.getOrCreateTag().getBoolean(ShriekmawItem.CHARGED), 8));
+    }
+
+    private record DashState(double dx, double dz, boolean charged, int ticks) {
+    }
+
+    private static final java.util.Map<java.util.UUID, DashState> DASH =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** 逐 tick 推进冲撞，贴身 2.2 格内的怪各受一次伤害。 */
+    @SubscribeEvent
+    public static void onDashTick(LivingEvent.LivingTickEvent event) {
+        if (!(event.getEntity() instanceof Player player) || player.level().isClientSide()) {
+            return;
+        }
+        DashState state = DASH.get(player.getUUID());
+        if (state == null) {
+            return;
+        }
+        if (state.ticks() <= 0) {
+            DASH.remove(player.getUUID());
+            return;
+        }
+        player.setDeltaMovement(state.dx() * 0.75D, player.getDeltaMovement().y, state.dz() * 0.75D);
+        player.hurtMarked = true;
         if (player.level() instanceof ServerLevel server) {
-            boolean charged = held.getOrCreateTag().getBoolean(ShriekmawItem.CHARGED);
             for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class,
-                    player.getBoundingBox().inflate(5.5D).move(look.scale(3.0D)),
+                    player.getBoundingBox().inflate(2.2D),
                     e -> e != player && e.isAlive())) {
-                victim.hurt(server.damageSources().playerAttack(player), charged ? 14.0F : 8.0F);
-                victim.knockback(1.2D, -look.x, -look.z);
+                if (BASH_HIT.contains(victim.getUUID() + "@" + player.getUUID())) {
+                    continue;
+                }
+                BASH_HIT.add(victim.getUUID() + "@" + player.getUUID());
+                victim.hurt(server.damageSources().playerAttack(player),
+                        state.charged() ? 14.0F : 8.0F);
+                victim.knockback(1.2D, -state.dx(), -state.dz());
                 victim.hurtMarked = true;
             }
-            held.getOrCreateTag().putBoolean(ShriekmawItem.CHARGED, true);
+        }
+        if (state.ticks() <= 1) {
+            DASH.remove(player.getUUID());
+            ItemStack held = player.getUseItem();
+            if (held.getItem() instanceof ShriekmawItem) {
+                held.getOrCreateTag().putBoolean(ShriekmawItem.CHARGED, true);
+            }
+        } else {
+            DASH.put(player.getUUID(), new DashState(state.dx(), state.dz(),
+                    state.charged(), state.ticks() - 1));
         }
     }
+
+    private static final java.util.Set<String> BASH_HIT = java.util.concurrent.ConcurrentHashMap.newKeySet();
 }

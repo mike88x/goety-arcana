@@ -283,6 +283,13 @@ public class ShriekAmalgamEntity extends Monster {
                 false, false, false, 40);
     }
 
+    /** 骸啸裂颚臂炮命中：蓄力核心时直接打断。 */
+    public void onCannonHit() {
+        if (this.coreCharging && this.level() instanceof ServerLevel server) {
+            stagger(server);
+        }
+    }
+
     private void stagger(ServerLevel server) {
         this.coreCharging = false;
         this.staggerTicks = 35;

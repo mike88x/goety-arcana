@@ -175,15 +175,26 @@ public class ShriekmawModel extends Model {
     }
 
     /**
-     * 每帧根据 4 个平滑权重实时变形：
-     * @param whipT 断面蛇腹鞭刃伸展度 (0..1)
+     * V1/V2 兼容入口：按当前变形权重刷新武器骨骼姿态。
+     */
+    public void applyMorphPose(float whipT, float cannonT, float shieldT, float bashT,
+                               boolean parryCharged, float ageTicks) {
+        applyMorphPose(whipT, whipT, 1, cannonT, shieldT, bashT, parryCharged, ageTicks);
+    }
+
+    /**
+     * V3 增强入口：每帧根据 4 个平滑权重 + 2 段交替甩鞭连段相位实时变形。
+     * @param whipT 断面蛇腹鞭刃总权重 (0..1)
+     * @param whipPhase 挥鞭时间轴进度 (0..1)
+     * @param comboDir 左右交替连段方向 (+1 / -1)
      * @param cannonT 套臂骸骨重炮反折度 (0..1)
      * @param shieldT 肋骨扇形展开护盾度 (0..1)
      * @param bashT 举盾尖锥冲撞前倾度 (0..1)
      * @param parryCharged 是否已蓄满反噬炮充能
      * @param ageTicks 客户端连续时间（用于活体呼吸脉动）
      */
-    public void applyMorphPose(float whipT, float cannonT, float shieldT, float bashT,
+    public void applyMorphPose(float whipT, float whipPhase, int comboDir,
+                               float cannonT, float shieldT, float bashT,
                                boolean parryCharged, float ageTicks) {
         this.root.setPos(0.00F, 0.00F, 0.00F); this.root.xRot = 0.000F; this.root.yRot = 0.000F; this.root.zRot = 0.000F; this.root.xScale = 1.0F; this.root.yScale = 1.0F; this.root.zScale = 1.0F;
         this.pommel.setPos(0.00F, 0.00F, 10.00F); this.pommel.xRot = 0.000F; this.pommel.yRot = 0.000F; this.pommel.zRot = 0.000F; this.pommel.xScale = 1.0F; this.pommel.yScale = 1.0F; this.pommel.zScale = 1.0F;
@@ -214,21 +225,26 @@ public class ShriekmawModel extends Model {
         this.jawUpper.xRot -= idleBreathe;
         this.jawLower.xRot += idleBreathe;
 
-        // 1. 左键：断面蛇腹鞭刃伸展（5 节刃段脱节拉长 + 弯曲甩鞭）
+        // 1. 左键：断面蛇腹鞭刃 2 段交替波浪伸展（5 节刃段大力脱节拉长 + 延迟鞭尾甩弧）
         if (whipT > 0.001F) {
             float w = Mth.clamp(whipT, 0.0F, 1.0F);
-            this.jawUpper.xRot -= 0.05F * w;
-            this.jawLower.xRot += 0.08F * w;
-            this.sinewU1.z -= 1.4F * w; this.sinewU1.yRot += 0.08F * w;
-            this.bladeU1.z -= 4.6F * w; this.bladeU1.yRot += 0.18F * w; this.bladeU1.xRot += 0.06F * w;
-            this.sinewU2.z -= 1.4F * w; this.sinewU2.yRot += 0.08F * w;
-            this.bladeU2.z -= 4.8F * w; this.bladeU2.yRot += 0.24F * w; this.bladeU2.xRot += 0.10F * w;
-            this.sinewU3.z -= 1.4F * w; this.sinewU3.yRot += 0.08F * w;
-            this.bladeU3.z -= 4.8F * w; this.bladeU3.yRot += 0.28F * w; this.bladeU3.xRot += 0.14F * w;
-            this.sinewL1.z -= 1.2F * w; this.sinewL1.yRot += 0.06F * w;
-            this.bladeL1.z -= 4.0F * w; this.bladeL1.yRot += 0.16F * w; this.bladeL1.xRot += 0.08F * w;
-            this.sinewL2.z -= 1.2F * w; this.sinewL2.yRot += 0.06F * w;
-            this.bladeL2.z -= 4.4F * w; this.bladeL2.yRot += 0.22F * w; this.bladeL2.xRot += 0.12F * w;
+            float dir = comboDir >= 0 ? 1.0F : -1.0F;
+            float snap = Mth.sin(Mth.clamp(whipPhase, 0.0F, 1.0F) * (float) Math.PI);
+            float ext = Math.max(w, snap * 0.95F);
+            this.jawUpper.xRot -= 0.10F * ext;
+            this.jawLower.xRot += 0.14F * ext;
+
+            this.sinewU1.z -= 2.2F * ext; this.sinewU1.yRot += 0.14F * ext * dir;
+            this.bladeU1.z -= 6.4F * ext; this.bladeU1.yRot += 0.24F * ext * dir; this.bladeU1.xRot += 0.08F * ext;
+            this.sinewU2.z -= 2.4F * ext; this.sinewU2.yRot += 0.18F * ext * dir;
+            this.bladeU2.z -= 7.2F * ext; this.bladeU2.yRot += 0.34F * ext * dir; this.bladeU2.xRot += 0.14F * ext;
+            this.sinewU3.z -= 2.4F * ext; this.sinewU3.yRot += 0.20F * ext * dir;
+            this.bladeU3.z -= 7.6F * ext; this.bladeU3.yRot += 0.42F * ext * dir; this.bladeU3.xRot += 0.20F * ext;
+
+            this.sinewL1.z -= 1.9F * ext; this.sinewL1.yRot += 0.12F * ext * dir;
+            this.bladeL1.z -= 5.8F * ext; this.bladeL1.yRot += 0.22F * ext * dir; this.bladeL1.xRot += 0.10F * ext;
+            this.sinewL2.z -= 2.1F * ext; this.sinewL2.yRot += 0.16F * ext * dir;
+            this.bladeL2.z -= 6.6F * ext; this.bladeL2.yRot += 0.32F * ext * dir; this.bladeL2.xRot += 0.16F * ext;
         }
 
         // 2. 短按右键：反折骸骨臂炮（握柄隐入袖内，6 根铁肋向 +Z 后方紧抱小臂，裂颚张开成炮口）
@@ -260,12 +276,20 @@ public class ShriekmawModel extends Model {
             this.ribR3.yRot += 2.30F * c; this.ribR3.zRot += 0.20F * c;
         }
 
-        // 3. 长按右键：可移动肋骨魂盾 + 举盾冲撞尖锥倾角
+        // 3. 长按右键：可移动肋骨魂盾 + 举盾冲撞尖锥突刺收拢
         float guardSpread = Mth.clamp(shieldT * (1.0F - cannonT * 0.75F), 0.0F, 1.0F);
         if (guardSpread > 0.001F) {
-            float bashFold = 0.28F * Mth.clamp(bashT, 0.0F, 1.0F);
-            this.jawUpper.xRot -= 0.26F * guardSpread;
-            this.jawLower.xRot += 0.26F * guardSpread;
+            float b = Mth.clamp(bashT, 0.0F, 1.0F);
+            float bashFold = 0.42F * b;
+            this.jawUpper.xRot -= 0.26F * guardSpread - 0.18F * b;
+            this.jawLower.xRot += 0.26F * guardSpread - 0.18F * b;
+
+            this.ribL1.z -= 1.6F * b;
+            this.ribL2.z -= 2.0F * b;
+            this.ribL3.z -= 1.6F * b;
+            this.ribR1.z -= 1.6F * b;
+            this.ribR2.z -= 2.0F * b;
+            this.ribR3.z -= 1.6F * b;
 
             this.ribL1.yRot -= (0.86F - bashFold) * guardSpread; this.ribL1.zRot -= 0.16F * guardSpread;
             this.ribL2.yRot -= (0.94F - bashFold) * guardSpread;

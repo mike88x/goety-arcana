@@ -127,6 +127,8 @@ public final class ShriekPhase3FX {
 
     public static final class WeaponAnimSnapshot {
         public final float whipT;
+        public final float whipPhase;
+        public final int whipCombo;
         public final float cannonT;
         public final float shieldT;
         public final float bashT;
@@ -135,7 +137,15 @@ public final class ShriekPhase3FX {
 
         public WeaponAnimSnapshot(float whipT, float cannonT, float shieldT,
                                   float bashT, float recoilT, boolean parryCharged) {
+            this(whipT, whipT, 1, cannonT, shieldT, bashT, recoilT, parryCharged);
+        }
+
+        public WeaponAnimSnapshot(float whipT, float whipPhase, int whipCombo,
+                                  float cannonT, float shieldT, float bashT,
+                                  float recoilT, boolean parryCharged) {
             this.whipT = whipT;
+            this.whipPhase = whipPhase;
+            this.whipCombo = whipCombo;
             this.cannonT = cannonT;
             this.shieldT = shieldT;
             this.bashT = bashT;
@@ -153,11 +163,14 @@ public final class ShriekPhase3FX {
         boolean nbtCharged = tag != null && tag.getBoolean("shriekmaw_charged");
 
         float whip = Mth.clamp(Mth.lerp(partialTick, st.prevWhip, st.whip), 0.0F, 1.0F);
+        float whipPhase = st.whipDuration > 0
+                ? Mth.clamp((st.whipAge + partialTick) / st.whipDuration, 0.0F, 1.0F)
+                : 0.0F;
         float cannon = Mth.clamp(Mth.lerp(partialTick, st.prevCannon, st.cannon), 0.0F, 1.0F);
         float shield = Mth.clamp(Math.max(usingShield ? st.shield : 0.0F, Mth.lerp(partialTick, st.prevShield, st.shield)), 0.0F, 1.0F);
         float bash = Mth.clamp(Mth.lerp(partialTick, st.prevBash, st.bash), 0.0F, 1.0F);
         float recoil = Mth.clamp(Mth.lerp(partialTick, st.prevRecoil, st.recoil), 0.0F, 1.0F);
-        return new WeaponAnimSnapshot(whip, cannon, shield, bash, recoil, st.parryCharged || nbtCharged);
+        return new WeaponAnimSnapshot(whip, whipPhase, st.whipCombo, cannon, shield, bash, recoil, st.parryCharged || nbtCharged);
     }
 
     // -----------------------------------------------------------------------
@@ -292,12 +305,17 @@ public final class ShriekPhase3FX {
         }
 
         if (weaponState == ShriekPhase3Visuals.WEAPON_STATE_WHIP) {
-            st.whipHoldTicks = Math.max(st.whipHoldTicks, Mth.clamp(durationTicks, 6, 16));
+            st.whipCombo = -st.whipCombo;
+            int whipDur = 11;
+            st.whipAge = 0;
+            st.whipDuration = whipDur;
+            st.whipHoldTicks = Math.max(st.whipHoldTicks, Mth.clamp(durationTicks, 9, 16));
             st.cannonHoldTicks = 0;
             if (level != null) {
-                addBurst(new WorldBurstFx(WorldBurstFx.KIND_WHIP_SLASH, ox, oy, oz, dir.x, dir.y, dir.z, parryCharged, 10, 0));
+                addBurst(new WorldBurstFx(WorldBurstFx.KIND_WHIP_SLASH, ox, oy, oz, dir.x, dir.y, dir.z,
+                        parryCharged, 11, 0, playerEntityId, st.whipCombo));
                 level.playLocalSound(ox, oy, oz, ModSounds.SHRIEKMAW_WHIP.get(),
-                        SoundSource.PLAYERS, 0.95F, 0.96F + level.random.nextFloat() * 0.10F, false);
+                        SoundSource.PLAYERS, 0.95F, 0.94F + level.random.nextFloat() * 0.12F, false);
             }
         } else if (weaponState == ShriekPhase3Visuals.WEAPON_STATE_CANNON) {
             st.cannonHoldTicks = Math.max(st.cannonHoldTicks, Mth.clamp(durationTicks, 12, 36));
@@ -305,15 +323,18 @@ public final class ShriekPhase3FX {
             st.whipHoldTicks = 0;
             st.shieldHoldTicks = 0;
             if (level != null) {
-                addBurst(new WorldBurstFx(WorldBurstFx.KIND_CANNON_BLAST, ox, oy, oz, dir.x, dir.y, dir.z, parryCharged, 14, 0));
+                addBurst(new WorldBurstFx(WorldBurstFx.KIND_CANNON_BLAST, ox, oy, oz, dir.x, dir.y, dir.z,
+                        parryCharged, 14, 0, playerEntityId, 1));
                 level.playLocalSound(ox, oy, oz, ModSounds.SHRIEKMAW_CANNON.get(),
                         SoundSource.PLAYERS, 1.05F, parryCharged ? 0.86F : 1.00F, false);
             }
         } else if (weaponState == ShriekPhase3Visuals.WEAPON_STATE_BASH) {
-            st.bashHoldTicks = Math.max(st.bashHoldTicks, Mth.clamp(durationTicks, 8, 24));
+            int bashDur = Mth.clamp(durationTicks, 8, 24);
+            st.bashHoldTicks = Math.max(st.bashHoldTicks, bashDur);
             st.shieldHoldTicks = Math.max(st.shieldHoldTicks, st.bashHoldTicks + 4);
             if (level != null) {
-                addBurst(new WorldBurstFx(WorldBurstFx.KIND_SHIELD_BASH, ox, oy, oz, dir.x, dir.y, dir.z, parryCharged, st.bashHoldTicks, 0));
+                addBurst(new WorldBurstFx(WorldBurstFx.KIND_SHIELD_BASH, ox, oy, oz, dir.x, dir.y, dir.z,
+                        parryCharged, bashDur, 0, playerEntityId, 1));
                 level.playLocalSound(ox, oy, oz, ModSounds.SHRIEKMAW_SHIELD_BASH.get(),
                         SoundSource.PLAYERS, 1.08F, 0.98F, false);
             }
@@ -479,7 +500,7 @@ public final class ShriekPhase3FX {
         }
         for (WorldBurstFx fx : burstSnap) {
             if (fx.delayTicks <= 0) {
-                renderWorldBurstFx(fx, pt, poseStack, buffers);
+                renderWorldBurstFx(level, fx, pt, poseStack, buffers);
             }
         }
 
@@ -567,23 +588,83 @@ public final class ShriekPhase3FX {
         }
     }
 
-    private static void renderWorldBurstFx(WorldBurstFx fx, float pt, PoseStack poseStack,
-                                           MultiBufferSource.BufferSource buffers) {
+    private static void renderWorldBurstFx(ClientLevel level, WorldBurstFx fx, float pt,
+                                           PoseStack poseStack, MultiBufferSource.BufferSource buffers) {
         float p = Mth.clamp((fx.age + pt) / Math.max(1, fx.maxAge), 0.0F, 1.0F);
         float alpha = 1.0F - p * p;
 
         if (fx.kind == WorldBurstFx.KIND_WHIP_SLASH) {
+            // 5.5 格实感断面长鞭 3D 轨：右手起鞭 -> 弯曲高压魂筋链（14 段）-> 5 枚骨刃节块 -> 5.5 格尽头斩弧
+            Vec3 forward = new Vec3(fx.dx, fx.dy, fx.dz);
+            if (forward.lengthSqr() < 1.0E-6D) {
+                forward = new Vec3(0.0D, 0.0D, 1.0D);
+            } else {
+                forward = forward.normalize();
+            }
+            Vec3 worldUp = Math.abs(forward.y) > 0.92D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(0.0D, 1.0D, 0.0D);
+            Vec3 right = forward.cross(worldUp).normalize();
+            Vec3 up = right.cross(forward).normalize();
+            double dirSign = fx.comboDir >= 0 ? 1.0D : -1.0D;
+
+            Vec3 origin = new Vec3(fx.x, fx.y, fx.z).add(right.scale(0.32D)).add(up.scale(-0.14D));
+            Entity owner = fx.ownerEntityId >= 0 ? level.getEntity(fx.ownerEntityId) : null;
+            if (owner != null) {
+                origin = owner.getEyePosition(pt).add(right.scale(0.32D)).add(up.scale(-0.20D));
+            }
+
+            float reachEnv = Mth.sin(Mth.clamp(p * 1.12F, 0.0F, 1.0F) * (float) Math.PI);
+            double maxDist = 5.5D * (0.35D + 0.65D * reachEnv);
+            double sweepAngle = (-0.95D + p * 1.90D) * dirSign;
+
+            VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
             poseStack.pushPose();
-            poseStack.translate(fx.x + fx.dx * (1.4D + p * 2.4D), fx.y + fx.dy * (1.4D + p * 2.4D), fx.z + fx.dz * (1.4D + p * 2.4D));
-            float yaw = (float) Math.atan2(fx.dx, fx.dz);
+            Matrix4f mat = poseStack.last().pose();
+            int segs = 14;
+            float rCore = fx.charged ? 0.90F : 0.42F;
+            float gCore = fx.charged ? 0.50F : 0.95F;
+            for (int s = 0; s < segs; s++) {
+                float t0 = s / (float) segs;
+                float t1 = (s + 1) / (float) segs;
+                Vec3 pt0 = sampleWhipPoint(origin, forward, right, up, maxDist, t0, sweepAngle, dirSign, p);
+                Vec3 pt1 = sampleWhipPoint(origin, forward, right, up, maxDist, t1, sweepAngle, dirSign, p);
+                float hw = (0.045F + 0.035F * (1.0F - t0)) * (0.4F + 0.6F * alpha);
+                Vec3 side = right.scale(hw * 0.72D).add(up.scale(hw * 0.72D * dirSign));
+                int ir = toByte(t0 > 0.55F || fx.charged ? 0.85F : rCore);
+                int ig = toByte(t0 > 0.55F || fx.charged ? 0.46F : gCore);
+                int ib = 255;
+                int ia = toByte(alpha * (0.72F + 0.25F * t0));
+                pureVc.vertex(mat, (float) (pt0.x - side.x), (float) (pt0.y - side.y), (float) (pt0.z - side.z)).color(ir, ig, ib, ia).endVertex();
+                pureVc.vertex(mat, (float) (pt0.x + side.x), (float) (pt0.y + side.y), (float) (pt0.z + side.z)).color(ir, ig, ib, ia).endVertex();
+                pureVc.vertex(mat, (float) (pt1.x + side.x), (float) (pt1.y + side.y), (float) (pt1.z + side.z)).color(ir, ig, ib, ia).endVertex();
+                pureVc.vertex(mat, (float) (pt1.x - side.x), (float) (pt1.y - side.y), (float) (pt1.z - side.z)).color(ir, ig, ib, ia).endVertex();
+
+                // 5 枚断面骨刃飞散节块
+                if (s == 3 || s == 5 || s == 8 || s == 10 || s == 13) {
+                    float nodeW = 0.14F * alpha;
+                    Vec3 nodeSide = right.scale(nodeW).add(up.scale(-nodeW * 0.55D * dirSign));
+                    Vec3 nodeFwd = forward.scale(0.18D);
+                    int na = toByte(alpha * 0.95F);
+                    pureVc.vertex(mat, (float) (pt1.x - nodeSide.x), (float) (pt1.y - nodeSide.y), (float) (pt1.z - nodeSide.z)).color(218, 250, 255, na).endVertex();
+                    pureVc.vertex(mat, (float) (pt1.x + nodeSide.x), (float) (pt1.y + nodeSide.y), (float) (pt1.z + nodeSide.z)).color(218, 250, 255, na).endVertex();
+                    pureVc.vertex(mat, (float) (pt1.x + nodeFwd.x + nodeSide.x * 0.4D), (float) (pt1.y + nodeFwd.y + nodeSide.y * 0.4D), (float) (pt1.z + nodeFwd.z + nodeSide.z * 0.4D)).color(140, 244, 255, na).endVertex();
+                    pureVc.vertex(mat, (float) (pt1.x + nodeFwd.x - nodeSide.x * 0.4D), (float) (pt1.y + nodeFwd.y - nodeSide.y * 0.4D), (float) (pt1.z + nodeFwd.z - nodeSide.z * 0.4D)).color(140, 244, 255, na).endVertex();
+                }
+            }
+            poseStack.popPose();
+
+            // 4.0~5.5 格末端扫开的破空裂颚斩弧
+            Vec3 tipPos = origin.add(forward.scale(Math.max(2.6D, maxDist * 0.88D)));
+            poseStack.pushPose();
+            poseStack.translate(tipPos.x, tipPos.y, tipPos.z);
+            float yaw = (float) Math.atan2(forward.x, forward.z);
             poseStack.mulPose(Axis.YP.rotation(yaw));
-            poseStack.mulPose(Axis.XP.rotationDegrees(72.0F));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(-25.0F + p * 55.0F));
-            float half = 2.60F + p * 0.85F;
+            poseStack.mulPose(Axis.XP.rotationDegrees(68.0F));
+            poseStack.mulPose(Axis.ZP.rotationDegrees((float) (dirSign * (-28.0D + p * 60.0D))));
+            float half = 2.40F + p * 0.90F;
             VertexConsumer vc = buffers.getBuffer(Phase3RenderType.lightning(WHIP_SLASH_TEX));
             float r = fx.charged ? 0.88F : 0.45F;
             float g = fx.charged ? 0.55F : 0.95F;
-            emitBillboardQuad(vc, poseStack.last().pose(), poseStack.last().normal(), half, r, g, 1.0F, alpha * 0.95F);
+            emitBillboardQuad(vc, poseStack.last().pose(), poseStack.last().normal(), half, r, g, 1.0F, alpha * 0.92F);
             poseStack.popPose();
         } else if (fx.kind == WorldBurstFx.KIND_CANNON_BLAST || fx.kind == WorldBurstFx.KIND_AMALGAM_VOID_SCREAM) {
             boolean isScream = (fx.kind == WorldBurstFx.KIND_AMALGAM_VOID_SCREAM);
@@ -614,18 +695,43 @@ public final class ShriekPhase3FX {
                 poseStack.popPose();
             }
         } else if (fx.kind == WorldBurstFx.KIND_SHIELD_BASH) {
-            Vec3 forward = new Vec3(fx.dx, fx.dy, fx.dz).normalize();
+            // 举盾冲撞跟随尖锥气罩：紧贴玩家实体当前位置前方 1.15 格突进
+            Vec3 forward = new Vec3(fx.dx, fx.dy, fx.dz);
+            if (forward.lengthSqr() < 1.0E-6D) {
+                forward = new Vec3(0.0D, 0.0D, 1.0D);
+            } else {
+                forward = forward.normalize();
+            }
+            double bx = fx.x;
+            double by = fx.y;
+            double bz = fx.z;
+            Entity owner = fx.ownerEntityId >= 0 ? level.getEntity(fx.ownerEntityId) : null;
+            if (owner != null) {
+                Vec3 pos = owner.getPosition(pt);
+                bx = pos.x;
+                by = pos.y + 1.05D;
+                bz = pos.z;
+                Vec3 look = owner.getLookAngle();
+                Vec3 horiz = new Vec3(look.x, 0.0D, look.z);
+                if (horiz.lengthSqr() > 1.0E-4D) {
+                    forward = horiz.normalize();
+                }
+            } else {
+                double travel = p * 4.5D;
+                bx += forward.x * travel;
+                by += forward.y * travel;
+                bz += forward.z * travel;
+            }
             Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
                     (float) forward.x, (float) forward.y, (float) forward.z);
-            double travel = p * 4.5D;
             poseStack.pushPose();
-            poseStack.translate(fx.x + forward.x * (1.2D + travel), fx.y + forward.y * (1.2D + travel), fx.z + forward.z * (1.2D + travel));
+            poseStack.translate(bx + forward.x * 1.15D, by + forward.y * 1.15D, bz + forward.z * 1.15D);
             poseStack.mulPose(align);
             VertexConsumer hexVc = buffers.getBuffer(Phase3RenderType.lightning(HEX_SHIELD_TEX));
-            emitBillboardQuad(hexVc, poseStack.last().pose(), poseStack.last().normal(), 1.15F, 0.48F, 0.96F, 1.0F, alpha * 0.88F);
+            emitBillboardQuad(hexVc, poseStack.last().pose(), poseStack.last().normal(), 1.18F, 0.48F, 0.96F, 1.0F, alpha * 0.92F);
             poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
             VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
-            emitRing(pureVc, poseStack.last().pose(), 0.90F + p * 1.40F, 0.18F, 0.78F, 0.46F, 1.0F, alpha * 0.80F);
+            emitRing(pureVc, poseStack.last().pose(), 0.92F + p * 1.15F, 0.20F, 0.78F, 0.46F, 1.0F, alpha * 0.86F);
             poseStack.popPose();
         } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_SLAM) {
             float ease = 1.0F - (1.0F - p) * (1.0F - p);
@@ -678,6 +784,15 @@ public final class ShriekPhase3FX {
     // -----------------------------------------------------------------------
     // 顶点绘制工具
     // -----------------------------------------------------------------------
+
+    private static Vec3 sampleWhipPoint(Vec3 origin, Vec3 forward, Vec3 right, Vec3 up,
+                                        double maxDist, float t, double sweepAngle, double dirSign, float p) {
+        double dist = maxDist * t;
+        double bend = Math.sin(t * Math.PI) * (0.55D + 0.35D * (1.0D - p)) * dirSign;
+        double lat = Math.sin(sweepAngle * t) * dist * 0.38D + bend * 0.55D;
+        double vert = Math.sin(t * Math.PI * 1.35D) * 0.35D * dirSign - (1.0D - t) * 0.10D;
+        return origin.add(forward.scale(dist)).add(right.scale(lat)).add(up.scale(vert));
+    }
 
     private static void emitBillboardQuad(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
                                           float halfSize, float r, float g, float b, float a) {
@@ -736,6 +851,9 @@ public final class ShriekPhase3FX {
         float bash, prevBash;
         float recoil, prevRecoil;
         int whipHoldTicks;
+        int whipAge;
+        int whipDuration = 11;
+        int whipCombo = 1;
         int cannonHoldTicks;
         int shieldHoldTicks;
         int bashHoldTicks;
@@ -754,13 +872,18 @@ public final class ShriekPhase3FX {
             float shieldTarget = shieldHoldTicks > 0 ? 1.0F : 0.0F;
             float bashTarget = bashHoldTicks > 0 ? 1.0F : 0.0F;
 
-            whip += (whipTarget - whip) * (whipHoldTicks > 0 ? 0.55F : 0.28F);
+            whip += (whipTarget - whip) * (whipHoldTicks > 0 ? 0.65F : 0.30F);
             cannon += (cannonTarget - cannon) * (cannonHoldTicks > 0 ? 0.45F : 0.22F);
             shield += (shieldTarget - shield) * (shieldHoldTicks > 0 ? 0.42F : 0.26F);
             bash += (bashTarget - bash) * (bashHoldTicks > 0 ? 0.55F : 0.30F);
             recoil *= 0.65F;
 
-            if (whipHoldTicks > 0) whipHoldTicks--;
+            if (whipHoldTicks > 0) {
+                whipHoldTicks--;
+                if (whipAge < whipDuration) {
+                    whipAge++;
+                }
+            }
             if (cannonHoldTicks > 0) cannonHoldTicks--;
             if (shieldHoldTicks > 0) shieldHoldTicks--;
             if (bashHoldTicks > 0) bashHoldTicks--;
@@ -809,11 +932,19 @@ public final class ShriekPhase3FX {
         final double x, y, z, dx, dy, dz;
         final boolean charged;
         final int maxAge;
+        final int ownerEntityId;
+        final int comboDir;
         int delayTicks;
         int age;
 
         WorldBurstFx(int kind, double x, double y, double z,
                      double dx, double dy, double dz, boolean charged, int maxAge, int delayTicks) {
+            this(kind, x, y, z, dx, dy, dz, charged, maxAge, delayTicks, -1, 1);
+        }
+
+        WorldBurstFx(int kind, double x, double y, double z,
+                     double dx, double dy, double dz, boolean charged,
+                     int maxAge, int delayTicks, int ownerEntityId, int comboDir) {
             this.kind = kind;
             this.x = x;
             this.y = y;
@@ -824,6 +955,8 @@ public final class ShriekPhase3FX {
             this.charged = charged;
             this.maxAge = maxAge;
             this.delayTicks = delayTicks;
+            this.ownerEntityId = ownerEntityId;
+            this.comboDir = comboDir;
         }
     }
 
