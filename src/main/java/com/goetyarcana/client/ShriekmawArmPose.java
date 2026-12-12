@@ -26,24 +26,32 @@ public final class ShriekmawArmPose {
     private ShriekmawArmPose() {
     }
 
-    /** 供 HumanoidModelMixin 在 setupAnim 末尾调用（不走动态枚举，避免 ArmPose 数组越界）。 */
+    /**
+     * 供 {@code HumanoidModelMixin} 在 {@code setupAnim} 末尾调用（兼容保留，避免枚举越界）。
+     * 仅作用于真正持握骸啸裂颚的手臂，绝不误改副手。
+     */
     public static void applyIfHolding(HumanoidModel<?> model, LivingEntity entity) {
         if (!(entity instanceof Player player)) {
             return;
         }
-        if (!(player.getMainHandItem().getItem() instanceof com.goetyarcana.item.ShriekmawItem)
-                && !(player.getOffhandItem().getItem() instanceof com.goetyarcana.item.ShriekmawItem)) {
-            return;
+        if (isShriekmaw(player.getMainHandItem())) {
+            transformArm(model, player, player.getMainArm());
         }
-        transformArm(model, player, HumanoidArm.RIGHT);
-        transformArm(model, player, HumanoidArm.LEFT);
+        if (isShriekmaw(player.getOffhandItem())) {
+            transformArm(model, player, player.getMainArm().getOpposite());
+        }
+    }
+
+    private static boolean isShriekmaw(ItemStack stack) {
+        return stack != null && !stack.isEmpty()
+                && stack.getItem().getClass().getSimpleName().contains("Shriekmaw");
     }
 
     /**
      * 供 {@code ShriekmawItem.initializeClient -> IClientItemExtensions.getArmPose} 调用。
      */
     public static HumanoidModel.ArmPose getArmPose(LivingEntity entity, InteractionHand hand, ItemStack stack) {
-        if (entity instanceof Player && stack != null && !stack.isEmpty()) {
+        if (entity instanceof Player && isShriekmaw(stack)) {
             return SHRIEKMAW_POSE;
         }
         return HumanoidModel.ArmPose.EMPTY;
@@ -56,7 +64,7 @@ public final class ShriekmawArmPose {
         boolean isRight = (arm == HumanoidArm.RIGHT);
         boolean armIsMain = (player.getMainArm() == arm);
         ItemStack stack = armIsMain ? player.getMainHandItem() : player.getOffhandItem();
-        if (stack.isEmpty()) {
+        if (!isShriekmaw(stack)) {
             return;
         }
 
@@ -123,13 +131,13 @@ public final class ShriekmawArmPose {
             targetZ = Mth.lerp(cannonT, targetZ, cannonZ);
         }
 
-        // 4. 长按右键巨型法阵盾 + 举盾左键压身冲撞
+        // 4. 长按右键巨型法阵盾 + 举盾左键压身冲撞（高位平举护胸口与头肩，不再低垂腰侧）
         float guard = Mth.clamp(Math.max(shieldT, bashT), 0.0F, 1.0F);
         if (guard > 0.01F) {
             float b = Mth.clamp(bashT, 0.0F, 1.0F);
-            float shieldX = Mth.lerp(b, -1.04F, -1.34F);
-            float shieldY = Mth.lerp(b, -0.58F * side, -0.26F * side);
-            float shieldZ = Mth.lerp(b, 0.24F * side, 0.08F * side);
+            float shieldX = Mth.lerp(b, -1.52F, -1.62F);
+            float shieldY = Mth.lerp(b, -0.42F * side, -0.20F * side);
+            float shieldZ = Mth.lerp(b, 0.10F * side, 0.06F * side);
             targetX = Mth.lerp(guard, targetX, shieldX);
             targetY = Mth.lerp(guard, targetY, shieldY);
             targetZ = Mth.lerp(guard, targetZ, shieldZ);

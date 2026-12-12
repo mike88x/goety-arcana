@@ -35,7 +35,7 @@ public class ShriekmawBoltEntity extends ThrowableProjectile {
         this(ModEntities.SHRIEKMAW_BOLT.get(), level);
         this.setOwner(shooter);
         this.setPos(shooter.getX(), shooter.getEyeY() - 0.15D, shooter.getZ());
-        this.setDeltaMovement(shooter.getLookAngle().scale(1.65D));
+        this.setDeltaMovement(shooter.getLookAngle().scale(1.15D));
         this.getEntityData().set(DATA_CHARGED, charged);
         if (charged) {
             this.setGlowingTag(true);
@@ -62,7 +62,7 @@ public class ShriekmawBoltEntity extends ThrowableProjectile {
         if (this.level().isClientSide()) {
             return;
         }
-        if (++this.lifeTicks > 16) {
+        if (++this.lifeTicks > 24) {
             this.discard();
             return;
         }

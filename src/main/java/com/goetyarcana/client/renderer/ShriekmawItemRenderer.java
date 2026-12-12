@@ -124,15 +124,22 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
         if (ctx.firstPerson() || ctx == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
                 || ctx == ItemDisplayContext.THIRD_PERSON_LEFT_HAND) {
             boolean isFirstRight = (ctx == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND);
+            boolean isThirdRight = (ctx == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND);
             boolean isFirst = ctx.firstPerson();
 
-            // 1. 常态位置微前伸露刃 + 臂炮向后套臂 + 举盾向胸前居中 + 盾冲狠狠往前中路顶出
+            // 1. 常态位置微前伸露刃 + 臂炮向后套臂 + 第一人称居中举盾 / 第三人称高位抬盾护胸口头肩
             float idleFwdZ = isFirst ? -0.10F : 0.0F;
             float idleLiftY = isFirst ? 0.04F : 0.0F;
-            float pitchDeg = Mth.lerp(cannonT, 28.0F, 0.0F) * (1.0F - shieldT * 0.88F) - bashT * 10.0F;
+            float pitchDeg = isFirst
+                    ? (Mth.lerp(cannonT, 28.0F, 0.0F) * (1.0F - shieldT * 0.88F) - bashT * 10.0F)
+                    : (Mth.lerp(cannonT, 28.0F, 0.0F) * (1.0F - shieldT) - bashT * 6.0F);
             float armSlipZ = idleFwdZ + 0.36F * cannonT + 0.14F * recoilT - 0.14F * shieldT - 0.24F * bashT;
-            float guardShiftX = (isFirstRight ? (-0.24F * shieldT - 0.16F * bashT) : (isFirst ? 0.24F * shieldT + 0.16F * bashT : 0.0F));
-            float guardShiftY = idleLiftY - 0.04F * cannonT - 0.06F * shieldT + 0.05F * bashT;
+            float guardShiftX = isFirst
+                    ? (isFirstRight ? (-0.24F * shieldT - 0.16F * bashT) : (0.24F * shieldT + 0.16F * bashT))
+                    : ((isThirdRight ? -0.18F : 0.18F) * shieldT);
+            float guardShiftY = isFirst
+                    ? (idleLiftY - 0.04F * cannonT - 0.06F * shieldT + 0.05F * bashT)
+                    : (idleLiftY - 0.04F * cannonT + 0.28F * shieldT + 0.08F * bashT);
 
             // 2. V4 高帧克制斜劈手势（全程一阶连续 smoothstep，绝不把剑柄甩翻怼脸）
             float whipShiftX = 0.0F;

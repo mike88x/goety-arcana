@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.core.BlockPos;
@@ -17,17 +18,22 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
 /**
- * 「骸啸裂颚（Shriekmaw）」重炮弹通用 3D 渲染器（V5 新增）。
+ * 「骸啸裂颚（Shriekmaw）」重炮弹通用 3D 渲染器（V7 巨型黑铁爪幽冥鬼火重制版）。
  * <p>采用泛型 {@code <T extends Entity>} 零耦合实现，可直接注册到任意炮弹实体类：</p>
  * <ul>
- *   <li>常规炮弹：黑铁暗紫 4 棱骸骨护壳 + 高速自旋炽白青高能魂核 + 涡流环 + 紫青彗星尾焰；</li>
- *   <li>格挡反噬充能弹（{@code isCurrentlyGlowing()} 或自动推断）：体积放大 1.42 倍，升级为炽紫暗金过载巨弹与双交叉电环。</li>
+ *   <li>基础体量放大至 1.75 倍（充能态 2.25 倍），远距弹道醒目霸气；</li>
+ *   <li>6 片 6 面体实心黑铁古铜枯骨抓爪合抱双层反向自旋幽冥鬼火巨球；</li>
+ *   <li>8 段翻涌黑紫魂烟裹幽青鬼火彗星拖尾（充能态叠加氧化暗金+炽紫交叉咒环）。</li>
  * </ul>
  */
 public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
 
     private static final ResourceLocation SHELL_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/item/shriekmaw_3d.png");
+    private static final ResourceLocation GLOW_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/item/shriekmaw_3d_glow.png");
+
+    private static final int FULL_LIGHT = 0xF000F0;
 
     public ShriekmawBoltRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
@@ -49,7 +55,7 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
                        MultiBufferSource buffer, int packedLight) {
         boolean charged = entity.isCurrentlyGlowing() || ShriekPhase3FX.inferBoltCharged(entity);
         float age = entity.tickCount + partialTick;
-        float scale = charged ? 1.42F : 1.0F;
+        float scale = charged ? 2.25F : 1.75F;
 
         Vec3 dir = entity.getDeltaMovement();
         if (dir.lengthSqr() < 1.0E-5D) {
@@ -68,31 +74,43 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
         poseStack.mulPose(align);
         poseStack.scale(scale, scale, scale);
 
-        VertexConsumer lightVc = buffer.getBuffer(ShriekPhase3FX.getPureLightningType());
-        VertexConsumer solidVc = buffer.getBuffer(ShriekPhase3FX.getSolidBladeType());
+        // 1. 实心 6 片 6 面体黑铁古铜枯骨抓爪包裹外壳（带真实方块纹理与爪尖前抱）
+        VertexConsumer texVc = buffer.getBuffer(RenderType.entityCutoutNoCull(SHELL_TEX));
+        poseStack.pushPose();
+        poseStack.mulPose(Axis.ZP.rotationDegrees(-age * 14.0F));
+        emitIronBoneClaws(texVc, poseStack, packedLight);
+        poseStack.popPose();
 
-        // 1. 彗星尾焰拖尾（沿 -Z 后方绘制 6 段收束尾焰）
+        VertexConsumer glowVc = buffer.getBuffer(RenderType.eyes(GLOW_TEX));
+        poseStack.pushPose();
+        poseStack.mulPose(Axis.ZP.rotationDegrees(-age * 14.0F));
+        emitIronBoneClaws(glowVc, poseStack, FULL_LIGHT);
+        poseStack.popPose();
+
+        // 2. 翻涌彗星尾焰 + 双层反向自旋幽冥鬼火巨核 + Goety 咒环
+        VertexConsumer lightVc = buffer.getBuffer(ShriekPhase3FX.getPureLightningType());
         renderTailFlame(lightVc, poseStack.last().pose(), charged, age);
 
-        // 2. 高速自旋高能魂核（八面体，顺时针自旋）
+        // 外层幽冥鬼火八面体（顺时针自旋）
         poseStack.pushPose();
-        poseStack.mulPose(Axis.ZP.rotationDegrees(age * 28.0F));
-        poseStack.mulPose(Axis.XP.rotationDegrees(age * 11.0F));
-        renderSoulOctahedron(lightVc, poseStack.last().pose(), charged);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(age * 24.0F));
+        poseStack.mulPose(Axis.XP.rotationDegrees(age * 10.0F));
+        renderSoulOctahedron(lightVc, poseStack.last().pose(), 0.26F, 0.34F, charged, false);
         poseStack.popPose();
 
-        // 3. 反向旋转 4 片立体暗黑铁骸骨护棱/刃鳍
+        // 内芯高能魂核（反向高速自旋）
         poseStack.pushPose();
-        poseStack.mulPose(Axis.ZP.rotationDegrees(-age * 16.0F));
-        renderBoneShellFins(solidVc, lightVc, poseStack.last().pose(), charged);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(-age * 32.0F));
+        poseStack.mulPose(Axis.YP.rotationDegrees(age * 16.0F));
+        renderSoulOctahedron(lightVc, poseStack.last().pose(), 0.15F, 0.22F, charged, true);
         poseStack.popPose();
 
-        // 4. Goety 咒环晕（常规幽青鬼火环；充能额外叠炽紫 + 氧化暗金交叉过载环）
+        // 环抱鬼火涡流环（充能态叠炽紫+氧化暗金双交叉大环）
         poseStack.pushPose();
         poseStack.mulPose(Axis.ZP.rotationDegrees(age * 18.0F));
         poseStack.mulPose(Axis.XP.rotationDegrees(72.0F));
-        emitEnergyRing(lightVc, poseStack.last().pose(), 0.34F, 0.055F,
-                charged ? 0.74F : 0.28F, charged ? 0.38F : 0.78F, 0.88F, 0.90F);
+        emitEnergyRing(lightVc, poseStack.last().pose(), 0.42F, 0.065F,
+                charged ? 0.78F : 0.28F, charged ? 0.40F : 0.78F, 0.90F, 0.92F);
         poseStack.popPose();
 
         if (charged) {
@@ -100,16 +118,16 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
             poseStack.mulPose(Axis.YP.rotationDegrees(52.0F));
             poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
             poseStack.mulPose(Axis.YP.rotationDegrees(-age * 22.0F));
-            emitEnergyRing(lightVc, poseStack.last().pose(), 0.44F, 0.065F,
-                    0.85F, 0.67F, 0.34F, 0.88F);
+            emitEnergyRing(lightVc, poseStack.last().pose(), 0.52F, 0.075F,
+                    0.86F, 0.68F, 0.34F, 0.90F);
             poseStack.popPose();
 
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(-52.0F));
             poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
             poseStack.mulPose(Axis.YP.rotationDegrees(age * 26.0F));
-            emitEnergyRing(lightVc, poseStack.last().pose(), 0.40F, 0.055F,
-                    0.72F, 0.32F, 0.88F, 0.86F);
+            emitEnergyRing(lightVc, poseStack.last().pose(), 0.48F, 0.065F,
+                    0.74F, 0.34F, 0.90F, 0.88F);
             poseStack.popPose();
         }
 
@@ -117,15 +135,56 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
     }
 
-    private static void renderSoulOctahedron(VertexConsumer vc, Matrix4f mat, boolean charged) {
-        float rXy = 0.16F;
-        float rZ = 0.24F;
-        int cr = charged ? 216 : 146;
-        int cg = charged ? 170 : 224;
-        int cb = charged ? 86 : 236;
-        int er = charged ? 186 : 44;
-        int eg = charged ? 96 : 146;
-        int eb = charged ? 232 : 174;
+    private static void emitIronBoneClaws(VertexConsumer vc, PoseStack poseStack, int packedLight) {
+        for (int i = 0; i < 6; i++) {
+            float deg = i * 60.0F;
+            poseStack.pushPose();
+            poseStack.mulPose(Axis.ZP.rotationDegrees(deg));
+            poseStack.translate(0.0F, 0.28F, 0.02F);
+            poseStack.mulPose(Axis.XP.rotationDegrees(-24.0F));
+            // 黑铁古铜抓臂主体
+            ShriekPhase3FX.emitTexturedBox(vc, poseStack.last().pose(), poseStack.last().normal(),
+                    0.048F, 0.052F, 0.24F,
+                    41.0F / 128.0F, 5.0F / 128.0F, 48.0F / 128.0F, 13.0F / 128.0F, packedLight);
+
+            // 前抱收拢的泛黄枯骨爪尖
+            poseStack.pushPose();
+            poseStack.translate(0.0F, -0.045F, 0.22F);
+            poseStack.mulPose(Axis.XP.rotationDegrees(-32.0F));
+            ShriekPhase3FX.emitTexturedBox(vc, poseStack.last().pose(), poseStack.last().normal(),
+                    0.036F, 0.036F, 0.14F,
+                    17.0F / 128.0F, 21.0F / 128.0F, 22.0F / 128.0F, 24.0F / 128.0F, packedLight);
+            poseStack.popPose();
+
+            poseStack.popPose();
+        }
+    }
+
+    private static void renderSoulOctahedron(VertexConsumer vc, Matrix4f mat, float rXy, float rZ,
+                                             boolean charged, boolean inner) {
+        int cr;
+        int cg;
+        int cb;
+        int er;
+        int eg;
+        int eb;
+        if (inner) {
+            cr = charged ? 242 : 178;
+            cg = charged ? 204 : 244;
+            cb = charged ? 128 : 252;
+            er = charged ? 216 : 92;
+            eg = charged ? 140 : 216;
+            eb = charged ? 236 : 234;
+        } else {
+            cr = charged ? 204 : 74;
+            cg = charged ? 112 : 196;
+            cb = charged ? 238 : 222;
+            er = charged ? 128 : 24;
+            eg = charged ? 54 : 112;
+            eb = charged ? 186 : 156;
+        }
+        int alphaTop = inner ? 248 : 195;
+        int alphaMid = inner ? 235 : 170;
 
         float[][] dirs = {
                 {1.0F, 0.0F}, {0.0F, 1.0F}, {-1.0F, 0.0F}, {0.0F, -1.0F}
@@ -135,64 +194,28 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
             float x0 = dirs[i][0] * rXy, y0 = dirs[i][1] * rXy;
             float x1 = dirs[j][0] * rXy, y1 = dirs[j][1] * rXy;
 
-            // 前锥四面（+Z）
-            vc.vertex(mat, 0.0F, 0.0F, rZ).color(cr, cg, cb, 250).endVertex();
-            vc.vertex(mat, x0, y0, 0.0F).color(er, eg, eb, 235).endVertex();
-            vc.vertex(mat, x1, y1, 0.0F).color(er, eg, eb, 235).endVertex();
-            vc.vertex(mat, x1, y1, 0.0F).color(er, eg, eb, 235).endVertex();
+            vc.vertex(mat, 0.0F, 0.0F, rZ).color(cr, cg, cb, alphaTop).endVertex();
+            vc.vertex(mat, x0, y0, 0.0F).color(er, eg, eb, alphaMid).endVertex();
+            vc.vertex(mat, x1, y1, 0.0F).color(er, eg, eb, alphaMid).endVertex();
+            vc.vertex(mat, x1, y1, 0.0F).color(er, eg, eb, alphaMid).endVertex();
 
-            // 后锥四面（-Z）
-            vc.vertex(mat, 0.0F, 0.0F, -rZ * 0.85F).color(er, eg, eb, 220).endVertex();
-            vc.vertex(mat, x1, y1, 0.0F).color(cr, cg, cb, 235).endVertex();
-            vc.vertex(mat, x0, y0, 0.0F).color(cr, cg, cb, 235).endVertex();
-            vc.vertex(mat, x0, y0, 0.0F).color(cr, cg, cb, 235).endVertex();
-        }
-    }
-
-    private static void renderBoneShellFins(VertexConsumer solidVc, VertexConsumer lightVc,
-                                            Matrix4f mat, boolean charged) {
-        int edgeR = charged ? 216 : 156;
-        int edgeG = charged ? 170 : 118;
-        int edgeB = charged ? 86 : 54;
-
-        for (int i = 0; i < 4; i++) {
-            float ang = i * ((float) Math.PI * 0.5F) + ((float) Math.PI * 0.25F);
-            float ca = Mth.cos(ang), sa = Mth.sin(ang);
-            float tx = -sa, ty = ca;
-
-            float rIn = 0.14F, rOut = 0.31F, rMid = 0.23F;
-            float zTip = 0.28F, zBack = -0.32F, zMid = 0.02F;
-            float halfThick = 0.036F;
-
-            // 深炭铸铁 + 古铜背脊 + 泛黄枯骨外尖刺
-            solidVc.vertex(mat, ca * rIn, sa * rIn, zTip).color(16, 17, 21, 242).endVertex();
-            solidVc.vertex(mat, ca * rOut + tx * halfThick, sa * rOut + ty * halfThick, zMid).color(198, 190, 168, 242).endVertex();
-            solidVc.vertex(mat, ca * rMid, sa * rMid, zBack).color(34, 37, 44, 242).endVertex();
-            solidVc.vertex(mat, ca * rIn - tx * halfThick, sa * rIn - ty * halfThick, zMid).color(156, 118, 54, 242).endVertex();
-
-            solidVc.vertex(mat, ca * rIn, sa * rIn, zTip).color(16, 17, 21, 242).endVertex();
-            solidVc.vertex(mat, ca * rIn + tx * halfThick, sa * rIn + ty * halfThick, zMid).color(156, 118, 54, 242).endVertex();
-            solidVc.vertex(mat, ca * rMid, sa * rMid, zBack).color(34, 37, 44, 242).endVertex();
-            solidVc.vertex(mat, ca * rOut - tx * halfThick, sa * rOut - ty * halfThick, zMid).color(198, 190, 168, 242).endVertex();
-
-            // 外刃氧化暗金+微弱鬼火棱线
-            lightVc.vertex(mat, ca * rIn, sa * rIn, zTip).color(edgeR, edgeG, edgeB, 210).endVertex();
-            lightVc.vertex(mat, ca * (rOut + 0.025F), sa * (rOut + 0.025F), zMid).color(146, 224, 236, 200).endVertex();
-            lightVc.vertex(mat, ca * rMid, sa * rMid, zBack).color(edgeR, edgeG, edgeB, 185).endVertex();
-            lightVc.vertex(mat, ca * (rOut - 0.03F), sa * (rOut - 0.03F), zMid).color(edgeR, edgeG, edgeB, 110).endVertex();
+            vc.vertex(mat, 0.0F, 0.0F, -rZ * 0.85F).color(er, eg, eb, alphaMid).endVertex();
+            vc.vertex(mat, x1, y1, 0.0F).color(cr, cg, cb, alphaTop).endVertex();
+            vc.vertex(mat, x0, y0, 0.0F).color(cr, cg, cb, alphaTop).endVertex();
+            vc.vertex(mat, x0, y0, 0.0F).color(cr, cg, cb, alphaTop).endVertex();
         }
     }
 
     private static void renderTailFlame(VertexConsumer vc, Matrix4f mat, boolean charged, float age) {
-        int segs = 6;
-        float zStart = -0.15F;
-        float zEnd = -1.75F;
-        int outR = charged ? 168 : 108;
-        int outG = charged ? 72 : 52;
-        int outB = charged ? 212 : 152;
-        int inR = charged ? 216 : 68;
-        int inG = charged ? 170 : 196;
-        int inB = charged ? 86 : 222;
+        int segs = 8;
+        float zStart = -0.18F;
+        float zEnd = -2.40F;
+        int outR = charged ? 174 : 104;
+        int outG = charged ? 72 : 48;
+        int outB = charged ? 216 : 156;
+        int inR = charged ? 222 : 76;
+        int inG = charged ? 176 : 204;
+        int inB = charged ? 92 : 228;
 
         for (int s = 0; s < segs; s++) {
             float t0 = s / (float) segs;
@@ -200,19 +223,19 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
             float z0 = Mth.lerp(t0, zStart, zEnd);
             float z1 = Mth.lerp(t1, zStart, zEnd);
 
-            float jitter0 = 1.0F + 0.08F * Mth.sin(age * 0.9F + s * 1.6F);
-            float jitter1 = 1.0F + 0.08F * Mth.sin(age * 0.9F + (s + 1) * 1.6F);
-            float rOut0 = 0.21F * (1.0F - t0 * 0.88F) * jitter0;
-            float rOut1 = 0.21F * (1.0F - t1 * 0.88F) * jitter1;
-            float rIn0 = 0.095F * (1.0F - t0 * 0.92F);
-            float rIn1 = 0.095F * (1.0F - t1 * 0.92F);
+            float jitter0 = 1.0F + 0.14F * Mth.sin(age * 0.85F + s * 1.4F);
+            float jitter1 = 1.0F + 0.14F * Mth.sin(age * 0.85F + (s + 1) * 1.4F);
+            float rOut0 = 0.32F * (1.0F - t0 * 0.86F) * jitter0;
+            float rOut1 = 0.32F * (1.0F - t1 * 0.86F) * jitter1;
+            float rIn0 = 0.15F * (1.0F - t0 * 0.90F);
+            float rIn1 = 0.15F * (1.0F - t1 * 0.90F);
 
-            int aOut0 = Mth.clamp(Math.round((1.0F - t0) * 170.0F), 0, 255);
-            int aOut1 = Mth.clamp(Math.round((1.0F - t1) * 170.0F), 0, 255);
-            int aIn0 = Mth.clamp(Math.round((1.0F - t0) * 235.0F), 0, 255);
-            int aIn1 = Mth.clamp(Math.round((1.0F - t1) * 235.0F), 0, 255);
+            int aOut0 = Mth.clamp(Math.round((1.0F - t0) * 185.0F), 0, 255);
+            int aOut1 = Mth.clamp(Math.round((1.0F - t1) * 185.0F), 0, 255);
+            int aIn0 = Mth.clamp(Math.round((1.0F - t0) * 240.0F), 0, 255);
+            int aIn1 = Mth.clamp(Math.round((1.0F - t1) * 240.0F), 0, 255);
 
-            // 十字交错外层黑紫魂烟尾焰
+            // 十字交错宽厚黑紫魂烟尾流
             vc.vertex(mat, -rOut0, 0.0F, z0).color(outR, outG, outB, aOut0).endVertex();
             vc.vertex(mat, rOut0, 0.0F, z0).color(outR, outG, outB, aOut0).endVertex();
             vc.vertex(mat, rOut1, 0.0F, z1).color(outR, outG, outB, aOut1).endVertex();
@@ -223,7 +246,7 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
             vc.vertex(mat, 0.0F, rOut1, z1).color(outR, outG, outB, aOut1).endVertex();
             vc.vertex(mat, 0.0F, -rOut1, z1).color(outR, outG, outB, aOut1).endVertex();
 
-            // 内芯幽冥鬼火尾焰
+            // 幽冥鬼火炽亮内焰芯
             vc.vertex(mat, -rIn0, 0.0F, z0).color(inR, inG, inB, aIn0).endVertex();
             vc.vertex(mat, rIn0, 0.0F, z0).color(inR, inG, inB, aIn0).endVertex();
             vc.vertex(mat, rIn1, 0.0F, z1).color(inR, inG, inB, aIn1).endVertex();
@@ -238,7 +261,7 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
 
     private static void emitEnergyRing(VertexConsumer vc, Matrix4f mat, float radius, float width,
                                        float r, float g, float b, float a) {
-        int segs = 20;
+        int segs = 22;
         float innerR = Math.max(0.03F, radius - width * 0.5F);
         float outerR = radius + width * 0.5F;
         int ir = Mth.clamp(Math.round(r * 255.0F), 0, 255);

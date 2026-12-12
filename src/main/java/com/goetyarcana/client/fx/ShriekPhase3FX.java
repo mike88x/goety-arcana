@@ -11,10 +11,12 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
@@ -56,6 +58,10 @@ public final class ShriekPhase3FX {
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/shriekmaw_hex_shield.png");
     private static final ResourceLocation RIFT_CORE_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/effect/shriek_rift_core.png");
+    private static final ResourceLocation SHRIEKMAW_3D_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/item/shriekmaw_3d.png");
+    private static final ResourceLocation SHRIEKMAW_3D_GLOW_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/item/shriekmaw_3d_glow.png");
 
     private static final int FULL_LIGHT = 0xF000F0;
     private static final int MAX_CONCURRENT = 48;
@@ -662,7 +668,7 @@ public final class ShriekPhase3FX {
         float alpha = 1.0F - p * p;
 
         if (fx.kind == WorldBurstFx.KIND_WHIP_SLASH) {
-            // V4 5.5 格高帧断面骨鞭：起点前移避开近景变形 + 扫掠刀风残影 + 细锐高压魂筋 + 7 枚黑铁立体骨刃节 + 贴梢斩弧
+            // V7 真·3D 实体方块链骨鞭：10 节实体贴图骨刃块 + 实心铸铁链节 + 左右 2 股实心 3D 骨爪链
             Vec3 forward = new Vec3(fx.dx, fx.dy, fx.dz);
             if (forward.lengthSqr() < 1.0E-6D) {
                 forward = new Vec3(0.0D, 0.0D, 1.0D);
@@ -699,32 +705,48 @@ public final class ShriekPhase3FX {
             double maxDist = 0.65D + 4.85D * ext;
             Vec3 targetBase = eyeBase.add(forward.scale(0.56D + maxDist));
             float fade = Mth.clamp(Mth.sin(Mth.clamp(p, 0.0F, 1.0F) * (float) Math.PI) * 1.25F, 0.0F, 1.0F);
+            float segScale = Mth.clamp(fade * 1.15F, 0.0F, 1.0F);
+            int worldLight = LevelRenderer.getLightColor(level, BlockPos.containing(origin));
 
+            // 1. 实心 3D 贴图方块层：10 节主骨刃块 + 古铜棘齿脊 + 9 节铸铁链块 + 左右 2 股实心 3D 骨爪链
+            if (segScale > 0.08F) {
+                VertexConsumer texVc = buffers.getBuffer(RenderType.entityCutoutNoCull(SHRIEKMAW_3D_TEX));
+                emitSolidWhipChain(texVc, poseStack, origin, targetBase, forward, right, up,
+                        maxDist, dirSign, p, segScale, worldLight, false);
+                renderSolidSideBoneChains(texVc, poseStack, origin, forward, right, up,
+                        maxDist, dirSign, p, segScale, worldLight);
+
+                // 2. 极克制鬼火发光缝层（仅勾勒骨刃缝与末梢钩尖）
+                VertexConsumer glowVc = buffers.getBuffer(RenderType.eyes(SHRIEKMAW_3D_GLOW_TEX));
+                emitSolidWhipChain(glowVc, poseStack, origin, targetBase, forward, right, up,
+                        maxDist, dirSign, p, segScale * 1.01F, FULL_LIGHT, true);
+            }
+
+            // 3. 克制暗紫/幽青魂索内丝 + 深黑紫渊雾刀风尾迹（不抢实体骨块主体质感）
             VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
             poseStack.pushPose();
             Matrix4f mat = poseStack.last().pose();
 
-            // 层 A：Goety 深黑紫渊雾扫掠残影带 + 幽青/暗金边（p in 0.14..0.82）
             if (p > 0.14F && p < 0.82F) {
-                float pPrev = Math.max(0.0F, p - 0.11F);
+                float pPrev = Math.max(0.0F, p - 0.10F);
                 double prevMaxDist = 0.65D + 4.85D * computeWhipExtension(pPrev);
                 Vec3 prevTargetBase = eyeBase.add(forward.scale(0.56D + prevMaxDist));
                 int ribbonSegs = 12;
-                int cr = fx.charged ? 212 : 86;
-                int cg = fx.charged ? 162 : 42;
-                int cb = fx.charged ? 78 : 136;
-                int edgeBr = fx.charged ? 176 : 74;
-                int edgeBg = fx.charged ? 94 : 196;
-                int edgeBb = fx.charged ? 228 : 222;
+                int cr = fx.charged ? 204 : 78;
+                int cg = fx.charged ? 148 : 38;
+                int cb = fx.charged ? 72 : 126;
+                int edgeBr = fx.charged ? 170 : 62;
+                int edgeBg = fx.charged ? 88 : 178;
+                int edgeBb = fx.charged ? 220 : 206;
                 for (int s = 0; s < ribbonSegs; s++) {
-                    float t0 = 0.30F + 0.70F * (s / (float) ribbonSegs);
-                    float t1 = 0.30F + 0.70F * ((s + 1) / (float) ribbonSegs);
+                    float t0 = 0.32F + 0.68F * (s / (float) ribbonSegs);
+                    float t1 = 0.32F + 0.68F * ((s + 1) / (float) ribbonSegs);
                     Vec3 c0 = sampleWhipPoint(origin, targetBase, right, up, maxDist, t0, dirSign, p);
                     Vec3 c1 = sampleWhipPoint(origin, targetBase, right, up, maxDist, t1, dirSign, p);
                     Vec3 prev0 = sampleWhipPoint(origin, prevTargetBase, right, up, prevMaxDist, t0, dirSign, pPrev);
                     Vec3 prev1 = sampleWhipPoint(origin, prevTargetBase, right, up, prevMaxDist, t1, dirSign, pPrev);
-                    int a0 = toByte(fade * 0.44F * (0.35F + 0.65F * t0));
-                    int a1 = toByte(fade * 0.44F * (0.35F + 0.65F * t1));
+                    int a0 = toByte(fade * 0.28F * (0.35F + 0.65F * t0));
+                    int a1 = toByte(fade * 0.28F * (0.35F + 0.65F * t1));
                     pureVc.vertex(mat, (float) c0.x, (float) c0.y, (float) c0.z).color(edgeBr, edgeBg, edgeBb, a0).endVertex();
                     pureVc.vertex(mat, (float) c1.x, (float) c1.y, (float) c1.z).color(cr, cg, cb, a1).endVertex();
                     pureVc.vertex(mat, (float) prev1.x, (float) prev1.y, (float) prev1.z).color(cr, cg, cb, 0).endVertex();
@@ -732,11 +754,13 @@ public final class ShriekPhase3FX {
                 }
             }
 
-            // 层 B：Goety 深黑紫渊影 + 克制幽青鬼火细丝主链（18 段）
-            int sinewSegs = 18;
-            int outR = fx.charged ? 186 : 108;
-            int outG = fx.charged ? 88 : 52;
-            int outB = fx.charged ? 216 : 156;
+            int sinewSegs = 16;
+            int outR = fx.charged ? 182 : 96;
+            int outG = fx.charged ? 86 : 46;
+            int outB = fx.charged ? 212 : 148;
+            int inR = fx.charged ? 220 : 94;
+            int inG = fx.charged ? 176 : 210;
+            int inB = fx.charged ? 98 : 228;
             for (int s = 0; s < sinewSegs; s++) {
                 float t0 = s / (float) sinewSegs;
                 float t1 = (s + 1) / (float) sinewSegs;
@@ -754,115 +778,32 @@ public final class ShriekPhase3FX {
                 } else {
                     sideDir = sideDir.normalize();
                 }
-                Vec3 normalDir = sideDir.cross(tan).normalize();
-
-                // 外层深黑紫渊影铁索晕
-                float hwOut = 0.022F * (1.0F - 0.35F * t0) * fade;
-                Vec3 sOut = sideDir.scale(hwOut * 0.78D).add(normalDir.scale(hwOut * 0.45D * dirSign));
-                int iaOut = toByte(fade * (0.64F + 0.26F * t0));
-                pureVc.vertex(mat, (float) (pt0.x - sOut.x), (float) (pt0.y - sOut.y), (float) (pt0.z - sOut.z)).color(outR, outG, outB, iaOut).endVertex();
-                pureVc.vertex(mat, (float) (pt0.x + sOut.x), (float) (pt0.y + sOut.y), (float) (pt0.z + sOut.z)).color(outR, outG, outB, iaOut).endVertex();
-                pureVc.vertex(mat, (float) (pt1.x + sOut.x), (float) (pt1.y + sOut.y), (float) (pt1.z + sOut.z)).color(outR, outG, outB, iaOut).endVertex();
-                pureVc.vertex(mat, (float) (pt1.x - sOut.x), (float) (pt1.y - sOut.y), (float) (pt1.z - sOut.z)).color(outR, outG, outB, iaOut).endVertex();
-
-                // 内芯幽青鬼火丝（带微高频游丝折点）
-                float j0 = Mth.sin(s * 2.7F + p * 26.0F) * 0.016F * fade;
-                float j1 = Mth.sin((s + 1) * 2.7F + p * 26.0F) * 0.016F * fade;
-                Vec3 cPt0 = pt0.add(normalDir.scale(j0));
-                Vec3 cPt1 = pt1.add(normalDir.scale(j1));
-                float hwIn = 0.010F * (1.0F - 0.30F * t0) * fade;
-                Vec3 sIn = sideDir.scale(hwIn);
-                int inR = fx.charged ? 226 : 138;
-                int inG = fx.charged ? 182 : 228;
-                int inB = fx.charged ? 112 : 240;
-                int iaIn = toByte(fade * 0.94F);
-                pureVc.vertex(mat, (float) (cPt0.x - sIn.x), (float) (cPt0.y - sIn.y), (float) (cPt0.z - sIn.z)).color(inR, inG, inB, iaIn).endVertex();
-                pureVc.vertex(mat, (float) (cPt0.x + sIn.x), (float) (cPt0.y + sIn.y), (float) (cPt0.z + sIn.z)).color(inR, inG, inB, iaIn).endVertex();
-                pureVc.vertex(mat, (float) (cPt1.x + sIn.x), (float) (cPt1.y + sIn.y), (float) (cPt1.z + sIn.z)).color(inR, inG, inB, iaIn).endVertex();
-                pureVc.vertex(mat, (float) (cPt1.x - sIn.x), (float) (cPt1.y - sIn.y), (float) (cPt1.z - sIn.z)).color(inR, inG, inB, iaIn).endVertex();
+                float hw = 0.015F * (1.0F - 0.30F * t0) * fade;
+                int iaOut = toByte(fade * 0.56F);
+                int iaIn = toByte(fade * 0.78F);
+                pureVc.vertex(mat, (float) (pt0.x - sideDir.x * hw), (float) (pt0.y - sideDir.y * hw), (float) (pt0.z - sideDir.z * hw)).color(outR, outG, outB, iaOut).endVertex();
+                pureVc.vertex(mat, (float) (pt0.x + sideDir.x * hw), (float) (pt0.y + sideDir.y * hw), (float) (pt0.z + sideDir.z * hw)).color(outR, outG, outB, iaOut).endVertex();
+                pureVc.vertex(mat, (float) (pt1.x + sideDir.x * hw), (float) (pt1.y + sideDir.y * hw), (float) (pt1.z + sideDir.z * hw)).color(inR, inG, inB, iaIn).endVertex();
+                pureVc.vertex(mat, (float) (pt1.x - sideDir.x * hw), (float) (pt1.y - sideDir.y * hw), (float) (pt1.z - sideDir.z * hw)).color(inR, inG, inB, iaIn).endVertex();
             }
-
-            // 层 C：7 枚 Goety 深炭铸铁 + 氧化古铜 + 暖灰古枯骨立体刃节块
-            VertexConsumer solidVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_SOLID_BLADE);
-            float[] nodeTs = {0.14F, 0.27F, 0.41F, 0.55F, 0.69F, 0.83F, 0.96F};
-            int edgeR = fx.charged ? 218 : 74;
-            int edgeG = fx.charged ? 172 : 198;
-            int edgeB = fx.charged ? 92 : 224;
-            int solidAlpha = toByte(0.95F * fade);
-            int edgeAlpha = toByte(0.90F * fade);
-            for (int i = 0; i < nodeTs.length; i++) {
-                float nt = nodeTs[i];
-                Vec3 center = sampleWhipPoint(origin, targetBase, right, up, maxDist, nt, dirSign, p);
-                Vec3 ahead = sampleWhipPoint(origin, targetBase, right, up, maxDist, Math.min(1.0F, nt + 0.03F), dirSign, p);
-                Vec3 behind = sampleWhipPoint(origin, targetBase, right, up, maxDist, Math.max(0.0F, nt - 0.03F), dirSign, p);
-                Vec3 tan = ahead.subtract(behind);
-                if (tan.lengthSqr() < 1.0E-6D) {
-                    tan = forward;
-                } else {
-                    tan = tan.normalize();
-                }
-                Vec3 sideAxis = tan.cross(up);
-                if (sideAxis.lengthSqr() < 1.0E-6D) {
-                    sideAxis = right;
-                } else {
-                    sideAxis = sideAxis.normalize();
-                }
-                Vec3 normAxis = tan.cross(sideAxis).normalize();
-
-                float tipScale = (i == nodeTs.length - 1) ? 1.45F : (1.05F - i * 0.04F);
-                double halfLen = 0.16D * tipScale;
-                double halfW = (0.075D - i * 0.004D) * (i == nodeTs.length - 1 ? 1.25D : 1.0D);
-                double halfH = 0.055D * (i == nodeTs.length - 1 ? 1.20D : 1.0D);
-
-                Vec3 fTip = center.add(tan.scale(halfLen));
-                Vec3 bTip = center.add(tan.scale(-halfLen));
-                Vec3 lWing = center.add(sideAxis.scale(-halfW));
-                Vec3 rWing = center.add(sideAxis.scale(halfW));
-                Vec3 uFin = center.add(normAxis.scale(halfH));
-                Vec3 dFin = center.add(normAxis.scale(-halfH));
-
-                // 水平菱形：深炭铸铁后端 + 暖灰古枯骨刃侧
-                solidVc.vertex(mat, (float) bTip.x, (float) bTip.y, (float) bTip.z).color(24, 26, 32, solidAlpha).endVertex();
-                solidVc.vertex(mat, (float) rWing.x, (float) rWing.y, (float) rWing.z).color(198, 190, 168, solidAlpha).endVertex();
-                solidVc.vertex(mat, (float) fTip.x, (float) fTip.y, (float) fTip.z).color(214, 206, 186, solidAlpha).endVertex();
-                solidVc.vertex(mat, (float) lWing.x, (float) lWing.y, (float) lWing.z).color(156, 118, 54, solidAlpha).endVertex();
-
-                // 垂直十字骨架棱面：暗铁护脊 + 古铜铆棱
-                solidVc.vertex(mat, (float) bTip.x, (float) bTip.y, (float) bTip.z).color(24, 26, 32, solidAlpha).endVertex();
-                solidVc.vertex(mat, (float) uFin.x, (float) uFin.y, (float) uFin.z).color(64, 70, 80, solidAlpha).endVertex();
-                solidVc.vertex(mat, (float) fTip.x, (float) fTip.y, (float) fTip.z).color(156, 118, 54, solidAlpha).endVertex();
-                solidVc.vertex(mat, (float) dFin.x, (float) dFin.y, (float) dFin.z).color(42, 45, 54, solidAlpha).endVertex();
-
-                // 外刃克制幽青鬼火刃口细线
-                Vec3 bladeOuter = dirSign >= 0 ? rWing : lWing;
-                Vec3 bladeInner = bladeOuter.lerp(center, 0.25D);
-                pureVc.vertex(mat, (float) bTip.x, (float) bTip.y, (float) bTip.z).color(edgeR, edgeG, edgeB, edgeAlpha).endVertex();
-                pureVc.vertex(mat, (float) bladeOuter.x, (float) bladeOuter.y, (float) bladeOuter.z).color(182, 240, 246, edgeAlpha).endVertex();
-                pureVc.vertex(mat, (float) fTip.x, (float) fTip.y, (float) fTip.z).color(182, 240, 246, edgeAlpha).endVertex();
-                pureVc.vertex(mat, (float) bladeInner.x, (float) bladeInner.y, (float) bladeInner.z).color(edgeR, edgeG, edgeB, edgeAlpha / 2).endVertex();
-            }
-
-            // 层 C2：6 股辅骨肋长条同步伸展抽打（与 2 排主骨刃凑齐 8 长条）
-            renderSideRibTendrils(pureVc, solidVc, mat, origin, forward, right, up,
-                    maxDist, dirSign, p, fade, fx.charged);
             poseStack.popPose();
 
-            // 层 D：紧凑贴梢破空斩弧（Goety 深紫/幽青幽弧）
-            if (p > 0.20F && p < 0.72F) {
-                float slashT = (p - 0.20F) / 0.52F;
-                float slashAlpha = Mth.sin(slashT * (float) Math.PI) * 0.88F;
-                Vec3 tipPos = sampleWhipPoint(origin, targetBase, right, up, maxDist, 0.95F, dirSign, p);
+            // 4. 紧凑贴梢破空斩弧
+            if (p > 0.22F && p < 0.70F) {
+                float slashT = (p - 0.22F) / 0.48F;
+                float slashAlpha = Mth.sin(slashT * (float) Math.PI) * 0.72F;
+                Vec3 tipPos = sampleWhipPoint(origin, targetBase, right, up, maxDist, 0.96F, dirSign, p);
                 poseStack.pushPose();
                 poseStack.translate(tipPos.x, tipPos.y, tipPos.z);
                 float yaw = (float) Math.atan2(forward.x, forward.z);
                 poseStack.mulPose(Axis.YP.rotation(yaw));
                 poseStack.mulPose(Axis.XP.rotationDegrees(68.0F));
                 poseStack.mulPose(Axis.ZP.rotationDegrees((float) (dirSign * (-22.0D + slashT * 44.0D))));
-                float half = 1.15F + slashT * 0.40F;
+                float half = 1.05F + slashT * 0.35F;
                 VertexConsumer vc = buffers.getBuffer(Phase3RenderType.lightning(WHIP_SLASH_TEX));
-                float r = fx.charged ? 0.84F : 0.48F;
-                float g = fx.charged ? 0.48F : 0.78F;
-                float b = fx.charged ? 0.92F : 0.88F;
+                float r = fx.charged ? 0.84F : 0.46F;
+                float g = fx.charged ? 0.48F : 0.76F;
+                float b = fx.charged ? 0.92F : 0.86F;
                 emitBillboardQuad(vc, poseStack.last().pose(), poseStack.last().normal(), half, r, g, b, slashAlpha);
                 poseStack.popPose();
             }
@@ -953,107 +894,120 @@ public final class ShriekPhase3FX {
                 poseStack.popPose();
             }
         } else if (fx.kind == WorldBurstFx.KIND_CANNON_IMPACT) {
-            // 重炮弹撞击轰爆：爆心八面体闪爆核 + 3 圈交错极速扩散冲击波 + 10 道飞散骨火碎芒/黑铁碎壳
+            // V7 Goety 哥特法阵鬼火轰爆：双层旋转符文扩张大阵 + 立体双层鬼火爆核 + 8 道鬼火烈焰柱 + 12 枚 3D 实体铸铁古骨飞块
             float ease = 1.0F - (1.0F - p) * (1.0F - p);
-            float radius = fx.charged ? 4.20F : 2.65F;
-            float coreScale = (fx.charged ? 1.35F : 0.85F) * (0.35F + 0.65F * ease);
-            VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
-            VertexConsumer solidVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_SOLID_BLADE);
+            float radius = fx.charged ? 4.40F : 2.80F;
+            float coreScale = (fx.charged ? 1.55F : 1.00F) * (0.35F + 0.65F * ease);
+            int worldLight = LevelRenderer.getLightColor(level, BlockPos.containing(fx.x, fx.y, fx.z));
 
             poseStack.pushPose();
             poseStack.translate(fx.x, fx.y, fx.z);
 
-            // 1. 爆心幽冥鬼火八面体核心
-            if (p < 0.72F) {
-                float coreAlpha = (1.0F - p / 0.72F) * 0.94F;
-                Matrix4f coreMat = poseStack.last().pose();
-                int cr = fx.charged ? 216 : 146;
-                int cg = fx.charged ? 170 : 224;
-                int cb = fx.charged ? 86 : 236;
-                int ca = toByte(coreAlpha);
-                int edgeR = fx.charged ? 186 : 72;
-                int edgeG = fx.charged ? 96 : 198;
-                int edgeB = fx.charged ? 232 : 224;
-                int ea = toByte(coreAlpha * 0.85F);
+            // 1. 贴地顺转 + 迎面 45 度逆转双层哥特邪典符文法阵
+            VertexConsumer hexVc = buffers.getBuffer(Phase3RenderType.lightning(HEX_SHIELD_TEX));
+            float wardHalf = (0.65F + ease * radius * 0.88F);
+            poseStack.pushPose();
+            poseStack.translate(0.0D, 0.08D, 0.0D);
+            poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+            poseStack.mulPose(Axis.ZP.rotationDegrees((fx.age + pt) * 16.0F));
+            emitBillboardQuad(hexVc, poseStack.last().pose(), poseStack.last().normal(), wardHalf,
+                    fx.charged ? 0.78F : 0.30F, fx.charged ? 0.42F : 0.80F, fx.charged ? 0.94F : 0.90F, alpha * 0.92F);
+            poseStack.popPose();
+
+            poseStack.pushPose();
+            poseStack.mulPose(Axis.YP.rotationDegrees(35.0F));
+            poseStack.mulPose(Axis.XP.rotationDegrees(45.0F));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(-(fx.age + pt) * 20.0F));
+            emitBillboardQuad(hexVc, poseStack.last().pose(), poseStack.last().normal(), wardHalf * 0.82F,
+                    fx.charged ? 0.86F : 0.56F, fx.charged ? 0.68F : 0.32F, fx.charged ? 0.34F : 0.82F, alpha * 0.85F);
+            poseStack.popPose();
+
+            // 2. 立体双层鬼火爆核 + 8 道冲天烈焰柱
+            VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
+            if (p < 0.76F) {
+                float coreAlpha = (1.0F - p / 0.76F) * 0.95F;
                 float[][] oct = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
-                for (int i = 0; i < 4; i++) {
-                    int j = (i + 1) & 3;
-                    float x0 = oct[i][0] * coreScale, z0 = oct[i][1] * coreScale;
-                    float x1 = oct[j][0] * coreScale, z1 = oct[j][1] * coreScale;
-                    pureVc.vertex(coreMat, 0.0F, coreScale, 0.0F).color(cr, cg, cb, ca).endVertex();
-                    pureVc.vertex(coreMat, x0, 0.0F, z0).color(edgeR, edgeG, edgeB, ea).endVertex();
-                    pureVc.vertex(coreMat, x1, 0.0F, z1).color(edgeR, edgeG, edgeB, ea).endVertex();
-                    pureVc.vertex(coreMat, x1, 0.0F, z1).color(edgeR, edgeG, edgeB, ea).endVertex();
+                // 内芯与外焰反向旋转双八面体
+                for (int layer = 0; layer < 2; layer++) {
+                    float sMul = layer == 0 ? 0.68F : 1.15F;
+                    float cs = coreScale * sMul;
+                    int cr = layer == 0 ? (fx.charged ? 236 : 168) : (fx.charged ? 186 : 68);
+                    int cg = layer == 0 ? (fx.charged ? 196 : 238) : (fx.charged ? 92 : 190);
+                    int cb = layer == 0 ? (fx.charged ? 120 : 246) : (fx.charged ? 232 : 218);
+                    int ca = toByte(coreAlpha * (layer == 0 ? 0.98F : 0.72F));
+                    poseStack.pushPose();
+                    poseStack.mulPose(Axis.YP.rotationDegrees((fx.age + pt) * (layer == 0 ? 22.0F : -16.0F)));
+                    Matrix4f coreMat = poseStack.last().pose();
+                    for (int i = 0; i < 4; i++) {
+                        int j = (i + 1) & 3;
+                        float x0 = oct[i][0] * cs, z0 = oct[i][1] * cs;
+                        float x1 = oct[j][0] * cs, z1 = oct[j][1] * cs;
+                        pureVc.vertex(coreMat, 0.0F, cs * 1.35F, 0.0F).color(cr, cg, cb, ca).endVertex();
+                        pureVc.vertex(coreMat, x0, 0.0F, z0).color(cr, cg, cb, ca).endVertex();
+                        pureVc.vertex(coreMat, x1, 0.0F, z1).color(cr, cg, cb, ca).endVertex();
+                        pureVc.vertex(coreMat, x1, 0.0F, z1).color(cr, cg, cb, ca).endVertex();
 
-                    pureVc.vertex(coreMat, 0.0F, -coreScale, 0.0F).color(edgeR, edgeG, edgeB, ea).endVertex();
-                    pureVc.vertex(coreMat, x1, 0.0F, z1).color(cr, cg, cb, ca).endVertex();
-                    pureVc.vertex(coreMat, x0, 0.0F, z0).color(cr, cg, cb, ca).endVertex();
-                    pureVc.vertex(coreMat, x0, 0.0F, z0).color(cr, cg, cb, ca).endVertex();
+                        pureVc.vertex(coreMat, 0.0F, -cs * 1.10F, 0.0F).color(cr, cg, cb, ca).endVertex();
+                        pureVc.vertex(coreMat, x1, 0.0F, z1).color(cr, cg, cb, ca).endVertex();
+                        pureVc.vertex(coreMat, x0, 0.0F, z0).color(cr, cg, cb, ca).endVertex();
+                        pureVc.vertex(coreMat, x0, 0.0F, z0).color(cr, cg, cb, ca).endVertex();
+                    }
+                    poseStack.popPose();
                 }
             }
 
-            // 2. 三圈交错 Goety 幽火/暗紫/暗金咒纹冲击波环
-            emitRing(pureVc, poseStack.last().pose(), 0.35F + ease * radius,
-                    fx.charged ? 0.34F : 0.24F,
-                    fx.charged ? 0.72F : 0.28F, fx.charged ? 0.38F : 0.78F, fx.charged ? 0.90F : 0.88F, alpha * 0.92F);
-
-            poseStack.pushPose();
-            poseStack.mulPose(Axis.XP.rotationDegrees(52.0F));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(24.0F));
-            emitRing(pureVc, poseStack.last().pose(), 0.28F + ease * (radius * 0.88F),
-                    fx.charged ? 0.26F : 0.19F,
-                    fx.charged ? 0.85F : 0.49F, fx.charged ? 0.67F : 0.24F, fx.charged ? 0.34F : 0.70F, alpha * 0.88F);
-            poseStack.popPose();
-
-            poseStack.pushPose();
-            poseStack.mulPose(Axis.XP.rotationDegrees(-52.0F));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(-32.0F));
-            emitRing(pureVc, poseStack.last().pose(), 0.24F + ease * (radius * 0.76F),
-                    fx.charged ? 0.24F : 0.17F,
-                    fx.charged ? 0.73F : 0.28F, fx.charged ? 0.36F : 0.78F, 0.88F, alpha * 0.84F);
-            poseStack.popPose();
-
-            // 3. 10 道三维放射飞散鬼火碎芒与铸铁/古枯骨碎壳
+            // 8 道宽厚鬼火烈焰柱 + 1 道外圈底阵冲击环
+            emitRing(pureVc, poseStack.last().pose(), 0.45F + ease * radius,
+                    fx.charged ? 0.36F : 0.25F,
+                    fx.charged ? 0.74F : 0.28F, fx.charged ? 0.38F : 0.78F, fx.charged ? 0.90F : 0.88F, alpha * 0.90F);
             Matrix4f burstMat = poseStack.last().pose();
-            int shardAlpha = toByte(alpha * 0.92F);
-            int rayR = fx.charged ? 216 : 74;
-            int rayG = fx.charged ? 170 : 196;
-            int rayB = fx.charged ? 86 : 222;
-            for (int k = 0; k < 10; k++) {
-                float az = k * 0.6283185F + (k % 2) * 0.21F;
-                float el = ((k % 3) - 1) * 0.48F + 0.15F;
-                float ce = Mth.cos(el);
-                Vec3 dir = new Vec3(Mth.cos(az) * ce, Mth.sin(el), Mth.sin(az) * ce).normalize();
-                Vec3 upRef = Math.abs(dir.y) > 0.90D ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
-                Vec3 side = dir.cross(upRef).normalize();
+            int pillarAlpha = toByte(alpha * 0.88F);
+            int pBaseR = fx.charged ? 216 : 74;
+            int pBaseG = fx.charged ? 170 : 196;
+            int pBaseB = fx.charged ? 86 : 224;
+            for (int k = 0; k < 8; k++) {
+                float az = k * 0.7853982F + p * 0.45F;
+                float rDist = 0.28F + ease * radius * 0.58F;
+                float px = Mth.cos(az) * rDist;
+                float pz = Mth.sin(az) * rDist;
+                float sx = -Mth.sin(az) * 0.16F * (1.0F - p * 0.4F);
+                float sz = Mth.cos(az) * 0.16F * (1.0F - p * 0.4F);
+                float hTop = (fx.charged ? 2.45F : 1.65F) * Mth.sin(Mth.clamp(p * 1.15F, 0.0F, 1.0F) * (float) Math.PI);
+                pureVc.vertex(burstMat, px - sx, 0.0F, pz - sz).color(pBaseR, pBaseG, pBaseB, pillarAlpha).endVertex();
+                pureVc.vertex(burstMat, px + sx, 0.0F, pz + sz).color(pBaseR, pBaseG, pBaseB, pillarAlpha).endVertex();
+                pureVc.vertex(burstMat, px * 1.25F + sx * 0.3F, hTop, pz * 1.25F + sz * 0.3F).color(126, 60, 178, 0).endVertex();
+                pureVc.vertex(burstMat, px * 1.25F - sx * 0.3F, hTop, pz * 1.25F - sz * 0.3F).color(126, 60, 178, 0).endVertex();
+            }
 
-                double dBase = radius * (0.18D + 0.74D * ease);
-                double dTip = dBase + (fx.charged ? 0.72D : 0.48D) * (1.0D - p * 0.4D);
-                Vec3 pBase = dir.scale(dBase);
-                Vec3 pTip = dir.scale(dTip);
-                float hw = (fx.charged ? 0.085F : 0.060F) * (1.0F - p * 0.55F);
-
-                // 鬼火碎芒
-                pureVc.vertex(burstMat, (float) (pBase.x - side.x * hw), (float) (pBase.y - side.y * hw), (float) (pBase.z - side.z * hw))
-                        .color(rayR, rayG, rayB, shardAlpha).endVertex();
-                pureVc.vertex(burstMat, (float) (pBase.x + side.x * hw), (float) (pBase.y + side.y * hw), (float) (pBase.z + side.z * hw))
-                        .color(rayR, rayG, rayB, shardAlpha).endVertex();
-                pureVc.vertex(burstMat, (float) pTip.x, (float) pTip.y, (float) pTip.z)
-                        .color(146, 224, 236, 0).endVertex();
-                pureVc.vertex(burstMat, (float) pTip.x, (float) pTip.y, (float) pTip.z)
-                        .color(146, 224, 236, 0).endVertex();
-
-                // 交替附带 5 枚飞溅深炭铸铁+古枯骨碎壳棱片
-                if ((k & 1) == 0) {
-                    Vec3 pMid = dir.scale(dBase + 0.22D);
-                    Vec3 upAxis = dir.cross(side).normalize();
-                    double sw = hw * 1.15D;
-                    solidVc.vertex(burstMat, (float) pBase.x, (float) pBase.y, (float) pBase.z).color(28, 30, 36, shardAlpha).endVertex();
-                    solidVc.vertex(burstMat, (float) (pMid.x + side.x * sw), (float) (pMid.y + side.y * sw), (float) (pMid.z + side.z * sw)).color(192, 184, 162, shardAlpha).endVertex();
-                    solidVc.vertex(burstMat, (float) (pMid.x + dir.x * 0.16D), (float) (pMid.y + dir.y * 0.16D), (float) (pMid.z + dir.z * 0.16D)).color(156, 118, 54, shardAlpha).endVertex();
-                    solidVc.vertex(burstMat, (float) (pMid.x - side.x * sw + upAxis.x * sw * 0.4D), (float) (pMid.y - side.y * sw + upAxis.y * sw * 0.4D), (float) (pMid.z - side.z * sw + upAxis.z * sw * 0.4D)).color(64, 70, 80, shardAlpha).endVertex();
+            // 3. 12 枚真实 6 面体 3D 实体铸铁/古铜/古枯骨飞块沿抛物线翻滚飞散
+            float debrisScale = Mth.clamp((1.0F - p) * 1.25F, 0.0F, 1.0F);
+            if (debrisScale > 0.08F) {
+                VertexConsumer debrisVc = buffers.getBuffer(RenderType.entityCutoutNoCull(SHRIEKMAW_3D_TEX));
+                for (int k = 0; k < 12; k++) {
+                    float az = k * 0.5235988F + (k % 3) * 0.17F;
+                    float spd = (0.72F + (k % 3) * 0.22F) * radius;
+                    float dx = Mth.cos(az) * spd * ease;
+                    float dz = Mth.sin(az) * spd * ease;
+                    float vy = 1.45F + (k % 4) * 0.38F;
+                    float dy = Math.max(-0.2F, vy * p - 1.85F * p * p);
+                    poseStack.pushPose();
+                    poseStack.translate(dx, dy, dz);
+                    poseStack.mulPose(Axis.XP.rotationDegrees((fx.age + pt) * (28.0F + k * 5.0F)));
+                    poseStack.mulPose(Axis.YP.rotationDegrees((fx.age + pt) * (22.0F - k * 4.0F)));
+                    float bs = (0.075F + (k % 2) * 0.028F) * debrisScale;
+                    if (k % 3 == 0) {
+                        emitTexturedBox(debrisVc, poseStack.last().pose(), poseStack.last().normal(),
+                                bs, bs * 0.85F, bs * 1.35F,
+                                17.0F / 128.0F, 21.0F / 128.0F, 22.0F / 128.0F, 24.0F / 128.0F, worldLight);
+                    } else {
+                        emitTexturedBox(debrisVc, poseStack.last().pose(), poseStack.last().normal(),
+                                bs * 1.15F, bs * 0.75F, bs,
+                                41.0F / 128.0F, 5.0F / 128.0F, 48.0F / 128.0F, 13.0F / 128.0F, worldLight);
+                    }
+                    poseStack.popPose();
                 }
             }
+
             poseStack.popPose();
         } else if (fx.kind == WorldBurstFx.KIND_SHIELD_BASH) {
             // 举盾冲撞跟随旋转大法阵气罩：紧贴玩家实体当前位置前方 1.25 格突进
@@ -1176,99 +1130,167 @@ public final class ShriekPhase3FX {
         return spine.add(right.scale(lat)).add(up.scale(vert));
     }
 
-    /** 6 股辅骨肋长条从护手两侧对称槽位随主鞭弧线扇形甩伸抽打（凑齐 8 长条）。 */
-    private static void renderSideRibTendrils(VertexConsumer pureVc, VertexConsumer solidVc, Matrix4f mat,
-                                              Vec3 origin, Vec3 forward, Vec3 right, Vec3 up,
-                                              double maxDist, double dirSign, float p, float fade, boolean charged) {
-        if (fade <= 0.04F) {
-            return;
+    /** 10 节真·3D 实体方块骨刃主链 + 9 节铸铁锁链方柱（直接使用 shriekmaw_3d 贴图与世界受光）。 */
+    private static void emitSolidWhipChain(VertexConsumer vc, PoseStack poseStack,
+                                           Vec3 origin, Vec3 targetBase, Vec3 forward, Vec3 right, Vec3 up,
+                                           double maxDist, double dirSign, float p, float scaleMul,
+                                           int packedLight, boolean glowPass) {
+        int segCount = 10;
+        float[] segTs = new float[segCount];
+        Vec3[] pts = new Vec3[segCount];
+        Vec3[] tans = new Vec3[segCount];
+        for (int i = 0; i < segCount; i++) {
+            float nt = 0.08F + (i / (float) (segCount - 1)) * 0.90F;
+            segTs[i] = nt;
+            pts[i] = sampleWhipPoint(origin, targetBase, right, up, maxDist, nt, dirSign, p);
+            Vec3 ahead = sampleWhipPoint(origin, targetBase, right, up, maxDist, Math.min(1.0F, nt + 0.03F), dirSign, p);
+            Vec3 behind = sampleWhipPoint(origin, targetBase, right, up, maxDist, Math.max(0.0F, nt - 0.03F), dirSign, p);
+            Vec3 tan = ahead.subtract(behind);
+            tans[i] = tan.lengthSqr() < 1.0E-6D ? forward : tan.normalize();
         }
-        float[] sideSgn = {-1.0F, -1.0F, -1.0F, 1.0F, 1.0F, 1.0F};
-        float[] vertOff = {-0.14F, 0.00F, 0.14F, -0.14F, 0.00F, 0.14F};
-        float[] lenScale = {0.60F, 0.74F, 0.56F, 0.60F, 0.74F, 0.56F};
 
-        int outR = charged ? 182 : 96;
-        int outG = charged ? 82 : 48;
-        int outB = charged ? 212 : 144;
-        int inR = charged ? 216 : 92;
-        int inG = charged ? 170 : 206;
-        int inB = charged ? 86 : 228;
-        int segs = 7;
+        // 1) 10 节实心骨刃方块与背部铸铁古铜棘齿
+        for (int i = 0; i < segCount; i++) {
+            float tipScale = (i == segCount - 1) ? 1.50F : (1.06F - i * 0.035F);
+            float sc = scaleMul * tipScale;
+            Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
+                    (float) tans[i].x, (float) tans[i].y, (float) tans[i].z);
+            poseStack.pushPose();
+            poseStack.translate(pts[i].x, pts[i].y, pts[i].z);
+            poseStack.mulPose(align);
+            poseStack.mulPose(Axis.ZP.rotationDegrees((float) (dirSign * 22.0D)));
 
-        for (int r = 0; r < 6; r++) {
+            // 主枯骨锯齿刃方块
+            emitTexturedBox(vc, poseStack.last().pose(), poseStack.last().normal(),
+                    0.072F * sc, 0.095F * sc, 0.185F * sc,
+                    17.0F / 128.0F, 21.0F / 128.0F, 22.0F / 128.0F, 24.0F / 128.0F, packedLight);
+
+            // 背部古铜/黑铁棘齿块
+            if (!glowPass || i == segCount - 1) {
+                poseStack.pushPose();
+                poseStack.translate(0.0F, 0.085F * sc, 0.0F);
+                emitTexturedBox(vc, poseStack.last().pose(), poseStack.last().normal(),
+                        0.042F * sc, 0.055F * sc, 0.120F * sc,
+                        41.0F / 128.0F, 5.0F / 128.0F, 48.0F / 128.0F, 13.0F / 128.0F, packedLight);
+                poseStack.popPose();
+            }
+            poseStack.popPose();
+        }
+
+        // 2) 节间 9 节交替横竖 90 度扣连的实心铸铁锁链方柱
+        if (!glowPass) {
+            for (int i = 0; i < segCount - 1; i++) {
+                Vec3 mid = pts[i].lerp(pts[i + 1], 0.5D);
+                Vec3 tan = pts[i + 1].subtract(pts[i]);
+                if (tan.lengthSqr() < 1.0E-6D) {
+                    tan = tans[i];
+                } else {
+                    tan = tan.normalize();
+                }
+                Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
+                        (float) tan.x, (float) tan.y, (float) tan.z);
+                poseStack.pushPose();
+                poseStack.translate(mid.x, mid.y, mid.z);
+                poseStack.mulPose(align);
+                poseStack.mulPose(Axis.ZP.rotationDegrees((i & 1) == 0 ? 0.0F : 90.0F));
+                emitTexturedBox(vc, poseStack.last().pose(), poseStack.last().normal(),
+                        0.032F * scaleMul, 0.032F * scaleMul, 0.145F * scaleMul,
+                        41.0F / 128.0F, 5.0F / 128.0F, 48.0F / 128.0F, 13.0F / 128.0F, packedLight);
+                poseStack.popPose();
+            }
+        }
+    }
+
+    /** 左右 2 股实心 3D 实体辅骨爪链（每侧 4 节实心骨肋块 + 节间铁链，取代细折线）。 */
+    private static void renderSolidSideBoneChains(VertexConsumer vc, PoseStack poseStack,
+                                                  Vec3 origin, Vec3 forward, Vec3 right, Vec3 up,
+                                                  double maxDist, double dirSign, float p,
+                                                  float scaleMul, int packedLight) {
+        float[] sideSgn = {-1.0F, 1.0F};
+        for (int r = 0; r < 2; r++) {
             float sx = sideSgn[r];
-            float vy = vertOff[r];
-            float reach = lenScale[r];
-            Vec3 root = origin.add(right.scale(sx * 0.14D)).add(up.scale(vy));
-            Vec3 endTarget = origin.add(forward.scale(maxDist * reach))
-                    .add(right.scale(sx * (0.28D + 0.22D * reach)))
-                    .add(up.scale(vy * 1.45D));
-
-            for (int s = 0; s < segs; s++) {
-                float t0 = s / (float) segs;
-                float t1 = (s + 1) / (float) segs;
-                Vec3 a0 = sampleWhipPoint(root, endTarget, right, up, maxDist * reach, t0, dirSign, p)
-                        .add(right.scale(sx * 0.16D * Math.sin(t0 * Math.PI)))
-                        .add(up.scale(vy * 0.65D * Math.sin(t0 * Math.PI)));
-                Vec3 a1 = sampleWhipPoint(root, endTarget, right, up, maxDist * reach, t1, dirSign, p)
-                        .add(right.scale(sx * 0.16D * Math.sin(t1 * Math.PI)))
-                        .add(up.scale(vy * 0.65D * Math.sin(t1 * Math.PI)));
-                Vec3 tan = a1.subtract(a0);
+            float reach = 0.58F;
+            Vec3 root = origin.add(right.scale(sx * 0.16D)).add(up.scale(-0.04D));
+            Vec3 endTarget = origin.add(forward.scale(maxDist * reach)).add(right.scale(sx * 0.42D));
+            Vec3 prevPt = null;
+            for (int seg = 0; seg < 4; seg++) {
+                float nt = 0.22F + seg * 0.24F;
+                Vec3 pt = sampleWhipPoint(root, endTarget, right, up, maxDist * reach, nt, dirSign, p)
+                        .add(right.scale(sx * 0.22D * Math.sin(nt * Math.PI)));
+                Vec3 ahead = sampleWhipPoint(root, endTarget, right, up, maxDist * reach, Math.min(1.0F, nt + 0.05F), dirSign, p)
+                        .add(right.scale(sx * 0.22D * Math.sin(Math.min(1.0F, nt + 0.05F) * Math.PI)));
+                Vec3 tan = ahead.subtract(pt);
                 if (tan.lengthSqr() < 1.0E-6D) {
                     tan = forward;
                 } else {
                     tan = tan.normalize();
                 }
-                Vec3 side = tan.cross(up);
-                if (side.lengthSqr() < 1.0E-6D) {
-                    side = right;
-                } else {
-                    side = side.normalize();
-                }
-                float hw = 0.011F * (1.0F - 0.35F * t0) * fade;
-                int iaOut = toByte(fade * 0.54F);
-                int iaIn = toByte(fade * 0.84F);
-                pureVc.vertex(mat, (float) (a0.x - side.x * hw), (float) (a0.y - side.y * hw), (float) (a0.z - side.z * hw)).color(outR, outG, outB, iaOut).endVertex();
-                pureVc.vertex(mat, (float) (a0.x + side.x * hw), (float) (a0.y + side.y * hw), (float) (a0.z + side.z * hw)).color(outR, outG, outB, iaOut).endVertex();
-                pureVc.vertex(mat, (float) (a1.x + side.x * hw), (float) (a1.y + side.y * hw), (float) (a1.z + side.z * hw)).color(inR, inG, inB, iaIn).endVertex();
-                pureVc.vertex(mat, (float) (a1.x - side.x * hw), (float) (a1.y - side.y * hw), (float) (a1.z - side.z * hw)).color(inR, inG, inB, iaIn).endVertex();
-            }
+                Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
+                        (float) tan.x, (float) tan.y, (float) tan.z);
+                float sc = scaleMul * (seg == 3 ? 1.15F : 0.90F);
+                poseStack.pushPose();
+                poseStack.translate(pt.x, pt.y, pt.z);
+                poseStack.mulPose(align);
+                emitTexturedBox(vc, poseStack.last().pose(), poseStack.last().normal(),
+                        0.045F * sc, 0.055F * sc, 0.145F * sc,
+                        26.0F / 128.0F, 33.0F / 128.0F, 34.0F / 128.0F, 35.0F / 128.0F, packedLight);
+                poseStack.popPose();
 
-            // 每根辅骨肋附带 2 枚暗铁+古枯骨尖刺节块
-            float[] thornTs = {0.52F, 0.94F};
-            int solidA = toByte(0.92F * fade);
-            for (int ti = 0; ti < thornTs.length; ti++) {
-                float nt = thornTs[ti];
-                Vec3 c = sampleWhipPoint(root, endTarget, right, up, maxDist * reach, nt, dirSign, p)
-                        .add(right.scale(sx * 0.16D * Math.sin(nt * Math.PI)))
-                        .add(up.scale(vy * 0.65D * Math.sin(nt * Math.PI)));
-                Vec3 f = sampleWhipPoint(root, endTarget, right, up, maxDist * reach, Math.min(1.0F, nt + 0.05F), dirSign, p)
-                        .add(right.scale(sx * 0.16D * Math.sin(Math.min(1.0F, nt + 0.05F) * Math.PI)))
-                        .add(up.scale(vy * 0.65D * Math.sin(Math.min(1.0F, nt + 0.05F) * Math.PI)));
-                Vec3 tan = f.subtract(c);
-                if (tan.lengthSqr() < 1.0E-6D) {
-                    tan = forward;
-                } else {
-                    tan = tan.normalize();
+                if (prevPt != null) {
+                    Vec3 mid = prevPt.lerp(pt, 0.5D);
+                    Vec3 linkTan = pt.subtract(prevPt);
+                    if (linkTan.lengthSqr() >= 1.0E-6D) {
+                        linkTan = linkTan.normalize();
+                        Quaternionf linkAlign = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
+                                (float) linkTan.x, (float) linkTan.y, (float) linkTan.z);
+                        poseStack.pushPose();
+                        poseStack.translate(mid.x, mid.y, mid.z);
+                        poseStack.mulPose(linkAlign);
+                        emitTexturedBox(vc, poseStack.last().pose(), poseStack.last().normal(),
+                                0.022F * scaleMul, 0.022F * scaleMul, 0.105F * scaleMul,
+                                41.0F / 128.0F, 5.0F / 128.0F, 48.0F / 128.0F, 13.0F / 128.0F, packedLight);
+                        poseStack.popPose();
+                    }
                 }
-                Vec3 wing = tan.cross(up);
-                if (wing.lengthSqr() < 1.0E-6D) {
-                    wing = right;
-                } else {
-                    wing = wing.normalize();
-                }
-                double hLen = ti == 1 ? 0.13D : 0.10D;
-                double hW = ti == 1 ? 0.036D : 0.032D;
-                Vec3 pF = c.add(tan.scale(hLen));
-                Vec3 pB = c.add(tan.scale(-hLen * 0.7D));
-                Vec3 pL = c.add(wing.scale(-hW));
-                Vec3 pR = c.add(wing.scale(hW));
-                solidVc.vertex(mat, (float) pB.x, (float) pB.y, (float) pB.z).color(24, 26, 32, solidA).endVertex();
-                solidVc.vertex(mat, (float) pR.x, (float) pR.y, (float) pR.z).color(198, 190, 168, solidA).endVertex();
-                solidVc.vertex(mat, (float) pF.x, (float) pF.y, (float) pF.z).color(222, 214, 196, solidA).endVertex();
-                solidVc.vertex(mat, (float) pL.x, (float) pL.y, (float) pL.z).color(142, 108, 48, solidA).endVertex();
+                prevPt = pt;
             }
         }
+    }
+
+    /** 绘制带完整 6 面外法线、UV 贴图与世界受光的标准 3D 实体方块（供骨鞭与重炮弹复用）。 */
+    public static void emitTexturedBox(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
+                                       float hx, float hy, float hz,
+                                       float u0, float v0, float u1, float v1, int packedLight) {
+        // +Z Front
+        vc.vertex(mat, -hx, -hy, hz).color(255, 255, 255, 255).uv(u0, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, 0.0F, 1.0F).endVertex();
+        vc.vertex(mat, hx, -hy, hz).color(255, 255, 255, 255).uv(u1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, 0.0F, 1.0F).endVertex();
+        vc.vertex(mat, hx, hy, hz).color(255, 255, 255, 255).uv(u1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, 0.0F, 1.0F).endVertex();
+        vc.vertex(mat, -hx, hy, hz).color(255, 255, 255, 255).uv(u0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, 0.0F, 1.0F).endVertex();
+        // -Z Back
+        vc.vertex(mat, hx, -hy, -hz).color(255, 255, 255, 255).uv(u0, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, 0.0F, -1.0F).endVertex();
+        vc.vertex(mat, -hx, -hy, -hz).color(255, 255, 255, 255).uv(u1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, 0.0F, -1.0F).endVertex();
+        vc.vertex(mat, -hx, hy, -hz).color(255, 255, 255, 255).uv(u1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, 0.0F, -1.0F).endVertex();
+        vc.vertex(mat, hx, hy, -hz).color(255, 255, 255, 255).uv(u0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, 0.0F, -1.0F).endVertex();
+        // +X Right
+        vc.vertex(mat, hx, -hy, hz).color(255, 255, 255, 255).uv(u0, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 1.0F, 0.0F, 0.0F).endVertex();
+        vc.vertex(mat, hx, -hy, -hz).color(255, 255, 255, 255).uv(u1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 1.0F, 0.0F, 0.0F).endVertex();
+        vc.vertex(mat, hx, hy, -hz).color(255, 255, 255, 255).uv(u1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 1.0F, 0.0F, 0.0F).endVertex();
+        vc.vertex(mat, hx, hy, hz).color(255, 255, 255, 255).uv(u0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 1.0F, 0.0F, 0.0F).endVertex();
+        // -X Left
+        vc.vertex(mat, -hx, -hy, -hz).color(255, 255, 255, 255).uv(u0, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, -1.0F, 0.0F, 0.0F).endVertex();
+        vc.vertex(mat, -hx, -hy, hz).color(255, 255, 255, 255).uv(u1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, -1.0F, 0.0F, 0.0F).endVertex();
+        vc.vertex(mat, -hx, hy, hz).color(255, 255, 255, 255).uv(u1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, -1.0F, 0.0F, 0.0F).endVertex();
+        vc.vertex(mat, -hx, hy, -hz).color(255, 255, 255, 255).uv(u0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, -1.0F, 0.0F, 0.0F).endVertex();
+        // +Y Top
+        vc.vertex(mat, -hx, hy, hz).color(255, 255, 255, 255).uv(u0, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+        vc.vertex(mat, hx, hy, hz).color(255, 255, 255, 255).uv(u1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+        vc.vertex(mat, hx, hy, -hz).color(255, 255, 255, 255).uv(u1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+        vc.vertex(mat, -hx, hy, -hz).color(255, 255, 255, 255).uv(u0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
+        // -Y Bottom
+        vc.vertex(mat, -hx, -hy, -hz).color(255, 255, 255, 255).uv(u0, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, -1.0F, 0.0F).endVertex();
+        vc.vertex(mat, hx, -hy, -hz).color(255, 255, 255, 255).uv(u1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, -1.0F, 0.0F).endVertex();
+        vc.vertex(mat, hx, -hy, hz).color(255, 255, 255, 255).uv(u1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, -1.0F, 0.0F).endVertex();
+        vc.vertex(mat, -hx, -hy, hz).color(255, 255, 255, 255).uv(u0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, -1.0F, 0.0F).endVertex();
     }
 
     private static void emitBillboardQuad(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
