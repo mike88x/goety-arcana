@@ -1,5 +1,6 @@
 package com.goetyarcana.client.renderer;
 
+import com.goetyarcana.client.fx.ShriekPhase2BFX;
 import com.goetyarcana.client.model.ShriekWraithModel;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.RenderType;
@@ -31,10 +32,26 @@ public class ShriekWraithRenderer<T extends Mob> extends MobRenderer<T, ShriekWr
     }
 
     @Override
+    protected RenderType getRenderType(T entity, boolean bodyVisible, boolean translucent, boolean glowing) {
+        if (bodyVisible && ShriekPhase2BFX.getBanishDissolveProgress(entity.getId()) >= 0.0F) {
+            return RenderType.entityTranslucent(this.getTextureLocation(entity));
+        }
+        return super.getRenderType(entity, bodyVisible, translucent, glowing);
+    }
+
+    @Override
     protected void scale(T entity, PoseStack poseStack, float partialTick) {
         // 模型自身已带约 0.32 格悬空偏移；在 scale 阶段 Y 负方向为世界向上，微调轻微悬浮感即可
         float hover = 0.06F + 0.04F * Mth.sin((entity.tickCount + partialTick) * 0.12F);
         poseStack.translate(0.0F, -hover, 0.0F);
+        float dp = ShriekPhase2BFX.getBanishDissolveProgress(entity.getId());
+        if (dp >= 0.0F) {
+            float ease = dp * dp;
+            poseStack.translate(0.0F, -ease * 0.72F, 0.0F);
+            float sxz = Mth.lerp(ease, 1.0F, 0.24F);
+            float sy = Mth.lerp(ease, 1.0F, 1.16F) * Mth.lerp(dp * dp * dp, 1.0F, 0.28F);
+            poseStack.scale(sxz, sy, sxz);
+        }
     }
 
     @Override

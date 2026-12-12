@@ -101,7 +101,21 @@ public final class ShriekPhase2BFX {
             MOB_ACTIONS.remove(entityId);
             return;
         }
-        MOB_ACTIONS.put(entityId, new MobActionState(actionType, Mth.clamp(durationTicks, 4, 80)));
+        MobActionState prev = MOB_ACTIONS.get(entityId);
+        boolean newlyBanishing = (actionType == ShriekPhase2BVisuals.ACTION_BANISH_DISSOLVE)
+                && (prev == null || prev.actionType != ShriekPhase2BVisuals.ACTION_BANISH_DISSOLVE);
+        MOB_ACTIONS.put(entityId, new MobActionState(actionType, Mth.clamp(durationTicks, 4, 120)));
+        if (newlyBanishing) {
+            ClientLevel level = Minecraft.getInstance().level;
+            if (level != null) {
+                var ent = level.getEntity(entityId);
+                if (ent != null) {
+                    level.playLocalSound(ent.getX(), ent.getY() + ent.getBbHeight() * 0.5D, ent.getZ(),
+                            ModSounds.SHRIEK_LANTERN_CHANT.get(), SoundSource.HOSTILE,
+                            0.72F, 0.62F + level.random.nextFloat() * 0.06F, false);
+                }
+            }
+        }
     }
 
     public static int getMobActionType(int entityId) {
@@ -113,6 +127,16 @@ public final class ShriekPhase2BFX {
         MobActionState st = MOB_ACTIONS.get(entityId);
         if (st == null || st.duration <= 0) {
             return 0.0F;
+        }
+        float pt = Minecraft.getInstance().getFrameTime();
+        return Mth.clamp((st.age + pt) / st.duration, 0.0F, 1.0F);
+    }
+
+    /** 若实体处于魂归幽冥退场消散中，返回平滑 0..1 进度；否则返回 -1.0F。 */
+    public static float getBanishDissolveProgress(int entityId) {
+        MobActionState st = MOB_ACTIONS.get(entityId);
+        if (st == null || st.actionType != ShriekPhase2BVisuals.ACTION_BANISH_DISSOLVE || st.duration <= 0) {
+            return -1.0F;
         }
         float pt = Minecraft.getInstance().getFrameTime();
         return Mth.clamp((st.age + pt) / st.duration, 0.0F, 1.0F);
@@ -288,7 +312,7 @@ public final class ShriekPhase2BFX {
 
         MobEffect frenzyEff = frenzySupplier.get();
         MobEffect erosionEff = erosionSupplier.get();
-        boolean scanEntities = !SYNCED_STATUS.isEmpty() || frenzyEff != null || erosionEff != null;
+        boolean scanEntities = !SYNCED_STATUS.isEmpty() || !MOB_ACTIONS.isEmpty() || frenzyEff != null || erosionEff != null;
         if (!scanEntities && burstSnap.isEmpty() && beamSnap.isEmpty()) {
             return;
         }
@@ -308,6 +332,7 @@ public final class ShriekPhase2BFX {
             List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, box,
                     e -> e.isAlive() && !e.isSpectator() && e.distanceToSqr(camPos) <= r * r);
             for (LivingEntity entity : entities) {
+                float banishP = getBanishDissolveProgress(entity.getId());
                 SyncedStatus synced = SYNCED_STATUS.get(entity.getId());
                 int mask = synced != null ? synced.mask : 0;
                 if (frenzyEff != null && entity.hasEffect(frenzyEff)) {
@@ -316,7 +341,7 @@ public final class ShriekPhase2BFX {
                 if (erosionEff != null && entity.hasEffect(erosionEff)) {
                     mask |= ShriekPhase2BVisuals.MASK_EROSION;
                 }
-                if (mask == 0) {
+                if (banishP < 0.0F && mask == 0) {
                     continue;
                 }
                 boolean isFirstPersonSelf = (entity == mc.player) && mc.options.getCameraType().isFirstPerson();
@@ -327,13 +352,18 @@ public final class ShriekPhase2BFX {
                 double ey = Mth.lerp(partialTick, entity.yo, entity.getY());
                 double ez = Mth.lerp(partialTick, entity.zo, entity.getZ());
 
-                if ((mask & ShriekPhase2BVisuals.MASK_FRENZY) != 0) {
-                    renderFrenzyAura(poseStack, buffers, camPos, camRot, entity, ex, ey, ez, time);
+                if (banishP >= 0.0F) {
+                    renderBanishDissolveAura(poseStack, buffers, camPos, camRot, entity, ex, ey, ez, banishP, time);
                     renderedAnything = true;
-                }
-                if ((mask & ShriekPhase2BVisuals.MASK_EROSION) != 0) {
-                    renderErosionAura(poseStack, buffers, camPos, entity, ex, ey, ez, time);
-                    renderedAnything = true;
+                } else {
+                    if ((mask & ShriekPhase2BVisuals.MASK_FRENZY) != 0) {
+                        renderFrenzyAura(poseStack, buffers, camPos, camRot, entity, ex, ey, ez, time);
+                        renderedAnything = true;
+                    }
+                    if ((mask & ShriekPhase2BVisuals.MASK_EROSION) != 0) {
+                        renderErosionAura(poseStack, buffers, camPos, entity, ex, ey, ez, time);
+                        renderedAnything = true;
+                    }
                 }
             }
         }
@@ -425,6 +455,85 @@ public final class ShriekPhase2BFX {
             poseStack.mulPose(Axis.XP.rotation(0.18F * (i == 0 ? 1.0F : -1.0F)));
             emitProgressRing(vc, poseStack.last().pose(), rr, 0.06F, 0.68F,
                     0.34F, 0.88F, 0.98F, alpha);
+            poseStack.popPose();
+        }
+
+        poseStack.popPose();
+    }
+
+    // -----------------------------------------------------------------------
+    // 2.5 「魂归幽冥」无敌退场消散演出：收拢归冥环 + 双魂带掠升 + 螺旋魂火碎粒
+    // -----------------------------------------------------------------------
+
+    private static void renderBanishDissolveAura(PoseStack poseStack, MultiBufferSource buffers, Vec3 camPos,
+                                                 Quaternionf camRot, LivingEntity entity,
+                                                 double ex, double ey, double ez,
+                                                 float banishP, float time) {
+        float w = Math.max(0.60F, entity.getBbWidth());
+        float h = Math.max(1.00F, entity.getBbHeight());
+        float ease = 1.0F - (1.0F - banishP) * (1.0F - banishP);
+        float fade = Mth.clamp(banishP < 0.14F ? banishP / 0.14F : 1.0F - (banishP - 0.14F) / 0.86F, 0.0F, 1.0F);
+
+        poseStack.pushPose();
+        poseStack.translate(ex - camPos.x, ey - camPos.y, ez - camPos.z);
+
+        VertexConsumer ringVc = buffers.getBuffer(Phase2BRenderType.PURE_COLOR_LIGHTNING);
+
+        // 脚底收拢并缓缓抬升的幽青归冥环
+        poseStack.pushPose();
+        poseStack.translate(0.0F, Mth.lerp(ease, 0.08F, 0.85F), 0.0F);
+        poseStack.mulPose(Axis.YP.rotation(-time * 0.14F));
+        emitProgressRing(ringVc, poseStack.last().pose(), Mth.lerp(ease, w * 1.15F, 0.16F),
+                0.09F * (0.4F + 0.6F * fade), 1.0F, 0.34F, 0.94F, 1.00F, 0.88F * fade);
+        poseStack.popPose();
+
+        // 2 道反向旋转沿躯体高度上浮掠过的青紫交织魂带环
+        for (int i = 0; i < 2; i++) {
+            float bandT = Mth.clamp((banishP * 1.25F - i * 0.18F), 0.0F, 1.0F);
+            float ry = 0.12F + bandT * (h * 1.08F);
+            float rr = Mth.lerp(bandT, w * 0.88F, w * 0.32F);
+            float bandAlpha = Mth.sin(bandT * (float) Math.PI) * 0.78F;
+            poseStack.pushPose();
+            poseStack.translate(0.0F, ry, 0.0F);
+            poseStack.mulPose(Axis.YP.rotation((i == 0 ? 1.0F : -1.0F) * time * 0.16F));
+            poseStack.mulPose(Axis.XP.rotation(0.24F * (i == 0 ? 1.0F : -1.0F)));
+            if (i == 0) {
+                emitProgressRing(ringVc, poseStack.last().pose(), rr, 0.075F, 0.82F,
+                        0.42F, 0.96F, 1.00F, bandAlpha);
+            } else {
+                emitProgressRing(ringVc, poseStack.last().pose(), rr * 0.92F, 0.065F, 0.76F,
+                        0.76F, 0.44F, 1.00F, bandAlpha);
+            }
+            poseStack.popPose();
+        }
+
+        // 8 枚绕轴螺旋加速上升并向中心汇拢的幽青/浅白菱形魂火碎粒
+        Matrix4f mat = poseStack.last().pose();
+        for (int i = 0; i < 8; i++) {
+            float u = (banishP * 1.35F + i * 0.125F) % 1.0F;
+            float ang = time * 0.20F + banishP * 7.5F + i * ((float) Math.PI * 0.25F);
+            float radius = Mth.lerp(ease, w * 0.85F, 0.10F) * (0.75F + 0.25F * Mth.sin(u * (float) Math.PI));
+            float rx = Mth.cos(ang) * radius;
+            float rz = Mth.sin(ang) * radius;
+            float ry = 0.10F + u * (h * 1.25F) + ease * 0.45F;
+            float sa = Mth.sin(u * (float) Math.PI) * fade * 0.92F;
+            boolean whiteSoul = (i & 1) == 0;
+            emitDiamondSprite(ringVc, mat, rx, ry, rz, 0.075F * (1.0F - 0.35F * ease),
+                    whiteSoul ? 0.86F : 0.34F, whiteSoul ? 1.00F : 0.94F, 1.00F, sa);
+        }
+
+        // 末段体心幽青归冥收束微芒
+        if (banishP > 0.68F) {
+            float tailT = Mth.clamp((banishP - 0.68F) / 0.32F, 0.0F, 1.0F);
+            float tailAlpha = (1.0F - tailT) * 0.92F;
+            float coreRad = Mth.lerp(tailT, w * 0.95F, 0.08F);
+            poseStack.pushPose();
+            poseStack.translate(0.0F, h * 0.55F + ease * 0.40F, 0.0F);
+            poseStack.mulPose(camRot);
+            poseStack.mulPose(Axis.ZP.rotation(time * 0.22F));
+            VertexConsumer waveVc = buffers.getBuffer(Phase2BRenderType.lightning(SONIC_WAVE_TEX));
+            emitBillboardQuad(waveVc, poseStack.last().pose(), poseStack.last().normal(),
+                    coreRad, 0.52F, 0.96F, 1.00F, tailAlpha);
             poseStack.popPose();
         }
 

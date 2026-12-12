@@ -80,6 +80,9 @@ public final class ShriekPhase2BVisuals {
     /** 裂隙潜猎者：俯首连啃吞噬残魂（推荐 18 ticks）。 */
     public static final int ACTION_STALKER_DEVOUR = 6;
 
+    /** 通用：尖啸之夜结束后「魂归幽冥」无敌退场消散演出（推荐 40 ticks，Phase 2B 小怪与 Phase 3 精英怪通用）。 */
+    public static final int ACTION_BANISH_DISSOLVE = 7;
+
     // -----------------------------------------------------------------------
     // 3D 实体间牵引连线类型
     // -----------------------------------------------------------------------

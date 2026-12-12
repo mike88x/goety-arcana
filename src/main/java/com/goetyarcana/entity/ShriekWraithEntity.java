@@ -2,6 +2,7 @@ package com.goetyarcana.entity;
 
 import com.goetyarcana.event.ShriekPhase2AVisuals;
 import com.goetyarcana.event.ShriekPhase2BVisuals;
+import com.goetyarcana.event.ShriekNightManager;
 import com.goetyarcana.network.ModNetwork;
 import com.goetyarcana.registry.ModEffects;
 import net.minecraft.server.level.ServerLevel;
@@ -21,6 +22,8 @@ import net.minecraft.world.phys.Vec3;
 /** 幽鸣怨灵：浮空远程，声波挂侵蚀，定期给友军补灵魂盾。 */
 public class ShriekWraithEntity extends Monster {
 
+        private boolean shriekNightBound = false;
+    private int banishTicks = -1;
     private int shriekCooldown = 70;
     private int shieldCooldown = 120;
     private int actionTicks = 0;
@@ -56,6 +59,25 @@ public class ShriekWraithEntity extends Monster {
             return;
         }
         ServerLevel server = (ServerLevel) this.level();
+        if (ShriekNightManager.isActive(server)) {
+            this.shriekNightBound = true;
+        } else if (this.shriekNightBound && this.banishTicks < 0) {
+            this.banishTicks = 40;
+            this.setTarget(null);
+            this.getNavigation().stop();
+            this.setDeltaMovement(Vec3.ZERO);
+            ModNetwork.sendShriekPhase2BAction(server, this.getId(),
+                    ShriekPhase2BVisuals.ACTION_BANISH_DISSOLVE, 40);
+        }
+        if (this.banishTicks >= 0) {
+            this.setTarget(null);
+            this.getNavigation().stop();
+            this.setDeltaMovement(Vec3.ZERO);
+            if (--this.banishTicks <= 0) {
+                this.discard();
+            }
+            return;
+        }
         if (this.tickCount % 20 == 0) {
             Player nearest = server.getNearestPlayer(this, 28.0D);
             if (nearest != null && !nearest.isCreative() && !nearest.isSpectator()) {
@@ -144,6 +166,10 @@ public class ShriekWraithEntity extends Monster {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
+        if (this.banishTicks >= 0
+                && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return false;
+        }
         boolean hurt = super.hurt(source, amount);
         if (hurt && this.level() instanceof ServerLevel server) {
             ModNetwork.sendShriekPhase2BBurst(server, ShriekPhase2BVisuals.EVENT_WRAITH_HURT,
@@ -155,6 +181,20 @@ public class ShriekWraithEntity extends Monster {
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
         return com.goetyarcana.registry.ModSounds.SHRIEK_WRAITH_HURT.get();
+    }
+
+    @Override
+    public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putBoolean("shriekNightBound", this.shriekNightBound);
+        tag.putInt("banishTicks", this.banishTicks);
+    }
+
+    @Override
+    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        this.shriekNightBound = tag.getBoolean("shriekNightBound");
+        this.banishTicks = tag.getInt("banishTicks");
     }
 
     @Override

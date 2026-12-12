@@ -1,9 +1,11 @@
 package com.goetyarcana.entity;
 
 import com.goetyarcana.event.ShriekPhase2BVisuals;
+import com.goetyarcana.event.ShriekNightManager;
 import com.goetyarcana.network.ModNetwork;
 import com.goetyarcana.registry.ModEffects;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -17,6 +19,8 @@ import net.minecraft.world.phys.Vec3;
 /** 裂隙潜猎者：高速突袭，扑咬挂侵蚀，吞残魂回血 + 狂暴。 */
 public class RiftStalkerEntity extends Monster {
 
+        private boolean shriekNightBound = false;
+    private int banishTicks = -1;
     private int lungeCooldown = 60;
     private int devourCooldown = 150;
     private boolean wardUsed = false;
@@ -50,6 +54,25 @@ public class RiftStalkerEntity extends Monster {
             return;
         }
         ServerLevel server = (ServerLevel) this.level();
+        if (ShriekNightManager.isActive(server)) {
+            this.shriekNightBound = true;
+        } else if (this.shriekNightBound && this.banishTicks < 0) {
+            this.banishTicks = 40;
+            this.setTarget(null);
+            this.getNavigation().stop();
+            this.setDeltaMovement(Vec3.ZERO);
+            ModNetwork.sendShriekPhase2BAction(server, this.getId(),
+                    ShriekPhase2BVisuals.ACTION_BANISH_DISSOLVE, 40);
+        }
+        if (this.banishTicks >= 0) {
+            this.setTarget(null);
+            this.getNavigation().stop();
+            this.setDeltaMovement(Vec3.ZERO);
+            if (--this.banishTicks <= 0) {
+                this.discard();
+            }
+            return;
+        }
         if (this.tickCount % 20 == 0) {
             Player nearest = server.getNearestPlayer(this, 28.0D);
             if (nearest != null && !nearest.isCreative() && !nearest.isSpectator()) {
@@ -106,6 +129,15 @@ public class RiftStalkerEntity extends Monster {
         this.heal(this.getMaxHealth() * 0.25F);
         this.addEffect(new MobEffectInstance(ModEffects.SHRIEK_FRENZY.get(), 300, 0,
                 false, true, true));
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (this.banishTicks >= 0
+                && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return false;
+        }
+        return super.hurt(source, amount);
     }
 
     @Override

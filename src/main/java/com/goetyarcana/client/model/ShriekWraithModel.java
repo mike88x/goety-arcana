@@ -45,6 +45,7 @@ public class ShriekWraithModel<T extends Mob> extends EntityModel<T> {
     private final ModelPart leftSleeve;
     private final ModelPart shardLeft;
     private final ModelPart shardRight;
+    private float dissolveAlpha = 1.0F;
 
     public ShriekWraithModel(ModelPart rootPart) {
         this.root = rootPart.getChild("root");
@@ -155,6 +156,7 @@ public class ShriekWraithModel<T extends Mob> extends EntityModel<T> {
     public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks,
                           float netHeadYaw, float headPitch) {
         // 顶部显式归位基础姿势，防止技能动作播放结束后部件残留偏移
+        this.dissolveAlpha = 1.0F;
         this.head.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
         this.head.xRot = headPitch * ((float) Math.PI / 180.0F);
 
@@ -229,6 +231,23 @@ public class ShriekWraithModel<T extends Mob> extends EntityModel<T> {
                 orbitSpeed = 0.085F + 0.14F * e;
                 orbitRadiusX = 9.8F - 2.5F * e;
                 orbitRadiusZ = 5.2F - 1.4F * e;
+            } else if (act == ShriekPhase2BVisuals.ACTION_BANISH_DISSOLVE) {
+                // 魂归幽冥退场：仰首卸力、双臂舒展微垂、三断碑上浮扩散、骨片向上收拢并同步淡出
+                this.dissolveAlpha = Mth.clamp(1.0F - p * p, 0.0F, 1.0F);
+                this.head.xRot -= 0.38F * p;
+                this.torso.xRot -= 0.14F * p;
+                this.rightArm.xRot += 0.35F * p;
+                this.leftArm.xRot += 0.35F * p;
+                this.rightArm.zRot += 0.45F * p;
+                this.leftArm.zRot -= 0.45F * p;
+                this.haloTop.y -= 2.4F * p;
+                this.haloLeft.x += 1.6F * p;
+                this.haloLeft.y -= 1.6F * p;
+                this.haloRight.x -= 1.6F * p;
+                this.haloRight.y -= 1.6F * p;
+                orbitSpeed = 0.22F;
+                orbitRadiusX = 9.8F * (1.0F - 0.55F * p);
+                orbitRadiusZ = 5.2F * (1.0F - 0.55F * p);
             }
         }
 
@@ -248,6 +267,14 @@ public class ShriekWraithModel<T extends Mob> extends EntityModel<T> {
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight,
                                int packedOverlay, float red, float green, float blue, float alpha) {
-        this.root.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
+        float finalAlpha = alpha * this.dissolveAlpha;
+        if (finalAlpha <= 0.01F) {
+            return;
+        }
+        float tint = 1.0F - this.dissolveAlpha;
+        float cr = Mth.clamp(red * (1.0F - 0.55F * tint), 0.0F, 1.0F);
+        float cg = Mth.clamp(green * (1.0F + 0.08F * tint), 0.0F, 1.0F);
+        float cb = Mth.clamp(blue * (1.0F + 0.18F * tint), 0.0F, 1.0F);
+        this.root.render(poseStack, vertexConsumer, packedLight, packedOverlay, cr, cg, cb, finalAlpha);
     }
 }

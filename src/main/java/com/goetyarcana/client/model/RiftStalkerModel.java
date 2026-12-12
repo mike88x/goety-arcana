@@ -46,6 +46,7 @@ public class RiftStalkerModel<T extends Mob> extends EntityModel<T> {
     private final ModelPart backLeftLower;
     private final ModelPart backRightUpper;
     private final ModelPart backRightLower;
+    private float dissolveAlpha = 1.0F;
 
     public RiftStalkerModel(ModelPart rootPart) {
         this.root = rootPart.getChild("root");
@@ -172,6 +173,7 @@ public class RiftStalkerModel<T extends Mob> extends EntityModel<T> {
     public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks,
                           float netHeadYaw, float headPitch) {
         // 顶部显式归位基础姿势，防止技能动作播放结束后部件残留偏移
+        this.dissolveAlpha = 1.0F;
         this.root.y = 13.0F;
         this.neck.yRot = netHeadYaw * ((float) Math.PI / 180.0F) * 0.45F;
         this.neck.xRot = -0.18F;
@@ -242,6 +244,18 @@ public class RiftStalkerModel<T extends Mob> extends EntityModel<T> {
                 this.chest.xRot += 0.34F * e;
                 this.neck.xRot += 0.52F * e + 0.22F * chomp;
                 this.jaw.xRot += 0.65F * chomp;
+            } else if (act == ShriekPhase2BVisuals.ACTION_BANISH_DISSOLVE) {
+                // 魂归幽冥退场：四足渐收离地、脖颈微扬、下颌轻合、鞭尾舒缓上飘并同步淡出
+                this.dissolveAlpha = Mth.clamp(1.0F - p * p, 0.0F, 1.0F);
+                this.neck.xRot -= 0.28F * p;
+                this.jaw.xRot *= (1.0F - p);
+                this.frontLeftUpper.xRot += 0.42F * p;
+                this.frontRightUpper.xRot += 0.42F * p;
+                this.backLeftUpper.xRot += 0.46F * p;
+                this.backRightUpper.xRot += 0.46F * p;
+                this.tail1.xRot += 0.22F * p;
+                this.tail2.xRot += 0.24F * p;
+                this.tail3.xRot += 0.26F * p;
             }
         }
     }
@@ -249,6 +263,14 @@ public class RiftStalkerModel<T extends Mob> extends EntityModel<T> {
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight,
                                int packedOverlay, float red, float green, float blue, float alpha) {
-        this.root.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
+        float finalAlpha = alpha * this.dissolveAlpha;
+        if (finalAlpha <= 0.01F) {
+            return;
+        }
+        float tint = 1.0F - this.dissolveAlpha;
+        float cr = Mth.clamp(red * (1.0F - 0.55F * tint), 0.0F, 1.0F);
+        float cg = Mth.clamp(green * (1.0F + 0.08F * tint), 0.0F, 1.0F);
+        float cb = Mth.clamp(blue * (1.0F + 0.18F * tint), 0.0F, 1.0F);
+        this.root.render(poseStack, vertexConsumer, packedLight, packedOverlay, cr, cg, cb, finalAlpha);
     }
 }

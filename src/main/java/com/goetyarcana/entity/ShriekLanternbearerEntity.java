@@ -1,9 +1,11 @@
 package com.goetyarcana.entity;
 
 import com.goetyarcana.event.ShriekPhase2BVisuals;
+import com.goetyarcana.event.ShriekNightManager;
 import com.goetyarcana.network.ModNetwork;
 import com.goetyarcana.registry.ModEffects;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -12,10 +14,13 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 /** 提灯招魂俑：近战辅助，吸干残魂给友军回血 + 狂暴。 */
 public class ShriekLanternbearerEntity extends Monster {
 
+        private boolean shriekNightBound = false;
+    private int banishTicks = -1;
     private int drainCooldown = 60;
     private int drainPendingTicks = -1;
     private Monster pendingDrainEcho;
@@ -50,6 +55,25 @@ public class ShriekLanternbearerEntity extends Monster {
             return;
         }
         ServerLevel server = (ServerLevel) this.level();
+        if (ShriekNightManager.isActive(server)) {
+            this.shriekNightBound = true;
+        } else if (this.shriekNightBound && this.banishTicks < 0) {
+            this.banishTicks = 40;
+            this.setTarget(null);
+            this.getNavigation().stop();
+            this.setDeltaMovement(Vec3.ZERO);
+            ModNetwork.sendShriekPhase2BAction(server, this.getId(),
+                    ShriekPhase2BVisuals.ACTION_BANISH_DISSOLVE, 40);
+        }
+        if (this.banishTicks >= 0) {
+            this.setTarget(null);
+            this.getNavigation().stop();
+            this.setDeltaMovement(Vec3.ZERO);
+            if (--this.banishTicks <= 0) {
+                this.discard();
+            }
+            return;
+        }
         if (this.tickCount % 20 == 0) {
             Player nearest = server.getNearestPlayer(this, 24.0D);
             if (nearest != null && !nearest.isCreative() && !nearest.isSpectator()) {
@@ -110,6 +134,15 @@ public class ShriekLanternbearerEntity extends Monster {
             ally.addEffect(new MobEffectInstance(ModEffects.SHRIEK_FRENZY.get(), 200, 0,
                     false, true, true));
         }
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (this.banishTicks >= 0
+                && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return false;
+        }
+        return super.hurt(source, amount);
     }
 
     @Override
