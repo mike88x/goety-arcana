@@ -26,6 +26,19 @@ public final class ShriekmawArmPose {
     private ShriekmawArmPose() {
     }
 
+    /** 供 HumanoidModelMixin 在 setupAnim 末尾调用（不走动态枚举，避免 ArmPose 数组越界）。 */
+    public static void applyIfHolding(HumanoidModel<?> model, LivingEntity entity) {
+        if (!(entity instanceof Player player)) {
+            return;
+        }
+        if (!(player.getMainHandItem().getItem() instanceof com.goetyarcana.item.ShriekmawItem)
+                && !(player.getOffhandItem().getItem() instanceof com.goetyarcana.item.ShriekmawItem)) {
+            return;
+        }
+        transformArm(model, player, HumanoidArm.RIGHT);
+        transformArm(model, player, HumanoidArm.LEFT);
+    }
+
     /**
      * 供 {@code ShriekmawItem.initializeClient -> IClientItemExtensions.getArmPose} 调用。
      */

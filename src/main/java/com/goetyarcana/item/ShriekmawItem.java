@@ -40,13 +40,7 @@ public class ShriekmawItem extends SwordItem {
                 return com.goetyarcana.client.renderer.ShriekmawItemRenderer.getInstance();
             }
 
-            @Override
-            public net.minecraft.client.model.HumanoidModel.ArmPose getArmPose(
-                    net.minecraft.world.entity.LivingEntity entityLiving,
-                    net.minecraft.world.InteractionHand hand,
-                    net.minecraft.world.item.ItemStack itemStack) {
-                return com.goetyarcana.client.ShriekmawArmPose.getArmPose(entityLiving, hand, itemStack);
-            }
+            // 第三人称姿态改由 HumanoidModelMixin 驱动（避免动态 ArmPose 枚举越界）
         });
     }
 
