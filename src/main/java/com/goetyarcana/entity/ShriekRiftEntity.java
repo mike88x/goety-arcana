@@ -32,6 +32,7 @@ public class ShriekRiftEntity extends Entity {
     private int dimType;
     private int spawnCooldown = SPAWN_INTERVAL;
     private int spawned;
+    private boolean spawnedShulker;
 
     public ShriekRiftEntity(EntityType<?> type, Level level) {
         super(type, level);
@@ -102,11 +103,15 @@ public class ShriekRiftEntity extends Entity {
         EntityType<?> type = switch (this.dimType) {
             case ShriekPhase2AVisuals.RIFT_DIM_NETHER -> server.random.nextBoolean()
                     ? EntityType.BLAZE : EntityType.WITHER_SKELETON;
-            case ShriekPhase2AVisuals.RIFT_DIM_END -> server.random.nextBoolean()
+            case ShriekPhase2AVisuals.RIFT_DIM_END -> this.spawnedShulker
+                    || server.random.nextFloat() >= 0.20F
                     ? EntityType.ENDERMAN : EntityType.SHULKER;
             default -> server.random.nextBoolean()
                     ? EntityType.SKELETON : EntityType.ZOMBIE;
         };
+        if (type == EntityType.SHULKER) {
+            this.spawnedShulker = true;
+        }
         Entity spawnedEntity = type.create(server);
         if (spawnedEntity == null) {
             return;
@@ -201,6 +206,7 @@ public class ShriekRiftEntity extends Entity {
         this.life = tag.getInt("life");
         this.dimType = tag.getInt("dimType");
         this.spawned = tag.getInt("spawned");
+        this.spawnedShulker = tag.getBoolean("spawnedShulker");
     }
 
     @Override
@@ -209,5 +215,6 @@ public class ShriekRiftEntity extends Entity {
         tag.putInt("life", this.life);
         tag.putInt("dimType", this.dimType);
         tag.putInt("spawned", this.spawned);
+        tag.putBoolean("spawnedShulker", this.spawnedShulker);
     }
 }

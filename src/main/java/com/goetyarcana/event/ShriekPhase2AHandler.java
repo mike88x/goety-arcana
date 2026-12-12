@@ -47,10 +47,10 @@ public final class ShriekPhase2AHandler {
     private static final String TAG_BUFFED = "goetyarcana.shriek_buffed";
     private static final UUID HEALTH_UUID = UUID.fromString("8a51c1e0-3a3a-4b6e-9e7a-4c2c1b0e9f21");
     private static final UUID ATTACK_UUID = UUID.fromString("8a51c1e0-3a3a-4b6e-9e7a-4c2c1b0e9f22");
-    private static final double SHIELD_RATIO = 0.45D;
+    private static final double SHIELD_RATIO = 0.30D;
     private static final float BUFF_MIN = 1.25F;
     private static final float BUFF_MAX = 1.45F;
-    private static final float ECHO_CHANCE = 0.75F;
+    private static final float ECHO_CHANCE = 0.45F;
 
     private ShriekPhase2AHandler() {
     }
@@ -90,7 +90,7 @@ public final class ShriekPhase2AHandler {
                     AttributeModifier.Operation.MULTIPLY_TOTAL));
         }
         mob.setHealth(mob.getMaxHealth());
-        if (server.random.nextFloat() < 0.30F) {
+        if (server.random.nextFloat() < 0.20F) {
             float shield = (float) (mob.getMaxHealth() * SHIELD_RATIO);
             mob.getPersistentData().putFloat(TAG_SHIELD, shield);
             mob.getPersistentData().putFloat(TAG_SHIELD_MAX, shield);
@@ -181,6 +181,10 @@ public final class ShriekPhase2AHandler {
             return;
         }
         if (!(dead instanceof Mob mob) || isEcho(dead) || mob.isBaby()) {
+            return;
+        }
+        // 专属怪与潜影贝不再出残魂
+        if (isPhase2BMob(mob) || mob.getType() == EntityType.SHULKER) {
             return;
         }
         if (dead.getPersistentData().getBoolean("goetyarcana.echo_spawned")) {
@@ -281,7 +285,7 @@ public final class ShriekPhase2AHandler {
             return;
         }
         var server = event.getServer();
-        if (server.getTickCount() % 100 != 0) {
+        if (server.getTickCount() % 140 != 0) {
             return;
         }
         ServerLevel level = server.overworld();
@@ -301,9 +305,13 @@ public final class ShriekPhase2AHandler {
         ServerLevel level = (ServerLevel) player.level();
         int existing = level.getEntitiesOfClass(Monster.class,
                 player.getBoundingBox().inflate(48.0D)).size();
-        if (existing >= 32) {
+        if (existing >= 24) {
             return;
         }
+        long specialNearby = level.getEntitiesOfClass(Mob.class,
+                player.getBoundingBox().inflate(48.0D),
+                m -> isPhase2BMob(m)).size();
+        boolean allowSpecial = specialNearby < 5;
         int count = 1 + level.random.nextInt(3);
         for (int i = 0; i < count; i++) {
             double angle = level.random.nextDouble() * Math.PI * 2.0D;
@@ -316,7 +324,7 @@ public final class ShriekPhase2AHandler {
                 continue;
             }
             EntityType<?> type;
-            if (level.random.nextFloat() < 0.30F) {
+            if (allowSpecial && level.random.nextFloat() < 0.30F) {
                 int roll = level.random.nextInt(5);
                 type = roll < 2 ? com.goetyarcana.registry.ModEntities.SHRIEK_WRAITH.get()
                         : roll < 3 ? com.goetyarcana.registry.ModEntities.SHRIEK_LANTERNBEARER.get()

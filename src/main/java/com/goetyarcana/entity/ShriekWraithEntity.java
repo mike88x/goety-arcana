@@ -24,8 +24,8 @@ public class ShriekWraithEntity extends Monster {
 
         private boolean shriekNightBound = false;
     private int banishTicks = -1;
-    private int shriekCooldown = 70;
-    private int shieldCooldown = 120;
+    private int shriekCooldown = 100;
+    private int shieldCooldown = 180;
     private int actionTicks = 0;
     private boolean wardUsed = false;
 
@@ -90,7 +90,7 @@ public class ShriekWraithEntity extends Monster {
             target = null;
         }
         if (target != null && target.isAlive()) {
-            Vec3 want = target.position().add(0.0D, 2.2D, 0.0D).subtract(this.position());
+            Vec3 want = target.position().add(0.0D, 1.5D, 0.0D).subtract(this.position());
             if (want.lengthSqr() > 4.0D) {
                 want = want.normalize().scale(0.12D);
                 this.setDeltaMovement(this.getDeltaMovement().scale(0.6D).add(want));
@@ -102,7 +102,7 @@ public class ShriekWraithEntity extends Monster {
                 sendAction(server, ShriekPhase2BVisuals.ACTION_WRAITH_SHRIEK, 18);
             }
             if (this.shriekCooldown <= 0) {
-                this.shriekCooldown = 70;
+                this.shriekCooldown = 100;
                 shriek(server);
             }
         } else {
@@ -112,7 +112,7 @@ public class ShriekWraithEntity extends Monster {
             sendAction(server, ShriekPhase2BVisuals.ACTION_WRAITH_SHIELD, 16);
         }
         if (this.shieldCooldown <= 0) {
-            this.shieldCooldown = 120;
+            this.shieldCooldown = 180;
             shieldAllies(server);
         }
     }
@@ -123,7 +123,7 @@ public class ShriekWraithEntity extends Monster {
                 e -> e != this && !(e instanceof Monster) && e.isAlive()
                         && !(e instanceof Player p && (p.isCreative() || p.isSpectator())));
         for (LivingEntity victim : victims) {
-            victim.hurt(this.damageSources().sonicBoom(this), 6.0F);
+            victim.hurt(this.damageSources().magic(), 6.0F);
             victim.addEffect(new MobEffectInstance(ModEffects.SHRIEK_EROSION.get(), 200, 0,
                     false, true, true));
             if (this.getTarget() == victim) {
@@ -145,8 +145,15 @@ public class ShriekWraithEntity extends Monster {
 
     private void shieldAllies(ServerLevel server) {
         var allies = server.getEntitiesOfClass(Monster.class, this.getBoundingBox().inflate(12.0D),
-                e -> e != this && e.isAlive());
+                e -> e != this && e.isAlive()
+                        && !(e instanceof ShriekWraithEntity)
+                        && e.getType() != net.minecraft.world.entity.EntityType.SHULKER
+                        && !e.getPersistentData().getBoolean("goetyarcana.shriek_echo"));
+        int given = 0;
         for (Monster ally : allies) {
+            if (given >= 2) {
+                break;
+            }
             var data = ally.getPersistentData();
             if (data.getFloat("goetyarcana.shriek_shield") > 0.0F) {
                 continue;
@@ -154,6 +161,7 @@ public class ShriekWraithEntity extends Monster {
             float shield = (float) (ally.getMaxHealth() * 0.30D);
             data.putFloat("goetyarcana.shriek_shield", shield);
             data.putFloat("goetyarcana.shriek_shield_max", shield);
+            given++;
             ModNetwork.sendShriekPhase2BBeam(server, ShriekPhase2BVisuals.BEAM_WRAITH_SHIELD,
                     this.getX(), this.getY() + 1.2D, this.getZ(),
                     ally.getX(), ally.getY() + ally.getBbHeight() * 0.5D, ally.getZ(), 14);

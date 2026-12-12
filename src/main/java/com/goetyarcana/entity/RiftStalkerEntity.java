@@ -141,6 +141,20 @@ public class RiftStalkerEntity extends Monster {
     }
 
     @Override
+    public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putBoolean("shriekNightBound", this.shriekNightBound);
+        tag.putInt("banishTicks", this.banishTicks);
+    }
+
+    @Override
+    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        this.shriekNightBound = tag.getBoolean("shriekNightBound");
+        this.banishTicks = tag.getInt("banishTicks");
+    }
+
+    @Override
     protected net.minecraft.sounds.SoundEvent getAmbientSound() {
         return com.goetyarcana.registry.ModSounds.SHRIEK_STALKER_LUNGE.get();
     }

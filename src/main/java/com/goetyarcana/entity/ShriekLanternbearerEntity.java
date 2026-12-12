@@ -21,7 +21,7 @@ public class ShriekLanternbearerEntity extends Monster {
 
         private boolean shriekNightBound = false;
     private int banishTicks = -1;
-    private int drainCooldown = 60;
+    private int drainCooldown = 160;
     private int drainPendingTicks = -1;
     private Monster pendingDrainEcho;
     private boolean wardUsed = false;
@@ -97,7 +97,7 @@ public class ShriekLanternbearerEntity extends Monster {
             }
         }
         if (--this.drainCooldown <= 0) {
-            this.drainCooldown = 100;
+            this.drainCooldown = 160;
             tryDrain(server);
         }
     }
@@ -128,11 +128,18 @@ public class ShriekLanternbearerEntity extends Monster {
                 ShriekPhase2BVisuals.ACTION_LANTERN_PULSE, 14);
         ModNetwork.sendShriekPhase2BBurst(server, ShriekPhase2BVisuals.EVENT_LANTERN_PULSE,
                 this.getX(), this.getY() + 1.2D, this.getZ(), 0, 1, 0);
+        int buffed = 0;
         for (Monster ally : server.getEntitiesOfClass(Monster.class,
-                this.getBoundingBox().inflate(8.0D), e -> e.isAlive())) {
+                this.getBoundingBox().inflate(8.0D),
+                e -> e != this && e.isAlive()
+                        && !e.getPersistentData().getBoolean("goetyarcana.shriek_echo"))) {
+            if (buffed >= 3) {
+                break;
+            }
             ally.heal(6.0F);
             ally.addEffect(new MobEffectInstance(ModEffects.SHRIEK_FRENZY.get(), 200, 0,
                     false, true, true));
+            buffed++;
         }
     }
 
@@ -143,6 +150,20 @@ public class ShriekLanternbearerEntity extends Monster {
             return false;
         }
         return super.hurt(source, amount);
+    }
+
+    @Override
+    public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putBoolean("shriekNightBound", this.shriekNightBound);
+        tag.putInt("banishTicks", this.banishTicks);
+    }
+
+    @Override
+    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        this.shriekNightBound = tag.getBoolean("shriekNightBound");
+        this.banishTicks = tag.getInt("banishTicks");
     }
 
     @Override
