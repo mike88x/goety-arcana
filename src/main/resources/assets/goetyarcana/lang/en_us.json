@@ -187,5 +187,10 @@
   "subtitles.goetyarcana.shriekmaw_whip": "Shriekmaw whip-blade snaps",
   "subtitles.goetyarcana.shriekmaw_cannon": "Shriekmaw arm-cannon blasts",
   "subtitles.goetyarcana.shriekmaw_shield_open": "Shriekmaw soul-ribs unfold",
-  "subtitles.goetyarcana.shriekmaw_shield_bash": "Shriekmaw cone shield bashes"
+  "subtitles.goetyarcana.shriekmaw_shield_bash": "Shriekmaw cone shield bashes",
+  "hud.goetyarcana.shriek_amalgam.lineage.wraith": "Wraith",
+  "hud.goetyarcana.shriek_amalgam.lineage.lantern": "Lantern",
+  "hud.goetyarcana.shriek_amalgam.lineage.stalker": "Stalker",
+  "hud.goetyarcana.shriek_amalgam.lineage.trinity": "Trinity",
+  "hud.goetyarcana.shriek_amalgam.core_charging": "Core Charging · Interruptible"
 }

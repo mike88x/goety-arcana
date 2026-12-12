@@ -86,9 +86,10 @@ public class ShriekmawItem extends SwordItem {
             if (charged) {
                 stack.getOrCreateTag().putBoolean(CHARGED, false);
             }
+        } else {
+            ShriekPhase3Visuals.syncShriekmawState(player.getId(),
+                    ShriekPhase3Visuals.WEAPON_STATE_IDLE, false, 6);
         }
-        ShriekPhase3Visuals.syncShriekmawState(player.getId(),
-                ShriekPhase3Visuals.WEAPON_STATE_IDLE, false, 6);
     }
 
     @Override

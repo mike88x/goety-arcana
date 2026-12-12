@@ -187,5 +187,10 @@
   "subtitles.goetyarcana.shriekmaw_whip": "骸啸裂颚：断面鞭刃甩斩",
   "subtitles.goetyarcana.shriekmaw_cannon": "骸啸裂颚：骸骨臂炮轰鸣",
   "subtitles.goetyarcana.shriekmaw_shield_open": "骸啸裂颚：铁肋魂盾展开",
-  "subtitles.goetyarcana.shriekmaw_shield_bash": "骸啸裂颚：尖锥魂盾冲撞"
+  "subtitles.goetyarcana.shriekmaw_shield_bash": "骸啸裂颚：尖锥魂盾冲撞",
+  "hud.goetyarcana.shriek_amalgam.lineage.wraith": "幽鸣",
+  "hud.goetyarcana.shriek_amalgam.lineage.lantern": "镇魂",
+  "hud.goetyarcana.shriek_amalgam.lineage.stalker": "噬裂",
+  "hud.goetyarcana.shriek_amalgam.lineage.trinity": "三渊畸变",
+  "hud.goetyarcana.shriek_amalgam.core_charging": "核心蓄力 · 破核可断"
 }

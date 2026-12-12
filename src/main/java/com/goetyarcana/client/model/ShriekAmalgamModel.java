@@ -395,45 +395,127 @@ public class ShriekAmalgamModel<T extends Mob> extends EntityModel<T> {
         this.lanternChain.xRot = Mth.sin(limbSwing * 0.56F) * 0.22F * limbSwingAmount + Mth.sin(ageInTicks * 0.10F) * 0.05F;
         this.lanternChain.zRot = Mth.cos(ageInTicks * 0.08F) * 0.08F;
 
-        // 2. Phase 3 开场拼装与技能动作槽
+        // 1.5. <33% 破笼裸核狂啸常驻态（非开场/退场期）：6 根暗铁肋骨常驻撑开 + 核心前突狂旋 + 火冠脉动
+        float dpCheck = ShriekPhase2BFX.getBanishDissolveProgress(entity.getId());
         int p3Act = ShriekPhase3FX.getAmalgamActionType(entity.getId());
+        boolean coreExposed = (entity.getMaxHealth() > 0.0F
+                && (entity.getHealth() / entity.getMaxHealth()) <= 0.33F)
+                || ShriekPhase3FX.isAmalgamCoreExposed(entity.getId());
+        if (coreExposed && dpCheck < 0.0F && p3Act != ShriekPhase3Visuals.ACTION_AMALGAM_INTRO_ASSEMBLE) {
+            float cageJitter = Mth.sin(ageInTicks * 0.55F) * 0.05F;
+            this.ribL1.yRot -= 0.48F + cageJitter;
+            this.ribL2.yRot -= 0.60F + cageJitter;
+            this.ribL3.yRot -= 0.48F + cageJitter;
+            this.ribR1.yRot += 0.48F + cageJitter;
+            this.ribR2.yRot += 0.60F + cageJitter;
+            this.ribR3.yRot += 0.48F + cageJitter;
+            this.chestCore.z -= 1.25F;
+            this.chestCore.zRot += ageInTicks * 0.090F;
+            float haloLift = 1.2F + Mth.sin(ageInTicks * 0.22F) * 0.55F;
+            this.haloTop.y -= haloLift;
+            this.haloL.y -= haloLift * 0.85F;
+            this.haloR.y -= haloLift * 0.85F;
+        }
+
+        // 2. Phase 3 开场拼装与分阶段蓄力技能动作槽
         if (p3Act != ShriekPhase3Visuals.ACTION_AMALGAM_NONE) {
             float p = ShriekPhase3FX.getAmalgamActionProgress(entity.getId());
             if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_INTRO_ASSEMBLE) {
                 applyIntroAssembleAnim(p, ageInTicks);
-            } else {
-                float e = Mth.sin(p * (float) Math.PI);
-                if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_CLAW_CLEAVE) {
-                    this.torso.yRot -= 0.45F * e;
-                    this.rightArmUpper.xRot -= 1.35F * e;
-                    this.rightArmUpper.zRot += 0.45F * e;
-                    this.rightArmFore.xRot -= 0.45F * e;
-                } else if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_LANTERN_SLAM) {
-                    this.torso.xRot += 0.35F * e;
-                    this.leftArm.xRot -= 1.10F * e;
-                    this.lanternChain.xRot -= 0.45F * e;
-                } else if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_CORE_BURST) {
-                    // 6 根暗铁肋骨向外撑开露出内部核心强光！
-                    this.torso.xRot -= 0.22F * e;
-                    this.ribL1.yRot -= 0.65F * e;
-                    this.ribL2.yRot -= 0.78F * e;
-                    this.ribL3.yRot -= 0.65F * e;
-                    this.ribR1.yRot += 0.65F * e;
-                    this.ribR2.yRot += 0.78F * e;
-                    this.ribR3.yRot += 0.65F * e;
-                    this.chestCore.z -= 1.6F * e;
-                    this.headMain.xRot -= 0.45F * e;
-                } else if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_SUBHEAD_BITE) {
-                    this.subNeck.xRot += 0.48F * e;
-                    this.subNeck.zRot += 0.42F * e;
-                    this.subHead.xRot -= 0.22F * e;
-                    this.subJaw.xRot += 0.68F * e;
+            } else if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_CLAW_CLEAVE) {
+                // 0..0.42 后扭蓄力 -> 0.42..0.68 猛劈横扫 -> 0.68..1.0 收势
+                float w = p < 0.42F
+                        ? -Mth.sin((p / 0.42F) * ((float) Math.PI * 0.5F)) * 0.72F
+                        : (p < 0.68F
+                        ? Mth.lerp((p - 0.42F) / 0.26F, -0.72F, 1.08F)
+                        : Mth.lerp((p - 0.68F) / 0.32F, 1.08F, 0.0F));
+                float swing = p < 0.42F ? (p / 0.42F) * 0.35F
+                        : (p < 0.68F ? 1.0F : 1.0F - (p - 0.68F) / 0.32F);
+                this.torso.yRot -= w * 0.62F;
+                this.rightArmUpper.xRot -= 1.25F * swing;
+                this.rightArmUpper.yRot += w * 0.85F;
+                this.rightArmUpper.zRot += 0.48F * swing;
+                this.rightArmFore.xRot -= 0.48F * swing;
+            } else if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_LANTERN_SLAM) {
+                // 0..0.45 仰身高举提灯蓄势 -> 0.45..0.65 俯身重砸 -> 0.65..1.0 回正
+                if (p < 0.45F) {
+                    float w = Mth.sin((p / 0.45F) * ((float) Math.PI * 0.5F));
+                    this.torso.xRot -= 0.22F * w;
+                    this.leftArm.xRot -= 1.38F * w;
+                    this.lanternPole.xRot += 0.45F * w;
+                } else {
+                    float slam = p < 0.65F
+                            ? Mth.sin(((p - 0.45F) / 0.20F) * ((float) Math.PI * 0.5F))
+                            : 1.0F - (p - 0.65F) / 0.35F;
+                    this.torso.xRot += 0.46F * slam;
+                    this.leftArm.xRot += 0.72F * slam;
+                    this.lanternChain.xRot -= 0.62F * slam;
                 }
+            } else if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_CORE_BURST) {
+                // 0..0.65 蓄力撑笼暴核前摇（可打断窗口）-> 0.65..0.82 仰首爆放 -> 0.82..1.0 回拢
+                float open = p < 0.65F
+                        ? Mth.sin((p / 0.65F) * ((float) Math.PI * 0.5F))
+                        : (p < 0.82F ? 1.0F : 1.0F - (p - 0.82F) / 0.18F);
+                float vib = p < 0.65F ? Mth.sin(ageInTicks * 1.45F) * 0.08F : 0.0F;
+                this.torso.xRot -= 0.28F * open;
+                this.ribL1.yRot -= (0.76F + vib) * open;
+                this.ribL2.yRot -= (0.88F + vib) * open;
+                this.ribL3.yRot -= (0.76F + vib) * open;
+                this.ribR1.yRot += (0.76F + vib) * open;
+                this.ribR2.yRot += (0.88F + vib) * open;
+                this.ribR3.yRot += (0.76F + vib) * open;
+                this.chestCore.z -= 2.0F * open;
+                this.chestCore.zRot += ageInTicks * 0.16F * open;
+                this.headMain.xRot -= 0.48F * open;
+            } else if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_SUBHEAD_BITE) {
+                // 0..0.35 后仰蓄颌 -> 0.35..0.62 猛扑合颌咬下 -> 0.62..1.0 缩回
+                if (p < 0.35F) {
+                    float w = p / 0.35F;
+                    this.subNeck.xRot -= 0.25F * w;
+                    this.subJaw.xRot += 0.72F * w;
+                } else if (p < 0.62F) {
+                    float bite = (p - 0.35F) / 0.27F;
+                    this.subNeck.xRot += 0.65F * bite;
+                    this.subNeck.zRot += 0.48F * bite;
+                    this.subHead.xRot -= 0.24F * bite;
+                    this.subJaw.xRot += 0.72F * (1.0F - bite);
+                } else {
+                    float rec = 1.0F - (p - 0.62F) / 0.38F;
+                    this.subNeck.xRot += 0.40F * rec;
+                    this.subNeck.zRot += 0.48F * rec;
+                }
+            } else if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_VOID_SCREAM) {
+                // 远程虚空尖啸弹：右肩副颅昂首指前、下颌极大张开震颤
+                float e = Mth.sin(p * (float) Math.PI);
+                float screamVib = Mth.sin(ageInTicks * 1.8F) * 0.10F;
+                this.torso.yRot += 0.22F * e;
+                this.subNeck.xRot -= 0.32F * e;
+                this.subNeck.zRot += 0.36F * e;
+                this.subHead.xRot -= 0.28F * e;
+                this.subJaw.xRot += (0.95F + screamVib) * e;
+            } else if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_CORE_STAGGER) {
+                // 破核打断硬直：跪沉低头、双臂下垂、6 肋外翻露核抽颤
+                float e = Mth.sin(p * (float) Math.PI);
+                float shudder = Mth.sin(ageInTicks * 1.35F) * 0.06F;
+                this.root.y += 3.2F * e;
+                this.torso.xRot += (0.55F + shudder) * e;
+                this.headMain.xRot += 0.58F * e;
+                this.subHead.xRot += 0.42F * e;
+                this.leftArm.xRot += 0.65F * e;
+                this.rightArmUpper.xRot += 0.65F * e;
+                this.ribL1.yRot -= 0.85F * e;
+                this.ribL2.yRot -= 0.95F * e;
+                this.ribL3.yRot -= 0.85F * e;
+                this.ribR1.yRot += 0.85F * e;
+                this.ribR2.yRot += 0.95F * e;
+                this.ribR3.yRot += 0.85F * e;
+                this.chestCore.z -= 1.8F * e;
+                this.soulTint = Math.max(this.soulTint, 0.45F * e);
             }
         }
 
         // 3. 兼容 Phase 2B 通用「魂归幽冥」退场消散
-        float dp = ShriekPhase2BFX.getBanishDissolveProgress(entity.getId());
+        float dp = dpCheck;
         if (dp >= 0.0F) {
             this.renderAlpha = Mth.clamp(1.0F - dp * dp, 0.0F, 1.0F);
             this.soulTint = Math.max(this.soulTint, dp);

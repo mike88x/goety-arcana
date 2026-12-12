@@ -134,7 +134,8 @@ public final class ShriekPhase2AHandler {
     private static boolean isPhase2BMob(Mob mob) {
         return mob instanceof com.goetyarcana.entity.ShriekWraithEntity
                 || mob instanceof com.goetyarcana.entity.ShriekLanternbearerEntity
-                || mob instanceof com.goetyarcana.entity.RiftStalkerEntity;
+                || mob instanceof com.goetyarcana.entity.RiftStalkerEntity
+                || mob instanceof com.goetyarcana.entity.ShriekAmalgamEntity;
     }
 
     /** 灵魂盾抵伤。 */

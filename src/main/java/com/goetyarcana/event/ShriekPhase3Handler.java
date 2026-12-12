@@ -18,6 +18,7 @@ import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -30,6 +31,8 @@ public final class ShriekPhase3Handler {
 
     private static final UUID REACH_UUID = UUID.fromString("c1a2b3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d");
     private static final String BASH_CD = "shriekmaw_bash_cd";
+    private static final UUID BASH_MOVE_UUID =
+            UUID.fromString("d2b3c4e5-6f70-4a8b-9c0d-1e2f3a4b5c6d");
     private static final double BASH_COOLDOWN = 80.0D;
 
     private ShriekPhase3Handler() {
@@ -56,9 +59,9 @@ public final class ShriekPhase3Handler {
         }
     }
 
-    /** 举盾格挡：减伤 70%、充能；举盾攻击改为冲撞。 */
+    /** 举盾格挡：LivingHurtEvent 内直接减伤 70%，避免 hurt 递归重入。 */
     @SubscribeEvent
-    public static void onAttack(LivingAttackEvent event) {
+    public static void onHurt(LivingHurtEvent event) {
         if (!(event.getEntity() instanceof Player player) || player.level().isClientSide()) {
             return;
         }
@@ -66,11 +69,31 @@ public final class ShriekPhase3Handler {
         if (!(held.getItem() instanceof ShriekmawItem)) {
             return;
         }
-        event.setCanceled(true);
-        player.hurt(event.getSource(), event.getAmount() * 0.3F);
+        event.setAmount(event.getAmount() * 0.3F);
         held.getOrCreateTag().putBoolean(ShriekmawItem.CHARGED, true);
         player.playSound(com.goetyarcana.registry.ModSounds.SHRIEKMAW_SHIELD_BASH.get(),
                 1.0F, 1.0F);
+    }
+
+    /** 举盾时的移动补偿（原版 use 会大幅减速）。 */
+    @SubscribeEvent
+    public static void onLivingTick(LivingEvent.LivingTickEvent event) {
+        if (!(event.getEntity() instanceof Player player) || player.level().isClientSide()) {
+            return;
+        }
+        var speed = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        if (speed == null) {
+            return;
+        }
+        boolean using = player.isUsingItem()
+                && player.getUseItem().getItem() instanceof ShriekmawItem;
+        boolean has = speed.getModifier(BASH_MOVE_UUID) != null;
+        if (using && !has) {
+            speed.addTransientModifier(new AttributeModifier(BASH_MOVE_UUID,
+                    "goetyarcana:shriekmaw_guard", 0.06D, AttributeModifier.Operation.ADDITION));
+        } else if (!using && has) {
+            speed.removeModifier(BASH_MOVE_UUID);
+        }
     }
 
     /** 小怪掉部件。 */
@@ -125,7 +148,7 @@ public final class ShriekPhase3Handler {
         var player = players.get(level.random.nextInt(players.size()));
         long nearby = level.getEntitiesOfClass(ShriekAmalgamEntity.class,
                 player.getBoundingBox().inflate(64.0D)).size();
-        int cap = ShriekNightManager.getDifficultyTier(level) >= 3 ? 2 : 1;
+        int cap = 1;
         if (nearby >= cap || level.random.nextFloat() > 0.20F) {
             return;
         }
@@ -145,6 +168,38 @@ public final class ShriekPhase3Handler {
         amalgam.moveTo(spawn.getX() + 0.5D, y, spawn.getZ() + 0.5D,
                 level.random.nextFloat() * 360.0F, 0.0F);
         level.addFreshEntity(amalgam);
+    }
+
+    /** 左键鞭刃：5.5 格锥形顺劈（空挥也会触发表现）。 */
+    public static void tryWhip(Player player) {
+        ItemStack held = player.getMainHandItem();
+        if (!(held.getItem() instanceof ShriekmawItem)) {
+            return;
+        }
+        Vec3 look = player.getLookAngle();
+        Vec3 eye = player.getEyePosition().subtract(0, 0.15D, 0);
+        ShriekPhase3Visuals.triggerShriekmawWhip(player.getId(),
+                eye.x, eye.y, eye.z, look.x, look.y, look.z,
+                held.getOrCreateTag().getBoolean(ShriekmawItem.CHARGED));
+        if (!(player.level() instanceof ServerLevel server)) {
+            return;
+        }
+        boolean charged = held.getOrCreateTag().getBoolean(ShriekmawItem.CHARGED);
+        double range = 5.5D;
+        for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class,
+                player.getBoundingBox().inflate(range),
+                e -> e != player && e.isAlive())) {
+            Vec3 to = victim.getBoundingBox().getCenter().subtract(eye);
+            double dist = to.length();
+            if (dist > range) {
+                continue;
+            }
+            if (to.normalize().dot(look) < 0.55D) {
+                continue;
+            }
+            victim.hurt(server.damageSources().playerAttack(player), charged ? 11.0F : 7.0F);
+            victim.knockback(0.5D, look.x, look.z);
+        }
     }
 
     /** 客户端左键（举盾冲撞）由客户端包触发，这里提供公共入口。 */
@@ -167,12 +222,15 @@ public final class ShriekPhase3Handler {
                 eye.x, eye.y, eye.z, look.x, 0.0D, look.z,
                 held.getOrCreateTag().getBoolean(ShriekmawItem.CHARGED), 10);
         if (player.level() instanceof ServerLevel server) {
+            boolean charged = held.getOrCreateTag().getBoolean(ShriekmawItem.CHARGED);
             for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class,
                     player.getBoundingBox().inflate(5.5D).move(look.scale(3.0D)),
                     e -> e != player && e.isAlive())) {
-                victim.knockback(1.0D, look.x, look.z);
+                victim.hurt(server.damageSources().playerAttack(player), charged ? 14.0F : 8.0F);
+                victim.knockback(1.2D, -look.x, -look.z);
                 victim.hurtMarked = true;
             }
+            held.getOrCreateTag().putBoolean(ShriekmawItem.CHARGED, true);
         }
     }
 }

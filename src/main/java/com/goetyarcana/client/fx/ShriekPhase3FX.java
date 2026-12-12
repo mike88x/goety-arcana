@@ -19,6 +19,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -39,10 +40,10 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 尖啸之夜 Phase 3 纯原生 3D 特效、骨骼动画插值与音效总控。
+ * 尖啸之夜 Phase 3 V2 纯原生 3D 特效、骨骼动画插值与音效总控。
  * <ul>
- *   <li>精英怪「尖啸拼骸」1B 三魂撕裂现场拼装：真实献祭小怪或虚空补位裂隙的三路螺旋吸魂流 + 三拍咬合星爆 + 落地震荡环；</li>
- *   <li>异形武器「骸啸裂颚」60fps 骨骼变形插值与世界 3D 特效：5.5 格断面蛇腹鞭刃斩弧、套臂重炮穿透脉冲、尖锥魂盾冲撞气罩；</li>
+ *   <li>精英怪「尖啸拼骸」1B 三魂撕裂现场拼装 + V2 砸地冲击波 / 胸口核心蓄力聚能与破核碎爆 / 副颅虚空尖啸音爆；</li>
+ *   <li>异形武器「骸啸裂颚」60fps 骨骼变形插值与世界 3D 特效（含短按臂炮防 IDLE 误清与 5-tick 展盾防误闪修复）；</li>
  *   <li>全自定义 RenderType 显式声明 {@code COLOR_WRITE + LEQUAL_DEPTH_TEST + LIGHTNING_TRANSPARENCY}，严格成对使用 {@code pushPose/popPose}。</li>
  * </ul>
  */
@@ -60,6 +61,7 @@ public final class ShriekPhase3FX {
     private static final int MAX_CONCURRENT = 48;
 
     private static final Map<Integer, AmalgamActionState> AMALGAM_ACTIONS = new ConcurrentHashMap<>();
+    private static final Map<Integer, Boolean> AMALGAM_CORE_EXPOSED = new ConcurrentHashMap<>();
     private static final Map<Integer, WeaponAnimState> WEAPON_ANIMS = new ConcurrentHashMap<>();
     private static final List<IntroAssembleFx> INTRO_FX = new ArrayList<>();
     private static final List<WorldBurstFx> BURST_FX = new ArrayList<>();
@@ -67,10 +69,12 @@ public final class ShriekPhase3FX {
     private static long clientAge = 0L;
 
     static {
-        ShriekPhase3Visuals.bindClientSinks(
+        ShriekPhase3Visuals.bindClientSinksEx(
                 ShriekPhase3FX::handleAmalgamIntro,
                 ShriekPhase3FX::handleAmalgamAction,
                 ShriekBossBannerHud::updateBanner,
+                ShriekPhase3FX::handleBannerEx,
+                ShriekPhase3FX::handleAmalgamWorldFx,
                 ShriekPhase3FX::handleWeaponTrigger
         );
     }
@@ -87,7 +91,7 @@ public final class ShriekPhase3FX {
     }
 
     // -----------------------------------------------------------------------
-    // 精英怪动作状态读取（供 ShriekAmalgamModel / Renderer 调用）
+    // 精英怪动作与破笼态读取（供 ShriekAmalgamModel / Renderer 调用）
     // -----------------------------------------------------------------------
 
     public static int getAmalgamActionType(int entityId) {
@@ -111,6 +115,10 @@ public final class ShriekPhase3FX {
         }
         float p = (st.age + Minecraft.getInstance().getFrameTime()) / st.duration;
         return p < 0.72F;
+    }
+
+    public static boolean isAmalgamCoreExposed(int entityId) {
+        return Boolean.TRUE.equals(AMALGAM_CORE_EXPOSED.get(entityId));
     }
 
     // -----------------------------------------------------------------------
@@ -138,7 +146,9 @@ public final class ShriekPhase3FX {
 
     public static WeaponAnimSnapshot sampleWeaponAnim(Player player, ItemStack stack, float partialTick) {
         WeaponAnimState st = WEAPON_ANIMS.computeIfAbsent(player.getId(), id -> new WeaponAnimState());
-        boolean usingShield = player.isUsingItem() && player.getUseItem() == stack;
+        boolean usingShield = player.isUsingItem()
+                && player.getUseItem() == stack
+                && player.getTicksUsingItem() >= 5;
         CompoundTag tag = stack.getTag();
         boolean nbtCharged = tag != null && tag.getBoolean("shriekmaw_charged");
 
@@ -154,6 +164,18 @@ public final class ShriekPhase3FX {
     // 回调处理入口
     // -----------------------------------------------------------------------
 
+    private static void handleBannerEx(int entityId, float hpRatio, float shieldRatio,
+                                       int lineage, boolean coreExposed, boolean coreCharging,
+                                       boolean showIntroBanner, int ttlTicks) {
+        if (ttlTicks <= 0) {
+            AMALGAM_CORE_EXPOSED.remove(entityId);
+        } else {
+            AMALGAM_CORE_EXPOSED.put(entityId, coreExposed || hpRatio <= 0.33F);
+        }
+        ShriekBossBannerHud.updateBannerEx(entityId, hpRatio, shieldRatio,
+                lineage, coreExposed, coreCharging, showIntroBanner, ttlTicks);
+    }
+
     private static void handleAmalgamIntro(int entityId, double ex, double ey, double ez, int durationTicks,
                                            double s1x, double s1y, double s1z, boolean hasS1,
                                            double s2x, double s2y, double s2z, boolean hasS2,
@@ -165,7 +187,6 @@ public final class ShriekPhase3FX {
         if (level == null) {
             return;
         }
-        // 不足 3 个真实献祭位置时，自动沿 120° 方位在高空生成虚空裂隙补位点
         double[] sx = new double[3];
         double[] sy = new double[3];
         double[] sz = new double[3];
@@ -200,14 +221,57 @@ public final class ShriekPhase3FX {
             AMALGAM_ACTIONS.remove(entityId);
             return;
         }
-        AMALGAM_ACTIONS.put(entityId, new AmalgamActionState(actionType, Mth.clamp(durationTicks, 6, 120)));
+        int dur = Mth.clamp(durationTicks, 6, 120);
+        AMALGAM_ACTIONS.put(entityId, new AmalgamActionState(actionType, dur));
+
         ClientLevel level = Minecraft.getInstance().level;
-        if (level != null && actionType == ShriekPhase3Visuals.ACTION_AMALGAM_LANTERN_SLAM) {
-            var ent = level.getEntity(entityId);
-            if (ent != null) {
-                level.playLocalSound(ent.getX(), ent.getY(), ent.getZ(), ModSounds.SHRIEK_AMALGAM_SLAM.get(),
-                        SoundSource.HOSTILE, 1.05F, 0.96F, false);
-            }
+        if (level == null) {
+            return;
+        }
+        Entity ent = level.getEntity(entityId);
+        if (ent == null) {
+            return;
+        }
+        Vec3 look = ent.getLookAngle();
+        if (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_LANTERN_SLAM) {
+            int delay = Math.max(0, Math.round(dur * 0.45F));
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_SLAM,
+                    ent.getX(), ent.getY() + 0.12D, ent.getZ(),
+                    0.0D, 1.0D, 0.0D, false, 18, delay));
+            level.playLocalSound(ent.getX(), ent.getY(), ent.getZ(), ModSounds.SHRIEK_AMALGAM_SLAM.get(),
+                    SoundSource.HOSTILE, 1.05F, 0.96F, false);
+        } else if (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_CORE_BURST) {
+            int chargeDur = Math.max(8, Math.round(dur * 0.65F));
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_CORE_CHARGE,
+                    ent.getX(), ent.getY() + 1.45D, ent.getZ(),
+                    look.x, look.y, look.z, false, chargeDur, 0));
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_CORE_BURST,
+                    ent.getX(), ent.getY() + 1.35D, ent.getZ(),
+                    0.0D, 1.0D, 0.0D, true, 16, chargeDur));
+        } else if (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_VOID_SCREAM) {
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_VOID_SCREAM,
+                    ent.getX(), ent.getY() + 2.0D, ent.getZ(),
+                    look.x, look.y, look.z, false, 16, 4));
+        } else if (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_CORE_STAGGER) {
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_CORE_BREAK,
+                    ent.getX(), ent.getY() + 1.45D, ent.getZ(),
+                    0.0D, 1.0D, 0.0D, true, 18, 0));
+        }
+    }
+
+    private static void handleAmalgamWorldFx(int entityId, int fxKind,
+                                            double x, double y, double z,
+                                            double dx, double dy, double dz) {
+        if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_LANTERN_SLAM) {
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_SLAM, x, y + 0.12D, z, 0, 1, 0, false, 18, 0));
+        } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_CORE_CHARGE) {
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_CORE_CHARGE, x, y + 1.45D, z, dx, dy, dz, false, 20, 0));
+        } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_CORE_BURST) {
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_CORE_BURST, x, y + 1.35D, z, 0, 1, 0, true, 16, 0));
+        } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_CORE_BREAK || fxKind == ShriekPhase3Visuals.AMALGAM_FX_RIVET_SNAP) {
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_CORE_BREAK, x, y + 1.45D, z, 0, 1, 0, true, 18, 0));
+        } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_VOID_SCREAM) {
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_VOID_SCREAM, x, y + 2.0D, z, dx, dy, dz, false, 16, 0));
         }
     }
 
@@ -231,7 +295,7 @@ public final class ShriekPhase3FX {
             st.whipHoldTicks = Math.max(st.whipHoldTicks, Mth.clamp(durationTicks, 6, 16));
             st.cannonHoldTicks = 0;
             if (level != null) {
-                addBurst(new WorldBurstFx(WorldBurstFx.KIND_WHIP_SLASH, ox, oy, oz, dir.x, dir.y, dir.z, parryCharged, 10));
+                addBurst(new WorldBurstFx(WorldBurstFx.KIND_WHIP_SLASH, ox, oy, oz, dir.x, dir.y, dir.z, parryCharged, 10, 0));
                 level.playLocalSound(ox, oy, oz, ModSounds.SHRIEKMAW_WHIP.get(),
                         SoundSource.PLAYERS, 0.95F, 0.96F + level.random.nextFloat() * 0.10F, false);
             }
@@ -239,8 +303,9 @@ public final class ShriekPhase3FX {
             st.cannonHoldTicks = Math.max(st.cannonHoldTicks, Mth.clamp(durationTicks, 12, 36));
             st.recoil = 1.0F;
             st.whipHoldTicks = 0;
+            st.shieldHoldTicks = 0;
             if (level != null) {
-                addBurst(new WorldBurstFx(WorldBurstFx.KIND_CANNON_BLAST, ox, oy, oz, dir.x, dir.y, dir.z, parryCharged, 14));
+                addBurst(new WorldBurstFx(WorldBurstFx.KIND_CANNON_BLAST, ox, oy, oz, dir.x, dir.y, dir.z, parryCharged, 14, 0));
                 level.playLocalSound(ox, oy, oz, ModSounds.SHRIEKMAW_CANNON.get(),
                         SoundSource.PLAYERS, 1.05F, parryCharged ? 0.86F : 1.00F, false);
             }
@@ -248,14 +313,17 @@ public final class ShriekPhase3FX {
             st.bashHoldTicks = Math.max(st.bashHoldTicks, Mth.clamp(durationTicks, 8, 24));
             st.shieldHoldTicks = Math.max(st.shieldHoldTicks, st.bashHoldTicks + 4);
             if (level != null) {
-                addBurst(new WorldBurstFx(WorldBurstFx.KIND_SHIELD_BASH, ox, oy, oz, dir.x, dir.y, dir.z, parryCharged, st.bashHoldTicks));
+                addBurst(new WorldBurstFx(WorldBurstFx.KIND_SHIELD_BASH, ox, oy, oz, dir.x, dir.y, dir.z, parryCharged, st.bashHoldTicks, 0));
                 level.playLocalSound(ox, oy, oz, ModSounds.SHRIEKMAW_SHIELD_BASH.get(),
                         SoundSource.PLAYERS, 1.08F, 0.98F, false);
             }
         } else if (weaponState == ShriekPhase3Visuals.WEAPON_STATE_SHIELD) {
             st.shieldHoldTicks = Math.max(st.shieldHoldTicks, Mth.clamp(durationTicks, 4, 40));
         } else {
-            st.cannonHoldTicks = 0;
+            // 若玩家刚在同一次松手释放了短按臂炮（cannonHoldTicks > 10），保留套臂重炮姿态不被瞬间清零
+            if (st.cannonHoldTicks <= 10) {
+                st.cannonHoldTicks = 0;
+            }
             st.shieldHoldTicks = 0;
             st.bashHoldTicks = 0;
         }
@@ -296,12 +364,14 @@ public final class ShriekPhase3FX {
             }
         }
 
-        // 实时检测持盾玩家并平滑推进骨骼变形权重
+        // 实时检测持盾玩家（至少按住 >= 5 ticks 才展盾，防止短按臂炮瞬间闪盾误播音效）
         ClientLevel level = mc.level;
         if (level != null) {
             for (Player p : level.players()) {
                 ItemStack active = p.getUseItem();
-                if (p.isUsingItem() && active.getItem().getClass().getSimpleName().contains("Shriekmaw")) {
+                if (p.isUsingItem()
+                        && p.getTicksUsingItem() >= 5
+                        && active.getItem().getClass().getSimpleName().contains("Shriekmaw")) {
                     WeaponAnimState st = WEAPON_ANIMS.computeIfAbsent(p.getId(), id -> new WeaponAnimState());
                     if (!st.wasUsingShield) {
                         level.playLocalSound(p.getX(), p.getY() + 1.0D, p.getZ(),
@@ -343,6 +413,10 @@ public final class ShriekPhase3FX {
             Iterator<WorldBurstFx> it = BURST_FX.iterator();
             while (it.hasNext()) {
                 WorldBurstFx fx = it.next();
+                if (fx.delayTicks > 0) {
+                    fx.delayTicks--;
+                    continue;
+                }
                 if (++fx.age >= fx.maxAge) {
                     it.remove();
                 }
@@ -353,6 +427,7 @@ public final class ShriekPhase3FX {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         AMALGAM_ACTIONS.clear();
+        AMALGAM_CORE_EXPOSED.clear();
         WEAPON_ANIMS.clear();
         ShriekBossBannerHud.clear();
         synchronized (INTRO_FX) {
@@ -403,7 +478,9 @@ public final class ShriekPhase3FX {
             renderIntroAssembleFx(fx, pt, poseStack, buffers, camRot);
         }
         for (WorldBurstFx fx : burstSnap) {
-            renderWorldBurstFx(fx, pt, poseStack, buffers);
+            if (fx.delayTicks <= 0) {
+                renderWorldBurstFx(fx, pt, poseStack, buffers);
+            }
         }
 
         poseStack.popPose();
@@ -428,7 +505,6 @@ public final class ShriekPhase3FX {
                 float g = (i == 0) ? 0.94F : (i == 1 ? 0.88F : 0.42F);
                 float b = 1.00F;
 
-                // 若该位由虚空裂隙补位，在源点渲染撕裂涡旋核心
                 if (!fx.realSacrifice[i]) {
                     poseStack.pushPose();
                     poseStack.translate(fx.sx[i], fx.sy[i], fx.sz[i]);
@@ -439,7 +515,6 @@ public final class ShriekPhase3FX {
                     poseStack.popPose();
                 }
 
-                // 螺旋流向核心
                 poseStack.pushPose();
                 Matrix4f mat = poseStack.last().pose();
                 int segs = 12;
@@ -498,7 +573,6 @@ public final class ShriekPhase3FX {
         float alpha = 1.0F - p * p;
 
         if (fx.kind == WorldBurstFx.KIND_WHIP_SLASH) {
-            // 5.5 格长距弯曲骨青/炽紫裂颚斩弧
             poseStack.pushPose();
             poseStack.translate(fx.x + fx.dx * (1.4D + p * 2.4D), fx.y + fx.dy * (1.4D + p * 2.4D), fx.z + fx.dz * (1.4D + p * 2.4D));
             float yaw = (float) Math.atan2(fx.dx, fx.dz);
@@ -511,9 +585,14 @@ public final class ShriekPhase3FX {
             float g = fx.charged ? 0.55F : 0.95F;
             emitBillboardQuad(vc, poseStack.last().pose(), poseStack.last().normal(), half, r, g, 1.0F, alpha * 0.95F);
             poseStack.popPose();
-        } else if (fx.kind == WorldBurstFx.KIND_CANNON_BLAST) {
-            // 套臂声波炮推进环（前冲 3 个连续穿透环）
-            Vec3 forward = new Vec3(fx.dx, fx.dy, fx.dz).normalize();
+        } else if (fx.kind == WorldBurstFx.KIND_CANNON_BLAST || fx.kind == WorldBurstFx.KIND_AMALGAM_VOID_SCREAM) {
+            boolean isScream = (fx.kind == WorldBurstFx.KIND_AMALGAM_VOID_SCREAM);
+            Vec3 forward = new Vec3(fx.dx, fx.dy, fx.dz);
+            if (forward.lengthSqr() < 1.0E-6D) {
+                forward = new Vec3(0.0D, 0.0D, 1.0D);
+            } else {
+                forward = forward.normalize();
+            }
             Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
                     (float) forward.x, (float) forward.y, (float) forward.z);
             VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
@@ -522,18 +601,19 @@ public final class ShriekPhase3FX {
                 if (rp <= 0.01F) {
                     continue;
                 }
-                double dist = 0.8D + rp * 5.2D;
+                double dist = 0.8D + rp * (isScream ? 7.8D : 5.2D);
                 poseStack.pushPose();
                 poseStack.translate(fx.x + forward.x * dist, fx.y + forward.y * dist, fx.z + forward.z * dist);
                 poseStack.mulPose(align);
                 poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
-                float r = (k == 1 || fx.charged) ? 0.82F : 0.34F;
-                float g = (k == 1 || fx.charged) ? 0.45F : 0.94F;
-                emitRing(pureVc, poseStack.last().pose(), 0.25F + rp * (0.85F + k * 0.18F), 0.12F, r, g, 1.0F, (1.0F - rp) * 0.90F);
+                float r = isScream ? (k == 1 ? 0.48F : 0.82F) : ((k == 1 || fx.charged) ? 0.82F : 0.34F);
+                float g = isScream ? (k == 1 ? 0.95F : 0.38F) : ((k == 1 || fx.charged) ? 0.45F : 0.94F);
+                emitRing(pureVc, poseStack.last().pose(),
+                        0.28F + rp * ((isScream ? 1.05F : 0.85F) + k * 0.18F),
+                        isScream ? 0.14F : 0.12F, r, g, 1.0F, (1.0F - rp) * 0.92F);
                 poseStack.popPose();
             }
         } else if (fx.kind == WorldBurstFx.KIND_SHIELD_BASH) {
-            // 举盾冲撞跟随尖锥气罩 + 冲击环
             Vec3 forward = new Vec3(fx.dx, fx.dy, fx.dz).normalize();
             Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
                     (float) forward.x, (float) forward.y, (float) forward.z);
@@ -546,6 +626,51 @@ public final class ShriekPhase3FX {
             poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
             VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
             emitRing(pureVc, poseStack.last().pose(), 0.90F + p * 1.40F, 0.18F, 0.78F, 0.46F, 1.0F, alpha * 0.80F);
+            poseStack.popPose();
+        } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_SLAM) {
+            float ease = 1.0F - (1.0F - p) * (1.0F - p);
+            poseStack.pushPose();
+            poseStack.translate(fx.x, fx.y, fx.z);
+            VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
+            emitRing(pureVc, poseStack.last().pose(), 0.55F + ease * 5.20F, 0.34F, 0.30F, 0.94F, 1.0F, alpha * 0.92F);
+            emitRing(pureVc, poseStack.last().pose(), 0.35F + ease * 3.60F, 0.24F, 0.76F, 0.42F, 1.0F, alpha * 0.85F);
+            poseStack.popPose();
+        } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_CORE_CHARGE) {
+            // 向内收缩的双倾斜聚能环：提示玩家胸口核心正在蓄力可打断
+            float shrink = 1.0F - p * 0.78F;
+            float pulse = 0.55F + 0.45F * Mth.sin((fx.age + pt) * 0.85F);
+            poseStack.pushPose();
+            poseStack.translate(fx.x, fx.y, fx.z);
+            VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
+            poseStack.pushPose();
+            poseStack.mulPose(Axis.YP.rotationDegrees((fx.age + pt) * 14.0F));
+            poseStack.mulPose(Axis.XP.rotationDegrees(62.0F));
+            emitRing(pureVc, poseStack.last().pose(), 0.35F + shrink * 1.65F, 0.16F, 0.42F, 0.95F, 1.0F, pulse * 0.90F);
+            poseStack.popPose();
+            poseStack.pushPose();
+            poseStack.mulPose(Axis.YP.rotationDegrees(-(fx.age + pt) * 18.0F));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(58.0F));
+            emitRing(pureVc, poseStack.last().pose(), 0.25F + shrink * 1.25F, 0.14F, 0.84F, 0.44F, 1.0F, pulse * 0.86F);
+            poseStack.popPose();
+            poseStack.popPose();
+        } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_CORE_BURST) {
+            float ease = 1.0F - (1.0F - p) * (1.0F - p);
+            poseStack.pushPose();
+            poseStack.translate(fx.x, fx.y, fx.z);
+            VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
+            emitRing(pureVc, poseStack.last().pose(), 0.50F + ease * 7.80F, 0.36F, 0.54F, 0.98F, 1.0F, alpha * 0.94F);
+            poseStack.mulPose(Axis.XP.rotationDegrees(28.0F));
+            emitRing(pureVc, poseStack.last().pose(), 0.40F + ease * 6.40F, 0.26F, 0.84F, 0.46F, 1.0F, alpha * 0.88F);
+            poseStack.popPose();
+        } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_CORE_BREAK) {
+            // 破核打断成功：暗金 + 白青爆裂环
+            float ease = 1.0F - (1.0F - p) * (1.0F - p);
+            poseStack.pushPose();
+            poseStack.translate(fx.x, fx.y, fx.z);
+            VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
+            emitRing(pureVc, poseStack.last().pose(), 0.45F + ease * 3.80F, 0.28F, 1.00F, 0.86F, 0.45F, alpha * 0.96F);
+            poseStack.mulPose(Axis.ZP.rotationDegrees(54.0F));
+            emitRing(pureVc, poseStack.last().pose(), 0.35F + ease * 2.90F, 0.22F, 0.65F, 0.98F, 1.0F, alpha * 0.90F);
             poseStack.popPose();
         }
     }
@@ -674,15 +799,21 @@ public final class ShriekPhase3FX {
         static final int KIND_WHIP_SLASH = 0;
         static final int KIND_CANNON_BLAST = 1;
         static final int KIND_SHIELD_BASH = 2;
+        static final int KIND_AMALGAM_SLAM = 3;
+        static final int KIND_AMALGAM_CORE_CHARGE = 4;
+        static final int KIND_AMALGAM_CORE_BURST = 5;
+        static final int KIND_AMALGAM_CORE_BREAK = 6;
+        static final int KIND_AMALGAM_VOID_SCREAM = 7;
 
         final int kind;
         final double x, y, z, dx, dy, dz;
         final boolean charged;
         final int maxAge;
+        int delayTicks;
         int age;
 
         WorldBurstFx(int kind, double x, double y, double z,
-                     double dx, double dy, double dz, boolean charged, int maxAge) {
+                     double dx, double dy, double dz, boolean charged, int maxAge, int delayTicks) {
             this.kind = kind;
             this.x = x;
             this.y = y;
@@ -692,6 +823,7 @@ public final class ShriekPhase3FX {
             this.dz = dz;
             this.charged = charged;
             this.maxAge = maxAge;
+            this.delayTicks = delayTicks;
         }
     }
 

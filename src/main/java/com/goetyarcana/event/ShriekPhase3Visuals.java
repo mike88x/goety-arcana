@@ -18,17 +18,53 @@ public final class ShriekPhase3Visuals {
     /** 1B 三怪撕裂现场拼接开场动画（推荐 60 ticks / 3 秒，期间无敌定身）。 */
     public static final int ACTION_AMALGAM_INTRO_ASSEMBLE = 10;
 
-    /** 预留技能槽 1：右虚空重甲三爪巨刃蓄力横劈。 */
+    /** 技能槽 1：右虚空重甲三爪巨刃蓄力横劈。 */
     public static final int ACTION_AMALGAM_CLAW_CLEAVE = 11;
 
-    /** 预留技能槽 2：左巨型幽青魂火提灯重砸震地。 */
+    /** 技能槽 2：左巨型幽青魂火提灯重砸震地。 */
     public static final int ACTION_AMALGAM_LANTERN_SLAM = 12;
 
-    /** 预留技能槽 3：胸口 6 根暗铁肋笼撑开露出内嵌核心蓄力爆发。 */
+    /** 技能槽 3：胸口 6 根暗铁肋笼撑开露出内嵌核心蓄力爆发。 */
     public static final int ACTION_AMALGAM_CORE_BURST = 13;
 
-    /** 预留技能槽 4：右肩潜猎三眼副颅前探张颌撕咬。 */
+    /** 技能槽 4：右肩潜猎三眼副颅前探张颌撕咬。 */
     public static final int ACTION_AMALGAM_SUBHEAD_BITE = 14;
+
+    /** 技能槽 5（V2 新增）：右肩三眼副颅昂首张颌发射远程虚空尖啸音爆。 */
+    public static final int ACTION_AMALGAM_VOID_SCREAM = 15;
+
+    /** 技能槽 6（V2 新增）：胸口核心蓄力被打断后的破核硬直跪颤态。 */
+    public static final int ACTION_AMALGAM_CORE_STAGGER = 16;
+
+    // -----------------------------------------------------------------------
+    // 精英怪 1B 献祭血统 ID（V2 新增，用于血条徽章与 AI 偏科视觉化）
+    // -----------------------------------------------------------------------
+
+    /** 未定性 / 纯虚空补位。 */
+    public static final int LINEAGE_NONE = 0;
+
+    /** 幽鸣血统（献祭幽鸣怨灵偏多）。 */
+    public static final int LINEAGE_WRAITH = 1;
+
+    /** 镇魂血统（献祭提灯招魂俑偏多）。 */
+    public static final int LINEAGE_LANTERN = 2;
+
+    /** 噬裂血统（献祭裂隙潜猎者偏多）。 */
+    public static final int LINEAGE_STALKER = 3;
+
+    /** 三渊畸变（三种 2B 专属小怪各献祭一只，完美融合）。 */
+    public static final int LINEAGE_TRINITY = 4;
+
+    // -----------------------------------------------------------------------
+    // 精英怪世界 3D 特效类型 ID（V2 新增）
+    // -----------------------------------------------------------------------
+
+    public static final int AMALGAM_FX_LANTERN_SLAM = 1;
+    public static final int AMALGAM_FX_CORE_CHARGE = 2;
+    public static final int AMALGAM_FX_CORE_BURST = 3;
+    public static final int AMALGAM_FX_CORE_BREAK = 4;
+    public static final int AMALGAM_FX_VOID_SCREAM = 5;
+    public static final int AMALGAM_FX_RIVET_SNAP = 6;
 
     // -----------------------------------------------------------------------
     // 异形武器「骸啸裂颚（Shriekmaw）」形态状态 ID（供 NBT / 同步包使用）
@@ -72,6 +108,20 @@ public final class ShriekPhase3Visuals {
     }
 
     @FunctionalInterface
+    public interface BossBannerExSink {
+        void accept(int entityId, float hpRatio, float shieldRatio,
+                    int lineage, boolean coreExposed, boolean coreCharging,
+                    boolean showIntroBanner, int ttlTicks);
+    }
+
+    @FunctionalInterface
+    public interface AmalgamWorldFxSink {
+        void accept(int entityId, int fxKind,
+                    double x, double y, double z,
+                    double dx, double dy, double dz);
+    }
+
+    @FunctionalInterface
     public interface WeaponTriggerSink {
         void accept(int playerEntityId, int weaponState,
                     double ox, double oy, double oz,
@@ -86,12 +136,18 @@ public final class ShriekPhase3Visuals {
     };
     private static volatile BossBannerSink bossBannerSink = (id, hp, sh, intro, ttl) -> {
     };
-    private static volatile WeaponTriggerSink weaponTriggerSink = (pid, st, ox, oy, oz, dx, dy, dz, chg, dur) -> {
-    };
+    private static volatile BossBannerExSink bossBannerExSink = null;
+    private static volatile AmalgamWorldFxSink amalgamWorldFxSink =
+            (id, kind, x, y, z, dx, dy, dz) -> {
+            };
+    private static volatile WeaponTriggerSink weaponTriggerSink =
+            (pid, st, ox, oy, oz, dx, dy, dz, chg, dur) -> {
+            };
 
     private ShriekPhase3Visuals() {
     }
 
+    /** 兼容 V1 的 4 参数客户端回调绑定。 */
     public static void bindClientSinks(AmalgamIntroSink introSink,
                                        AmalgamActionSink actionSink,
                                        BossBannerSink bannerSink,
@@ -107,6 +163,22 @@ public final class ShriekPhase3Visuals {
         }
         if (weaponSink != null) {
             weaponTriggerSink = weaponSink;
+        }
+    }
+
+    /** V2 增强版 6 参数客户端回调绑定（同时保留 V1 兼容通道）。 */
+    public static void bindClientSinksEx(AmalgamIntroSink introSink,
+                                         AmalgamActionSink actionSink,
+                                         BossBannerSink bannerSink,
+                                         BossBannerExSink bannerExSink,
+                                         AmalgamWorldFxSink worldFxSink,
+                                         WeaponTriggerSink weaponSink) {
+        bindClientSinks(introSink, actionSink, bannerSink, weaponSink);
+        if (bannerExSink != null) {
+            bossBannerExSink = bannerExSink;
+        }
+        if (worldFxSink != null) {
+            amalgamWorldFxSink = worldFxSink;
         }
     }
 
@@ -138,14 +210,47 @@ public final class ShriekPhase3Visuals {
         amalgamActionSink.accept(entityId, actionType, durationTicks);
     }
 
-    /** 更新顶部方案 B 电影横幅 Boss/精英血条（ttlTicks <= 0 时关闭）。 */
+    /** V2 新增：触发精英怪技能世界 3D 特效（砸地波/蓄力聚能/爆核波/破核星爆/尖啸音爆）。 */
+    public static void triggerAmalgamWorldFx(int entityId, int fxKind,
+                                             double x, double y, double z,
+                                             double dx, double dy, double dz) {
+        amalgamWorldFxSink.accept(entityId, fxKind, x, y, z, dx, dy, dz);
+    }
+
+    /**
+     * 更新顶部方案 B 电影横幅 Boss/精英血条（V1 兼容入口：自动按 {@code hpRatio <= 0.33F} 开启裸核态）。
+     */
     public static void updateBossBanner(int entityId, float hpRatio, float shieldRatio,
                                         boolean showIntroBanner, int ttlTicks) {
-        bossBannerSink.accept(entityId, hpRatio, shieldRatio, showIntroBanner, ttlTicks);
+        BossBannerExSink exSink = bossBannerExSink;
+        if (exSink != null) {
+            exSink.accept(entityId, hpRatio, shieldRatio, LINEAGE_NONE,
+                    hpRatio <= 0.33F, false, showIntroBanner, ttlTicks);
+        } else {
+            bossBannerSink.accept(entityId, hpRatio, shieldRatio, showIntroBanner, ttlTicks);
+        }
+    }
+
+    /**
+     * V2 增强版顶部三段暗金铆钉「缝合器官血条」更新入口，支持献祭血统徽章、33% 破笼裸核与破核蓄力提示。
+     */
+    public static void updateBossBannerEx(int entityId, float hpRatio, float shieldRatio,
+                                          int lineage, boolean coreExposed, boolean coreCharging,
+                                          boolean showIntroBanner, int ttlTicks) {
+        BossBannerExSink exSink = bossBannerExSink;
+        if (exSink != null) {
+            exSink.accept(entityId, hpRatio, shieldRatio, lineage, coreExposed, coreCharging, showIntroBanner, ttlTicks);
+        } else {
+            bossBannerSink.accept(entityId, hpRatio, shieldRatio, showIntroBanner, ttlTicks);
+        }
     }
 
     /** 立即隐藏顶部电影横幅 HUD。 */
     public static void clearBossBanner(int entityId) {
+        BossBannerExSink exSink = bossBannerExSink;
+        if (exSink != null) {
+            exSink.accept(entityId, 0.0F, 0.0F, LINEAGE_NONE, false, false, false, 0);
+        }
         bossBannerSink.accept(entityId, 0.0F, 0.0F, false, 0);
     }
 

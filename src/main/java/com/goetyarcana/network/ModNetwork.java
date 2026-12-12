@@ -72,6 +72,11 @@ public final class ModNetwork {
                 .consumerMainThread(SoulPursuitPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(ShriekmawWhipPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ShriekmawWhipPacket::encode)
+                .decoder(ShriekmawWhipPacket::decode)
+                .consumerMainThread(ShriekmawWhipPacket::handle)
+                .add();
         CHANNEL.messageBuilder(ShriekmawBashPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ShriekmawBashPacket::encode)
                 .decoder(ShriekmawBashPacket::decode)
@@ -202,6 +207,31 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 客户端左键鞭刃（含空挥）。 */
+    public static void sendShriekmawWhip() {
+        CHANNEL.sendToServer(new ShriekmawWhipPacket());
+    }
+
+    public record ShriekmawWhipPacket() {
+        public static void encode(ShriekmawWhipPacket p, FriendlyByteBuf b) {
+        }
+
+        public static ShriekmawWhipPacket decode(FriendlyByteBuf b) {
+            return new ShriekmawWhipPacket();
+        }
+
+        public static void handle(ShriekmawWhipPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> {
+                ServerPlayer sender = c.getSender();
+                if (sender != null) {
+                    com.goetyarcana.event.ShriekPhase3Handler.tryWhip(sender);
+                }
+            });
+            c.setPacketHandled(true);
+        }
     }
 
     /** 客户端举盾左键冲撞。 */
