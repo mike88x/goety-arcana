@@ -69,6 +69,7 @@ public final class ShriekPhase2AHandler {
             return;
         }
         if (!(mob instanceof Monster) || isEcho(mob)
+                || isPhase2BMob(mob)
                 || mob.getPersistentData().getBoolean(TAG_BUFFED)) {
             return;
         }
@@ -107,6 +108,12 @@ public final class ShriekPhase2AHandler {
         if (entity.getPersistentData().getFloat(TAG_SHIELD) > 0.0F || isEcho(entity)) {
             syncState(entity);
         }
+    }
+
+    private static boolean isPhase2BMob(Mob mob) {
+        return mob instanceof com.goetyarcana.entity.ShriekWraithEntity
+                || mob instanceof com.goetyarcana.entity.ShriekLanternbearerEntity
+                || mob instanceof com.goetyarcana.entity.RiftStalkerEntity;
     }
 
     /** 灵魂盾抵伤。 */
@@ -274,7 +281,7 @@ public final class ShriekPhase2AHandler {
             return;
         }
         var server = event.getServer();
-        if (server.getTickCount() % 50 != 0) {
+        if (server.getTickCount() % 100 != 0) {
             return;
         }
         ServerLevel level = server.overworld();
@@ -294,10 +301,10 @@ public final class ShriekPhase2AHandler {
         ServerLevel level = (ServerLevel) player.level();
         int existing = level.getEntitiesOfClass(Monster.class,
                 player.getBoundingBox().inflate(48.0D)).size();
-        if (existing >= 44) {
+        if (existing >= 32) {
             return;
         }
-        int count = 2 + level.random.nextInt(3);
+        int count = 1 + level.random.nextInt(3);
         for (int i = 0; i < count; i++) {
             double angle = level.random.nextDouble() * Math.PI * 2.0D;
             double dist = 22.0D + level.random.nextDouble() * 18.0D;
