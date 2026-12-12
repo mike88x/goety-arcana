@@ -225,7 +225,7 @@ public class ShriekmawModel extends Model {
         this.jawUpper.xRot -= idleBreathe;
         this.jawLower.xRot += idleBreathe;
 
-        // 1. 左键：断面蛇腹鞭刃逐节波浪延迟伸展（近节先出、远节逐帧拉脱并带末梢微震）
+        // 1. 左键：8 长条齐伸一体甩鞭（2 排主骨刃逐节波浪延迟飞伸交棒世界鞭 + 两侧 6 根骨肋前倾拉长）
         if (whipT > 0.001F || (whipPhase > 0.001F && whipPhase < 0.999F)) {
             float p = Mth.clamp(whipPhase, 0.0F, 1.0F);
             boolean usePhase = whipPhase > 0.001F && whipPhase < 0.999F;
@@ -235,24 +235,52 @@ public class ShriekmawModel extends Model {
             float e1 = usePhase ? whipSegEnv(p, 0.07F) : jawEnv;
             float e2 = usePhase ? whipSegEnv(p, 0.14F) : jawEnv;
 
-            this.jawUpper.xRot -= 0.14F * jawEnv;
-            this.jawLower.xRot += 0.18F * jawEnv;
+            // 大幅张开上下颚口露出幽火腔与鞭根
+            this.jawUpper.xRot -= 0.24F * jawEnv;
+            this.jawLower.xRot += 0.28F * jawEnv;
 
-            float wave1 = 0.10F * e0 * dir;
-            float wave2 = 0.16F * e1 * dir;
-            float wave3 = 0.22F * e2 * dir;
+            float wave1 = 0.12F * e0 * dir;
+            float wave2 = 0.18F * e1 * dir;
+            float wave3 = 0.24F * e2 * dir;
 
-            this.sinewU1.z -= 2.4F * e0; this.sinewU1.yRot += wave1 * 0.7F;
-            this.bladeU1.z -= 6.8F * e0; this.bladeU1.yRot += wave1; this.bladeU1.xRot += 0.05F * e0;
-            this.sinewU2.z -= 2.6F * e1; this.sinewU2.yRot += wave2 * 0.7F;
-            this.bladeU2.z -= 7.6F * e1; this.bladeU2.yRot += wave2; this.bladeU2.xRot += 0.08F * e1;
-            this.sinewU3.z -= 2.6F * e2; this.sinewU3.yRot += wave3 * 0.7F;
-            this.bladeU3.z -= 8.0F * e2; this.bladeU3.yRot += wave3; this.bladeU3.xRot += 0.12F * e2;
+            // 中段离手期（p=0.14..0.84）将远端节块平滑交棒给紧贴颚口起飞的世界 5.5 格主骨鞭，收招弹回
+            float detach = usePhase ? smoothWindow(p, 0.14F, 0.24F, 0.72F, 0.84F) : 0.0F;
+            float distalScale = Math.max(0.05F, 1.0F - 0.95F * detach);
 
-            this.sinewL1.z -= 2.1F * e0; this.sinewL1.yRot += wave1 * 0.65F;
-            this.bladeL1.z -= 6.2F * e0; this.bladeL1.yRot += wave1 * 0.9F; this.bladeL1.xRot += 0.06F * e0;
-            this.sinewL2.z -= 2.3F * e1; this.sinewL2.yRot += wave2 * 0.65F;
-            this.bladeL2.z -= 7.0F * e1; this.bladeL2.yRot += wave2 * 0.9F; this.bladeL2.xRot += 0.10F * e1;
+            this.sinewU1.z -= 2.8F * e0; this.sinewU1.yRot += wave1 * 0.7F;
+            this.sinewU1.zScale = 1.0F + 1.8F * e0;
+            this.bladeU1.z -= 7.4F * e0; this.bladeU1.yRot += wave1; this.bladeU1.xRot += 0.05F * e0;
+
+            this.sinewU2.z -= 2.8F * e1; this.sinewU2.yRot += wave2 * 0.7F;
+            this.sinewU2.zScale = (1.0F + 1.8F * e1) * distalScale;
+            this.sinewU2.xScale = distalScale; this.sinewU2.yScale = distalScale;
+            this.bladeU2.z -= 8.0F * e1; this.bladeU2.yRot += wave2; this.bladeU2.xRot += 0.08F * e1;
+            this.bladeU2.xScale = distalScale; this.bladeU2.yScale = distalScale; this.bladeU2.zScale = distalScale;
+
+            this.sinewU3.z -= 2.8F * e2; this.sinewU3.yRot += wave3 * 0.7F;
+            this.sinewU3.zScale = 1.0F + 1.8F * e2;
+            this.bladeU3.z -= 8.2F * e2; this.bladeU3.yRot += wave3; this.bladeU3.xRot += 0.12F * e2;
+
+            this.sinewL1.z -= 2.4F * e0; this.sinewL1.yRot += wave1 * 0.65F;
+            this.sinewL1.zScale = 1.0F + 1.8F * e0;
+            this.bladeL1.z -= 6.8F * e0; this.bladeL1.yRot += wave1 * 0.9F; this.bladeL1.xRot += 0.06F * e0;
+
+            this.sinewL2.z -= 2.5F * e1; this.sinewL2.yRot += wave2 * 0.65F;
+            this.sinewL2.zScale = (1.0F + 1.8F * e1) * distalScale;
+            this.sinewL2.xScale = distalScale; this.sinewL2.yScale = distalScale;
+            this.bladeL2.z -= 7.4F * e1; this.bladeL2.yRot += wave2 * 0.9F; this.bladeL2.xRot += 0.10F * e1;
+            this.bladeL2.xScale = distalScale; this.bladeL2.yScale = distalScale; this.bladeL2.zScale = distalScale;
+
+            // 护手两侧 6 根骨肋长条同步前倾扇形伸展拉长，与世界 6 股辅骨鞭无缝衔接
+            float ribFwd = 3.2F * e1;
+            float ribStretch = 1.0F + 0.45F * e1;
+            float ribTurn = 0.22F * e0;
+            this.ribL1.z -= ribFwd; this.ribL1.yRot += ribTurn; this.ribL1.xScale = ribStretch;
+            this.ribL2.z -= ribFwd; this.ribL2.yRot += ribTurn; this.ribL2.xScale = ribStretch;
+            this.ribL3.z -= ribFwd; this.ribL3.yRot += ribTurn; this.ribL3.xScale = ribStretch;
+            this.ribR1.z -= ribFwd; this.ribR1.yRot -= ribTurn; this.ribR1.xScale = ribStretch;
+            this.ribR2.z -= ribFwd; this.ribR2.yRot -= ribTurn; this.ribR2.xScale = ribStretch;
+            this.ribR3.z -= ribFwd; this.ribR3.yRot -= ribTurn; this.ribR3.xScale = ribStretch;
         }
 
         // 2. 短按右键：反折骸骨臂炮（握柄隐入袖内，6 根铁肋向 +Z 后方紧抱小臂，裂颚张开成炮口）
@@ -317,6 +345,21 @@ public class ShriekmawModel extends Model {
         float base = Mth.sin((float) Math.pow(u, 0.72D) * (float) Math.PI);
         float rebound = u > 0.58F ? 0.06F * Mth.sin((u - 0.58F) * 14.0F) * (1.0F - u) : 0.0F;
         return Mth.clamp(base + rebound, 0.0F, 1.05F);
+    }
+
+    private static float smoothWindow(float p, float inStart, float inEnd, float outStart, float outEnd) {
+        if (p <= inStart || p >= outEnd) {
+            return 0.0F;
+        }
+        if (p < inEnd) {
+            float u = Mth.clamp((p - inStart) / Math.max(0.001F, inEnd - inStart), 0.0F, 1.0F);
+            return u * u * (3.0F - 2.0F * u);
+        }
+        if (p > outStart) {
+            float u = Mth.clamp((outEnd - p) / Math.max(0.001F, outEnd - outStart), 0.0F, 1.0F);
+            return u * u * (3.0F - 2.0F * u);
+        }
+        return 1.0F;
     }
 
     @Override

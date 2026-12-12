@@ -39,6 +39,14 @@ public class ShriekmawItem extends SwordItem {
             public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
                 return com.goetyarcana.client.renderer.ShriekmawItemRenderer.getInstance();
             }
+
+            @Override
+            public net.minecraft.client.model.HumanoidModel.ArmPose getArmPose(
+                    net.minecraft.world.entity.LivingEntity entityLiving,
+                    net.minecraft.world.InteractionHand hand,
+                    net.minecraft.world.item.ItemStack itemStack) {
+                return com.goetyarcana.client.ShriekmawArmPose.getArmPose(entityLiving, hand, itemStack);
+            }
         });
     }
 

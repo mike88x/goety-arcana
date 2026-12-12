@@ -22,10 +22,10 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 /**
- * 独特异形武器「骸啸裂颚（Shriekmaw）」原版 BEWLR 动态活体 3D 渲染器（V3 形态联动版）。
+ * 独特异形武器「骸啸裂颚（Shriekmaw）」原版 BEWLR 动态活体 3D 渲染器（V6 Goety 哥特重铸版）。
  * <ul>
- *   <li>GUI 物品栏/快捷栏：实时随当前武器形态（常态骨刃 / 断面鞭刃 / 套臂重炮 / 六角魂盾）切换 16x16 高精图标，反噬充能态叠画紫青脉动光晕；</li>
- *   <li>第一/第三人称手持：实时驱动 {@code ShriekmawModel} 60fps 平滑变形，含 2 段交替斜抽甩鞭、套臂重炮后坐力、居中顶盾冲刺姿势。</li>
+ *   <li>GUI 物品栏/快捷栏：实时随当前武器形态（常态骨刃 / 8 股骨鞭 / 套臂黑铁炮 / 哥特法阵盾）切换 32x32 高清 Goety 图标，反噬充能态叠画暗紫幽青咒环；</li>
+ *   <li>第一/第三人称手持：实时驱动 {@code ShriekmawModel} 60fps 变形，并在盾态展开双层反向旋转哥特邪典大法阵结界（第三人称达 ~2.2 格覆盖全身）。</li>
  * </ul>
  */
 public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer {
@@ -182,16 +182,16 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
         VertexConsumer mainVc = buffer.getBuffer(RenderType.entityCutoutNoCull(TEX_3D));
         m.renderToBuffer(poseStack, mainVc, packedLight, packedOverlay, 1.0F, 1.0F, 1.0F, 1.0F);
 
-        // 发光眼/魂筋/锯齿电脉渲染层（反噬充能态炽紫增强）
+        // Goety 克制幽青 / 反噬暗紫魂火发光层
         VertexConsumer glowVc = buffer.getBuffer(RenderType.eyes(GLOW_3D));
-        float gr = charged ? 1.00F : 0.88F;
-        float gg = charged ? 0.72F : 0.96F;
-        float gb = 1.00F;
+        float gr = charged ? 0.94F : 0.76F;
+        float gg = charged ? 0.62F : 0.94F;
+        float gb = charged ? 1.00F : 0.98F;
         m.renderToBuffer(poseStack, glowVc, FULL_LIGHT, OverlayTexture.NO_OVERLAY, gr, gg, gb, 1.0F);
 
-        // 长按右键举盾 / 冲撞：在护盾前方展开六角镇魂魂盾膜（可凸成冲撞尖锥）
+        // 长按右键举盾 / 冲撞：在护盾前方展开扩容双层反向旋转哥特邪典符文法阵盾
         if (shieldT > 0.08F) {
-            renderHexShieldFilm(poseStack, buffer, shieldT, bashT, charged, ageTicks);
+            renderHexShieldFilm(poseStack, buffer, ctx.firstPerson(), shieldT, bashT, charged, ageTicks);
         }
 
         poseStack.popPose();
@@ -249,35 +249,78 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
                 .overlayCoords(packedOverlay).uv2(FULL_LIGHT).normal(norm, 0.0F, 0.0F, 1.0F).endVertex();
 
         if (charged) {
-            int auraA = Mth.clamp(Math.round(115.0F + 55.0F * Mth.sin(ageTicks * 0.25F)), 60, 180);
+            int auraA = Mth.clamp(Math.round(105.0F + 50.0F * Mth.sin(ageTicks * 0.25F)), 55, 165);
             VertexConsumer aura = buffer.getBuffer(ShriekPhase3FX.getLightningTexType(activeIcon));
-            aura.vertex(mat, -0.05F, -0.05F, 0.52F).color(210, 128, 255, auraA).uv(0.0F, 1.0F)
+            aura.vertex(mat, -0.05F, -0.05F, 0.52F).color(164, 92, 215, auraA).uv(0.0F, 1.0F)
                     .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 0.0F, 1.0F).endVertex();
-            aura.vertex(mat, 1.05F, -0.05F, 0.52F).color(210, 128, 255, auraA).uv(1.0F, 1.0F)
+            aura.vertex(mat, 1.05F, -0.05F, 0.52F).color(164, 92, 215, auraA).uv(1.0F, 1.0F)
                     .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 0.0F, 1.0F).endVertex();
-            aura.vertex(mat, 1.05F, 1.05F, 0.52F).color(92, 240, 255, auraA).uv(1.0F, 0.0F)
+            aura.vertex(mat, 1.05F, 1.05F, 0.52F).color(68, 198, 224, auraA).uv(1.0F, 0.0F)
                     .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 0.0F, 1.0F).endVertex();
-            aura.vertex(mat, -0.05F, 1.05F, 0.52F).color(92, 240, 255, auraA).uv(0.0F, 0.0F)
+            aura.vertex(mat, -0.05F, 1.05F, 0.52F).color(68, 198, 224, auraA).uv(0.0F, 0.0F)
                     .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 0.0F, 1.0F).endVertex();
         }
         poseStack.popPose();
     }
 
-    private static void renderHexShieldFilm(PoseStack poseStack, MultiBufferSource buffer,
+    private static void renderHexShieldFilm(PoseStack poseStack, MultiBufferSource buffer, boolean isFirst,
                                             float shieldT, float bashT, boolean charged, float ageTicks) {
         poseStack.pushPose();
-        // 位于护手前方 -Z 面
-        poseStack.translate(0.0F, 0.0F, -0.34F - bashT * 0.16F);
-        float halfSize = 0.62F * shieldT * (1.0F + 0.04F * Mth.sin(ageTicks * 0.24F));
-        Matrix4f mat = poseStack.last().pose();
-        Matrix3f norm = poseStack.last().normal();
+        // 位于护手前方 -Z 面：第三人称放大至约 2.1~2.3 格覆盖全身，第一人称保持中心通透不挡准星
+        poseStack.translate(0.0F, 0.0F, (isFirst ? -0.44F : -0.36F) - bashT * 0.18F);
+        float pulse = 1.0F + 0.035F * Mth.sin(ageTicks * 0.22F);
+        float innerHalf = (isFirst ? 0.88F : 1.15F) * shieldT * pulse;
+        float outerHalf = (isFirst ? 1.06F : 1.42F) * shieldT * pulse;
 
-        int r = charged ? 212 : 96;
-        int g = charged ? 148 : 238;
-        int b = 255;
-        int a = Mth.clamp(Math.round(210.0F * shieldT), 0, 255);
+        int inR = charged ? 186 : 72;
+        int inG = charged ? 96 : 198;
+        int inB = charged ? 232 : 224;
+        int outR = charged ? 216 : 136;
+        int outG = charged ? 170 : 98;
+        int outB = charged ? 86 : 212;
+        int inA = Mth.clamp(Math.round((isFirst ? 165.0F : 220.0F) * shieldT), 0, 255);
+        int outA = Mth.clamp(Math.round((isFirst ? 135.0F : 190.0F) * shieldT), 0, 255);
 
         VertexConsumer vc = buffer.getBuffer(ShriekPhase3FX.getLightningTexType(HEX_SHIELD_TEX));
+        float innerSpin = ageTicks * 1.4F + bashT * 8.0F;
+        float outerSpin = -ageTicks * 0.95F - bashT * 6.0F;
+
+        // 内层顺时针旋转邪典法阵盘
+        poseStack.pushPose();
+        poseStack.mulPose(Axis.ZP.rotationDegrees(innerSpin));
+        emitShieldQuad(vc, poseStack.last().pose(), poseStack.last().normal(), innerHalf, inR, inG, inB, inA);
+        poseStack.popPose();
+
+        // 外层逆时针旋转大咒文环（错开 z=-0.04F 防重叠闪烁）
+        poseStack.pushPose();
+        poseStack.translate(0.0F, 0.0F, -0.04F);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(outerSpin));
+        emitShieldQuad(vc, poseStack.last().pose(), poseStack.last().normal(), outerHalf, outR, outG, outB, outA);
+        poseStack.popPose();
+
+        // 若处于举盾冲撞态，额外前凸绘制 8 棱哥特尖锥冲撞棱芒
+        if (bashT > 0.05F) {
+            Matrix4f mat = poseStack.last().pose();
+            VertexConsumer coneVc = buffer.getBuffer(ShriekPhase3FX.getPureLightningType());
+            float tipZ = -0.58F * bashT;
+            int ca = Mth.clamp(Math.round(205.0F * bashT), 0, 255);
+            for (int i = 0; i < 8; i++) {
+                float ang0 = (i / 8.0F) * ((float) Math.PI * 2.0F);
+                float ang1 = ((i + 1) / 8.0F) * ((float) Math.PI * 2.0F);
+                float ringR = innerHalf * 0.84F;
+                float x0 = Mth.cos(ang0) * ringR, y0 = Mth.sin(ang0) * ringR;
+                float x1 = Mth.cos(ang1) * ringR, y1 = Mth.sin(ang1) * ringR;
+                coneVc.vertex(mat, x0, y0, 0.0F).color(68, 198, 224, ca / 2).endVertex();
+                coneVc.vertex(mat, x1, y1, 0.0F).color(142, 72, 198, ca / 2).endVertex();
+                coneVc.vertex(mat, 0.0F, 0.0F, tipZ).color(186, 242, 248, ca).endVertex();
+                coneVc.vertex(mat, 0.0F, 0.0F, tipZ).color(186, 242, 248, ca).endVertex();
+            }
+        }
+        poseStack.popPose();
+    }
+
+    private static void emitShieldQuad(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
+                                       float halfSize, int r, int g, int b, int a) {
         vc.vertex(mat, -halfSize, -halfSize, 0.0F).color(r, g, b, a).uv(0.0F, 1.0F)
                 .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 0.0F, 1.0F).endVertex();
         vc.vertex(mat, halfSize, -halfSize, 0.0F).color(r, g, b, a).uv(1.0F, 1.0F)
@@ -286,24 +329,6 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
                 .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 0.0F, 1.0F).endVertex();
         vc.vertex(mat, -halfSize, halfSize, 0.0F).color(r, g, b, a).uv(0.0F, 0.0F)
                 .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 0.0F, 1.0F).endVertex();
-
-        // 若处于举盾冲撞态，额外前凸绘制六边形尖锥射线棱
-        if (bashT > 0.05F) {
-            VertexConsumer coneVc = buffer.getBuffer(ShriekPhase3FX.getPureLightningType());
-            float tipZ = -0.42F * bashT;
-            int ca = Mth.clamp(Math.round(195.0F * bashT), 0, 255);
-            for (int i = 0; i < 6; i++) {
-                float ang0 = (i / 6.0F) * ((float) Math.PI * 2.0F);
-                float ang1 = ((i + 1) / 6.0F) * ((float) Math.PI * 2.0F);
-                float x0 = Mth.cos(ang0) * halfSize * 0.85F, y0 = Mth.sin(ang0) * halfSize * 0.85F;
-                float x1 = Mth.cos(ang1) * halfSize * 0.85F, y1 = Mth.sin(ang1) * halfSize * 0.85F;
-                coneVc.vertex(mat, x0, y0, 0.0F).color(92, 240, 255, ca / 2).endVertex();
-                coneVc.vertex(mat, x1, y1, 0.0F).color(196, 112, 255, ca / 2).endVertex();
-                coneVc.vertex(mat, 0.0F, 0.0F, tipZ).color(224, 252, 255, ca).endVertex();
-                coneVc.vertex(mat, 0.0F, 0.0F, tipZ).color(224, 252, 255, ca).endVertex();
-            }
-        }
-        poseStack.popPose();
     }
 
     private static Player findLikelyHolder(Minecraft mc, ItemStack stack) {

@@ -87,12 +87,12 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
         renderBoneShellFins(solidVc, lightVc, poseStack.last().pose(), charged);
         poseStack.popPose();
 
-        // 4. 能量环晕（常规 1 圈倾斜青白涡流环；充能额外叠 2 圈交叉炽紫暗金过载环）
+        // 4. Goety 咒环晕（常规幽青鬼火环；充能额外叠炽紫 + 氧化暗金交叉过载环）
         poseStack.pushPose();
         poseStack.mulPose(Axis.ZP.rotationDegrees(age * 18.0F));
         poseStack.mulPose(Axis.XP.rotationDegrees(72.0F));
         emitEnergyRing(lightVc, poseStack.last().pose(), 0.34F, 0.055F,
-                charged ? 0.96F : 0.45F, charged ? 0.52F : 0.96F, 1.0F, 0.90F);
+                charged ? 0.74F : 0.28F, charged ? 0.38F : 0.78F, 0.88F, 0.90F);
         poseStack.popPose();
 
         if (charged) {
@@ -101,7 +101,7 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
             poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
             poseStack.mulPose(Axis.YP.rotationDegrees(-age * 22.0F));
             emitEnergyRing(lightVc, poseStack.last().pose(), 0.44F, 0.065F,
-                    1.00F, 0.80F, 0.32F, 0.88F);
+                    0.85F, 0.67F, 0.34F, 0.88F);
             poseStack.popPose();
 
             poseStack.pushPose();
@@ -109,7 +109,7 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
             poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
             poseStack.mulPose(Axis.YP.rotationDegrees(age * 26.0F));
             emitEnergyRing(lightVc, poseStack.last().pose(), 0.40F, 0.055F,
-                    0.86F, 0.36F, 1.00F, 0.86F);
+                    0.72F, 0.32F, 0.88F, 0.86F);
             poseStack.popPose();
         }
 
@@ -120,12 +120,12 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
     private static void renderSoulOctahedron(VertexConsumer vc, Matrix4f mat, boolean charged) {
         float rXy = 0.16F;
         float rZ = 0.24F;
-        int cr = charged ? 248 : 205;
-        int cg = charged ? 175 : 252;
-        int cb = 255;
-        int er = charged ? 255 : 108;
-        int eg = charged ? 210 : 238;
-        int eb = charged ? 105 : 255;
+        int cr = charged ? 216 : 146;
+        int cg = charged ? 170 : 224;
+        int cb = charged ? 86 : 236;
+        int er = charged ? 186 : 44;
+        int eg = charged ? 96 : 146;
+        int eb = charged ? 232 : 174;
 
         float[][] dirs = {
                 {1.0F, 0.0F}, {0.0F, 1.0F}, {-1.0F, 0.0F}, {0.0F, -1.0F}
@@ -151,35 +151,35 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
 
     private static void renderBoneShellFins(VertexConsumer solidVc, VertexConsumer lightVc,
                                             Matrix4f mat, boolean charged) {
-        int edgeR = charged ? 250 : 152;
-        int edgeG = charged ? 165 : 246;
-        int edgeB = 255;
+        int edgeR = charged ? 216 : 156;
+        int edgeG = charged ? 170 : 118;
+        int edgeB = charged ? 86 : 54;
 
         for (int i = 0; i < 4; i++) {
             float ang = i * ((float) Math.PI * 0.5F) + ((float) Math.PI * 0.25F);
             float ca = Mth.cos(ang), sa = Mth.sin(ang);
             float tx = -sa, ty = ca;
 
-            float rIn = 0.14F, rOut = 0.30F, rMid = 0.23F;
+            float rIn = 0.14F, rOut = 0.31F, rMid = 0.23F;
             float zTip = 0.28F, zBack = -0.32F, zMid = 0.02F;
             float halfThick = 0.036F;
 
-            // 骨棱外侧刃面（两片倾斜合脊）
-            solidVc.vertex(mat, ca * rIn, sa * rIn, zTip).color(26, 18, 42, 240).endVertex();
-            solidVc.vertex(mat, ca * rOut + tx * halfThick, sa * rOut + ty * halfThick, zMid).color(74, 96, 122, 240).endVertex();
-            solidVc.vertex(mat, ca * rMid, sa * rMid, zBack).color(34, 30, 56, 240).endVertex();
-            solidVc.vertex(mat, ca * rIn - tx * halfThick, sa * rIn - ty * halfThick, zMid).color(56, 70, 98, 240).endVertex();
+            // 深炭铸铁 + 古铜背脊 + 泛黄枯骨外尖刺
+            solidVc.vertex(mat, ca * rIn, sa * rIn, zTip).color(16, 17, 21, 242).endVertex();
+            solidVc.vertex(mat, ca * rOut + tx * halfThick, sa * rOut + ty * halfThick, zMid).color(198, 190, 168, 242).endVertex();
+            solidVc.vertex(mat, ca * rMid, sa * rMid, zBack).color(34, 37, 44, 242).endVertex();
+            solidVc.vertex(mat, ca * rIn - tx * halfThick, sa * rIn - ty * halfThick, zMid).color(156, 118, 54, 242).endVertex();
 
-            solidVc.vertex(mat, ca * rIn, sa * rIn, zTip).color(26, 18, 42, 240).endVertex();
-            solidVc.vertex(mat, ca * rIn + tx * halfThick, sa * rIn + ty * halfThick, zMid).color(56, 70, 98, 240).endVertex();
-            solidVc.vertex(mat, ca * rMid, sa * rMid, zBack).color(34, 30, 56, 240).endVertex();
-            solidVc.vertex(mat, ca * rOut - tx * halfThick, sa * rOut - ty * halfThick, zMid).color(74, 96, 122, 240).endVertex();
+            solidVc.vertex(mat, ca * rIn, sa * rIn, zTip).color(16, 17, 21, 242).endVertex();
+            solidVc.vertex(mat, ca * rIn + tx * halfThick, sa * rIn + ty * halfThick, zMid).color(156, 118, 54, 242).endVertex();
+            solidVc.vertex(mat, ca * rMid, sa * rMid, zBack).color(34, 37, 44, 242).endVertex();
+            solidVc.vertex(mat, ca * rOut - tx * halfThick, sa * rOut - ty * halfThick, zMid).color(198, 190, 168, 242).endVertex();
 
-            // 外刃发光细棱线
-            lightVc.vertex(mat, ca * rIn, sa * rIn, zTip).color(edgeR, edgeG, edgeB, 240).endVertex();
-            lightVc.vertex(mat, ca * (rOut + 0.025F), sa * (rOut + 0.025F), zMid).color(235, 252, 255, 245).endVertex();
-            lightVc.vertex(mat, ca * rMid, sa * rMid, zBack).color(edgeR, edgeG, edgeB, 210).endVertex();
-            lightVc.vertex(mat, ca * (rOut - 0.03F), sa * (rOut - 0.03F), zMid).color(edgeR, edgeG, edgeB, 140).endVertex();
+            // 外刃氧化暗金+微弱鬼火棱线
+            lightVc.vertex(mat, ca * rIn, sa * rIn, zTip).color(edgeR, edgeG, edgeB, 210).endVertex();
+            lightVc.vertex(mat, ca * (rOut + 0.025F), sa * (rOut + 0.025F), zMid).color(146, 224, 236, 200).endVertex();
+            lightVc.vertex(mat, ca * rMid, sa * rMid, zBack).color(edgeR, edgeG, edgeB, 185).endVertex();
+            lightVc.vertex(mat, ca * (rOut - 0.03F), sa * (rOut - 0.03F), zMid).color(edgeR, edgeG, edgeB, 110).endVertex();
         }
     }
 
@@ -187,10 +187,12 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
         int segs = 6;
         float zStart = -0.15F;
         float zEnd = -1.75F;
-        int outR = charged ? 215 : 148;
-        int outG = charged ? 95 : 88;
-        int inR = charged ? 255 : 196;
-        int inG = charged ? 195 : 250;
+        int outR = charged ? 168 : 108;
+        int outG = charged ? 72 : 52;
+        int outB = charged ? 212 : 152;
+        int inR = charged ? 216 : 68;
+        int inG = charged ? 170 : 196;
+        int inB = charged ? 86 : 222;
 
         for (int s = 0; s < segs; s++) {
             float t0 = s / (float) segs;
@@ -210,27 +212,27 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
             int aIn0 = Mth.clamp(Math.round((1.0F - t0) * 235.0F), 0, 255);
             int aIn1 = Mth.clamp(Math.round((1.0F - t1) * 235.0F), 0, 255);
 
-            // 十字交错外层紫电尾焰
-            vc.vertex(mat, -rOut0, 0.0F, z0).color(outR, outG, 255, aOut0).endVertex();
-            vc.vertex(mat, rOut0, 0.0F, z0).color(outR, outG, 255, aOut0).endVertex();
-            vc.vertex(mat, rOut1, 0.0F, z1).color(outR, outG, 255, aOut1).endVertex();
-            vc.vertex(mat, -rOut1, 0.0F, z1).color(outR, outG, 255, aOut1).endVertex();
+            // 十字交错外层黑紫魂烟尾焰
+            vc.vertex(mat, -rOut0, 0.0F, z0).color(outR, outG, outB, aOut0).endVertex();
+            vc.vertex(mat, rOut0, 0.0F, z0).color(outR, outG, outB, aOut0).endVertex();
+            vc.vertex(mat, rOut1, 0.0F, z1).color(outR, outG, outB, aOut1).endVertex();
+            vc.vertex(mat, -rOut1, 0.0F, z1).color(outR, outG, outB, aOut1).endVertex();
 
-            vc.vertex(mat, 0.0F, -rOut0, z0).color(outR, outG, 255, aOut0).endVertex();
-            vc.vertex(mat, 0.0F, rOut0, z0).color(outR, outG, 255, aOut0).endVertex();
-            vc.vertex(mat, 0.0F, rOut1, z1).color(outR, outG, 255, aOut1).endVertex();
-            vc.vertex(mat, 0.0F, -rOut1, z1).color(outR, outG, 255, aOut1).endVertex();
+            vc.vertex(mat, 0.0F, -rOut0, z0).color(outR, outG, outB, aOut0).endVertex();
+            vc.vertex(mat, 0.0F, rOut0, z0).color(outR, outG, outB, aOut0).endVertex();
+            vc.vertex(mat, 0.0F, rOut1, z1).color(outR, outG, outB, aOut1).endVertex();
+            vc.vertex(mat, 0.0F, -rOut1, z1).color(outR, outG, outB, aOut1).endVertex();
 
-            // 炽亮内芯尾焰
-            vc.vertex(mat, -rIn0, 0.0F, z0).color(inR, inG, 255, aIn0).endVertex();
-            vc.vertex(mat, rIn0, 0.0F, z0).color(inR, inG, 255, aIn0).endVertex();
-            vc.vertex(mat, rIn1, 0.0F, z1).color(inR, inG, 255, aIn1).endVertex();
-            vc.vertex(mat, -rIn1, 0.0F, z1).color(inR, inG, 255, aIn1).endVertex();
+            // 内芯幽冥鬼火尾焰
+            vc.vertex(mat, -rIn0, 0.0F, z0).color(inR, inG, inB, aIn0).endVertex();
+            vc.vertex(mat, rIn0, 0.0F, z0).color(inR, inG, inB, aIn0).endVertex();
+            vc.vertex(mat, rIn1, 0.0F, z1).color(inR, inG, inB, aIn1).endVertex();
+            vc.vertex(mat, -rIn1, 0.0F, z1).color(inR, inG, inB, aIn1).endVertex();
 
-            vc.vertex(mat, 0.0F, -rIn0, z0).color(inR, inG, 255, aIn0).endVertex();
-            vc.vertex(mat, 0.0F, rIn0, z0).color(inR, inG, 255, aIn0).endVertex();
-            vc.vertex(mat, 0.0F, rIn1, z1).color(inR, inG, 255, aIn1).endVertex();
-            vc.vertex(mat, 0.0F, -rIn1, z1).color(inR, inG, 255, aIn1).endVertex();
+            vc.vertex(mat, 0.0F, -rIn0, z0).color(inR, inG, inB, aIn0).endVertex();
+            vc.vertex(mat, 0.0F, rIn0, z0).color(inR, inG, inB, aIn0).endVertex();
+            vc.vertex(mat, 0.0F, rIn1, z1).color(inR, inG, inB, aIn1).endVertex();
+            vc.vertex(mat, 0.0F, -rIn1, z1).color(inR, inG, inB, aIn1).endVertex();
         }
     }
 
