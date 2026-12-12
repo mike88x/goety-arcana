@@ -169,12 +169,12 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
                     float s = u * u * (3.0F - 2.0F * u);
                     thrust = Mth.lerp(s, 1.00F, 0.00F);
                 }
-                whipShiftX = -0.06F * Math.max(0.0F, thrust) * dir;
-                whipShiftY = 0.03F * thrust;
-                whipShiftZ = -0.16F * thrust;
-                whipYaw = (isFirst ? 10.0F : 4.0F) * thrust * dir;
-                whipPitch = -10.0F * Math.max(0.0F, thrust);
-                whipRoll = (isFirst ? 8.0F : 4.0F) * thrust * dir;
+                whipShiftX = (isFirst ? -0.03F : -0.06F) * Math.max(0.0F, thrust) * dir;
+                whipShiftY = (isFirst ? 0.015F : 0.03F) * thrust;
+                whipShiftZ = (isFirst ? -0.10F : -0.16F) * thrust;
+                whipYaw = (isFirst ? 5.0F : 4.0F) * thrust * dir;
+                whipPitch = (isFirst ? -5.0F : -10.0F) * Math.max(0.0F, thrust);
+                whipRoll = (isFirst ? 4.0F : 4.0F) * thrust * dir;
             }
 
             poseStack.translate(guardShiftX + whipShiftX, guardShiftY + whipShiftY, armSlipZ + whipShiftZ);
