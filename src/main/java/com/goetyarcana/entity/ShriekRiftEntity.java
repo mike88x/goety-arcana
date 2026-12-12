@@ -127,6 +127,19 @@ public class ShriekRiftEntity extends Entity {
         }
         server.addFreshEntity(spawnedEntity);
         this.spawned++;
+        if (server.random.nextFloat() < 0.25F) {
+            Entity stalker = com.goetyarcana.registry.ModEntities.RIFT_STALKER.get().create(server);
+            if (stalker != null) {
+                stalker.moveTo(this.getX(), this.getY() + 0.35D, this.getZ(),
+                        server.random.nextFloat() * 360.0F, 0.0F);
+                if (stalker instanceof Mob stalkerMob) {
+                    stalkerMob.finalizeSpawn(server,
+                            server.getCurrentDifficultyAt(stalkerMob.blockPosition()),
+                            net.minecraft.world.entity.MobSpawnType.EVENT, null, null);
+                }
+                server.addFreshEntity(stalker);
+            }
+        }
         ModNetwork.sendShriekRiftEvent(server, ShriekPhase2AVisuals.RIFT_EVENT_SPAWN_MOB,
                 this.getId(), this.dimType, this.getX(), this.getY(), this.getZ());
     }

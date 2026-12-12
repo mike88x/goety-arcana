@@ -75,6 +75,18 @@ public final class ModItems {
             ITEMS.register("void_rupture_focus", com.goetyarcana.item.VoidRuptureFocus::new);
 
     /** 虚空碎片：虚空物品的合成材料 */
+    public static final RegistryObject<Item> SHRIEK_WRAITH_SPAWN_EGG =
+            ITEMS.register("shriek_wraith_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+                    ModEntities.SHRIEK_WRAITH, 0x162230, 0x4EE8FF, new Item.Properties()));
+
+    public static final RegistryObject<Item> SHRIEK_LANTERNBEARER_SPAWN_EGG =
+            ITEMS.register("shriek_lanternbearer_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+                    ModEntities.SHRIEK_LANTERNBEARER, 0x141D28, 0x72F4FF, new Item.Properties()));
+
+    public static final RegistryObject<Item> RIFT_STALKER_SPAWN_EGG =
+            ITEMS.register("rift_stalker_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+                    ModEntities.RIFT_STALKER, 0x120E20, 0xB86CFF, new Item.Properties()));
+
     public static final RegistryObject<Item> SHRIEK_ALTAR =
             ITEMS.register("shriek_altar", () -> new net.minecraft.world.item.BlockItem(
                     ModBlocks.SHRIEK_ALTAR.get(), new Item.Properties()));

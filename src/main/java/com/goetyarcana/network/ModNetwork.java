@@ -72,6 +72,27 @@ public final class ModNetwork {
                 .consumerMainThread(SoulPursuitPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(ShriekPhase2BStatusPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ShriekPhase2BStatusPacket::encode)
+                .decoder(ShriekPhase2BStatusPacket::decode)
+                .consumerMainThread(ShriekPhase2BStatusPacket::handle)
+                .add();
+        CHANNEL.messageBuilder(ShriekPhase2BBurstPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ShriekPhase2BBurstPacket::encode)
+                .decoder(ShriekPhase2BBurstPacket::decode)
+                .consumerMainThread(ShriekPhase2BBurstPacket::handle)
+                .add();
+        CHANNEL.messageBuilder(ShriekPhase2BBeamPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ShriekPhase2BBeamPacket::encode)
+                .decoder(ShriekPhase2BBeamPacket::decode)
+                .consumerMainThread(ShriekPhase2BBeamPacket::handle)
+                .add();
+        CHANNEL.messageBuilder(ShriekPhase2BActionPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ShriekPhase2BActionPacket::encode)
+                .decoder(ShriekPhase2BActionPacket::decode)
+                .consumerMainThread(ShriekPhase2BActionPacket::handle)
+                .add();
+
         CHANNEL.messageBuilder(ShriekEntityStatePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ShriekEntityStatePacket::encode)
                 .decoder(ShriekEntityStatePacket::decode)
@@ -176,6 +197,133 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    // ---------------------------------------------------------------- 尖啸之夜 Phase 2B
+
+    public static void sendShriekPhase2BStatus(net.minecraft.world.entity.Entity entity, int mask, int ttl) {
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> entity),
+                new ShriekPhase2BStatusPacket(entity.getId(), mask, ttl));
+    }
+
+    public record ShriekPhase2BStatusPacket(int entityId, int mask, int ttl) {
+        public static void encode(ShriekPhase2BStatusPacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.entityId());
+            b.writeVarInt(p.mask());
+            b.writeVarInt(p.ttl());
+        }
+
+        public static ShriekPhase2BStatusPacket decode(FriendlyByteBuf b) {
+            return new ShriekPhase2BStatusPacket(b.readVarInt(), b.readVarInt(), b.readVarInt());
+        }
+
+        public static void handle(ShriekPhase2BStatusPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.event.ShriekPhase2BVisuals.applyStatusMask(
+                            p.entityId(), p.mask(), p.ttl())));
+            c.setPacketHandled(true);
+        }
+    }
+
+    public static void sendShriekPhase2BBurst(ServerLevel level, int eventType,
+                                              double x, double y, double z,
+                                              double dx, double dy, double dz) {
+        CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
+                        x, y, z, com.goetyarcana.event.ShriekPhase2BVisuals.STATUS_SYNC_RADIUS,
+                        level.dimension())),
+                new ShriekPhase2BBurstPacket(eventType, x, y, z, dx, dy, dz));
+    }
+
+    public record ShriekPhase2BBurstPacket(int eventType, double x, double y, double z,
+                                           double dx, double dy, double dz) {
+        public static void encode(ShriekPhase2BBurstPacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.eventType());
+            b.writeDouble(p.x());
+            b.writeDouble(p.y());
+            b.writeDouble(p.z());
+            b.writeDouble(p.dx());
+            b.writeDouble(p.dy());
+            b.writeDouble(p.dz());
+        }
+
+        public static ShriekPhase2BBurstPacket decode(FriendlyByteBuf b) {
+            return new ShriekPhase2BBurstPacket(b.readVarInt(), b.readDouble(), b.readDouble(),
+                    b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble());
+        }
+
+        public static void handle(ShriekPhase2BBurstPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.event.ShriekPhase2BVisuals.triggerBurstEvent(
+                            p.eventType(), p.x(), p.y(), p.z(), p.dx(), p.dy(), p.dz())));
+            c.setPacketHandled(true);
+        }
+    }
+
+    public static void sendShriekPhase2BBeam(ServerLevel level, int beamType,
+                                             double sx, double sy, double sz,
+                                             double tx, double ty, double tz, int dur) {
+        CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
+                        sx, sy, sz, com.goetyarcana.event.ShriekPhase2BVisuals.STATUS_SYNC_RADIUS,
+                        level.dimension())),
+                new ShriekPhase2BBeamPacket(beamType, sx, sy, sz, tx, ty, tz, dur));
+    }
+
+    public record ShriekPhase2BBeamPacket(int beamType, double sx, double sy, double sz,
+                                          double tx, double ty, double tz, int dur) {
+        public static void encode(ShriekPhase2BBeamPacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.beamType());
+            b.writeDouble(p.sx());
+            b.writeDouble(p.sy());
+            b.writeDouble(p.sz());
+            b.writeDouble(p.tx());
+            b.writeDouble(p.ty());
+            b.writeDouble(p.tz());
+            b.writeVarInt(p.dur());
+        }
+
+        public static ShriekPhase2BBeamPacket decode(FriendlyByteBuf b) {
+            return new ShriekPhase2BBeamPacket(b.readVarInt(), b.readDouble(), b.readDouble(),
+                    b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(), b.readVarInt());
+        }
+
+        public static void handle(ShriekPhase2BBeamPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.event.ShriekPhase2BVisuals.spawnBeam(
+                            p.beamType(), p.sx(), p.sy(), p.sz(), p.tx(), p.ty(), p.tz(), p.dur())));
+            c.setPacketHandled(true);
+        }
+    }
+
+    public static void sendShriekPhase2BAction(ServerLevel level, int entityId, int action, int ticks) {
+        net.minecraft.world.entity.Entity entity = level.getEntity(entityId);
+        if (entity == null) {
+            return;
+        }
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> entity),
+                new ShriekPhase2BActionPacket(entityId, action, ticks));
+    }
+
+    public record ShriekPhase2BActionPacket(int entityId, int actionType, int durationTicks) {
+        public static void encode(ShriekPhase2BActionPacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.entityId());
+            b.writeVarInt(p.actionType());
+            b.writeVarInt(p.durationTicks());
+        }
+
+        public static ShriekPhase2BActionPacket decode(FriendlyByteBuf b) {
+            return new ShriekPhase2BActionPacket(b.readVarInt(), b.readVarInt(), b.readVarInt());
+        }
+
+        public static void handle(ShriekPhase2BActionPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.event.ShriekPhase2BVisuals.triggerMobAction(
+                            p.entityId(), p.actionType(), p.durationTicks())));
+            c.setPacketHandled(true);
+        }
     }
 
     // ---------------------------------------------------------------- 尖啸之夜 Phase 2A

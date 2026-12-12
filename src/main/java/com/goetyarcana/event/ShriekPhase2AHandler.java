@@ -308,12 +308,20 @@ public final class ShriekPhase2AHandler {
             if (!level.isLoaded(pos) || !level.canSeeSky(pos)) {
                 continue;
             }
-            EntityType<?> type = switch (level.random.nextInt(4)) {
-                case 0 -> EntityType.ZOMBIE;
-                case 1 -> EntityType.SKELETON;
-                case 2 -> EntityType.SPIDER;
-                default -> EntityType.HUSK;
-            };
+            EntityType<?> type;
+            if (level.random.nextFloat() < 0.30F) {
+                int roll = level.random.nextInt(5);
+                type = roll < 2 ? com.goetyarcana.registry.ModEntities.SHRIEK_WRAITH.get()
+                        : roll < 3 ? com.goetyarcana.registry.ModEntities.SHRIEK_LANTERNBEARER.get()
+                        : com.goetyarcana.registry.ModEntities.RIFT_STALKER.get();
+            } else {
+                type = switch (level.random.nextInt(4)) {
+                    case 0 -> EntityType.ZOMBIE;
+                    case 1 -> EntityType.SKELETON;
+                    case 2 -> EntityType.SPIDER;
+                    default -> EntityType.HUSK;
+                };
+            }
             Entity spawned = type.create(level);
             if (spawned == null) {
                 continue;

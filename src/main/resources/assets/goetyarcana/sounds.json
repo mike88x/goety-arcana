@@ -3,147 +3,147 @@
     "category": "hostile",
     "subtitle": "subtitles.goetyarcana.void_explosion",
     "sounds": [
-      {
-        "name": "goetyarcana:void_explosion",
-        "stream": false,
-        "attenuation_distance": 48
-      }
+      { "name": "goetyarcana:void_explosion", "stream": false, "attenuation_distance": 48 }
     ]
   },
   "shriek_altar_formed": {
     "category": "block",
     "subtitle": "subtitles.goetyarcana.shriek_altar_formed",
     "sounds": [
-      {
-        "name": "goetyarcana:shriek_altar_formed",
-        "stream": false,
-        "attenuation_distance": 32
-      }
+      { "name": "goetyarcana:shriek_altar_formed", "stream": false, "attenuation_distance": 32 }
     ]
   },
   "shriek_altar_ritual": {
     "category": "block",
     "subtitle": "subtitles.goetyarcana.shriek_altar_ritual",
     "sounds": [
-      {
-        "name": "goetyarcana:shriek_altar_ritual",
-        "stream": false,
-        "attenuation_distance": 96
-      }
+      { "name": "goetyarcana:shriek_altar_ritual", "stream": false, "attenuation_distance": 96 }
     ]
   },
   "shriek_night_start": {
     "category": "weather",
     "subtitle": "subtitles.goetyarcana.shriek_night_start",
     "sounds": [
-      {
-        "name": "goetyarcana:shriek_night_start",
-        "stream": false
-      }
+      { "name": "goetyarcana:shriek_night_start", "stream": false }
     ]
   },
   "shriek_night_ambient": {
     "category": "ambient",
     "subtitle": "subtitles.goetyarcana.shriek_night_ambient",
     "sounds": [
-      {
-        "name": "goetyarcana:shriek_night_ambient_1",
-        "stream": false,
-        "attenuation_distance": 48,
-        "volume": 0.72
-      },
-      {
-        "name": "goetyarcana:shriek_night_ambient_2",
-        "stream": false,
-        "attenuation_distance": 48,
-        "volume": 0.68
-      }
+      { "name": "goetyarcana:shriek_night_ambient_1", "stream": false, "attenuation_distance": 48, "volume": 0.72 },
+      { "name": "goetyarcana:shriek_night_ambient_2", "stream": false, "attenuation_distance": 48, "volume": 0.68 }
     ]
   },
   "shriek_night_end": {
     "category": "weather",
     "subtitle": "subtitles.goetyarcana.shriek_night_end",
     "sounds": [
-      {
-        "name": "goetyarcana:shriek_night_end",
-        "stream": false
-      }
+      { "name": "goetyarcana:shriek_night_end", "stream": false }
     ]
   },
   "shriek_night_bgm": {
     "category": "ambient",
     "sounds": [
-      {
-        "name": "goetyarcana:shriek_night_bgm",
-        "stream": false,
-        "volume": 0.86
-      }
+      { "name": "goetyarcana:shriek_night_bgm", "stream": false, "volume": 0.86 }
     ]
   },
   "shriek_shield_hit": {
     "category": "hostile",
     "subtitle": "subtitles.goetyarcana.shriek_shield_hit",
     "sounds": [
-      {
-        "name": "goetyarcana:shriek_shield_hit",
-        "stream": false,
-        "attenuation_distance": 28
-      }
+      { "name": "goetyarcana:shriek_shield_hit", "stream": false, "attenuation_distance": 28 }
     ]
   },
   "shriek_shield_break": {
     "category": "hostile",
     "subtitle": "subtitles.goetyarcana.shriek_shield_break",
     "sounds": [
-      {
-        "name": "goetyarcana:shriek_shield_break",
-        "stream": false,
-        "attenuation_distance": 36
-      }
+      { "name": "goetyarcana:shriek_shield_break", "stream": false, "attenuation_distance": 36 }
     ]
   },
   "shriek_echo_spawn": {
     "category": "hostile",
     "subtitle": "subtitles.goetyarcana.shriek_echo_spawn",
     "sounds": [
-      {
-        "name": "goetyarcana:shriek_echo_spawn",
-        "stream": false,
-        "attenuation_distance": 32
-      }
+      { "name": "goetyarcana:shriek_echo_spawn", "stream": false, "attenuation_distance": 32 }
     ]
   },
   "shriek_rift_open": {
     "category": "hostile",
     "subtitle": "subtitles.goetyarcana.shriek_rift_open",
     "sounds": [
-      {
-        "name": "goetyarcana:shriek_rift_open",
-        "stream": false,
-        "attenuation_distance": 64
-      }
+      { "name": "goetyarcana:shriek_rift_open", "stream": false, "attenuation_distance": 64 }
     ]
   },
   "shriek_rift_spawn": {
     "category": "hostile",
     "subtitle": "subtitles.goetyarcana.shriek_rift_spawn",
     "sounds": [
-      {
-        "name": "goetyarcana:shriek_rift_spawn",
-        "stream": false,
-        "attenuation_distance": 40
-      }
+      { "name": "goetyarcana:shriek_rift_spawn", "stream": false, "attenuation_distance": 40 }
     ]
   },
   "shriek_rift_close": {
     "category": "hostile",
     "subtitle": "subtitles.goetyarcana.shriek_rift_close",
     "sounds": [
-      {
-        "name": "goetyarcana:shriek_rift_close",
-        "stream": false,
-        "attenuation_distance": 64
-      }
+      { "name": "goetyarcana:shriek_rift_close", "stream": false, "attenuation_distance": 64 }
+    ]
+  },
+  "shriek_wraith_shriek": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_wraith_shriek",
+    "sounds": [
+      { "name": "goetyarcana:shriek_wraith_shriek", "stream": false, "attenuation_distance": 36 }
+    ]
+  },
+  "shriek_wraith_hurt": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_wraith_hurt",
+    "sounds": [
+      { "name": "goetyarcana:shriek_wraith_hurt", "stream": false, "attenuation_distance": 24 }
+    ]
+  },
+  "shriek_lantern_chant": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_lantern_chant",
+    "sounds": [
+      { "name": "goetyarcana:shriek_lantern_chant", "stream": false, "attenuation_distance": 32 }
+    ]
+  },
+  "shriek_lantern_pulse": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_lantern_pulse",
+    "sounds": [
+      { "name": "goetyarcana:shriek_lantern_pulse", "stream": false, "attenuation_distance": 36 }
+    ]
+  },
+  "shriek_stalker_lunge": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_stalker_lunge",
+    "sounds": [
+      { "name": "goetyarcana:shriek_stalker_lunge", "stream": false, "attenuation_distance": 28 }
+    ]
+  },
+  "shriek_stalker_devour": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_stalker_devour",
+    "sounds": [
+      { "name": "goetyarcana:shriek_stalker_devour", "stream": false, "attenuation_distance": 32 }
+    ]
+  },
+  "shriek_frenzy_strike": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_frenzy_strike",
+    "sounds": [
+      { "name": "goetyarcana:shriek_frenzy_strike", "stream": false, "attenuation_distance": 36 }
+    ]
+  },
+  "shriek_erosion_apply": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_erosion_apply",
+    "sounds": [
+      { "name": "goetyarcana:shriek_erosion_apply", "stream": false, "attenuation_distance": 28 }
     ]
   }
 }

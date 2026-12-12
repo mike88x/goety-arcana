@@ -38,6 +38,12 @@ public final class ClientEvents {
         event.registerEntityRenderer(ModEntities.SOUL_BURST.get(), SoulBurstRenderer::new);
         event.registerEntityRenderer(ModEntities.BRIMSTONE_RAIN.get(),
                 net.minecraft.client.renderer.entity.NoopRenderer::new);
+        event.registerEntityRenderer(ModEntities.SHRIEK_WRAITH.get(),
+                com.goetyarcana.client.renderer.ShriekWraithRenderer::new);
+        event.registerEntityRenderer(ModEntities.SHRIEK_LANTERNBEARER.get(),
+                com.goetyarcana.client.renderer.ShriekLanternbearerRenderer::new);
+        event.registerEntityRenderer(ModEntities.RIFT_STALKER.get(),
+                com.goetyarcana.client.renderer.RiftStalkerRenderer::new);
         event.registerEntityRenderer(ModEntities.SHRIEK_RIFT.get(),
                 net.minecraft.client.renderer.entity.NoopRenderer::new);
         event.registerEntityRenderer(ModEntities.INFERNAL_PILLAR.get(),
@@ -59,6 +65,15 @@ public final class ClientEvents {
     }
 
     @SubscribeEvent
+    public static void registerPhase2BLayers(net.minecraftforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(com.goetyarcana.client.model.ShriekWraithModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.ShriekWraithModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.ShriekLanternbearerModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.ShriekLanternbearerModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.RiftStalkerModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.RiftStalkerModel::createBodyLayer);
+    }
+
     public static void registerLayerDefinitions(
             net.minecraftforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(com.goetyarcana.client.VoidArmorModel.LAYER,
@@ -74,6 +89,9 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onClientSetup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event) {
         event.enqueueWork(() -> com.goetyarcana.client.fx.ShriekNightFX.setNightState(false, 0.0F));
+        event.enqueueWork(() -> com.goetyarcana.client.fx.ShriekPhase2BFX.bindEffects(
+                () -> com.goetyarcana.registry.ModEffects.SHRIEK_FRENZY.get(),
+                () -> com.goetyarcana.registry.ModEffects.SHRIEK_EROSION.get()));
         event.enqueueWork(() -> com.goetyarcana.client.fx.LoveHateEffectFX.bindEffects(
                 () -> com.goetyarcana.registry.ModEffects.LOVE_IS_HATE.get(),
                 () -> com.goetyarcana.registry.ModEffects.HATE_IS_LOVE.get()));

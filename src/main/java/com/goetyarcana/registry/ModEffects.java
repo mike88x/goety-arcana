@@ -12,6 +12,14 @@ public final class ModEffects {
     public static final DeferredRegister<MobEffect> EFFECTS =
             DeferredRegister.create(ForgeRegistries.MOB_EFFECTS, GoetyArcanaMod.MOD_ID);
 
+    /** 魂啸狂暴：下一次攻击 3 倍伤害，用后反噬。 */
+    public static final RegistryObject<MobEffect> SHRIEK_FRENZY =
+            EFFECTS.register("shriek_frenzy", com.goetyarcana.effect.ShriekFrenzyEffect::new);
+
+    /** 魂啸侵蚀：受伤增加、治疗减少、减速。 */
+    public static final RegistryObject<MobEffect> SHRIEK_EROSION =
+            EFFECTS.register("shriek_erosion", com.goetyarcana.effect.ShriekErosionEffect::new);
+
     /** 爱既是恨：治疗转伤害。 */
     public static final RegistryObject<MobEffect> LOVE_IS_HATE =
             EFFECTS.register("love_is_hate", com.goetyarcana.effect.LoveIsHateEffect::new);

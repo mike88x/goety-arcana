@@ -23,6 +23,25 @@ public final class ModEntities {
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, GoetyArcanaMod.MOD_ID);
 
+    /** 尖啸之夜 Phase 2B 专属小怪。 */
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.ShriekWraithEntity>> SHRIEK_WRAITH =
+            ENTITY_TYPES.register("shriek_wraith", () -> EntityType.Builder
+                    .<com.goetyarcana.entity.ShriekWraithEntity>of(
+                            com.goetyarcana.entity.ShriekWraithEntity::new, MobCategory.MONSTER)
+                    .sized(0.7F, 1.85F).clientTrackingRange(10).build(GoetyArcanaMod.MOD_ID + ":shriek_wraith"));
+
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.ShriekLanternbearerEntity>> SHRIEK_LANTERNBEARER =
+            ENTITY_TYPES.register("shriek_lanternbearer", () -> EntityType.Builder
+                    .<com.goetyarcana.entity.ShriekLanternbearerEntity>of(
+                            com.goetyarcana.entity.ShriekLanternbearerEntity::new, MobCategory.MONSTER)
+                    .sized(0.7F, 2.0F).clientTrackingRange(10).build(GoetyArcanaMod.MOD_ID + ":shriek_lanternbearer"));
+
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.RiftStalkerEntity>> RIFT_STALKER =
+            ENTITY_TYPES.register("rift_stalker", () -> EntityType.Builder
+                    .<com.goetyarcana.entity.RiftStalkerEntity>of(
+                            com.goetyarcana.entity.RiftStalkerEntity::new, MobCategory.MONSTER)
+                    .sized(0.9F, 1.15F).clientTrackingRange(10).build(GoetyArcanaMod.MOD_ID + ":rift_stalker"));
+
     /** 尖啸之夜跨维度裂隙（3D 外观由客户端绘制，实体本身不渲染）。 */
     public static final RegistryObject<EntityType<com.goetyarcana.entity.ShriekRiftEntity>> SHRIEK_RIFT =
             ENTITY_TYPES.register("shriek_rift", () -> EntityType.Builder
