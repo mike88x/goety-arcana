@@ -197,7 +197,7 @@ public class ShriekmawModel extends Model {
             PartDefinition parent = ribDefs[r];
             float attachX = ax * baseLen;
             for (int s = 0; s < WHIP_SEGS; s++) {
-                float segLen = (s == WHIP_SEGS - 1) ? 8.5F : 7.0F;
+                float segLen = (s == WHIP_SEGS - 1) ? 7.5F : 6.2F;
                 float halfW = (s == WHIP_SEGS - 1) ? 1.15F : (0.95F - s * 0.05F);
                 int texU = (s & 1) == 0 ? 24 : 11;
                 int texV = (s & 1) == 0 ? 31 : 16;
@@ -215,7 +215,7 @@ public class ShriekmawModel extends Model {
                 segDef.addOrReplaceChild("rib_" + r + "_link_" + s,
                         CubeListBuilder.create()
                                 .texOffs(36, 0)
-                                .addBox(isLeft ? -5.8F : 0.0F, -0.58F, -0.58F, 5.8F, 1.16F, 1.16F),
+                                .addBox(isLeft ? -4.8F : 0.0F, -0.55F, -0.55F, 4.8F, 1.1F, 1.1F),
                         PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, (s & 1) == 0 ? 0.0F : 0.785F, 0.0F, 0.0F));
 
                 parent = segDef;
@@ -331,8 +331,8 @@ public class ShriekmawModel extends Model {
                     seg.visible = true;
                     link.visible = true;
 
-                    float prevLen = (s == 0) ? baseLen : 7.0F;
-                    float gap = 4.8F * se;
+                    float prevLen = (s == 0) ? baseLen : 6.2F;
+                    float gap = 3.8F * se;
                     seg.setPos(ax * (prevLen + gap), 0.0F, 0.0F);
                     seg.xScale = 1.0F;
                     seg.yScale = 1.0F;
@@ -345,16 +345,17 @@ public class ShriekmawModel extends Model {
                     float arcZ = (s == 0)
                             ? ax * row * 0.045F * se
                             : -ax * row * (0.024F + (s - 1) * 0.006F) * se;
+                    // 行进 S 形软鞭波（跨越 ~330° 正负抵消，整鞭呈灵动蛇腹 S 弧并牢指正前方敌人）
                     float waveSweep = usePhase
-                            ? Mth.sin(p * (float) Math.PI * 1.35F - s * 0.45F) * (0.09F + s * 0.022F) * se * dir
-                            : 0.06F * se * dir;
+                            ? Mth.sin(p * (float) Math.PI * 2.2F - s * 1.15F) * (0.055F + s * 0.014F) * se * dir
+                            : 0.03F * se * dir;
                     seg.yRot = arcY + waveSweep;
                     seg.zRot = arcZ;
                     seg.xRot = 0.03F * Mth.sin((usePhase ? p * 10.0F : ageTicks * 0.25F) + s + r) * se;
 
                     link.setPos(0.0F, 0.0F, 0.0F);
                     link.xRot = (s & 1) == 0 ? 0.0F : 0.785F;
-                    link.xScale = Mth.clamp(gap / 4.8F, 0.15F, 1.05F);
+                    link.xScale = Mth.clamp(gap / 3.8F, 0.15F, 1.05F);
                     link.yScale = 1.0F;
                     link.zScale = 1.0F;
                 }

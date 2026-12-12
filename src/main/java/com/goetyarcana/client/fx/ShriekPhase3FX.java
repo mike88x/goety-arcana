@@ -391,11 +391,12 @@ public final class ShriekPhase3FX {
             }
         } else if (weaponState == ShriekPhase3Visuals.WEAPON_STATE_BASH) {
             int bashDur = Mth.clamp(durationTicks, 8, 24);
+            int bashFxDur = Math.max(16, bashDur);
             st.bashHoldTicks = Math.max(st.bashHoldTicks, bashDur);
             st.shieldHoldTicks = Math.max(st.shieldHoldTicks, st.bashHoldTicks + 4);
             if (level != null) {
                 addBurst(new WorldBurstFx(WorldBurstFx.KIND_SHIELD_BASH, ox, oy, oz, dir.x, dir.y, dir.z,
-                        parryCharged, bashDur, 0, playerEntityId, 1));
+                        parryCharged, bashFxDur, 0, playerEntityId, 1));
                 level.playLocalSound(ox, oy, oz, ModSounds.SHRIEKMAW_SHIELD_BASH.get(),
                         SoundSource.PLAYERS, 1.08F, 0.98F, false);
             }
@@ -997,7 +998,7 @@ public final class ShriekPhase3FX {
             VertexConsumer smokeVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_SOLID_BLADE);
             VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
 
-            // 1. 12 面中空立体音爆锥罩（Hollow Mach Cone，前窄后宽大喇叭罩在身前）
+            // 1. 12 面中空立体音爆锥罩（前缘高亮幽青锋面 -> 后缘暗墨蓝渐隐 + 锥口锐利音爆亮环）
             poseStack.pushPose();
             poseStack.translate(bx + forward.x * 1.45D, by + forward.y * 1.45D, bz + forward.z * 1.45D);
             poseStack.mulPose(align);
@@ -1006,21 +1007,31 @@ public final class ShriekPhase3FX {
             float rBack = 1.45F + p * 0.85F;
             float zFront = 0.70F;
             float zBack = -0.65F;
-            int cr = fx.charged ? 56 : 14;
-            int cg = fx.charged ? 22 : 42;
-            int cb = fx.charged ? 92 : 74;
-            int caFront = toByte(alpha * 0.72F);
+            int fr = fx.charged ? 220 : 88;
+            int fg = fx.charged ? 168 : 224;
+            int fb = fx.charged ? 255 : 248;
+            int cr = fx.charged ? 56 : 16;
+            int cg = fx.charged ? 22 : 48;
+            int cb = fx.charged ? 92 : 86;
+            int caFront = toByte(alpha * 0.88F);
             int coneSegs = 12;
             for (int i = 0; i < coneSegs; i++) {
                 float a0 = (i / (float) coneSegs) * ((float) Math.PI * 2.0F);
                 float a1 = ((i + 1) / (float) coneSegs) * ((float) Math.PI * 2.0F);
                 float c0 = Mth.cos(a0), s0 = Mth.sin(a0);
                 float c1 = Mth.cos(a1), s1 = Mth.sin(a1);
-                smokeVc.vertex(coneMat, c0 * rFront, s0 * rFront, zFront).color(cr, cg, cb, caFront).endVertex();
-                smokeVc.vertex(coneMat, c1 * rFront, s1 * rFront, zFront).color(cr, cg, cb, caFront).endVertex();
+                smokeVc.vertex(coneMat, c0 * rFront, s0 * rFront, zFront).color(fr, fg, fb, caFront).endVertex();
+                smokeVc.vertex(coneMat, c1 * rFront, s1 * rFront, zFront).color(fr, fg, fb, caFront).endVertex();
                 smokeVc.vertex(coneMat, c1 * rBack, s1 * rBack, zBack).color(cr, cg, cb, 0).endVertex();
                 smokeVc.vertex(coneMat, c0 * rBack, s0 * rBack, zBack).color(cr, cg, cb, 0).endVertex();
             }
+            // 锥口前缘锐利幽青音爆亮环（中心镂空不挡准星）
+            poseStack.pushPose();
+            poseStack.translate(0.0F, 0.0F, zFront);
+            poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+            emitRing(pureVc, poseStack.last().pose(), rFront, 0.10F,
+                    fx.charged ? 0.86F : 0.35F, fx.charged ? 0.66F : 0.88F, fx.charged ? 1.00F : 0.98F, alpha * 0.92F);
+            poseStack.popPose();
             poseStack.popPose();
 
             // 2. 3 道大尺寸错峰前推音爆波纹环（最大可达 ~2.7 格宽）
@@ -1044,18 +1055,24 @@ public final class ShriekPhase3FX {
                 poseStack.popPose();
             }
 
-            // 3. 贴地左右八字犁地气浪尾迹 + 8 道加粗环身破风气流行线
+            // 3. 贴地左右八字犁地气浪尾迹（加宽至 0.55D，前缘浅幽青高光过渡到暗灰蓝尾翼）
             for (int sgn = -1; sgn <= 1; sgn += 2) {
                 Vec3 sideVec = right.scale(sgn);
                 Vec3 frontFoot = new Vec3(bx, by - 0.88D, bz).add(forward.scale(1.10D)).add(sideVec.scale(0.32D));
-                Vec3 backWing = new Vec3(bx, by - 0.84D, bz).add(forward.scale(-1.25D)).add(sideVec.scale(1.38D + p * 0.45D));
+                Vec3 backWing = new Vec3(bx, by - 0.84D, bz).add(forward.scale(-1.25D)).add(sideVec.scale(1.48D + p * 0.48D));
                 Matrix4f wakeMat = poseStack.last().pose();
-                int wa = toByte(alpha * 0.72F);
-                Vec3 wOff = sideVec.scale(0.38D);
-                smokeVc.vertex(wakeMat, (float) frontFoot.x, (float) frontFoot.y, (float) frontFoot.z).color(cr, cg, cb, wa).endVertex();
-                smokeVc.vertex(wakeMat, (float) (frontFoot.x + wOff.x), (float) frontFoot.y, (float) (frontFoot.z + wOff.z)).color(cr, cg, cb, wa).endVertex();
-                smokeVc.vertex(wakeMat, (float) (backWing.x + wOff.x), (float) backWing.y, (float) (backWing.z + wOff.z)).color(cr, cg, cb, 0).endVertex();
-                smokeVc.vertex(wakeMat, (float) backWing.x, (float) backWing.y, (float) backWing.z).color(cr, cg, cb, 0).endVertex();
+                int wa = toByte(alpha * 0.86F);
+                int wfr = fx.charged ? 186 : 68;
+                int wfg = fx.charged ? 124 : 196;
+                int wfb = fx.charged ? 236 : 224;
+                int wbr = fx.charged ? 44 : 16;
+                int wbg = fx.charged ? 20 : 44;
+                int wbb = fx.charged ? 74 : 72;
+                Vec3 wOff = sideVec.scale(0.55D);
+                smokeVc.vertex(wakeMat, (float) frontFoot.x, (float) frontFoot.y, (float) frontFoot.z).color(wfr, wfg, wfb, wa).endVertex();
+                smokeVc.vertex(wakeMat, (float) (frontFoot.x + wOff.x), (float) frontFoot.y, (float) (frontFoot.z + wOff.z)).color(wfr, wfg, wfb, wa).endVertex();
+                smokeVc.vertex(wakeMat, (float) (backWing.x + wOff.x), (float) backWing.y, (float) (backWing.z + wOff.z)).color(wbr, wbg, wbb, 0).endVertex();
+                smokeVc.vertex(wakeMat, (float) backWing.x, (float) backWing.y, (float) backWing.z).color(wbr, wbg, wbb, 0).endVertex();
             }
 
             poseStack.pushPose();

@@ -136,7 +136,7 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
             float pitchDeg = isFirst
                     ? (Mth.lerp(cannonT, 28.0F, 0.0F) * (1.0F - shieldT * 0.88F) - bashT * 10.0F)
                     : (Mth.lerp(cannonT, 28.0F, 0.0F) * (1.0F - shieldT) - bashT * 6.0F);
-            pitchDeg = Mth.lerp(whipLift, pitchDeg, isFirst ? -6.0F : -14.0F);
+            pitchDeg = Mth.lerp(whipLift, pitchDeg, isFirst ? -5.0F : -4.0F);
             float armSlipZ = idleFwdZ + 0.36F * cannonT + 0.14F * recoilT - 0.22F * shieldT - 0.24F * bashT;
             float guardShiftX = isFirst
                     ? (isFirstRight ? (-0.28F * shieldT - 0.16F * bashT) : (0.28F * shieldT + 0.16F * bashT))
@@ -172,9 +172,9 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
                 whipShiftX += -0.08F * Math.max(0.0F, thrust) * dir;
                 whipShiftY += 0.03F * thrust;
                 whipShiftZ = -0.14F * thrust;
-                whipYaw = 16.0F * thrust * dir;
+                whipYaw = (isFirst ? 12.0F : 3.5F) * thrust * dir;
                 whipPitch = -7.0F * Math.max(0.0F, thrust);
-                whipRoll = 14.0F * thrust * dir;
+                whipRoll = (isFirst ? 12.0F : 5.0F) * thrust * dir;
             }
 
             poseStack.translate(guardShiftX + whipShiftX, guardShiftY + whipShiftY, armSlipZ + whipShiftZ);
