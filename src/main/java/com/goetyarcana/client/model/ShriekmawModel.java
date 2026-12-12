@@ -197,7 +197,7 @@ public class ShriekmawModel extends Model {
             PartDefinition parent = ribDefs[r];
             float attachX = ax * baseLen;
             for (int s = 0; s < WHIP_SEGS; s++) {
-                float segLen = (s == WHIP_SEGS - 1) ? 7.0F : 5.5F;
+                float segLen = (s == WHIP_SEGS - 1) ? 8.5F : 7.0F;
                 float halfW = (s == WHIP_SEGS - 1) ? 1.15F : (0.95F - s * 0.05F);
                 int texU = (s & 1) == 0 ? 24 : 11;
                 int texV = (s & 1) == 0 ? 31 : 16;
@@ -215,7 +215,7 @@ public class ShriekmawModel extends Model {
                 segDef.addOrReplaceChild("rib_" + r + "_link_" + s,
                         CubeListBuilder.create()
                                 .texOffs(36, 0)
-                                .addBox(isLeft ? -5.0F : 0.0F, -0.55F, -0.55F, 5.0F, 1.1F, 1.1F),
+                                .addBox(isLeft ? -5.8F : 0.0F, -0.58F, -0.58F, 5.8F, 1.16F, 1.16F),
                         PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, (s & 1) == 0 ? 0.0F : 0.785F, 0.0F, 0.0F));
 
                 parent = segDef;
@@ -303,9 +303,10 @@ public class ShriekmawModel extends Model {
             this.bladeL1.z -= 1.1F * e0; this.bladeL1.yRot += mainWave * 0.9F;
             this.bladeL2.z -= 0.8F * e0;
 
-            // 方案 ①：6 根骨肋逐节弹出 6 节骨刃 + 铸铁链节，外绽后向准星前方汇拢抽击
+            // 方案 ①：6 根骨肋逐节弹出 6 节骨刃 + 铸铁链节，聚束紧凑直指准星前方 4.9~5.3 格
             ModelPart[] ribs = {this.ribL1, this.ribL2, this.ribL3, this.ribR1, this.ribR2, this.ribR3};
             float[] baseYRotAbs = {1.120F, 1.180F, 1.120F, 1.120F, 1.180F, 1.120F};
+            float[] baseZRot = {-0.220F, 0.000F, 0.220F, 0.220F, 0.000F, -0.220F};
             for (int r = 0; r < RIB_COUNT; r++) {
                 boolean isLeft = r < 3;
                 float ax = isLeft ? 1.0F : -1.0F;
@@ -314,12 +315,12 @@ public class ShriekmawModel extends Model {
                 float ribEnv = usePhase ? whipSegEnv(p, 0.02F * Math.abs(row)) : jawEnv;
 
                 ModelPart rib = ribs[r];
-                rib.yRot = ax * Mth.lerp(ribEnv, baseYRotAbs[r], 1.34F);
-                rib.zRot += ax * row * 0.14F * ribEnv;
-                rib.xScale = 1.0F + 0.22F * ribEnv;
+                rib.yRot = ax * Mth.lerp(ribEnv, baseYRotAbs[r], 1.50F);
+                rib.zRot = baseZRot[r] * (1.0F - 0.65F * ribEnv) + ax * row * 0.05F * ribEnv;
+                rib.xScale = 1.0F;
 
                 for (int s = 0; s < WHIP_SEGS; s++) {
-                    float se = usePhase ? whipSegEnv(p, 0.035F * s + 0.02F * Math.abs(row)) : jawEnv;
+                    float se = usePhase ? whipSegEnv(p, 0.018F * s + 0.012F * Math.abs(row)) : jawEnv;
                     ModelPart seg = this.ribWhipSegs[r][s];
                     ModelPart link = this.ribWhipLinks[r][s];
                     if (se <= 0.025F) {
@@ -330,30 +331,30 @@ public class ShriekmawModel extends Model {
                     seg.visible = true;
                     link.visible = true;
 
-                    float prevLen = (s == 0) ? baseLen : 5.5F;
-                    float gap = 4.2F * se;
+                    float prevLen = (s == 0) ? baseLen : 7.0F;
+                    float gap = 4.8F * se;
                     seg.setPos(ax * (prevLen + gap), 0.0F, 0.0F);
                     seg.xScale = 1.0F;
                     seg.yScale = 1.0F;
                     seg.zScale = 1.0F;
 
-                    // 前 2 节弧线微外绽，后 4 节向准星交汇抽打
-                    float arcY = (s < 2)
-                            ? -ax * (0.09F - s * 0.02F) * se
-                            : ax * (0.09F + (s - 2) * 0.02F) * se;
-                    float arcZ = (s < 2)
-                            ? ax * row * (0.08F - s * 0.02F) * se
-                            : -ax * row * (0.10F + (s - 2) * 0.02F) * se;
+                    // s==0 极微外绽分股，s>=1 稳定向准星微内收聚束
+                    float arcY = (s == 0)
+                            ? -ax * 0.045F * se
+                            : ax * (0.022F + (s - 1) * 0.005F) * se;
+                    float arcZ = (s == 0)
+                            ? ax * row * 0.045F * se
+                            : -ax * row * (0.024F + (s - 1) * 0.006F) * se;
                     float waveSweep = usePhase
-                            ? Mth.sin(p * (float) Math.PI * 1.45F - s * 0.55F) * (0.13F + s * 0.028F) * se * dir
-                            : 0.08F * se * dir;
+                            ? Mth.sin(p * (float) Math.PI * 1.35F - s * 0.45F) * (0.09F + s * 0.022F) * se * dir
+                            : 0.06F * se * dir;
                     seg.yRot = arcY + waveSweep;
                     seg.zRot = arcZ;
-                    seg.xRot = 0.04F * Mth.sin((usePhase ? p * 10.0F : ageTicks * 0.25F) + s + r) * se;
+                    seg.xRot = 0.03F * Mth.sin((usePhase ? p * 10.0F : ageTicks * 0.25F) + s + r) * se;
 
                     link.setPos(0.0F, 0.0F, 0.0F);
                     link.xRot = (s & 1) == 0 ? 0.0F : 0.785F;
-                    link.xScale = Mth.clamp(gap / 4.2F, 0.15F, 1.05F);
+                    link.xScale = Mth.clamp(gap / 4.8F, 0.15F, 1.05F);
                     link.yScale = 1.0F;
                     link.zScale = 1.0F;
                 }

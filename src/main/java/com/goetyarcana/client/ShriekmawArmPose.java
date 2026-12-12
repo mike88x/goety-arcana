@@ -87,7 +87,7 @@ public final class ShriekmawArmPose {
         float targetY = -0.08F * side;
         float targetZ = 0.04F * side;
 
-        // 2. 左键 8 长条甩鞭：一阶连续 smoothstep 跨胸蓄力 -> 爆发斜抽 -> 回正
+        // 2. 左键 6 长条甩鞭：高举蓄力 -> 水平平抽爆发横扫（绝不砸地）-> 平滑回正
         if (snap.whipPhase > 0.001F && snap.whipPhase < 0.999F) {
             float p = snap.whipPhase;
             float dir = snap.whipCombo >= 0 ? 1.0F : -1.0F;
@@ -97,21 +97,21 @@ public final class ShriekmawArmPose {
             float balance;
             if (p < 0.18F) {
                 float s = smoothstep(p / 0.18F);
-                wX = Mth.lerp(s, targetX, -1.68F);
-                wY = Mth.lerp(s, targetY, -0.42F * dir * side);
-                wZ = Mth.lerp(s, targetZ, -0.18F * dir);
+                wX = Mth.lerp(s, targetX, -1.82F);
+                wY = Mth.lerp(s, targetY, -0.72F * dir * side);
+                wZ = Mth.lerp(s, targetZ, -0.22F * dir);
                 balance = s * 0.45F;
-            } else if (p < 0.50F) {
-                float s = smoothstep((p - 0.18F) / 0.32F);
-                wX = Mth.lerp(s, -1.68F, -0.52F);
-                wY = Mth.lerp(s, -0.42F * dir * side, 0.86F * dir * side);
-                wZ = Mth.lerp(s, -0.18F * dir, 0.36F * dir);
+            } else if (p < 0.54F) {
+                float s = smoothstep((p - 0.18F) / 0.36F);
+                wX = Mth.lerp(s, -1.82F, -1.36F);
+                wY = Mth.lerp(s, -0.72F * dir * side, 0.88F * dir * side);
+                wZ = Mth.lerp(s, -0.22F * dir, 0.26F * dir);
                 balance = 0.45F + 0.55F * Mth.sin(s * (float) Math.PI);
             } else {
-                float s = smoothstep((p - 0.50F) / 0.50F);
-                wX = Mth.lerp(s, -0.52F, targetX);
-                wY = Mth.lerp(s, 0.86F * dir * side, targetY);
-                wZ = Mth.lerp(s, 0.36F * dir, targetZ);
+                float s = smoothstep((p - 0.54F) / 0.46F);
+                wX = Mth.lerp(s, -1.36F, targetX);
+                wY = Mth.lerp(s, 0.88F * dir * side, targetY);
+                wZ = Mth.lerp(s, 0.26F * dir, targetZ);
                 balance = 0.45F * (1.0F - s);
             }
             targetX = wX;

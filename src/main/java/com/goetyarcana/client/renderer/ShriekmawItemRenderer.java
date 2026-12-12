@@ -130,9 +130,13 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
             // 1. 常态位置微前伸露刃 + 臂炮向后套臂 + 第一人称前推居中举盾 / 第三人称高位抬盾护胸口头肩
             float idleFwdZ = isFirst ? -0.10F : 0.0F;
             float idleLiftY = isFirst ? 0.04F : 0.0F;
+            float whipLift = (whipPhase > 0.001F && whipPhase < 0.999F)
+                    ? Mth.sin(Mth.clamp(whipPhase, 0.0F, 1.0F) * (float) Math.PI)
+                    : Mth.clamp(whipT, 0.0F, 1.0F);
             float pitchDeg = isFirst
                     ? (Mth.lerp(cannonT, 28.0F, 0.0F) * (1.0F - shieldT * 0.88F) - bashT * 10.0F)
                     : (Mth.lerp(cannonT, 28.0F, 0.0F) * (1.0F - shieldT) - bashT * 6.0F);
+            pitchDeg = Mth.lerp(whipLift, pitchDeg, isFirst ? -6.0F : -14.0F);
             float armSlipZ = idleFwdZ + 0.36F * cannonT + 0.14F * recoilT - 0.22F * shieldT - 0.24F * bashT;
             float guardShiftX = isFirst
                     ? (isFirstRight ? (-0.28F * shieldT - 0.16F * bashT) : (0.28F * shieldT + 0.16F * bashT))
@@ -141,9 +145,9 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
                     ? (idleLiftY - 0.04F * cannonT - 0.02F * shieldT + 0.05F * bashT)
                     : (idleLiftY - 0.04F * cannonT + 0.28F * shieldT + 0.08F * bashT);
 
-            // 2. V4 高帧克制斜劈手势（全程一阶连续 smoothstep，绝不把剑柄甩翻怼脸）
-            float whipShiftX = 0.0F;
-            float whipShiftY = 0.0F;
+            // 2. 挥鞭抬平手势（全程一阶连续 smoothstep，第一人称视野居中直抽准星）
+            float whipShiftX = isFirst ? ((isFirstRight ? -0.06F : 0.06F) * whipLift) : 0.0F;
+            float whipShiftY = isFirst ? (0.06F * whipLift) : 0.0F;
             float whipShiftZ = 0.0F;
             float whipYaw = 0.0F;
             float whipPitch = 0.0F;
@@ -165,8 +169,8 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
                     float s = u * u * (3.0F - 2.0F * u);
                     thrust = Mth.lerp(s, 1.00F, 0.00F);
                 }
-                whipShiftX = -0.09F * Math.max(0.0F, thrust) * dir;
-                whipShiftY = 0.03F * thrust;
+                whipShiftX += -0.08F * Math.max(0.0F, thrust) * dir;
+                whipShiftY += 0.03F * thrust;
                 whipShiftZ = -0.14F * thrust;
                 whipYaw = 16.0F * thrust * dir;
                 whipPitch = -7.0F * Math.max(0.0F, thrust);
@@ -273,17 +277,17 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
     private static void renderHexShieldFilm(PoseStack poseStack, MultiBufferSource buffer, boolean isFirst,
                                             float shieldT, float bashT, boolean charged, float ageTicks) {
         poseStack.pushPose();
-        // 位于护手前方 -Z 面：标准 Alpha 混合精准还原预览图深邃哥特法阵盾（绝不加色漂白）
+        // 位于护手前方 -Z 面：纯正 entityTranslucent 渲染深渊去白边后的哥特法阵盾（无外圈发白加色环）
         poseStack.translate(0.0F, 0.0F, (isFirst ? -0.44F : -0.36F) - bashT * 0.14F);
         float pulse = 1.0F + 0.03F * Mth.sin(ageTicks * 0.20F);
         float shieldHalf = (isFirst ? 0.86F : 1.18F) * shieldT * pulse;
 
-        int mainR = charged ? 246 : 255;
-        int mainG = charged ? 212 : 255;
+        int mainR = charged ? 242 : 235;
+        int mainG = charged ? 206 : 248;
         int mainB = 255;
         int mainA = Mth.clamp(Math.round((isFirst ? 215.0F : 242.0F) * shieldT), 0, 255);
 
-        // 1. 主哥特邪典符文法阵盘（entityTranslucent 保留深蓝底与锐利古青/暗紫/古铜纹路）
+        // 主哥特邪典符文法阵盘（深渊墨海蓝底 + 古青八芒星 + 古铜锁链）
         VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucent(HEX_SHIELD_TEX));
         float spin = ageTicks * 0.85F + bashT * 5.0F;
         poseStack.pushPose();
@@ -291,39 +295,19 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
         emitShieldQuad(vc, poseStack.last().pose(), poseStack.last().normal(), shieldHalf, mainR, mainG, mainB, mainA);
         poseStack.popPose();
 
-        // 2. 法阵最外沿极细克制鬼火轮廓环（不遮内部符文，强化夜间立体轮廓）
-        VertexConsumer pureVc = buffer.getBuffer(ShriekPhase3FX.getPureLightningType());
-        float outerR = shieldHalf * 0.94F;
-        float rimW = 0.045F * shieldT;
-        int rimR = charged ? 216 : 68;
-        int rimG = charged ? 168 : 194;
-        int rimB = charged ? 88 : 220;
-        int rimA = Mth.clamp(Math.round(160.0F * shieldT), 0, 255);
-        Matrix4f rimMat = poseStack.last().pose();
-        int segs = 24;
-        for (int i = 0; i < segs; i++) {
-            float a0 = (i / (float) segs) * ((float) Math.PI * 2.0F);
-            float a1 = ((i + 1) / (float) segs) * ((float) Math.PI * 2.0F);
-            float c0 = Mth.cos(a0), s0 = Mth.sin(a0);
-            float c1 = Mth.cos(a1), s1 = Mth.sin(a1);
-            float rIn = Math.max(0.05F, outerR - rimW * 0.5F);
-            float rOut = outerR + rimW * 0.5F;
-            pureVc.vertex(rimMat, c0 * rIn, s0 * rIn, -0.01F).color(rimR, rimG, rimB, rimA).endVertex();
-            pureVc.vertex(rimMat, c0 * rOut, s0 * rOut, -0.01F).color(rimR, rimG, rimB, rimA).endVertex();
-            pureVc.vertex(rimMat, c1 * rOut, s1 * rOut, -0.01F).color(rimR, rimG, rimB, rimA).endVertex();
-            pureVc.vertex(rimMat, c1 * rIn, s1 * rIn, -0.01F).color(rimR, rimG, rimB, rimA).endVertex();
-        }
-
-        // 3. 举盾冲撞态：外缘向后（+Z）掠出 8 道短促暗蓝幽青破风气流行线（取代生硬白棱锥）
+        // 举盾冲撞态：外缘向后（+Z）掠出 8 道短促暗蓝幽青破风气流行线
         if (bashT > 0.05F) {
+            VertexConsumer pureVc = buffer.getBuffer(ShriekPhase3FX.getPureLightningType());
+            Matrix4f rimMat = poseStack.last().pose();
+            float outerR = shieldHalf * 0.90F;
             int sa = Mth.clamp(Math.round(190.0F * bashT), 0, 255);
-            float streakLen = 0.52F * bashT;
+            float streakLen = 0.56F * bashT;
             for (int i = 0; i < 8; i++) {
                 float ang = (i / 8.0F) * ((float) Math.PI * 2.0F) + ageTicks * 0.08F;
                 float ca = Mth.cos(ang), saAng = Mth.sin(ang);
-                float tx = -saAng * 0.025F, ty = ca * 0.025F;
-                float px = ca * outerR * 0.96F;
-                float py = saAng * outerR * 0.96F;
+                float tx = -saAng * 0.028F, ty = ca * 0.028F;
+                float px = ca * outerR;
+                float py = saAng * outerR;
                 pureVc.vertex(rimMat, px - tx, py - ty, 0.0F).color(72, 198, 224, sa).endVertex();
                 pureVc.vertex(rimMat, px + tx, py + ty, 0.0F).color(72, 198, 224, sa).endVertex();
                 pureVc.vertex(rimMat, px * 1.12F + tx * 0.3F, py * 1.12F + ty * 0.3F, streakLen).color(36, 78, 128, 0).endVertex();
