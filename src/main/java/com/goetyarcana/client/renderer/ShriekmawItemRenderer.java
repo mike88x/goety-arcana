@@ -20,6 +20,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Vector4f;
 
 /**
  * 独特异形武器「骸啸裂颚（Shriekmaw）」原版 BEWLR 动态活体 3D 渲染器（V6 Goety 哥特重铸版）。
@@ -186,6 +187,25 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
             if (shieldT > 0.05F && isFirst) {
                 // 举盾和冲撞时盾面微微内收正对前方
                 poseStack.mulPose(Axis.YP.rotationDegrees(isFirstRight ? 10.0F * shieldT : -10.0F * shieldT));
+            }
+
+            if (holder != null) {
+                Matrix4f curMat = poseStack.last().pose();
+                if (ctx.firstPerson()) {
+                    Vector4f m0 = new Vector4f(0.0F, 0.0F, -0.32F, 1.0F);
+                    curMat.transform(m0);
+                    if (m0.z() < -0.05F) {
+                        ShriekPhase3FX.recordFirstPersonMouth(holder.getId(), m0.x() / (-m0.z()), m0.y() / (-m0.z()));
+                    }
+                } else if (ctx == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
+                        || ctx == ItemDisplayContext.THIRD_PERSON_LEFT_HAND) {
+                    Vector4f m0 = new Vector4f(0.0F, 0.0F, -0.32F, 1.0F);
+                    Vector4f m1 = new Vector4f(0.0F, 0.0F, -0.88F, 1.0F);
+                    curMat.transform(m0);
+                    curMat.transform(m1);
+                    ShriekPhase3FX.recordThirdPersonMouth(holder.getId(),
+                            m0.x(), m0.y(), m0.z(), m1.x(), m1.y(), m1.z());
+                }
             }
         }
 
