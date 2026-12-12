@@ -276,6 +276,18 @@ public final class ShriekNightManager {
         return data(level.getServer()).difficultyTier;
     }
 
+    public static void setDifficultyTier(ServerLevel level, int tier) {
+        Data data = data(level.getServer());
+        data.difficultyTier = Math.max(1, Math.min(3, tier));
+        data.setDirty();
+    }
+
+    public static void restoreAutoTier(ServerLevel level) {
+        Data data = data(level.getServer());
+        data.difficultyTier = evaluateDifficultyTier(level);
+        data.setDirty();
+    }
+
     public static float getLootMultiplier(ServerLevel level) {
         return switch (getDifficultyTier(level)) {
             case 3 -> 2.0F;

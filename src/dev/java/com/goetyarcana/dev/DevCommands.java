@@ -99,6 +99,53 @@ public final class DevCommands {
                                 .then(Commands.argument("kind", com.mojang.brigadier.arguments.StringArgumentType.word())
                                         .executes(ctx -> fx(ctx.getSource(),
                                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "kind")))))
+                        .then(Commands.literal("build_altar")
+                                .executes(ctx -> buildAltar(ctx.getSource())))
+                        .then(Commands.literal("shriek_tier")
+                                .then(Commands.literal("auto").executes(ctx -> {
+                                    com.goetyarcana.event.ShriekNightManager.restoreAutoTier(
+                                            ctx.getSource().getServer().overworld());
+                                    return msg(ctx.getSource(), "tier=auto");
+                                }))
+                                .then(Commands.argument("tier", IntegerArgumentType.integer(1, 3))
+                                        .executes(ctx -> {
+                                            int tier = IntegerArgumentType.getInteger(ctx, "tier");
+                                            com.goetyarcana.event.ShriekNightManager.setDifficultyTier(
+                                                    ctx.getSource().getServer().overworld(), tier);
+                                            return msg(ctx.getSource(), "tier=" + tier);
+                                        })))
+                        .then(Commands.literal("shriek_clear")
+                                .executes(ctx -> shriekClear(ctx.getSource())))
+                        .then(Commands.literal("shriek_spawn")
+                                .then(Commands.argument("kind", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                        .executes(ctx -> shriekSpawn(ctx.getSource(),
+                                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "kind")))))
+                        .then(Commands.literal("amalgam_intro")
+                                .executes(ctx -> amalgamIntro(ctx.getSource())))
+                        .then(Commands.literal("amalgam_act")
+                                .then(Commands.argument("action", IntegerArgumentType.integer(11, 14))
+                                        .executes(ctx -> amalgamAct(ctx.getSource(),
+                                                IntegerArgumentType.getInteger(ctx, "action")))))
+                        .then(Commands.literal("kit")
+                                .then(Commands.argument("kind", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                        .executes(ctx -> kit(ctx.getSource(),
+                                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "kind")))))
+                        .then(Commands.literal("shriekmaw_charge")
+                                .executes(ctx -> mawCharge(ctx.getSource())))
+                        .then(Commands.literal("heal")
+                                .executes(ctx -> heal(ctx.getSource())))
+                        .then(Commands.literal("status")
+                                .executes(ctx -> status(ctx.getSource())))
+                        .then(Commands.literal("shriek_time")
+                                .then(Commands.argument("phase", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                        .executes(ctx -> shriekTime(ctx.getSource(),
+                                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "phase")))))
+                        .then(Commands.literal("shriek_effect")
+                                .then(Commands.argument("kind", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                        .executes(ctx -> shriekEffect(ctx.getSource(),
+                                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "kind")))))
+                        .then(Commands.literal("charge_cycle")
+                                .executes(ctx -> chargeCycle(ctx.getSource())))
                         .then(Commands.literal("charge")
                                 .then(Commands.argument("stage", IntegerArgumentType.integer(0, 3))
                                         .executes(ctx -> charge(ctx.getSource(),
@@ -241,6 +288,268 @@ public final class DevCommands {
         ArcanaLog.info(ArcanaLog.Cat.DEV, "charge stage forced to %d", stage);
         source.sendSuccess(() -> Component.literal("[ARCA] 蓄力阶段 = " + stage), false);
         return 1;
+    }
+
+    // ---------------------------------------------------------------- 尖啸之夜测试辅助
+
+    private static int buildAltar(CommandSourceStack source) {
+        var player = source.getPlayer();
+        if (player == null) {
+            return fail(source, "需要玩家执行");
+        }
+        var level = (net.minecraft.server.level.ServerLevel) player.level();
+        var forward = player.getDirection();
+        var center = player.blockPosition().relative(forward, 4);
+        var bricks = net.minecraft.world.level.block.Blocks.DEEPSLATE_BRICKS.defaultBlockState();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                level.setBlockAndUpdate(center.offset(dx, -1, dz), bricks);
+                level.setBlockAndUpdate(center.offset(dx, 0, dz),
+                        net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                level.setBlockAndUpdate(center.offset(dx, 1, dz),
+                        net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            }
+        }
+        level.setBlockAndUpdate(center,
+                com.goetyarcana.registry.ModBlocks.SHRIEK_ALTAR.get().defaultBlockState());
+        for (int dx = -2; dx <= 2; dx += 4) {
+            for (int dz = -2; dz <= 2; dz += 4) {
+                for (int dy = 0; dy <= 1; dy++) {
+                    level.setBlockAndUpdate(center.offset(dx, dy, dz),
+                            com.goetyarcana.registry.ModBlocks.SHRIEK_PILLAR.get().defaultBlockState());
+                }
+                level.setBlockAndUpdate(center.offset(dx, 2, dz),
+                        com.goetyarcana.registry.ModBlocks.SHRIEK_BRAZIER.get().defaultBlockState());
+            }
+        }
+        player.getInventory().add(new ItemStack(net.minecraft.world.item.Items.ECHO_SHARD, 3));
+        com.goetyarcana.block.ShriekAltarBlock.refreshNearbyAltars(level, center, player);
+        return msg(source, "altar built at " + center.toShortString());
+    }
+
+    private static int shriekClear(CommandSourceStack source) {
+        var level = source.getLevel();
+        var center = source.getPosition();
+        int removed = 0;
+        for (var mob : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                new AABB(center, center).inflate(64.0D))) {
+            if (mob instanceof com.goetyarcana.entity.ShriekWraithEntity
+                    || mob instanceof com.goetyarcana.entity.ShriekLanternbearerEntity
+                    || mob instanceof com.goetyarcana.entity.RiftStalkerEntity
+                    || mob instanceof com.goetyarcana.entity.ShriekAmalgamEntity
+                    || mob.getPersistentData().getBoolean("goetyarcana.shriek_echo")) {
+                mob.discard();
+                removed++;
+            }
+        }
+        for (var rift : level.getEntitiesOfClass(com.goetyarcana.entity.ShriekRiftEntity.class,
+                new AABB(center, center).inflate(64.0D))) {
+            rift.discard();
+            removed++;
+        }
+        return msg(source, "cleared " + removed + " shriek entities");
+    }
+
+    private static int shriekSpawn(CommandSourceStack source, String kind) {
+        var player = source.getPlayer();
+        if (player == null) {
+            return fail(source, "需要玩家执行");
+        }
+        var level = (net.minecraft.server.level.ServerLevel) player.level();
+        var pos = player.blockPosition().relative(player.getDirection(), 4);
+        net.minecraft.world.entity.EntityType<?> type = switch (kind) {
+            case "wraith" -> com.goetyarcana.registry.ModEntities.SHRIEK_WRAITH.get();
+            case "lantern" -> com.goetyarcana.registry.ModEntities.SHRIEK_LANTERNBEARER.get();
+            case "stalker" -> com.goetyarcana.registry.ModEntities.RIFT_STALKER.get();
+            default -> null;
+        };
+        if (type == null) {
+            return fail(source, "kind: wraith/lantern/stalker");
+        }
+        var entity = type.create(level);
+        if (entity == null) {
+            return fail(source, "create failed");
+        }
+        entity.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D,
+                level.random.nextFloat() * 360.0F, 0.0F);
+        if (entity instanceof net.minecraft.world.entity.Mob mob) {
+            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(pos),
+                    net.minecraft.world.entity.MobSpawnType.EVENT, null, null);
+        }
+        level.addFreshEntity(entity);
+        return msg(source, "spawned " + kind);
+    }
+
+    private static int amalgamIntro(CommandSourceStack source) {
+        var player = source.getPlayer();
+        if (player == null) {
+            return fail(source, "需要玩家执行");
+        }
+        var level = (net.minecraft.server.level.ServerLevel) player.level();
+        var pos = player.blockPosition().relative(player.getDirection(), 6);
+        for (String kind : new String[]{"wraith", "lantern", "stalker"}) {
+            net.minecraft.world.entity.EntityType<?> type = switch (kind) {
+                case "wraith" -> com.goetyarcana.registry.ModEntities.SHRIEK_WRAITH.get();
+                case "lantern" -> com.goetyarcana.registry.ModEntities.SHRIEK_LANTERNBEARER.get();
+                default -> com.goetyarcana.registry.ModEntities.RIFT_STALKER.get();
+            };
+            var minion = type.create(level);
+            if (minion != null) {
+                minion.moveTo(pos.getX() + level.random.nextDouble(), pos.getY(),
+                        pos.getZ() + level.random.nextDouble(), 0.0F, 0.0F);
+                level.addFreshEntity(minion);
+            }
+        }
+        var amalgam = com.goetyarcana.registry.ModEntities.SHRIEK_AMALGAM.get().create(level);
+        if (amalgam == null) {
+            return fail(source, "create failed");
+        }
+        amalgam.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
+        level.addFreshEntity(amalgam);
+        return msg(source, "amalgam intro");
+    }
+
+    private static int amalgamAct(CommandSourceStack source, int action) {
+        var level = source.getLevel();
+        var center = source.getPosition();
+        var amalgam = level.getEntitiesOfClass(com.goetyarcana.entity.ShriekAmalgamEntity.class,
+                new AABB(center, center).inflate(32.0D));
+        if (amalgam.isEmpty()) {
+            return fail(source, "附近没有尖啸拼骸");
+        }
+        com.goetyarcana.event.ShriekPhase3Visuals.triggerAmalgamAction(
+                amalgam.get(0).getId(), action, 20);
+        return msg(source, "amalgam action " + action);
+    }
+
+    private static int kit(CommandSourceStack source, String kind) {
+        var player = source.getPlayer();
+        if (player == null) {
+            return fail(source, "需要玩家执行");
+        }
+        var inv = player.getInventory();
+        switch (kind) {
+            case "void" -> {
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.VOID_HELMET.get()));
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.VOID_CHESTPLATE.get()));
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.VOID_LEGGINGS.get()));
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.VOID_BOOTS.get()));
+            }
+            case "soul" -> {
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.SOUL_HELMET.get()));
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.SOUL_CHESTPLATE.get()));
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.SOUL_LEGGINGS.get()));
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.SOUL_BOOTS.get()));
+            }
+            case "shriekmaw" -> {
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.SHRIEKMAW.get()));
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.WRAITH_VOCAL_SAC.get()));
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.LANTERN_SOUL_RIBS.get()));
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.STALKER_VOID_MAW.get()));
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.AMALGAM_HEART.get()));
+            }
+            default -> {
+                return fail(source, "kind: void/soul/shriekmaw");
+            }
+        }
+        com.goetyarcana.combat.SoulArmor.addSoul(player, 200000);
+        return msg(source, "kit " + kind);
+    }
+
+    private static int mawCharge(CommandSourceStack source) {
+        var player = source.getPlayer();
+        if (player == null) {
+            return fail(source, "需要玩家执行");
+        }
+        ItemStack stack = player.getMainHandItem();
+        if (!(stack.getItem() instanceof com.goetyarcana.item.ShriekmawItem)) {
+            return fail(source, "主手不是骸啸裂颚");
+        }
+        stack.getOrCreateTag().putBoolean(com.goetyarcana.item.ShriekmawItem.CHARGED, true);
+        return msg(source, "shriekmaw charged");
+    }
+
+    private static int heal(CommandSourceStack source) {
+        var player = source.getPlayer();
+        if (player == null) {
+            return fail(source, "需要玩家执行");
+        }
+        player.setHealth(player.getMaxHealth());
+        player.getFoodData().setFoodLevel(20);
+        player.clearFire();
+        return msg(source, "healed");
+    }
+
+    private static int status(CommandSourceStack source) {
+        var level = source.getServer().overworld();
+        var center = source.getPosition();
+        int rifts = level.getEntitiesOfClass(com.goetyarcana.entity.ShriekRiftEntity.class,
+                new AABB(center, center).inflate(64.0D)).size();
+        int elites = level.getEntitiesOfClass(com.goetyarcana.entity.ShriekAmalgamEntity.class,
+                new AABB(center, center).inflate(128.0D)).size();
+        int special = level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                new AABB(center, center).inflate(64.0D)).stream()
+                .filter(m -> m instanceof com.goetyarcana.entity.ShriekWraithEntity
+                        || m instanceof com.goetyarcana.entity.ShriekLanternbearerEntity
+                        || m instanceof com.goetyarcana.entity.RiftStalkerEntity)
+                .toList().size();
+        int echoes = level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                new AABB(center, center).inflate(64.0D)).stream()
+                .filter(m -> m.getPersistentData().getBoolean("goetyarcana.shriek_echo"))
+                .toList().size();
+        String text = "night=" + com.goetyarcana.event.ShriekNightManager.isActive(level)
+                + " tier=" + com.goetyarcana.event.ShriekNightManager.getDifficultyTier(level)
+                + " rifts=" + rifts + " special=" + special
+                + " elites=" + elites + " echoes=" + echoes;
+        return msg(source, text);
+    }
+
+    private static int shriekTime(CommandSourceStack source, String phase) {
+        var level = source.getServer().overworld();
+        long day = level.getDayTime() / 24000L;
+        long time = switch (phase) {
+            case "noon" -> day * 24000L + 6000L;
+            case "dusk" -> day * 24000L + 12000L;
+            case "midnight" -> day * 24000L + 18000L;
+            default -> -1L;
+        };
+        if (time < 0) {
+            return fail(source, "phase: noon/dusk/midnight");
+        }
+        level.setDayTime(time);
+        level.setWeatherParameters(6000, 0, false, false);
+        return msg(source, "time=" + phase);
+    }
+
+    private static int shriekEffect(CommandSourceStack source, String kind) {
+        var target = lookTarget(source, 16.0D);
+        if (target == null) {
+            return fail(source, "准星没有目标");
+        }
+        var effect = switch (kind) {
+            case "frenzy" -> com.goetyarcana.registry.ModEffects.SHRIEK_FRENZY.get();
+            case "erosion" -> com.goetyarcana.registry.ModEffects.SHRIEK_EROSION.get();
+            default -> null;
+        };
+        if (effect == null) {
+            return fail(source, "kind: frenzy/erosion");
+        }
+        target.addEffect(new MobEffectInstance(effect, 600, 0, false, true, true));
+        return msg(source, "applied " + kind);
+    }
+
+    private static int chargeCycle(CommandSourceStack source) {
+        var player = source.getPlayer();
+        if (player == null) {
+            return fail(source, "需要玩家执行");
+        }
+        ItemStack stack = player.getMainHandItem();
+        if (!(stack.getItem() instanceof com.goetyarcana.item.VoidScytheItem)) {
+            return fail(source, "主手不是虚空镰刀");
+        }
+        int next = (stack.getOrCreateTag().getInt("GoetyArcanaCharge") + 1) % 4;
+        stack.getOrCreateTag().putInt("GoetyArcanaCharge", next);
+        return msg(source, "charge=" + next);
     }
 
     private static int fail(CommandSourceStack source, String message) {
