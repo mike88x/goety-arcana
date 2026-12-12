@@ -1,6 +1,7 @@
 package com.goetyarcana.entity;
 
 import com.goetyarcana.event.ShriekPhase2AVisuals;
+import com.goetyarcana.event.ShriekNightManager;
 import com.goetyarcana.network.ModNetwork;
 import com.goetyarcana.registry.ModEntities;
 import net.minecraft.core.particles.ParticleTypes;
@@ -32,7 +33,7 @@ public class ShriekRiftEntity extends Entity {
     private int dimType;
     private int spawnCooldown = SPAWN_INTERVAL;
     private int spawned;
-    private boolean spawnedShulker;
+    private int spawnedShulkerCount;
 
     public ShriekRiftEntity(EntityType<?> type, Level level) {
         super(type, level);
@@ -103,14 +104,18 @@ public class ShriekRiftEntity extends Entity {
         EntityType<?> type = switch (this.dimType) {
             case ShriekPhase2AVisuals.RIFT_DIM_NETHER -> server.random.nextBoolean()
                     ? EntityType.BLAZE : EntityType.WITHER_SKELETON;
-            case ShriekPhase2AVisuals.RIFT_DIM_END -> this.spawnedShulker
-                    || server.random.nextFloat() >= 0.20F
-                    ? EntityType.ENDERMAN : EntityType.SHULKER;
+            case ShriekPhase2AVisuals.RIFT_DIM_END -> {
+                int tier = ShriekNightManager.getDifficultyTier(server);
+                boolean allow = tier >= 2
+                        && this.spawnedShulkerCount < (tier >= 3 ? 2 : 1)
+                        && server.random.nextFloat() < (tier >= 3 ? 0.30F : 0.20F);
+                yield allow ? EntityType.SHULKER : EntityType.ENDERMAN;
+            }
             default -> server.random.nextBoolean()
                     ? EntityType.SKELETON : EntityType.ZOMBIE;
         };
         if (type == EntityType.SHULKER) {
-            this.spawnedShulker = true;
+            this.spawnedShulkerCount++;
         }
         Entity spawnedEntity = type.create(server);
         if (spawnedEntity == null) {
@@ -184,8 +189,11 @@ public class ShriekRiftEntity extends Entity {
     private void destroy(ServerLevel server, DamageSource source) {
         ModNetwork.sendShriekRiftEvent(server, ShriekPhase2AVisuals.RIFT_EVENT_DESTROYED,
                 this.getId(), this.dimType, this.getX(), this.getY(), this.getZ());
-        this.spawnAtLocation(new ItemStack(Items.ECHO_SHARD, 1 + server.random.nextInt(2)));
-        this.spawnAtLocation(new ItemStack(Items.EXPERIENCE_BOTTLE, 1 + server.random.nextInt(2)));
+        int tier = ShriekNightManager.getDifficultyTier(server);
+        int min = tier >= 3 ? 3 : tier == 2 ? 2 : 1;
+        int span = tier >= 3 ? 2 : tier == 2 ? 2 : 2;
+        this.spawnAtLocation(new ItemStack(Items.ECHO_SHARD, min + server.random.nextInt(span)));
+        this.spawnAtLocation(new ItemStack(Items.EXPERIENCE_BOTTLE, min + server.random.nextInt(span)));
         if (source.getEntity() instanceof net.minecraft.world.entity.player.Player player) {
             player.displayClientMessage(
                     net.minecraft.network.chat.Component.translatable(
@@ -206,7 +214,7 @@ public class ShriekRiftEntity extends Entity {
         this.life = tag.getInt("life");
         this.dimType = tag.getInt("dimType");
         this.spawned = tag.getInt("spawned");
-        this.spawnedShulker = tag.getBoolean("spawnedShulker");
+        this.spawnedShulkerCount = tag.getInt("spawnedShulkerCount");
     }
 
     @Override
@@ -215,6 +223,6 @@ public class ShriekRiftEntity extends Entity {
         tag.putInt("life", this.life);
         tag.putInt("dimType", this.dimType);
         tag.putInt("spawned", this.spawned);
-        tag.putBoolean("spawnedShulker", this.spawnedShulker);
+        tag.putInt("spawnedShulkerCount", this.spawnedShulkerCount);
     }
 }

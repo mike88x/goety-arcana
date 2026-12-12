@@ -161,5 +161,8 @@
   "subtitles.goetyarcana.shriek_stalker_lunge": "Rift Stalker lunges",
   "subtitles.goetyarcana.shriek_stalker_devour": "Rift Stalker devours echo",
   "subtitles.goetyarcana.shriek_frenzy_strike": "Shriek Frenzy unleashes strike",
-  "subtitles.goetyarcana.shriek_erosion_apply": "Shriek Erosion takes hold"
+  "subtitles.goetyarcana.shriek_erosion_apply": "Shriek Erosion takes hold",
+  "message.goetyarcana.shriek_tier.1": "[Tier I - Whispering Dawn]",
+  "message.goetyarcana.shriek_tier.2": "[Tier II - Soul Tide]",
+  "message.goetyarcana.shriek_tier.3": "[Tier III - Void Omen]"
 }

@@ -59,6 +59,7 @@ public final class ShriekNightManager {
         public long timeWarpStartDayTime;
         public long timeWarpTargetDayTime;
         public long expectedDayTime;
+        public int difficultyTier = 2;
         public long lastTimeLockWarn;
         public int altarX = Integer.MIN_VALUE;
         public int altarY;
@@ -77,6 +78,7 @@ public final class ShriekNightManager {
             d.timeWarpStartDayTime = tag.getLong("timeWarpStartDayTime");
             d.timeWarpTargetDayTime = tag.getLong("timeWarpTargetDayTime");
             d.expectedDayTime = tag.getLong("expectedDayTime");
+            d.difficultyTier = tag.getInt("difficultyTier");
             d.altarX = tag.getInt("altarX");
             d.altarY = tag.getInt("altarY");
             d.altarZ = tag.getInt("altarZ");
@@ -95,6 +97,7 @@ public final class ShriekNightManager {
             tag.putLong("timeWarpStartDayTime", timeWarpStartDayTime);
             tag.putLong("timeWarpTargetDayTime", timeWarpTargetDayTime);
             tag.putLong("expectedDayTime", expectedDayTime);
+            tag.putInt("difficultyTier", difficultyTier);
             tag.putInt("altarX", altarX);
             tag.putInt("altarY", altarY);
             tag.putInt("altarZ", altarZ);
@@ -151,6 +154,7 @@ public final class ShriekNightManager {
         }
         data.active = true;
         data.intensity = Math.max(0.2F, intensity);
+        data.difficultyTier = evaluateDifficultyTier(level);
         data.pendingStartAt = 0L;
         data.expectedDayTime = level.getDayTime();
         data.setDirty();
@@ -180,7 +184,17 @@ public final class ShriekNightManager {
         String chatKey = forcedByDaytimeAltar
                 ? "message.goetyarcana.shriek_night.forced_by_altar"
                 : "message.goetyarcana.shriek_night.start";
+        int tier = getDifficultyTier(level);
+        Style tierStyle = Style.EMPTY.withColor(TextColor.fromRgb(switch (tier) {
+            case 1 -> 0x7CEBFF;
+            case 3 -> 0xC778FF;
+            default -> 0x52F0FF;
+        })).withBold(true);
+        Component tierLabel = Component.translatable("message.goetyarcana.shriek_tier." + tier)
+                .withStyle(tierStyle);
         Component chatLine = Component.literal("✦ ").withStyle(cyanBold)
+                .append(tierLabel)
+                .append(Component.literal(" "))
                 .append(Component.translatable(chatKey, eventName).withStyle(mistText));
         level.getServer().getPlayerList().broadcastSystemMessage(chatLine, false);
     }
@@ -256,6 +270,67 @@ public final class ShriekNightManager {
             return;
         }
         data.expectedDayTime = actual;
+    }
+
+    public static int getDifficultyTier(ServerLevel level) {
+        return data(level.getServer()).difficultyTier;
+    }
+
+    public static float getLootMultiplier(ServerLevel level) {
+        return switch (getDifficultyTier(level)) {
+            case 3 -> 2.0F;
+            case 2 -> 1.4F;
+            default -> 1.0F;
+        };
+    }
+
+    /** 入夜时扫描玩家全身装备 + 背包（防脱甲逃课），取最高档。 */
+    private static int evaluateDifficultyTier(ServerLevel level) {
+        int maxVoidPieces = 0;
+        double bestArmor = 0.0D;
+        double bestToughness = 0.0D;
+        var players = level.players().stream().filter(p -> !p.isSpectator()).toList();
+        var pool = players.stream().anyMatch(p -> !p.isCreative())
+                ? players.stream().filter(p -> !p.isCreative()).toList()
+                : players;
+        for (ServerPlayer player : pool) {
+            int voidPieces = 0;
+            double[] slotArmor = new double[4];
+            double[] slotTough = new double[4];
+            var inventory = player.getInventory();
+            for (int i = 0; i < inventory.getContainerSize(); i++) {
+                var stack = inventory.getItem(i);
+                if (stack.isEmpty()) {
+                    continue;
+                }
+                var item = stack.getItem();
+                if (item == com.goetyarcana.registry.ModItems.VOID_HELMET.get()
+                        || item == com.goetyarcana.registry.ModItems.VOID_CHESTPLATE.get()
+                        || item == com.goetyarcana.registry.ModItems.VOID_LEGGINGS.get()
+                        || item == com.goetyarcana.registry.ModItems.VOID_BOOTS.get()) {
+                    voidPieces++;
+                }
+                if (item instanceof net.minecraft.world.item.ArmorItem armor) {
+                    int slot = armor.getEquipmentSlot().getIndex();
+                    if (slot >= 0 && slot < 4) {
+                        slotArmor[slot] = Math.max(slotArmor[slot], armor.getDefense());
+                        slotTough[slot] = Math.max(slotTough[slot], armor.getToughness());
+                    }
+                }
+            }
+            maxVoidPieces = Math.max(maxVoidPieces, voidPieces);
+            for (int i = 0; i < 4; i++) {
+                bestArmor += slotArmor[i];
+                bestToughness += slotTough[i];
+            }
+        }
+        if (maxVoidPieces >= 2 || (bestArmor >= 22.0D && bestToughness >= 12.0D)) {
+            return 3;
+        }
+        if (bestArmor >= 17.0D) {
+            return 2;
+        }
+        return 1;
     }
 
     private static long day(ServerLevel level) {

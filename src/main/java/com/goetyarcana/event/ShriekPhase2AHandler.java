@@ -74,7 +74,18 @@ public final class ShriekPhase2AHandler {
             return;
         }
         mob.getPersistentData().putBoolean(TAG_BUFFED, true);
-        float factor = BUFF_MIN + server.random.nextFloat() * (BUFF_MAX - BUFF_MIN);
+        int tier = ShriekNightManager.getDifficultyTier(server);
+        float buffMin = switch (tier) {
+            case 1 -> 1.10F;
+            case 3 -> 1.30F;
+            default -> 1.20F;
+        };
+        float buffMax = switch (tier) {
+            case 1 -> 1.20F;
+            case 3 -> 1.48F;
+            default -> 1.35F;
+        };
+        float factor = buffMin + server.random.nextFloat() * (buffMax - buffMin);
         var health = mob.getAttribute(Attributes.MAX_HEALTH);
         if (health != null) {
             health.removeModifier(HEALTH_UUID);
@@ -90,8 +101,18 @@ public final class ShriekPhase2AHandler {
                     AttributeModifier.Operation.MULTIPLY_TOTAL));
         }
         mob.setHealth(mob.getMaxHealth());
-        if (server.random.nextFloat() < 0.20F) {
-            float shield = (float) (mob.getMaxHealth() * SHIELD_RATIO);
+        float shieldChance = switch (tier) {
+            case 1 -> 0.15F;
+            case 3 -> 0.32F;
+            default -> 0.24F;
+        };
+        float shieldRatio = switch (tier) {
+            case 1 -> 0.25F;
+            case 3 -> 0.40F;
+            default -> 0.32F;
+        };
+        if (server.random.nextFloat() < shieldChance) {
+            float shield = (float) (mob.getMaxHealth() * shieldRatio);
             mob.getPersistentData().putFloat(TAG_SHIELD, shield);
             mob.getPersistentData().putFloat(TAG_SHIELD_MAX, shield);
             syncState(mob);
@@ -191,8 +212,13 @@ public final class ShriekPhase2AHandler {
             return;
         }
         dead.getPersistentData().putBoolean("goetyarcana.echo_spawned", true);
+        float echoChance = switch (ShriekNightManager.getDifficultyTier(server)) {
+            case 1 -> 0.35F;
+            case 3 -> 0.60F;
+            default -> 0.48F;
+        };
         if (mob.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER
-                && server.random.nextFloat() > ECHO_CHANCE) {
+                && server.random.nextFloat() > echoChance) {
             return;
         }
         if (!mob.getType().getCategory().isFriendly() && !canEcho(mob)) {
@@ -285,7 +311,12 @@ public final class ShriekPhase2AHandler {
             return;
         }
         var server = event.getServer();
-        if (server.getTickCount() % 140 != 0) {
+        int interval = switch (ShriekNightManager.getDifficultyTier(server.overworld())) {
+            case 1 -> 140;
+            case 3 -> 85;
+            default -> 105;
+        };
+        if (server.getTickCount() % interval != 0) {
             return;
         }
         ServerLevel level = server.overworld();
@@ -305,14 +336,29 @@ public final class ShriekPhase2AHandler {
         ServerLevel level = (ServerLevel) player.level();
         int existing = level.getEntitiesOfClass(Monster.class,
                 player.getBoundingBox().inflate(48.0D)).size();
-        if (existing >= 24) {
+        int cap = switch (ShriekNightManager.getDifficultyTier((ServerLevel) player.level())) {
+            case 1 -> 22;
+            case 3 -> 38;
+            default -> 30;
+        };
+        if (existing >= cap) {
             return;
         }
+        int tier = ShriekNightManager.getDifficultyTier(level);
         long specialNearby = level.getEntitiesOfClass(Mob.class,
                 player.getBoundingBox().inflate(48.0D),
                 m -> isPhase2BMob(m)).size();
-        boolean allowSpecial = specialNearby < 5;
-        int count = 1 + level.random.nextInt(3);
+        int specialCap = switch (tier) {
+            case 1 -> 4;
+            case 3 -> 10;
+            default -> 7;
+        };
+        boolean allowSpecial = specialNearby < specialCap;
+        int count = switch (tier) {
+            case 1 -> 1 + level.random.nextInt(2);
+            case 3 -> 2 + level.random.nextInt(3);
+            default -> 2 + level.random.nextInt(2);
+        };
         for (int i = 0; i < count; i++) {
             double angle = level.random.nextDouble() * Math.PI * 2.0D;
             double dist = 22.0D + level.random.nextDouble() * 18.0D;
@@ -324,7 +370,12 @@ public final class ShriekPhase2AHandler {
                 continue;
             }
             EntityType<?> type;
-            if (allowSpecial && level.random.nextFloat() < 0.30F) {
+            float specialChance = switch (tier) {
+                case 1 -> 0.22F;
+                case 3 -> 0.34F;
+                default -> 0.28F;
+            };
+            if (allowSpecial && level.random.nextFloat() < specialChance) {
                 int roll = level.random.nextInt(5);
                 type = roll < 2 ? com.goetyarcana.registry.ModEntities.SHRIEK_WRAITH.get()
                         : roll < 3 ? com.goetyarcana.registry.ModEntities.SHRIEK_LANTERNBEARER.get()
@@ -354,7 +405,12 @@ public final class ShriekPhase2AHandler {
     private static void trySpawnRift(ServerLevel level, ServerPlayer player) {
         long rifts = level.getEntitiesOfClass(ShriekRiftEntity.class,
                 player.getBoundingBox().inflate(48.0D)).size();
-        if (rifts >= 2) {
+        int riftCap = switch (ShriekNightManager.getDifficultyTier(level)) {
+            case 1 -> 1;
+            case 3 -> 3;
+            default -> 2;
+        };
+        if (rifts >= riftCap) {
             return;
         }
         for (int attempt = 0; attempt < 8; attempt++) {

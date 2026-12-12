@@ -161,5 +161,8 @@
   "subtitles.goetyarcana.shriek_stalker_lunge": "裂隙潜猎者：撕风扑击",
   "subtitles.goetyarcana.shriek_stalker_devour": "裂隙潜猎者：吞噬残魂",
   "subtitles.goetyarcana.shriek_frenzy_strike": "魂啸狂暴：毁灭重击",
-  "subtitles.goetyarcana.shriek_erosion_apply": "魂啸侵蚀：魂识裂伤"
+  "subtitles.goetyarcana.shriek_erosion_apply": "魂啸侵蚀：魂识裂伤",
+  "message.goetyarcana.shriek_tier.1": "【Ⅰ阶 · 幽鸣初现】",
+  "message.goetyarcana.shriek_tier.2": "【Ⅱ阶 · 魂潮涌动】",
+  "message.goetyarcana.shriek_tier.3": "【Ⅲ阶 · 虚空噩兆】"
 }
