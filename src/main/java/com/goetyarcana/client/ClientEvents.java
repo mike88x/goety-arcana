@@ -65,17 +65,14 @@ public final class ClientEvents {
     }
 
     @SubscribeEvent
-    public static void registerPhase2BLayers(net.minecraftforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) {
+    public static void registerLayerDefinitions(
+            net.minecraftforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(com.goetyarcana.client.model.ShriekWraithModel.LAYER_LOCATION,
                 com.goetyarcana.client.model.ShriekWraithModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.ShriekLanternbearerModel.LAYER_LOCATION,
                 com.goetyarcana.client.model.ShriekLanternbearerModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.RiftStalkerModel.LAYER_LOCATION,
                 com.goetyarcana.client.model.RiftStalkerModel::createBodyLayer);
-    }
-
-    public static void registerLayerDefinitions(
-            net.minecraftforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(com.goetyarcana.client.VoidArmorModel.LAYER,
                 com.goetyarcana.client.VoidArmorModel::createLayer);
         event.registerLayerDefinition(com.goetyarcana.client.SoulArmorModel.LAYER,
