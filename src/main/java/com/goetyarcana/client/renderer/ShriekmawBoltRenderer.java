@@ -18,12 +18,12 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
 /**
- * 「骸啸裂颚（Shriekmaw）」重炮弹通用 3D 渲染器（V7 巨型黑铁爪幽冥鬼火重制版）。
+ * 「骸啸裂颚（Shriekmaw）」重炮弹通用 3D 渲染器（V8 暗黑哥特黑铁鬼火炮弹版）。
  * <p>采用泛型 {@code <T extends Entity>} 零耦合实现，可直接注册到任意炮弹实体类：</p>
  * <ul>
- *   <li>基础体量放大至 1.75 倍（充能态 2.25 倍），远距弹道醒目霸气；</li>
- *   <li>6 片 6 面体实心黑铁古铜枯骨抓爪合抱双层反向自旋幽冥鬼火巨球；</li>
- *   <li>8 段翻涌黑紫魂烟裹幽青鬼火彗星拖尾（充能态叠加氧化暗金+炽紫交叉咒环）。</li>
+ *   <li>出生前 2 tick 做平滑缩放入场（{@code spawnEase}），彻底杜绝出膛贴脸全屏白闪；</li>
+ *   <li>45° 交错自旋实心深炭黑铁/咒纹方块内核 + 6 片厚重黑铁古铜枯骨前抱抓爪，在白天背景下保持极强暗黑轮廓；</li>
+ *   <li>标准 Alpha 半透明深幽蓝/暗紫鬼火包裹层 + 极小内芯高光 + 6 枚翻滚暗黑魂烟立方体拖尾。</li>
  * </ul>
  */
 public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
@@ -55,7 +55,9 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
                        MultiBufferSource buffer, int packedLight) {
         boolean charged = entity.isCurrentlyGlowing() || ShriekPhase3FX.inferBoltCharged(entity);
         float age = entity.tickCount + partialTick;
-        float scale = charged ? 2.25F : 1.75F;
+        // 出生前 2 tick 平滑缩放入场，彻底消除近距离怼脸白闪
+        float spawnEase = Mth.clamp(age / 2.2F, 0.25F, 1.0F);
+        float scale = (charged ? 1.85F : 1.45F) * spawnEase;
 
         Vec3 dir = entity.getDeltaMovement();
         if (dir.lengthSqr() < 1.0E-5D) {
@@ -74,60 +76,75 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
         poseStack.mulPose(align);
         poseStack.scale(scale, scale, scale);
 
-        // 1. 实心 6 片 6 面体黑铁古铜枯骨抓爪包裹外壳（带真实方块纹理与爪尖前抱）
+        // 1. 实心黑铁咒纹双核 + 6 片厚重前抱黑铁古铜枯骨抓爪（放慢旋转让轮廓清晰可读）
         VertexConsumer texVc = buffer.getBuffer(RenderType.entityCutoutNoCull(SHELL_TEX));
         poseStack.pushPose();
-        poseStack.mulPose(Axis.ZP.rotationDegrees(-age * 14.0F));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(age * 16.0F));
+        poseStack.mulPose(Axis.XP.rotationDegrees(age * 9.0F));
+        ShriekPhase3FX.emitTexturedBox(texVc, poseStack.last().pose(), poseStack.last().normal(),
+                0.16F, 0.16F, 0.16F,
+                41.0F / 128.0F, 5.0F / 128.0F, 48.0F / 128.0F, 13.0F / 128.0F, packedLight);
+        poseStack.mulPose(Axis.YP.rotationDegrees(45.0F));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(45.0F));
+        ShriekPhase3FX.emitTexturedBox(texVc, poseStack.last().pose(), poseStack.last().normal(),
+                0.15F, 0.15F, 0.15F,
+                37.0F / 128.0F, 1.0F / 128.0F, 42.0F / 128.0F, 6.0F / 128.0F, packedLight);
+        poseStack.popPose();
+
+        poseStack.pushPose();
+        poseStack.mulPose(Axis.ZP.rotationDegrees(-age * 9.0F));
         emitIronBoneClaws(texVc, poseStack, packedLight);
         poseStack.popPose();
 
+        // 极克制暗爪缝微光（仅作夜间轮廓点缀，绝不过曝）
         VertexConsumer glowVc = buffer.getBuffer(RenderType.eyes(GLOW_TEX));
         poseStack.pushPose();
-        poseStack.mulPose(Axis.ZP.rotationDegrees(-age * 14.0F));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(-age * 9.0F));
         emitIronBoneClaws(glowVc, poseStack, FULL_LIGHT);
         poseStack.popPose();
 
-        // 2. 翻涌彗星尾焰 + 双层反向自旋幽冥鬼火巨核 + Goety 咒环
-        VertexConsumer lightVc = buffer.getBuffer(ShriekPhase3FX.getPureLightningType());
-        renderTailFlame(lightVc, poseStack.last().pose(), charged, age);
+        // 2. 深邃 Alpha 半透明幽冥鬼火包裹层 + 翻滚暗黑魂烟立方块拖尾
+        VertexConsumer smokeVc = buffer.getBuffer(ShriekPhase3FX.getPureTranslucentType());
+        renderTailSmoke(smokeVc, poseStack, charged, age);
 
-        // 外层幽冥鬼火八面体（顺时针自旋）
         poseStack.pushPose();
-        poseStack.mulPose(Axis.ZP.rotationDegrees(age * 24.0F));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(age * 20.0F));
         poseStack.mulPose(Axis.XP.rotationDegrees(age * 10.0F));
-        renderSoulOctahedron(lightVc, poseStack.last().pose(), 0.26F, 0.34F, charged, false);
+        renderSoulOctahedron(smokeVc, poseStack.last().pose(), 0.24F, 0.30F, charged, false);
         poseStack.popPose();
 
-        // 内芯高能魂核（反向高速自旋）
+        // 3. 极小内芯幽青/暗金高光点 + 克制流丝与环抱咒环
+        VertexConsumer lightVc = buffer.getBuffer(ShriekPhase3FX.getPureLightningType());
+        renderTailFilaments(lightVc, poseStack.last().pose(), charged, age);
+
         poseStack.pushPose();
-        poseStack.mulPose(Axis.ZP.rotationDegrees(-age * 32.0F));
-        poseStack.mulPose(Axis.YP.rotationDegrees(age * 16.0F));
-        renderSoulOctahedron(lightVc, poseStack.last().pose(), 0.15F, 0.22F, charged, true);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(-age * 28.0F));
+        poseStack.mulPose(Axis.YP.rotationDegrees(age * 14.0F));
+        renderSoulOctahedron(lightVc, poseStack.last().pose(), 0.11F, 0.16F, charged, true);
         poseStack.popPose();
 
-        // 环抱鬼火涡流环（充能态叠炽紫+氧化暗金双交叉大环）
         poseStack.pushPose();
-        poseStack.mulPose(Axis.ZP.rotationDegrees(age * 18.0F));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(age * 15.0F));
         poseStack.mulPose(Axis.XP.rotationDegrees(72.0F));
-        emitEnergyRing(lightVc, poseStack.last().pose(), 0.42F, 0.065F,
-                charged ? 0.78F : 0.28F, charged ? 0.40F : 0.78F, 0.90F, 0.92F);
+        emitEnergyRing(lightVc, poseStack.last().pose(), 0.38F, 0.045F,
+                charged ? 0.78F : 0.26F, charged ? 0.40F : 0.76F, 0.88F, 0.82F);
         poseStack.popPose();
 
         if (charged) {
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(52.0F));
             poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
-            poseStack.mulPose(Axis.YP.rotationDegrees(-age * 22.0F));
-            emitEnergyRing(lightVc, poseStack.last().pose(), 0.52F, 0.075F,
-                    0.86F, 0.68F, 0.34F, 0.90F);
+            poseStack.mulPose(Axis.YP.rotationDegrees(-age * 20.0F));
+            emitEnergyRing(lightVc, poseStack.last().pose(), 0.48F, 0.055F,
+                    0.84F, 0.66F, 0.32F, 0.85F);
             poseStack.popPose();
 
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(-52.0F));
             poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
-            poseStack.mulPose(Axis.YP.rotationDegrees(age * 26.0F));
-            emitEnergyRing(lightVc, poseStack.last().pose(), 0.48F, 0.065F,
-                    0.74F, 0.34F, 0.90F, 0.88F);
+            poseStack.mulPose(Axis.YP.rotationDegrees(age * 24.0F));
+            emitEnergyRing(lightVc, poseStack.last().pose(), 0.44F, 0.050F,
+                    0.68F, 0.30F, 0.86F, 0.82F);
             poseStack.popPose();
         }
 
@@ -140,19 +157,19 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
             float deg = i * 60.0F;
             poseStack.pushPose();
             poseStack.mulPose(Axis.ZP.rotationDegrees(deg));
-            poseStack.translate(0.0F, 0.28F, 0.02F);
+            poseStack.translate(0.0F, 0.30F, 0.02F);
             poseStack.mulPose(Axis.XP.rotationDegrees(-24.0F));
             // 黑铁古铜抓臂主体
             ShriekPhase3FX.emitTexturedBox(vc, poseStack.last().pose(), poseStack.last().normal(),
-                    0.048F, 0.052F, 0.24F,
+                    0.052F, 0.056F, 0.25F,
                     41.0F / 128.0F, 5.0F / 128.0F, 48.0F / 128.0F, 13.0F / 128.0F, packedLight);
 
             // 前抱收拢的泛黄枯骨爪尖
             poseStack.pushPose();
-            poseStack.translate(0.0F, -0.045F, 0.22F);
+            poseStack.translate(0.0F, -0.045F, 0.23F);
             poseStack.mulPose(Axis.XP.rotationDegrees(-32.0F));
             ShriekPhase3FX.emitTexturedBox(vc, poseStack.last().pose(), poseStack.last().normal(),
-                    0.036F, 0.036F, 0.14F,
+                    0.038F, 0.038F, 0.14F,
                     17.0F / 128.0F, 21.0F / 128.0F, 22.0F / 128.0F, 24.0F / 128.0F, packedLight);
             poseStack.popPose();
 
@@ -169,22 +186,22 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
         int eg;
         int eb;
         if (inner) {
-            cr = charged ? 242 : 178;
-            cg = charged ? 204 : 244;
-            cb = charged ? 128 : 252;
-            er = charged ? 216 : 92;
-            eg = charged ? 140 : 216;
-            eb = charged ? 236 : 234;
+            cr = charged ? 236 : 148;
+            cg = charged ? 196 : 232;
+            cb = charged ? 116 : 244;
+            er = charged ? 196 : 64;
+            eg = charged ? 124 : 190;
+            eb = charged ? 222 : 214;
         } else {
-            cr = charged ? 204 : 74;
-            cg = charged ? 112 : 196;
-            cb = charged ? 238 : 222;
-            er = charged ? 128 : 24;
-            eg = charged ? 54 : 112;
-            eb = charged ? 186 : 156;
+            cr = charged ? 56 : 16;
+            cg = charged ? 20 : 48;
+            cb = charged ? 88 : 72;
+            er = charged ? 32 : 10;
+            eg = charged ? 12 : 28;
+            eb = charged ? 54 : 46;
         }
-        int alphaTop = inner ? 248 : 195;
-        int alphaMid = inner ? 235 : 170;
+        int alphaTop = inner ? 235 : 195;
+        int alphaMid = inner ? 210 : 175;
 
         float[][] dirs = {
                 {1.0F, 0.0F}, {0.0F, 1.0F}, {-1.0F, 0.0F}, {0.0F, -1.0F}
@@ -206,56 +223,60 @@ public class ShriekmawBoltRenderer<T extends Entity> extends EntityRenderer<T> {
         }
     }
 
-    private static void renderTailFlame(VertexConsumer vc, Matrix4f mat, boolean charged, float age) {
-        int segs = 8;
+    /** 6 枚沿 -Z 翻滚缩小的深墨黑/深暗紫半透明魂烟立方体（绝对紧凑 -0.22..-1.20，不穿模不捅脸）。 */
+    private static void renderTailSmoke(VertexConsumer vc, PoseStack poseStack, boolean charged, float age) {
+        int cubes = 6;
+        for (int i = 0; i < cubes; i++) {
+            float t = i / (float) (cubes - 1);
+            float z = Mth.lerp(t, -0.22F, -1.20F);
+            float wobble = age * 0.65F + i * 1.35F;
+            float ox = Mth.cos(wobble) * 0.05F * (1.0F - t * 0.5F);
+            float oy = Mth.sin(wobble * 1.2F) * 0.05F * (1.0F - t * 0.5F);
+            float half = 0.145F * (1.0F - t * 0.62F);
+            int r = charged ? (i % 2 == 0 ? 48 : 24) : (i % 2 == 0 ? 18 : 26);
+            int g = charged ? (i % 2 == 0 ? 18 : 14) : (i % 2 == 0 ? 16 : 36);
+            int b = charged ? (i % 2 == 0 ? 74 : 38) : (i % 2 == 0 ? 28 : 54);
+            int a = Mth.clamp(Math.round((1.0F - t * 0.78F) * 185.0F), 0, 255);
+
+            poseStack.pushPose();
+            poseStack.translate(ox, oy, z);
+            poseStack.mulPose(Axis.XP.rotationDegrees(age * (18.0F + i * 4.0F)));
+            poseStack.mulPose(Axis.YP.rotationDegrees(age * (-14.0F + i * 3.0F)));
+            ShriekPhase3FX.emitSolidColorBox(vc, poseStack.last().pose(), half, half, half, r, g, b, a);
+            poseStack.popPose();
+        }
+    }
+
+    /** 2 条极细克制的幽青/暗金鬼火尾流核心丝。 */
+    private static void renderTailFilaments(VertexConsumer vc, Matrix4f mat, boolean charged, float age) {
+        int segs = 6;
         float zStart = -0.18F;
-        float zEnd = -2.40F;
-        int outR = charged ? 174 : 104;
-        int outG = charged ? 72 : 48;
-        int outB = charged ? 216 : 156;
-        int inR = charged ? 222 : 76;
-        int inG = charged ? 176 : 204;
-        int inB = charged ? 92 : 228;
+        float zEnd = -1.18F;
+        int inR = charged ? 216 : 68;
+        int inG = charged ? 170 : 196;
+        int inB = charged ? 88 : 222;
 
         for (int s = 0; s < segs; s++) {
             float t0 = s / (float) segs;
             float t1 = (s + 1) / (float) segs;
             float z0 = Mth.lerp(t0, zStart, zEnd);
             float z1 = Mth.lerp(t1, zStart, zEnd);
+            float j0 = 1.0F + 0.12F * Mth.sin(age * 0.85F + s * 1.3F);
+            float j1 = 1.0F + 0.12F * Mth.sin(age * 0.85F + (s + 1) * 1.3F);
+            float r0 = 0.048F * (1.0F - t0 * 0.85F) * j0;
+            float r1 = 0.048F * (1.0F - t1 * 0.85F) * j1;
+            int a0 = Mth.clamp(Math.round((1.0F - t0) * 175.0F), 0, 255);
+            int a1 = Mth.clamp(Math.round((1.0F - t1) * 175.0F), 0, 255);
 
-            float jitter0 = 1.0F + 0.14F * Mth.sin(age * 0.85F + s * 1.4F);
-            float jitter1 = 1.0F + 0.14F * Mth.sin(age * 0.85F + (s + 1) * 1.4F);
-            float rOut0 = 0.32F * (1.0F - t0 * 0.86F) * jitter0;
-            float rOut1 = 0.32F * (1.0F - t1 * 0.86F) * jitter1;
-            float rIn0 = 0.15F * (1.0F - t0 * 0.90F);
-            float rIn1 = 0.15F * (1.0F - t1 * 0.90F);
+            vc.vertex(mat, -r0, 0.0F, z0).color(inR, inG, inB, a0).endVertex();
+            vc.vertex(mat, r0, 0.0F, z0).color(inR, inG, inB, a0).endVertex();
+            vc.vertex(mat, r1, 0.0F, z1).color(inR, inG, inB, a1).endVertex();
+            vc.vertex(mat, -r1, 0.0F, z1).color(inR, inG, inB, a1).endVertex();
 
-            int aOut0 = Mth.clamp(Math.round((1.0F - t0) * 185.0F), 0, 255);
-            int aOut1 = Mth.clamp(Math.round((1.0F - t1) * 185.0F), 0, 255);
-            int aIn0 = Mth.clamp(Math.round((1.0F - t0) * 240.0F), 0, 255);
-            int aIn1 = Mth.clamp(Math.round((1.0F - t1) * 240.0F), 0, 255);
-
-            // 十字交错宽厚黑紫魂烟尾流
-            vc.vertex(mat, -rOut0, 0.0F, z0).color(outR, outG, outB, aOut0).endVertex();
-            vc.vertex(mat, rOut0, 0.0F, z0).color(outR, outG, outB, aOut0).endVertex();
-            vc.vertex(mat, rOut1, 0.0F, z1).color(outR, outG, outB, aOut1).endVertex();
-            vc.vertex(mat, -rOut1, 0.0F, z1).color(outR, outG, outB, aOut1).endVertex();
-
-            vc.vertex(mat, 0.0F, -rOut0, z0).color(outR, outG, outB, aOut0).endVertex();
-            vc.vertex(mat, 0.0F, rOut0, z0).color(outR, outG, outB, aOut0).endVertex();
-            vc.vertex(mat, 0.0F, rOut1, z1).color(outR, outG, outB, aOut1).endVertex();
-            vc.vertex(mat, 0.0F, -rOut1, z1).color(outR, outG, outB, aOut1).endVertex();
-
-            // 幽冥鬼火炽亮内焰芯
-            vc.vertex(mat, -rIn0, 0.0F, z0).color(inR, inG, inB, aIn0).endVertex();
-            vc.vertex(mat, rIn0, 0.0F, z0).color(inR, inG, inB, aIn0).endVertex();
-            vc.vertex(mat, rIn1, 0.0F, z1).color(inR, inG, inB, aIn1).endVertex();
-            vc.vertex(mat, -rIn1, 0.0F, z1).color(inR, inG, inB, aIn1).endVertex();
-
-            vc.vertex(mat, 0.0F, -rIn0, z0).color(inR, inG, inB, aIn0).endVertex();
-            vc.vertex(mat, 0.0F, rIn0, z0).color(inR, inG, inB, aIn0).endVertex();
-            vc.vertex(mat, 0.0F, rIn1, z1).color(inR, inG, inB, aIn1).endVertex();
-            vc.vertex(mat, 0.0F, -rIn1, z1).color(inR, inG, inB, aIn1).endVertex();
+            vc.vertex(mat, 0.0F, -r0, z0).color(inR, inG, inB, a0).endVertex();
+            vc.vertex(mat, 0.0F, r0, z0).color(inR, inG, inB, a0).endVertex();
+            vc.vertex(mat, 0.0F, r1, z1).color(inR, inG, inB, a1).endVertex();
+            vc.vertex(mat, 0.0F, -r1, z1).color(inR, inG, inB, a1).endVertex();
         }
     }
 
