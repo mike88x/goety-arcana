@@ -90,22 +90,6 @@ public final class ClientEvents {
     }
 
     @SubscribeEvent
-    public static void onClientTickShriekmaw(net.minecraftforge.event.TickEvent.ClientTickEvent event) {
-        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) {
-            return;
-        }
-        var mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc.player == null || mc.screen != null) {
-            return;
-        }
-        if (mc.player.isUsingItem()
-                && mc.player.getUseItem().getItem() instanceof com.goetyarcana.item.ShriekmawItem
-                && mc.options.keyAttack.consumeClick()) {
-            com.goetyarcana.network.ModNetwork.sendShriekmawBash();
-        }
-    }
-
-    @SubscribeEvent
     public static void onClientSetup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event) {
         event.enqueueWork(() -> com.goetyarcana.client.fx.ShriekNightFX.setNightState(false, 0.0F));
         event.enqueueWork(() -> com.goetyarcana.client.fx.ShriekPhase2BFX.bindEffects(

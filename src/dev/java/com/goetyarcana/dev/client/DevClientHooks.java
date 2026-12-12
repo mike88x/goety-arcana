@@ -21,6 +21,22 @@ public final class DevClientHooks {
         }
     }
 
+    @SubscribeEvent
+    public static void onClientTick(net.minecraftforge.event.TickEvent.ClientTickEvent event) {
+        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.screen != null) {
+            return;
+        }
+        if (mc.player.isUsingItem()
+                && mc.player.getUseItem().getItem() instanceof com.goetyarcana.item.ShriekmawItem
+                && mc.options.keyAttack.consumeClick()) {
+            com.goetyarcana.network.ModNetwork.sendShriekmawBash();
+        }
+    }
+
     /** F8 呼出/关闭面板。 */
     @SubscribeEvent
     public static void onKey(InputEvent.Key event) {
