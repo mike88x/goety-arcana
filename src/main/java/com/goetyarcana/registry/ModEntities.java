@@ -23,6 +23,13 @@ public final class ModEntities {
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, GoetyArcanaMod.MOD_ID);
 
+    /** 尖啸之夜限定精英：尖啸拼骸。 */
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.ShriekAmalgamEntity>> SHRIEK_AMALGAM =
+            ENTITY_TYPES.register("shriek_amalgam", () -> EntityType.Builder
+                    .<com.goetyarcana.entity.ShriekAmalgamEntity>of(
+                            com.goetyarcana.entity.ShriekAmalgamEntity::new, MobCategory.MONSTER)
+                    .sized(1.35F, 3.05F).clientTrackingRange(16).build(GoetyArcanaMod.MOD_ID + ":shriek_amalgam"));
+
     /** 尖啸之夜 Phase 2B 专属小怪。 */
     public static final RegistryObject<EntityType<com.goetyarcana.entity.ShriekWraithEntity>> SHRIEK_WRAITH =
             ENTITY_TYPES.register("shriek_wraith", () -> EntityType.Builder

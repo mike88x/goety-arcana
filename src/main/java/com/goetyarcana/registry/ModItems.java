@@ -75,6 +75,21 @@ public final class ModItems {
             ITEMS.register("void_rupture_focus", com.goetyarcana.item.VoidRuptureFocus::new);
 
     /** 虚空碎片：虚空物品的合成材料 */
+    public static final RegistryObject<Item> WRAITH_VOCAL_SAC =
+            ITEMS.register("wraith_vocal_sac", () -> new Item(new Item.Properties().rarity(Rarity.RARE)));
+
+    public static final RegistryObject<Item> LANTERN_SOUL_RIBS =
+            ITEMS.register("lantern_soul_ribs", () -> new Item(new Item.Properties().rarity(Rarity.RARE)));
+
+    public static final RegistryObject<Item> STALKER_VOID_MAW =
+            ITEMS.register("stalker_void_maw", () -> new Item(new Item.Properties().rarity(Rarity.RARE)));
+
+    public static final RegistryObject<Item> AMALGAM_HEART =
+            ITEMS.register("amalgam_heart", () -> new Item(new Item.Properties().rarity(Rarity.EPIC)));
+
+    public static final RegistryObject<Item> SHRIEKMAW =
+            ITEMS.register("shriekmaw", () -> new com.goetyarcana.item.ShriekmawItem());
+
     public static final RegistryObject<Item> SHRIEK_WRAITH_SPAWN_EGG =
             ITEMS.register("shriek_wraith_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(
                     ModEntities.SHRIEK_WRAITH, 0x162230, 0x4EE8FF, new Item.Properties()));

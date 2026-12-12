@@ -8,7 +8,7 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
-/** 自定义音效与尖啸之夜音乐事件（完整含 Phase 1 + Phase 2A + Phase 2B 共 21 项）。 */
+/** 自定义音效与尖啸之夜音乐事件（完整超集：含既有 21 项 + Phase 3 新增 8 项，共 29 项）。 */
 public final class ModSounds {
 
     public static final DeferredRegister<SoundEvent> SOUND_EVENTS =
@@ -84,6 +84,34 @@ public final class ModSounds {
 
     /** 「魂啸侵蚀」挂上玩家瞬间：寒骨侵蚀低鸣。 */
     public static final RegistryObject<SoundEvent> SHRIEK_EROSION_APPLY = register("shriek_erosion_apply");
+
+    // -----------------------------------------------------------------------
+    // Phase 3：限定精英怪「尖啸拼骸」+ 异形武器「骸啸裂颚」音效
+    // -----------------------------------------------------------------------
+
+    /** 尖啸拼骸 1B 三魂撕裂拼装开场：抽魂扯裂 + 三拍骨铁咬合 + 落地双首战吼。 */
+    public static final RegistryObject<SoundEvent> SHRIEK_AMALGAM_INTRO = register("shriek_amalgam_intro");
+
+    /** 尖啸拼骸受击：黑铁骨笼闷震与骨裂嘶声。 */
+    public static final RegistryObject<SoundEvent> SHRIEK_AMALGAM_HURT = register("shriek_amalgam_hurt");
+
+    /** 尖啸拼骸死亡：缝合核心过载碎裂与三魂溃散长余韵。 */
+    public static final RegistryObject<SoundEvent> SHRIEK_AMALGAM_DEATH = register("shriek_amalgam_death");
+
+    /** 尖啸拼骸重击震地：巨爪/提灯砸地低频冲击与暗鸣。 */
+    public static final RegistryObject<SoundEvent> SHRIEK_AMALGAM_SLAM = register("shriek_amalgam_slam");
+
+    /** 骸啸裂颚左键断面蛇腹鞭刃：骨节脱节破风抽击与收刀脆响。 */
+    public static final RegistryObject<SoundEvent> SHRIEKMAW_WHIP = register("shriekmaw_whip");
+
+    /** 骸啸裂颚短按右键套臂骸骨重炮：铁肋扣臂锁死 + 高压声波炮轰鸣。 */
+    public static final RegistryObject<SoundEvent> SHRIEKMAW_CANNON = register("shriekmaw_cannon");
+
+    /** 骸啸裂颚长按右键肋骨魂盾展开：6 肋扇形张开与魂膜嗡鸣。 */
+    public static final RegistryObject<SoundEvent> SHRIEKMAW_SHIELD_OPEN = register("shriekmaw_shield_open");
+
+    /** 骸啸裂颚举盾左键尖锥冲撞：魂盾破风突进与闷雷撞击爆震。 */
+    public static final RegistryObject<SoundEvent> SHRIEKMAW_SHIELD_BASH = register("shriekmaw_shield_bash");
 
     private ModSounds() {
     }

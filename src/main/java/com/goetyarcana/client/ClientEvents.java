@@ -38,6 +38,8 @@ public final class ClientEvents {
         event.registerEntityRenderer(ModEntities.SOUL_BURST.get(), SoulBurstRenderer::new);
         event.registerEntityRenderer(ModEntities.BRIMSTONE_RAIN.get(),
                 net.minecraft.client.renderer.entity.NoopRenderer::new);
+        event.registerEntityRenderer(ModEntities.SHRIEK_AMALGAM.get(),
+                com.goetyarcana.client.renderer.ShriekAmalgamRenderer::new);
         event.registerEntityRenderer(ModEntities.SHRIEK_WRAITH.get(),
                 com.goetyarcana.client.renderer.ShriekWraithRenderer::new);
         event.registerEntityRenderer(ModEntities.SHRIEK_LANTERNBEARER.get(),
@@ -67,6 +69,10 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void registerLayerDefinitions(
             net.minecraftforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(com.goetyarcana.client.model.ShriekAmalgamModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.ShriekAmalgamModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.ShriekmawModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.ShriekmawModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.ShriekWraithModel.LAYER_LOCATION,
                 com.goetyarcana.client.model.ShriekWraithModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.ShriekLanternbearerModel.LAYER_LOCATION,
@@ -81,6 +87,22 @@ public final class ClientEvents {
                 com.goetyarcana.client.model.SoulPhoenixModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.SoulWingsModel.LAYER_LOCATION,
                 com.goetyarcana.client.model.SoulWingsModel::createBodyLayer);
+    }
+
+    @SubscribeEvent
+    public static void onClientTickShriekmaw(net.minecraftforge.event.TickEvent.ClientTickEvent event) {
+        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) {
+            return;
+        }
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null || mc.screen != null) {
+            return;
+        }
+        if (mc.player.isUsingItem()
+                && mc.player.getUseItem().getItem() instanceof com.goetyarcana.item.ShriekmawItem
+                && mc.options.keyAttack.consumeClick()) {
+            com.goetyarcana.network.ModNetwork.sendShriekmawBash();
+        }
     }
 
     @SubscribeEvent

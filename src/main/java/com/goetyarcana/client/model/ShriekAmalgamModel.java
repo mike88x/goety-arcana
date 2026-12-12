@@ -1,0 +1,529 @@
+package com.goetyarcana.client.model;
+
+import com.goetyarcana.client.fx.ShriekPhase2BFX;
+import com.goetyarcana.client.fx.ShriekPhase3FX;
+import com.goetyarcana.event.ShriekPhase3Visuals;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Mob;
+
+/**
+ * 尖啸之夜 Phase 3 限定精英怪「尖啸拼骸（Shriek Amalgam）」42 部件原生 3D 模型（256x256）。
+ * <p>内嵌黑铁骨肋囚笼核心、分裂双半面主颅、右肩潜猎三眼副颅、左提灯枯骨臂、右虚空重甲爪与三段鞭尾；
+ * 完整支持 1B 三怪撕裂现场拼接开场动画、4 组预留技能动作及「魂归幽冥」无敌退场渐隐。</p>
+ */
+public class ShriekAmalgamModel<T extends Mob> extends EntityModel<T> {
+
+    public static final ModelLayerLocation LAYER_LOCATION =
+            new ModelLayerLocation(new ResourceLocation("goetyarcana", "shriek_amalgam"), "main");
+
+    private final ModelPart root;
+    private final ModelPart legLUpper;
+    private final ModelPart legLLower;
+    private final ModelPart legRUpper;
+    private final ModelPart legRLower;
+    private final ModelPart torso;
+    private final ModelPart robeTailC;
+    private final ModelPart robeTailL;
+    private final ModelPart robeTailR;
+    private final ModelPart tail1;
+    private final ModelPart tail2;
+    private final ModelPart tail3;
+    private final ModelPart chestCore;
+    private final ModelPart ribL1;
+    private final ModelPart ribL2;
+    private final ModelPart ribL3;
+    private final ModelPart ribR1;
+    private final ModelPart ribR2;
+    private final ModelPart ribR3;
+    private final ModelPart spine1;
+    private final ModelPart spine2;
+    private final ModelPart spine3;
+    private final ModelPart spine4;
+    private final ModelPart headMain;
+    private final ModelPart hatMid;
+    private final ModelPart hatTip;
+    private final ModelPart haloTop;
+    private final ModelPart haloL;
+    private final ModelPart haloR;
+    private final ModelPart subNeck;
+    private final ModelPart subHead;
+    private final ModelPart subHornL;
+    private final ModelPart subHornR;
+    private final ModelPart subJaw;
+    private final ModelPart leftShoulder;
+    private final ModelPart leftArm;
+    private final ModelPart lanternPole;
+    private final ModelPart lanternChain;
+    private final ModelPart rightArmUpper;
+    private final ModelPart rightArmFore;
+    private final ModelPart shardL;
+    private final ModelPart shardR;
+    private float renderAlpha = 1.0F;
+    private float soulTint = 0.0F;
+
+    public ShriekAmalgamModel(ModelPart rootPart) {
+        this.root = rootPart.getChild("root");
+        this.legLUpper = this.root.getChild("leg_l_upper");
+        this.legLLower = this.legLUpper.getChild("leg_l_lower");
+        this.legRUpper = this.root.getChild("leg_r_upper");
+        this.legRLower = this.legRUpper.getChild("leg_r_lower");
+        this.torso = this.root.getChild("torso");
+        this.robeTailC = this.torso.getChild("robe_tail_c");
+        this.robeTailL = this.torso.getChild("robe_tail_l");
+        this.robeTailR = this.torso.getChild("robe_tail_r");
+        this.tail1 = this.torso.getChild("tail_1");
+        this.tail2 = this.tail1.getChild("tail_2");
+        this.tail3 = this.tail2.getChild("tail_3");
+        this.chestCore = this.torso.getChild("chest_core");
+        this.ribL1 = this.torso.getChild("rib_l1");
+        this.ribL2 = this.torso.getChild("rib_l2");
+        this.ribL3 = this.torso.getChild("rib_l3");
+        this.ribR1 = this.torso.getChild("rib_r1");
+        this.ribR2 = this.torso.getChild("rib_r2");
+        this.ribR3 = this.torso.getChild("rib_r3");
+        this.spine1 = this.torso.getChild("spine_1");
+        this.spine2 = this.torso.getChild("spine_2");
+        this.spine3 = this.torso.getChild("spine_3");
+        this.spine4 = this.torso.getChild("spine_4");
+        this.headMain = this.torso.getChild("head_main");
+        this.hatMid = this.headMain.getChild("hat_mid");
+        this.hatTip = this.hatMid.getChild("hat_tip");
+        this.haloTop = this.headMain.getChild("halo_top");
+        this.haloL = this.headMain.getChild("halo_l");
+        this.haloR = this.headMain.getChild("halo_r");
+        this.subNeck = this.torso.getChild("sub_neck");
+        this.subHead = this.subNeck.getChild("sub_head");
+        this.subHornL = this.subHead.getChild("sub_horn_l");
+        this.subHornR = this.subHead.getChild("sub_horn_r");
+        this.subJaw = this.subHead.getChild("sub_jaw");
+        this.leftShoulder = this.torso.getChild("left_shoulder");
+        this.leftArm = this.leftShoulder.getChild("left_arm");
+        this.lanternPole = this.leftArm.getChild("lantern_pole");
+        this.lanternChain = this.lanternPole.getChild("lantern_chain");
+        this.rightArmUpper = this.torso.getChild("right_arm_upper");
+        this.rightArmFore = this.rightArmUpper.getChild("right_arm_fore");
+        this.shardL = this.root.getChild("shard_l");
+        this.shardR = this.root.getChild("shard_r");
+    }
+
+    public static LayerDefinition createBodyLayer() {
+        MeshDefinition mesh = new MeshDefinition();
+        PartDefinition meshRoot = mesh.getRoot();
+
+        PartDefinition rootDef = meshRoot.addOrReplaceChild("root",
+                CubeListBuilder.create(),
+                PartPose.offset(0.00F, 2.00F, 0.00F));
+        PartDefinition legLUpperDef = rootDef.addOrReplaceChild("leg_l_upper",
+                CubeListBuilder.create()
+                .texOffs(0, 0).addBox(-2.0F, 0.0F, -2.5F, 4.0F, 8.0F, 5.0F),
+                PartPose.offsetAndRotation(4.20F, 6.20F, 1.20F, -0.340F, 0.000F, -0.050F));
+        PartDefinition legLLowerDef = legLUpperDef.addOrReplaceChild("leg_l_lower",
+                CubeListBuilder.create()
+                .texOffs(19, 0).addBox(-1.5F, 0.0F, -1.5F, 3.0F, 8.0F, 3.0F)
+                .texOffs(32, 0).addBox(-2.0F, 6.5F, -3.5F, 4.0F, 2.0F, 5.0F),
+                PartPose.offsetAndRotation(0.00F, 7.60F, -0.40F, 0.340F, 0.000F, 0.050F));
+        PartDefinition legRUpperDef = rootDef.addOrReplaceChild("leg_r_upper",
+                CubeListBuilder.create()
+                .texOffs(51, 0).addBox(-2.0F, 0.0F, -2.5F, 4.0F, 8.0F, 5.0F),
+                PartPose.offsetAndRotation(-4.20F, 6.20F, 0.80F, -0.280F, 0.000F, 0.050F));
+        PartDefinition legRLowerDef = legRUpperDef.addOrReplaceChild("leg_r_lower",
+                CubeListBuilder.create()
+                .texOffs(70, 0).addBox(-1.5F, 0.0F, -1.5F, 3.0F, 8.0F, 3.0F)
+                .texOffs(83, 0).addBox(-2.0F, 6.6F, -3.5F, 4.0F, 2.0F, 5.0F),
+                PartPose.offsetAndRotation(0.00F, 7.60F, -0.40F, 0.280F, 0.000F, -0.050F));
+        PartDefinition torsoDef = rootDef.addOrReplaceChild("torso",
+                CubeListBuilder.create()
+                .texOffs(102, 0).addBox(-5.5F, -14.0F, -3.5F, 11.0F, 14.0F, 7.0F)
+                .texOffs(139, 0).addBox(-4.5F, -13.5F, -4.2F, 9.0F, 4.0F, 2.0F),
+                PartPose.offsetAndRotation(0.00F, 6.20F, 0.00F, 0.140F, 0.000F, -0.050F));
+        PartDefinition robeTailCDef = torsoDef.addOrReplaceChild("robe_tail_c",
+                CubeListBuilder.create()
+                .texOffs(162, 0).addBox(-3.5F, 0.0F, -1.5F, 7.0F, 13.0F, 3.0F),
+                PartPose.offsetAndRotation(0.00F, -0.50F, 2.20F, 0.200F, 0.000F, 0.000F));
+        PartDefinition robeTailLDef = torsoDef.addOrReplaceChild("robe_tail_l",
+                CubeListBuilder.create()
+                .texOffs(183, 0).addBox(-1.5F, 0.0F, -1.5F, 3.0F, 12.0F, 3.0F),
+                PartPose.offsetAndRotation(4.20F, -0.50F, 1.40F, 0.160F, 0.000F, -0.180F));
+        PartDefinition robeTailRDef = torsoDef.addOrReplaceChild("robe_tail_r",
+                CubeListBuilder.create()
+                .texOffs(196, 0).addBox(-1.5F, 0.0F, -1.5F, 3.0F, 12.0F, 3.0F),
+                PartPose.offsetAndRotation(-4.20F, -0.50F, 1.40F, 0.160F, 0.000F, 0.180F));
+        PartDefinition tail1Def = torsoDef.addOrReplaceChild("tail_1",
+                CubeListBuilder.create()
+                .texOffs(209, 0).addBox(-1.5F, -1.5F, 0.0F, 3.0F, 3.0F, 7.0F),
+                PartPose.offsetAndRotation(0.00F, -1.20F, 3.60F, -0.280F, 0.000F, 0.000F));
+        PartDefinition tail2Def = tail1Def.addOrReplaceChild("tail_2",
+                CubeListBuilder.create()
+                .texOffs(230, 0).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 7.0F),
+                PartPose.offsetAndRotation(0.00F, 0.00F, 6.40F, 0.180F, 0.000F, 0.000F));
+        PartDefinition tail3Def = tail2Def.addOrReplaceChild("tail_3",
+                CubeListBuilder.create()
+                .texOffs(0, 22).addBox(-1.0F, -2.0F, 0.0F, 2.0F, 4.0F, 7.0F),
+                PartPose.offsetAndRotation(0.00F, 0.00F, 6.40F, 0.260F, 0.000F, 0.000F));
+        PartDefinition chestCoreDef = torsoDef.addOrReplaceChild("chest_core",
+                CubeListBuilder.create()
+                .texOffs(19, 22).addBox(-2.0F, -2.0F, -1.0F, 4.0F, 4.0F, 2.0F),
+                PartPose.offsetAndRotation(0.00F, -7.80F, -2.30F, 0.000F, 0.000F, 0.780F));
+        PartDefinition ribL1Def = torsoDef.addOrReplaceChild("rib_l1",
+                CubeListBuilder.create()
+                .texOffs(32, 22).addBox(-5.6F, -1.0F, -2.4F, 6.0F, 2.0F, 2.0F),
+                PartPose.offsetAndRotation(5.60F, -10.40F, -3.20F, 0.100F, -0.360F, 0.140F));
+        PartDefinition ribL2Def = torsoDef.addOrReplaceChild("rib_l2",
+                CubeListBuilder.create()
+                .texOffs(49, 22).addBox(-5.8F, -1.0F, -2.5F, 6.0F, 2.0F, 2.0F),
+                PartPose.offsetAndRotation(5.80F, -7.80F, -3.40F, 0.040F, -0.400F, 0.020F));
+        PartDefinition ribL3Def = torsoDef.addOrReplaceChild("rib_l3",
+                CubeListBuilder.create()
+                .texOffs(66, 22).addBox(-5.0F, -1.0F, -2.2F, 5.0F, 2.0F, 2.0F),
+                PartPose.offsetAndRotation(5.20F, -5.00F, -3.10F, -0.060F, -0.320F, -0.060F));
+        PartDefinition ribR1Def = torsoDef.addOrReplaceChild("rib_r1",
+                CubeListBuilder.create()
+                .texOffs(81, 22).addBox(-0.4F, -1.0F, -2.4F, 6.0F, 2.0F, 2.0F),
+                PartPose.offsetAndRotation(-5.60F, -10.40F, -3.20F, 0.100F, 0.360F, -0.140F));
+        PartDefinition ribR2Def = torsoDef.addOrReplaceChild("rib_r2",
+                CubeListBuilder.create()
+                .texOffs(98, 22).addBox(-0.2F, -1.0F, -2.5F, 6.0F, 2.0F, 2.0F),
+                PartPose.offsetAndRotation(-5.80F, -7.80F, -3.40F, 0.040F, 0.400F, -0.020F));
+        PartDefinition ribR3Def = torsoDef.addOrReplaceChild("rib_r3",
+                CubeListBuilder.create()
+                .texOffs(115, 22).addBox(0.0F, -1.0F, -2.2F, 5.0F, 2.0F, 2.0F),
+                PartPose.offsetAndRotation(-5.20F, -5.00F, -3.10F, -0.060F, 0.320F, 0.060F));
+        PartDefinition spine1Def = torsoDef.addOrReplaceChild("spine_1",
+                CubeListBuilder.create()
+                .texOffs(130, 22).addBox(-1.0F, -6.0F, -1.5F, 2.0F, 6.0F, 3.0F),
+                PartPose.offsetAndRotation(0.00F, -12.80F, 3.20F, -0.650F, 0.000F, 0.000F));
+        PartDefinition spine2Def = torsoDef.addOrReplaceChild("spine_2",
+                CubeListBuilder.create()
+                .texOffs(141, 22).addBox(-1.0F, -7.0F, -1.5F, 2.0F, 7.0F, 3.0F),
+                PartPose.offsetAndRotation(0.00F, -9.20F, 3.40F, -0.750F, 0.000F, 0.000F));
+        PartDefinition spine3Def = torsoDef.addOrReplaceChild("spine_3",
+                CubeListBuilder.create()
+                .texOffs(152, 22).addBox(-1.0F, -5.5F, -1.5F, 2.0F, 6.0F, 3.0F),
+                PartPose.offsetAndRotation(0.00F, -5.60F, 3.30F, -0.820F, 0.000F, 0.000F));
+        PartDefinition spine4Def = torsoDef.addOrReplaceChild("spine_4",
+                CubeListBuilder.create()
+                .texOffs(163, 22).addBox(-1.0F, -4.5F, -1.5F, 2.0F, 5.0F, 3.0F),
+                PartPose.offsetAndRotation(0.00F, -2.40F, 3.20F, -0.900F, 0.000F, 0.000F));
+        PartDefinition headMainDef = torsoDef.addOrReplaceChild("head_main",
+                CubeListBuilder.create()
+                .texOffs(174, 22).addBox(-4.0F, -8.0F, -4.0F, 8.0F, 8.0F, 8.0F)
+                .texOffs(207, 22).addBox(-4.5F, -8.5F, -4.6F, 9.0F, 9.0F, 2.0F),
+                PartPose.offsetAndRotation(0.60F, -14.40F, -0.60F, 0.040F, 0.060F, 0.080F));
+        PartDefinition hatMidDef = headMainDef.addOrReplaceChild("hat_mid",
+                CubeListBuilder.create()
+                .texOffs(0, 39).addBox(-4.0F, -5.0F, -4.0F, 8.0F, 5.0F, 8.0F),
+                PartPose.offsetAndRotation(0.00F, -8.20F, 0.40F, -0.200F, 0.000F, 0.140F));
+        PartDefinition hatTipDef = hatMidDef.addOrReplaceChild("hat_tip",
+                CubeListBuilder.create()
+                .texOffs(33, 39).addBox(-2.0F, -6.0F, -2.0F, 4.0F, 6.0F, 4.0F),
+                PartPose.offsetAndRotation(0.50F, -4.80F, 1.00F, -0.480F, 0.000F, 0.260F));
+        PartDefinition haloTopDef = headMainDef.addOrReplaceChild("halo_top",
+                CubeListBuilder.create()
+                .texOffs(50, 39).addBox(-1.5F, -5.0F, -0.5F, 3.0F, 6.0F, 1.0F),
+                PartPose.offsetAndRotation(0.00F, -14.80F, 3.00F, 0.160F, 0.000F, 0.000F));
+        PartDefinition haloLDef = headMainDef.addOrReplaceChild("halo_l",
+                CubeListBuilder.create()
+                .texOffs(59, 39).addBox(-1.5F, -4.5F, -0.5F, 3.0F, 5.0F, 1.0F),
+                PartPose.offsetAndRotation(6.80F, -10.50F, 2.80F, 0.140F, -0.180F, 0.560F));
+        PartDefinition haloRDef = headMainDef.addOrReplaceChild("halo_r",
+                CubeListBuilder.create()
+                .texOffs(68, 39).addBox(-1.5F, -4.5F, -0.5F, 3.0F, 5.0F, 1.0F),
+                PartPose.offsetAndRotation(-6.80F, -10.50F, 2.80F, 0.140F, 0.180F, -0.560F));
+        PartDefinition subNeckDef = torsoDef.addOrReplaceChild("sub_neck",
+                CubeListBuilder.create()
+                .texOffs(77, 39).addBox(-2.5F, -5.5F, -2.5F, 5.0F, 6.0F, 5.0F),
+                PartPose.offsetAndRotation(-7.40F, -12.40F, -0.40F, 0.160F, -0.280F, -0.640F));
+        PartDefinition subHeadDef = subNeckDef.addOrReplaceChild("sub_head",
+                CubeListBuilder.create()
+                .texOffs(98, 39).addBox(-3.5F, -4.5F, -5.5F, 7.0F, 5.0F, 6.0F)
+                .texOffs(125, 39).addBox(-2.5F, -2.5F, -9.0F, 5.0F, 3.0F, 4.0F),
+                PartPose.offsetAndRotation(-0.60F, -4.80F, -1.00F, 0.160F, -0.300F, 0.340F));
+        PartDefinition subHornLDef = subHeadDef.addOrReplaceChild("sub_horn_l",
+                CubeListBuilder.create()
+                .texOffs(144, 39).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 6.0F),
+                PartPose.offsetAndRotation(2.20F, -4.00F, -2.00F, 0.380F, 0.280F, 0.160F));
+        PartDefinition subHornRDef = subHeadDef.addOrReplaceChild("sub_horn_r",
+                CubeListBuilder.create()
+                .texOffs(161, 39).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 6.0F),
+                PartPose.offsetAndRotation(-2.20F, -4.00F, -2.00F, 0.380F, -0.280F, -0.160F));
+        PartDefinition subJawDef = subHeadDef.addOrReplaceChild("sub_jaw",
+                CubeListBuilder.create()
+                .texOffs(178, 39).addBox(-2.5F, 0.0F, -6.5F, 5.0F, 2.0F, 7.0F),
+                PartPose.offsetAndRotation(0.00F, 0.60F, -1.20F, 0.440F, 0.000F, 0.000F));
+        PartDefinition leftShoulderDef = torsoDef.addOrReplaceChild("left_shoulder",
+                CubeListBuilder.create()
+                .texOffs(203, 39).addBox(0.0F, -1.5F, -3.0F, 5.0F, 5.0F, 6.0F),
+                PartPose.offsetAndRotation(5.80F, -12.80F, 0.00F, 0.000F, 0.000F, -0.220F));
+        PartDefinition leftArmDef = leftShoulderDef.addOrReplaceChild("left_arm",
+                CubeListBuilder.create()
+                .texOffs(226, 39).addBox(-1.5F, -1.0F, -2.0F, 3.0F, 12.0F, 4.0F)
+                .texOffs(0, 56).addBox(-2.0F, 0.0F, -3.0F, 4.0F, 9.0F, 6.0F),
+                PartPose.offsetAndRotation(3.00F, 1.50F, 0.00F, -0.750F, 0.000F, -0.080F));
+        PartDefinition lanternPoleDef = leftArmDef.addOrReplaceChild("lantern_pole",
+                CubeListBuilder.create()
+                .texOffs(21, 56).addBox(-0.5F, -10.0F, -0.5F, 1.0F, 13.0F, 1.0F)
+                .texOffs(26, 56).addBox(-0.5F, -10.5F, -5.5F, 1.0F, 1.0F, 6.0F),
+                PartPose.offsetAndRotation(0.00F, 10.20F, -1.50F, 0.750F, 0.000F, 0.000F));
+        PartDefinition lanternChainDef = lanternPoleDef.addOrReplaceChild("lantern_chain",
+                CubeListBuilder.create()
+                .texOffs(41, 56).addBox(-0.5F, 0.0F, -0.5F, 1.0F, 3.0F, 1.0F)
+                .texOffs(46, 56).addBox(-2.5F, 3.0F, -2.5F, 5.0F, 2.0F, 5.0F)
+                .texOffs(67, 56).addBox(-4.0F, 5.0F, -4.0F, 8.0F, 1.0F, 8.0F)
+                .texOffs(100, 56).addBox(-3.5F, 6.0F, -3.5F, 7.0F, 8.0F, 7.0F)
+                .texOffs(129, 56).addBox(-4.0F, 14.0F, -4.0F, 8.0F, 1.0F, 8.0F),
+                PartPose.offset(0.00F, -9.50F, -5.00F));
+        PartDefinition rightArmUpperDef = torsoDef.addOrReplaceChild("right_arm_upper",
+                CubeListBuilder.create()
+                .texOffs(162, 56).addBox(-3.5F, -2.0F, -2.5F, 4.0F, 10.0F, 5.0F),
+                PartPose.offsetAndRotation(-6.20F, -8.50F, 0.20F, -0.280F, 0.000F, 0.240F));
+        PartDefinition rightArmForeDef = rightArmUpperDef.addOrReplaceChild("right_arm_fore",
+                CubeListBuilder.create()
+                .texOffs(181, 56).addBox(-2.5F, 0.0F, -3.0F, 5.0F, 10.0F, 6.0F)
+                .texOffs(204, 56).addBox(-2.5F, 9.6F, -2.0F, 1.0F, 7.0F, 2.0F)
+                .texOffs(211, 56).addBox(-0.5F, 10.0F, -2.5F, 1.0F, 8.0F, 2.0F)
+                .texOffs(218, 56).addBox(1.5F, 9.6F, -2.0F, 1.0F, 7.0F, 2.0F),
+                PartPose.offsetAndRotation(-1.50F, 7.20F, -0.50F, -0.650F, 0.000F, -0.080F));
+        PartDefinition shardLDef = rootDef.addOrReplaceChild("shard_l",
+                CubeListBuilder.create()
+                .texOffs(225, 56).addBox(-1.0F, -4.0F, -0.5F, 2.0F, 8.0F, 1.0F),
+                PartPose.offsetAndRotation(13.00F, -5.00F, -1.50F, 0.140F, -0.350F, 0.220F));
+        PartDefinition shardRDef = rootDef.addOrReplaceChild("shard_r",
+                CubeListBuilder.create()
+                .texOffs(232, 56).addBox(-1.0F, -4.0F, -0.5F, 2.0F, 8.0F, 1.0F),
+                PartPose.offsetAndRotation(-13.00F, -4.50F, -1.50F, -0.140F, 0.350F, -0.220F));
+
+        return LayerDefinition.create(mesh, 256, 256);
+    }
+
+    @Override
+    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks,
+                          float netHeadYaw, float headPitch) {
+        // 每次先严格复位全部 42 个部位，杜绝动作结束残留偏差
+        this.renderAlpha = 1.0F;
+        this.soulTint = 0.0F;
+        this.root.setPos(0.00F, 2.00F, 0.00F); this.root.xRot = 0.000F; this.root.yRot = 0.000F; this.root.zRot = 0.000F;
+        this.legLUpper.setPos(4.20F, 6.20F, 1.20F); this.legLUpper.xRot = -0.340F; this.legLUpper.yRot = 0.000F; this.legLUpper.zRot = -0.050F;
+        this.legLLower.setPos(0.00F, 7.60F, -0.40F); this.legLLower.xRot = 0.340F; this.legLLower.yRot = 0.000F; this.legLLower.zRot = 0.050F;
+        this.legRUpper.setPos(-4.20F, 6.20F, 0.80F); this.legRUpper.xRot = -0.280F; this.legRUpper.yRot = 0.000F; this.legRUpper.zRot = 0.050F;
+        this.legRLower.setPos(0.00F, 7.60F, -0.40F); this.legRLower.xRot = 0.280F; this.legRLower.yRot = 0.000F; this.legRLower.zRot = -0.050F;
+        this.torso.setPos(0.00F, 6.20F, 0.00F); this.torso.xRot = 0.140F; this.torso.yRot = 0.000F; this.torso.zRot = -0.050F;
+        this.robeTailC.setPos(0.00F, -0.50F, 2.20F); this.robeTailC.xRot = 0.200F; this.robeTailC.yRot = 0.000F; this.robeTailC.zRot = 0.000F;
+        this.robeTailL.setPos(4.20F, -0.50F, 1.40F); this.robeTailL.xRot = 0.160F; this.robeTailL.yRot = 0.000F; this.robeTailL.zRot = -0.180F;
+        this.robeTailR.setPos(-4.20F, -0.50F, 1.40F); this.robeTailR.xRot = 0.160F; this.robeTailR.yRot = 0.000F; this.robeTailR.zRot = 0.180F;
+        this.tail1.setPos(0.00F, -1.20F, 3.60F); this.tail1.xRot = -0.280F; this.tail1.yRot = 0.000F; this.tail1.zRot = 0.000F;
+        this.tail2.setPos(0.00F, 0.00F, 6.40F); this.tail2.xRot = 0.180F; this.tail2.yRot = 0.000F; this.tail2.zRot = 0.000F;
+        this.tail3.setPos(0.00F, 0.00F, 6.40F); this.tail3.xRot = 0.260F; this.tail3.yRot = 0.000F; this.tail3.zRot = 0.000F;
+        this.chestCore.setPos(0.00F, -7.80F, -2.30F); this.chestCore.xRot = 0.000F; this.chestCore.yRot = 0.000F; this.chestCore.zRot = 0.780F;
+        this.ribL1.setPos(5.60F, -10.40F, -3.20F); this.ribL1.xRot = 0.100F; this.ribL1.yRot = -0.360F; this.ribL1.zRot = 0.140F;
+        this.ribL2.setPos(5.80F, -7.80F, -3.40F); this.ribL2.xRot = 0.040F; this.ribL2.yRot = -0.400F; this.ribL2.zRot = 0.020F;
+        this.ribL3.setPos(5.20F, -5.00F, -3.10F); this.ribL3.xRot = -0.060F; this.ribL3.yRot = -0.320F; this.ribL3.zRot = -0.060F;
+        this.ribR1.setPos(-5.60F, -10.40F, -3.20F); this.ribR1.xRot = 0.100F; this.ribR1.yRot = 0.360F; this.ribR1.zRot = -0.140F;
+        this.ribR2.setPos(-5.80F, -7.80F, -3.40F); this.ribR2.xRot = 0.040F; this.ribR2.yRot = 0.400F; this.ribR2.zRot = -0.020F;
+        this.ribR3.setPos(-5.20F, -5.00F, -3.10F); this.ribR3.xRot = -0.060F; this.ribR3.yRot = 0.320F; this.ribR3.zRot = 0.060F;
+        this.spine1.setPos(0.00F, -12.80F, 3.20F); this.spine1.xRot = -0.650F; this.spine1.yRot = 0.000F; this.spine1.zRot = 0.000F;
+        this.spine2.setPos(0.00F, -9.20F, 3.40F); this.spine2.xRot = -0.750F; this.spine2.yRot = 0.000F; this.spine2.zRot = 0.000F;
+        this.spine3.setPos(0.00F, -5.60F, 3.30F); this.spine3.xRot = -0.820F; this.spine3.yRot = 0.000F; this.spine3.zRot = 0.000F;
+        this.spine4.setPos(0.00F, -2.40F, 3.20F); this.spine4.xRot = -0.900F; this.spine4.yRot = 0.000F; this.spine4.zRot = 0.000F;
+        this.headMain.setPos(0.60F, -14.40F, -0.60F); this.headMain.xRot = 0.040F; this.headMain.yRot = 0.060F; this.headMain.zRot = 0.080F;
+        this.hatMid.setPos(0.00F, -8.20F, 0.40F); this.hatMid.xRot = -0.200F; this.hatMid.yRot = 0.000F; this.hatMid.zRot = 0.140F;
+        this.hatTip.setPos(0.50F, -4.80F, 1.00F); this.hatTip.xRot = -0.480F; this.hatTip.yRot = 0.000F; this.hatTip.zRot = 0.260F;
+        this.haloTop.setPos(0.00F, -14.80F, 3.00F); this.haloTop.xRot = 0.160F; this.haloTop.yRot = 0.000F; this.haloTop.zRot = 0.000F;
+        this.haloL.setPos(6.80F, -10.50F, 2.80F); this.haloL.xRot = 0.140F; this.haloL.yRot = -0.180F; this.haloL.zRot = 0.560F;
+        this.haloR.setPos(-6.80F, -10.50F, 2.80F); this.haloR.xRot = 0.140F; this.haloR.yRot = 0.180F; this.haloR.zRot = -0.560F;
+        this.subNeck.setPos(-7.40F, -12.40F, -0.40F); this.subNeck.xRot = 0.160F; this.subNeck.yRot = -0.280F; this.subNeck.zRot = -0.640F;
+        this.subHead.setPos(-0.60F, -4.80F, -1.00F); this.subHead.xRot = 0.160F; this.subHead.yRot = -0.300F; this.subHead.zRot = 0.340F;
+        this.subHornL.setPos(2.20F, -4.00F, -2.00F); this.subHornL.xRot = 0.380F; this.subHornL.yRot = 0.280F; this.subHornL.zRot = 0.160F;
+        this.subHornR.setPos(-2.20F, -4.00F, -2.00F); this.subHornR.xRot = 0.380F; this.subHornR.yRot = -0.280F; this.subHornR.zRot = -0.160F;
+        this.subJaw.setPos(0.00F, 0.60F, -1.20F); this.subJaw.xRot = 0.440F; this.subJaw.yRot = 0.000F; this.subJaw.zRot = 0.000F;
+        this.leftShoulder.setPos(5.80F, -12.80F, 0.00F); this.leftShoulder.xRot = 0.000F; this.leftShoulder.yRot = 0.000F; this.leftShoulder.zRot = -0.220F;
+        this.leftArm.setPos(3.00F, 1.50F, 0.00F); this.leftArm.xRot = -0.750F; this.leftArm.yRot = 0.000F; this.leftArm.zRot = -0.080F;
+        this.lanternPole.setPos(0.00F, 10.20F, -1.50F); this.lanternPole.xRot = 0.750F; this.lanternPole.yRot = 0.000F; this.lanternPole.zRot = 0.000F;
+        this.lanternChain.setPos(0.00F, -9.50F, -5.00F); this.lanternChain.xRot = 0.000F; this.lanternChain.yRot = 0.000F; this.lanternChain.zRot = 0.000F;
+        this.rightArmUpper.setPos(-6.20F, -8.50F, 0.20F); this.rightArmUpper.xRot = -0.280F; this.rightArmUpper.yRot = 0.000F; this.rightArmUpper.zRot = 0.240F;
+        this.rightArmFore.setPos(-1.50F, 7.20F, -0.50F); this.rightArmFore.xRot = -0.650F; this.rightArmFore.yRot = 0.000F; this.rightArmFore.zRot = -0.080F;
+        this.shardL.setPos(13.00F, -5.00F, -1.50F); this.shardL.xRot = 0.140F; this.shardL.yRot = -0.350F; this.shardL.zRot = 0.220F;
+        this.shardR.setPos(-13.00F, -4.50F, -1.50F); this.shardR.xRot = -0.140F; this.shardR.yRot = 0.350F; this.shardR.zRot = -0.220F;
+
+        // 1. 基础待机呼吸、主副双首凝视与沉重步态
+        float breath = Mth.sin(ageInTicks * 0.08F);
+        this.torso.xRot += breath * 0.025F;
+        this.chestCore.zRot += ageInTicks * 0.035F;
+        this.headMain.yRot += netHeadYaw * ((float) Math.PI / 180.0F) * 0.65F;
+        this.headMain.xRot += headPitch * ((float) Math.PI / 180.0F) * 0.65F;
+        this.hatTip.xRot += breath * 0.06F;
+
+        // 右肩潜猎副颅呼吸咆哮张合
+        this.subHead.yRot += Mth.sin(ageInTicks * 0.11F) * 0.08F;
+        this.subJaw.xRot += 0.08F + Math.max(0.0F, Mth.sin(ageInTicks * 0.16F)) * 0.16F;
+
+        // 反曲双腿与撕裂布摆沉重步态
+        float stride = Mth.cos(limbSwing * 0.56F) * 0.68F * limbSwingAmount;
+        float strideOpp = Mth.cos(limbSwing * 0.56F + (float) Math.PI) * 0.68F * limbSwingAmount;
+        this.legLUpper.xRot += stride;
+        this.legLLower.xRot -= stride * 0.55F;
+        this.legRUpper.xRot += strideOpp;
+        this.legRLower.xRot -= strideOpp * 0.55F;
+        this.robeTailC.xRot += 0.08F * limbSwingAmount + breath * 0.04F;
+        this.robeTailL.zRot -= 0.06F * breath;
+        this.robeTailR.zRot += 0.06F * breath;
+
+        // 三段甩尾与体侧悬浮双骨片
+        this.tail1.yRot += Mth.sin(ageInTicks * 0.12F) * 0.14F;
+        this.tail2.yRot += Mth.sin(ageInTicks * 0.12F - 0.9F) * 0.18F;
+        this.tail3.yRot += Mth.sin(ageInTicks * 0.12F - 1.8F) * 0.24F;
+        this.shardL.y += Mth.sin(ageInTicks * 0.10F) * 1.1F;
+        this.shardR.y += Mth.cos(ageInTicks * 0.10F) * 1.1F;
+
+        // 挥击重爪与提灯重力钟摆
+        float attack = Mth.sin(this.attackTime * (float) Math.PI);
+        this.rightArmUpper.xRot += stride * 0.45F - attack * 0.95F;
+        this.rightArmFore.xRot -= attack * 0.55F;
+        float leftLift = -0.75F + strideOpp * 0.25F + breath * 0.04F;
+        this.leftArm.xRot = leftLift;
+        this.lanternPole.xRot = -leftLift - 0.14F;
+        this.lanternChain.xRot = Mth.sin(limbSwing * 0.56F) * 0.22F * limbSwingAmount + Mth.sin(ageInTicks * 0.10F) * 0.05F;
+        this.lanternChain.zRot = Mth.cos(ageInTicks * 0.08F) * 0.08F;
+
+        // 2. Phase 3 开场拼装与技能动作槽
+        int p3Act = ShriekPhase3FX.getAmalgamActionType(entity.getId());
+        if (p3Act != ShriekPhase3Visuals.ACTION_AMALGAM_NONE) {
+            float p = ShriekPhase3FX.getAmalgamActionProgress(entity.getId());
+            if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_INTRO_ASSEMBLE) {
+                applyIntroAssembleAnim(p, ageInTicks);
+            } else {
+                float e = Mth.sin(p * (float) Math.PI);
+                if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_CLAW_CLEAVE) {
+                    this.torso.yRot -= 0.45F * e;
+                    this.rightArmUpper.xRot -= 1.35F * e;
+                    this.rightArmUpper.zRot += 0.45F * e;
+                    this.rightArmFore.xRot -= 0.45F * e;
+                } else if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_LANTERN_SLAM) {
+                    this.torso.xRot += 0.35F * e;
+                    this.leftArm.xRot -= 1.10F * e;
+                    this.lanternChain.xRot -= 0.45F * e;
+                } else if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_CORE_BURST) {
+                    // 6 根暗铁肋骨向外撑开露出内部核心强光！
+                    this.torso.xRot -= 0.22F * e;
+                    this.ribL1.yRot -= 0.65F * e;
+                    this.ribL2.yRot -= 0.78F * e;
+                    this.ribL3.yRot -= 0.65F * e;
+                    this.ribR1.yRot += 0.65F * e;
+                    this.ribR2.yRot += 0.78F * e;
+                    this.ribR3.yRot += 0.65F * e;
+                    this.chestCore.z -= 1.6F * e;
+                    this.headMain.xRot -= 0.45F * e;
+                } else if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_SUBHEAD_BITE) {
+                    this.subNeck.xRot += 0.48F * e;
+                    this.subNeck.zRot += 0.42F * e;
+                    this.subHead.xRot -= 0.22F * e;
+                    this.subJaw.xRot += 0.68F * e;
+                }
+            }
+        }
+
+        // 3. 兼容 Phase 2B 通用「魂归幽冥」退场消散
+        float dp = ShriekPhase2BFX.getBanishDissolveProgress(entity.getId());
+        if (dp >= 0.0F) {
+            this.renderAlpha = Mth.clamp(1.0F - dp * dp, 0.0F, 1.0F);
+            this.soulTint = Math.max(this.soulTint, dp);
+            this.headMain.xRot -= 0.35F * dp;
+            this.subHead.xRot -= 0.35F * dp;
+            this.leftArm.zRot -= 0.35F * dp;
+            this.rightArmUpper.zRot += 0.35F * dp;
+        }
+    }
+
+    /**
+     * 1B 三魂撕裂现场拼接开场动画（60 ticks）：
+     * 0.00~0.34 散飞裂解抽扯 -> 0.34~0.72 三拍卡榫咬合 -> 0.72~1.00 砸地双首战吼。
+     */
+    private void applyIntroAssembleAnim(float p, float ageTicks) {
+        float jitter = Mth.sin(ageTicks * 1.9F);
+        if (p < 0.72F) {
+            this.renderAlpha = Mth.clamp(0.28F + (p / 0.55F) * 0.72F, 0.28F, 1.0F);
+            this.soulTint = Mth.clamp(1.0F - p / 0.72F, 0.0F, 1.0F) * 0.75F;
+        }
+
+        // 第 1 拍：下盘与躯干铁笼肋合拢 (0.34..0.50)
+        float b1 = Mth.clamp((p - 0.34F) / 0.16F, 0.0F, 1.0F);
+        float spread1 = 1.0F - easeOutBack(b1);
+        this.root.y -= 10.0F * spread1;
+        this.legLUpper.x += 12.0F * spread1;
+        this.legRUpper.x -= 12.0F * spread1;
+        this.ribL1.x += 10.0F * spread1; this.ribL1.yRot -= 0.8F * spread1;
+        this.ribL2.x += 12.0F * spread1; this.ribL2.yRot -= 0.9F * spread1;
+        this.ribL3.x += 10.0F * spread1; this.ribL3.yRot -= 0.8F * spread1;
+        this.ribR1.x -= 10.0F * spread1; this.ribR1.yRot += 0.8F * spread1;
+        this.ribR2.x -= 12.0F * spread1; this.ribR2.yRot += 0.9F * spread1;
+        this.ribR3.x -= 10.0F * spread1; this.ribR3.yRot += 0.8F * spread1;
+
+        // 第 2 拍：左右畸变臂与右肩潜猎兽首砸入 (0.46..0.62)
+        float b2 = Mth.clamp((p - 0.46F) / 0.16F, 0.0F, 1.0F);
+        float spread2 = 1.0F - easeOutBack(b2);
+        this.leftShoulder.x += 18.0F * spread2;
+        this.leftShoulder.y -= (14.0F + jitter * 1.4F) * spread2;
+        this.leftShoulder.zRot -= 0.7F * spread2;
+        this.rightArmUpper.x -= 18.0F * spread2;
+        this.rightArmUpper.y -= (12.0F - jitter * 1.4F) * spread2;
+        this.rightArmUpper.zRot += 0.7F * spread2;
+        this.subNeck.x -= 16.0F * spread2;
+        this.subNeck.y -= 18.0F * spread2;
+        this.subJaw.xRot += 0.5F * spread2;
+
+        // 第 3 拍：分裂主颅、巫帽与三断碑光环扣顶 (0.58..0.72)
+        float b3 = Mth.clamp((p - 0.58F) / 0.14F, 0.0F, 1.0F);
+        float spread3 = 1.0F - easeOutBack(b3);
+        this.headMain.y -= (20.0F + jitter * 1.2F) * spread3;
+        this.hatMid.y -= 10.0F * spread3;
+        this.haloTop.y -= 14.0F * spread3;
+        this.haloL.x += 10.0F * spread3;
+        this.haloR.x -= 10.0F * spread3;
+        this.tail1.z += 12.0F * spread3;
+
+        // 0.72..1.00 砸地重震双首齐啸
+        if (p >= 0.72F) {
+            float roarP = (p - 0.72F) / 0.28F;
+            float roar = Mth.sin(roarP * (float) Math.PI);
+            this.root.y += Mth.sin(roarP * (float) Math.PI * 2.0F) * 1.5F;
+            this.torso.xRot -= 0.22F * roar;
+            this.headMain.xRot -= 0.42F * roar;
+            this.subHead.xRot -= 0.35F * roar;
+            this.subJaw.xRot += 0.58F * roar;
+            this.leftArm.xRot -= 0.65F * roar;
+            this.leftArm.zRot -= 0.45F * roar;
+            this.rightArmUpper.xRot -= 0.35F * roar;
+            this.rightArmUpper.zRot += 0.45F * roar;
+        }
+    }
+
+    private static float easeOutBack(float t) {
+        float c1 = 1.70158F;
+        float c3 = c1 + 1.0F;
+        float tm1 = t - 1.0F;
+        return 1.0F + c3 * tm1 * tm1 * tm1 + c1 * tm1 * tm1;
+    }
+
+    @Override
+    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight,
+                               int packedOverlay, float red, float green, float blue, float alpha) {
+        float finalAlpha = alpha * this.renderAlpha;
+        if (finalAlpha <= 0.01F) {
+            return;
+        }
+        float cr = Mth.clamp(red * (1.0F - 0.48F * this.soulTint), 0.0F, 1.0F);
+        float cg = Mth.clamp(green * (1.0F + 0.10F * this.soulTint), 0.0F, 1.0F);
+        float cb = Mth.clamp(blue * (1.0F + 0.22F * this.soulTint), 0.0F, 1.0F);
+        this.root.render(poseStack, vertexConsumer, packedLight, packedOverlay, cr, cg, cb, finalAlpha);
+    }
+}

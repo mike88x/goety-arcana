@@ -145,5 +145,61 @@
     "sounds": [
       { "name": "goetyarcana:shriek_erosion_apply", "stream": false, "attenuation_distance": 28 }
     ]
+  },
+  "shriek_amalgam_intro": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_amalgam_intro",
+    "sounds": [
+      { "name": "goetyarcana:shriek_amalgam_intro", "stream": false, "attenuation_distance": 64 }
+    ]
+  },
+  "shriek_amalgam_hurt": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_amalgam_hurt",
+    "sounds": [
+      { "name": "goetyarcana:shriek_amalgam_hurt", "stream": false, "attenuation_distance": 36 }
+    ]
+  },
+  "shriek_amalgam_death": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_amalgam_death",
+    "sounds": [
+      { "name": "goetyarcana:shriek_amalgam_death", "stream": false, "attenuation_distance": 48 }
+    ]
+  },
+  "shriek_amalgam_slam": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.shriek_amalgam_slam",
+    "sounds": [
+      { "name": "goetyarcana:shriek_amalgam_slam", "stream": false, "attenuation_distance": 42 }
+    ]
+  },
+  "shriekmaw_whip": {
+    "category": "player",
+    "subtitle": "subtitles.goetyarcana.shriekmaw_whip",
+    "sounds": [
+      { "name": "goetyarcana:shriekmaw_whip", "stream": false, "attenuation_distance": 24 }
+    ]
+  },
+  "shriekmaw_cannon": {
+    "category": "player",
+    "subtitle": "subtitles.goetyarcana.shriekmaw_cannon",
+    "sounds": [
+      { "name": "goetyarcana:shriekmaw_cannon", "stream": false, "attenuation_distance": 36 }
+    ]
+  },
+  "shriekmaw_shield_open": {
+    "category": "player",
+    "subtitle": "subtitles.goetyarcana.shriekmaw_shield_open",
+    "sounds": [
+      { "name": "goetyarcana:shriekmaw_shield_open", "stream": false, "attenuation_distance": 20 }
+    ]
+  },
+  "shriekmaw_shield_bash": {
+    "category": "player",
+    "subtitle": "subtitles.goetyarcana.shriekmaw_shield_bash",
+    "sounds": [
+      { "name": "goetyarcana:shriekmaw_shield_bash", "stream": false, "attenuation_distance": 32 }
+    ]
   }
 }

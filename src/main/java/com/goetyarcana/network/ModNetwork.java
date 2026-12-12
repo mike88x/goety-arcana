@@ -72,6 +72,11 @@ public final class ModNetwork {
                 .consumerMainThread(SoulPursuitPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(ShriekmawBashPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ShriekmawBashPacket::encode)
+                .decoder(ShriekmawBashPacket::decode)
+                .consumerMainThread(ShriekmawBashPacket::handle)
+                .add();
         CHANNEL.messageBuilder(ShriekPhase2BStatusPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ShriekPhase2BStatusPacket::encode)
                 .decoder(ShriekPhase2BStatusPacket::decode)
@@ -197,6 +202,31 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 客户端举盾左键冲撞。 */
+    public static void sendShriekmawBash() {
+        CHANNEL.sendToServer(new ShriekmawBashPacket());
+    }
+
+    public record ShriekmawBashPacket() {
+        public static void encode(ShriekmawBashPacket p, FriendlyByteBuf b) {
+        }
+
+        public static ShriekmawBashPacket decode(FriendlyByteBuf b) {
+            return new ShriekmawBashPacket();
+        }
+
+        public static void handle(ShriekmawBashPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> {
+                ServerPlayer sender = c.getSender();
+                if (sender != null) {
+                    com.goetyarcana.event.ShriekPhase3Handler.tryBash(sender);
+                }
+            });
+            c.setPacketHandled(true);
+        }
     }
 
     // ---------------------------------------------------------------- 尖啸之夜 Phase 2B

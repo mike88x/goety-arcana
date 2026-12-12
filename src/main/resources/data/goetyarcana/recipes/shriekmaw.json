@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "goetyarcana:wraith_vocal_sac"
+    },
+    {
+      "item": "goetyarcana:lantern_soul_ribs"
+    },
+    {
+      "item": "goetyarcana:stalker_void_maw"
+    },
+    {
+      "item": "goetyarcana:amalgam_heart"
+    }
+  ],
+  "result": {
+    "item": "goetyarcana:shriekmaw"
+  }
+}

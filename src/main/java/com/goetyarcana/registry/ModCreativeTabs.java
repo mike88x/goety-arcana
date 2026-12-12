@@ -34,6 +34,11 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.BRAMBLE_BIND_FOCUS.get());
                         output.accept(ModItems.VOID_RUPTURE_FOCUS.get());
                         output.accept(ModItems.VOID_SHARD.get());
+        output.accept(ModItems.SHRIEKMAW.get());
+        output.accept(ModItems.AMALGAM_HEART.get());
+        output.accept(ModItems.WRAITH_VOCAL_SAC.get());
+        output.accept(ModItems.LANTERN_SOUL_RIBS.get());
+        output.accept(ModItems.STALKER_VOID_MAW.get());
         output.accept(ModItems.SHRIEK_WRAITH_SPAWN_EGG.get());
         output.accept(ModItems.SHRIEK_LANTERNBEARER_SPAWN_EGG.get());
         output.accept(ModItems.RIFT_STALKER_SPAWN_EGG.get());
