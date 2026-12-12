@@ -63,6 +63,10 @@ public class ShriekWraithEntity extends Monster {
             }
         }
         LivingEntity target = this.getTarget();
+        if (target instanceof Player p && (p.isCreative() || p.isSpectator())) {
+            this.setTarget(null);
+            target = null;
+        }
         if (target != null && target.isAlive()) {
             Vec3 want = target.position().add(0.0D, 2.2D, 0.0D).subtract(this.position());
             if (want.lengthSqr() > 4.0D) {
@@ -94,26 +98,27 @@ public class ShriekWraithEntity extends Monster {
     private void shriek(ServerLevel server) {
         var victims = server.getEntitiesOfClass(LivingEntity.class,
                 this.getBoundingBox().inflate(6.0D),
-                e -> e != this && !(e instanceof Monster) && e.isAlive());
+                e -> e != this && !(e instanceof Monster) && e.isAlive()
+                        && !(e instanceof Player p && (p.isCreative() || p.isSpectator())));
         for (LivingEntity victim : victims) {
-            victim.invulnerableTime = 0;
             victim.hurt(this.damageSources().sonicBoom(this), 6.0F);
             victim.addEffect(new MobEffectInstance(ModEffects.SHRIEK_EROSION.get(), 200, 0,
                     false, true, true));
             if (this.getTarget() == victim) {
+                double dx = victim.getX() - this.getX();
+                double dy = (victim.getY() + victim.getBbHeight() * 0.5D) - this.getEyeY();
+                double dz = victim.getZ() - this.getZ();
+                double len = Math.max(0.01D, Math.sqrt(dx * dx + dy * dy + dz * dz));
                 ModNetwork.sendShriekPhase2BBurst(server,
                         ShriekPhase2BVisuals.EVENT_WRAITH_SHRIEK_WAVE,
-                        victim.getX(), victim.getY() + victim.getBbHeight() * 0.5D, victim.getZ(),
-                        0, 1, 0);
+                        this.getX(), this.getEyeY(), this.getZ(),
+                        dx / len, dy / len, dz / len);
                 ModNetwork.sendShriekPhase2BBurst(server,
                         ShriekPhase2BVisuals.EVENT_EROSION_APPLY,
                         victim.getX(), victim.getY() + victim.getBbHeight() * 0.5D, victim.getZ(),
                         0, 1, 0);
             }
         }
-        server.playSound(null, this.blockPosition(),
-                com.goetyarcana.registry.ModSounds.SHRIEK_WRAITH_SHRIEK.get(),
-                net.minecraft.sounds.SoundSource.HOSTILE, 1.2F, 0.9F);
     }
 
     private void shieldAllies(ServerLevel server) {

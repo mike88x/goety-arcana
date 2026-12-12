@@ -17,6 +17,8 @@ import net.minecraft.world.level.Level;
 public class ShriekLanternbearerEntity extends Monster {
 
     private int drainCooldown = 60;
+    private int drainPendingTicks = -1;
+    private Monster pendingDrainEcho;
     private boolean wardUsed = false;
 
     public ShriekLanternbearerEntity(EntityType<? extends Monster> type, Level level) {
@@ -55,10 +57,19 @@ public class ShriekLanternbearerEntity extends Monster {
             }
         }
         LivingEntity target = this.getTarget();
+        if (target instanceof Player p && (p.isCreative() || p.isSpectator())) {
+            this.setTarget(null);
+            target = null;
+        }
         if (target != null) {
             this.getNavigation().moveTo(target, 1.0D);
             if (this.distanceToSqr(target) < 4.0D && this.tickCount % 20 == 0) {
                 target.hurt(this.damageSources().mobAttack(this), 5.0F);
+            }
+        }
+        if (this.drainPendingTicks > 0) {
+            if (--this.drainPendingTicks == 0) {
+                finishDrain(server);
             }
         }
         if (--this.drainCooldown <= 0) {
@@ -80,7 +91,15 @@ public class ShriekLanternbearerEntity extends Monster {
         ModNetwork.sendShriekPhase2BBeam(server, ShriekPhase2BVisuals.BEAM_LANTERN_DRAIN,
                 this.getX(), this.getY() + 1.4D, this.getZ(),
                 echo.getX(), echo.getY() + echo.getBbHeight() * 0.5D, echo.getZ(), 20);
-        echo.discard();
+        this.pendingDrainEcho = echo;
+        this.drainPendingTicks = 20;
+    }
+
+    private void finishDrain(ServerLevel server) {
+        if (this.pendingDrainEcho != null && this.pendingDrainEcho.isAlive()) {
+            this.pendingDrainEcho.discard();
+        }
+        this.pendingDrainEcho = null;
         ModNetwork.sendShriekPhase2BAction(server, this.getId(),
                 ShriekPhase2BVisuals.ACTION_LANTERN_PULSE, 14);
         ModNetwork.sendShriekPhase2BBurst(server, ShriekPhase2BVisuals.EVENT_LANTERN_PULSE,
@@ -91,9 +110,6 @@ public class ShriekLanternbearerEntity extends Monster {
             ally.addEffect(new MobEffectInstance(ModEffects.SHRIEK_FRENZY.get(), 200, 0,
                     false, true, true));
         }
-        server.playSound(null, this.blockPosition(),
-                com.goetyarcana.registry.ModSounds.SHRIEK_LANTERN_PULSE.get(),
-                net.minecraft.sounds.SoundSource.HOSTILE, 1.0F, 1.0F);
     }
 
     @Override

@@ -45,7 +45,8 @@ public final class ShriekPhase2BHandler {
 
         // 魂啸狂暴：攻击者 3 倍伤害 + 反噬
         if (event.getSource().getEntity() instanceof LivingEntity attacker
-                && attacker.hasEffect(ModEffects.SHRIEK_FRENZY.get())) {
+                && attacker.hasEffect(ModEffects.SHRIEK_FRENZY.get())
+                && !event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_ARMOR)) {
             event.setAmount(event.getAmount() * 3.0F);
             attacker.removeEffect(ModEffects.SHRIEK_FRENZY.get());
             float recoil = Math.max(1.0F, attacker.getMaxHealth() * 0.05F);

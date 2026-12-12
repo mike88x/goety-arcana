@@ -18,7 +18,7 @@ import net.minecraft.world.phys.Vec3;
 public class RiftStalkerEntity extends Monster {
 
     private int lungeCooldown = 60;
-    private int devourCooldown = 40;
+    private int devourCooldown = 150;
     private boolean wardUsed = false;
 
     public RiftStalkerEntity(EntityType<? extends Monster> type, Level level) {
@@ -57,28 +57,32 @@ public class RiftStalkerEntity extends Monster {
             }
         }
         LivingEntity target = this.getTarget();
+        if (target instanceof Player p && (p.isCreative() || p.isSpectator())) {
+            this.setTarget(null);
+            target = null;
+        }
         if (target != null && target.isAlive()) {
-            this.getNavigation().moveTo(target, 1.35D);
+            this.getNavigation().moveTo(target, 1.0D);
             if (--this.lungeCooldown == 12) {
                 ModNetwork.sendShriekPhase2BAction(server, this.getId(),
                         ShriekPhase2BVisuals.ACTION_STALKER_LUNGE_PREP, 12);
             }
             if (this.lungeCooldown <= 0 && this.distanceToSqr(target) < 100.0D) {
-                this.lungeCooldown = 60;
+                this.lungeCooldown = 95;
                 Vec3 dir = target.position().subtract(this.position()).normalize().scale(0.55D);
                 this.setDeltaMovement(dir.x, 0.25D, dir.z);
                 this.hurtMarked = true;
                 ModNetwork.sendShriekPhase2BBurst(server, ShriekPhase2BVisuals.EVENT_STALKER_LUNGE,
                         this.getX(), this.getY() + 0.6D, this.getZ(), dir.x, 0.2D, dir.z);
             }
-            if (this.distanceToSqr(target) < 6.0D && this.tickCount % 20 == 0) {
+            if (this.distanceToSqr(target) < 4.0D && this.tickCount % 20 == 0) {
                 target.hurt(this.damageSources().mobAttack(this), 7.0F);
                 target.addEffect(new MobEffectInstance(ModEffects.SHRIEK_EROSION.get(), 160, 0,
                         false, true, true));
             }
         }
         if (--this.devourCooldown <= 0) {
-            this.devourCooldown = 40;
+            this.devourCooldown = 150;
             tryDevour(server);
         }
     }
@@ -99,12 +103,9 @@ public class RiftStalkerEntity extends Monster {
         ModNetwork.sendShriekPhase2BBurst(server, ShriekPhase2BVisuals.EVENT_STALKER_DEVOUR,
                 echo.getX(), echo.getY() + 0.6D, echo.getZ(), 0, 1, 0);
         echo.discard();
-        this.heal(this.getMaxHealth() * 0.4F);
+        this.heal(this.getMaxHealth() * 0.25F);
         this.addEffect(new MobEffectInstance(ModEffects.SHRIEK_FRENZY.get(), 300, 0,
                 false, true, true));
-        server.playSound(null, this.blockPosition(),
-                com.goetyarcana.registry.ModSounds.SHRIEK_STALKER_DEVOUR.get(),
-                net.minecraft.sounds.SoundSource.HOSTILE, 1.0F, 1.0F);
     }
 
     @Override
