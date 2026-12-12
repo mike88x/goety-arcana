@@ -70,26 +70,8 @@ public class GoetyArcanaMod {
                 event.put(ModEntities.VOID_CREEPER_SERVANT.get(),
                         com.goetyarcana.entity.VoidCreeperServant.createAttributes().build()));
         modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
-                event.put(com.goetyarcana.registry.ModEntities.SHRIEK_WRAITH.get(),
-                        com.goetyarcana.entity.ShriekWraithEntity.createAttributes().build()));
-        modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
-                event.put(com.goetyarcana.registry.ModEntities.SHRIEK_LANTERNBEARER.get(),
-                        com.goetyarcana.entity.ShriekLanternbearerEntity.createAttributes().build()));
-        modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
-                event.put(com.goetyarcana.registry.ModEntities.RIFT_STALKER.get(),
-                        com.goetyarcana.entity.RiftStalkerEntity.createAttributes().build()));
-        modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
                 event.put(ModEntities.ENCHANTED_VOID_CREEPER_SERVANT.get(),
                         com.goetyarcana.entity.EnchantedVoidCreeperServant.createAttributes().build()));
-        modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
-                event.put(com.goetyarcana.registry.ModEntities.SHRIEK_WRAITH.get(),
-                        com.goetyarcana.entity.ShriekWraithEntity.createAttributes().build()));
-        modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
-                event.put(com.goetyarcana.registry.ModEntities.SHRIEK_LANTERNBEARER.get(),
-                        com.goetyarcana.entity.ShriekLanternbearerEntity.createAttributes().build()));
-        modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
-                event.put(com.goetyarcana.registry.ModEntities.RIFT_STALKER.get(),
-                        com.goetyarcana.entity.RiftStalkerEntity.createAttributes().build()));
         modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
                 event.put(ModEntities.VOID_CREEPER.get(),
                         com.goetyarcana.entity.VoidCreeper.createAttributes().build()));
