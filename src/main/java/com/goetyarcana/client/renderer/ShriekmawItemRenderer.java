@@ -136,7 +136,7 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
             float pitchDeg = isFirst
                     ? (Mth.lerp(cannonT, 28.0F, 0.0F) * (1.0F - shieldT * 0.88F) - bashT * 10.0F)
                     : (Mth.lerp(cannonT, 28.0F, 0.0F) * (1.0F - shieldT) - bashT * 6.0F);
-            pitchDeg = Mth.lerp(whipLift, pitchDeg, isFirst ? -5.0F : -4.0F);
+            pitchDeg = Mth.lerp(whipLift, pitchDeg, isFirst ? 8.0F : 4.0F);
             float armSlipZ = idleFwdZ + 0.36F * cannonT + 0.14F * recoilT - 0.22F * shieldT - 0.24F * bashT;
             float guardShiftX = isFirst
                     ? (isFirstRight ? (-0.28F * shieldT - 0.16F * bashT) : (0.28F * shieldT + 0.16F * bashT))
@@ -145,9 +145,9 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
                     ? (idleLiftY - 0.04F * cannonT - 0.02F * shieldT + 0.05F * bashT)
                     : (idleLiftY - 0.04F * cannonT + 0.28F * shieldT + 0.08F * bashT);
 
-            // 2. 挥鞭抬平手势（全程一阶连续 smoothstep，第一人称视野居中直抽准星）
-            float whipShiftX = isFirst ? ((isFirstRight ? -0.06F : 0.06F) * whipLift) : 0.0F;
-            float whipShiftY = isFirst ? (0.06F * whipLift) : 0.0F;
+            // 2. 干脆利落单手甩腕前点（匹配柔韧长鞭甩出，不糊脸不大甩）
+            float whipShiftX = 0.0F;
+            float whipShiftY = 0.0F;
             float whipShiftZ = 0.0F;
             float whipYaw = 0.0F;
             float whipPitch = 0.0F;
@@ -156,25 +156,25 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
                 float p = whipPhase;
                 float dir = whipCombo >= 0 ? 1.0F : -1.0F;
                 float thrust;
-                if (p < 0.18F) {
-                    float u = p / 0.18F;
+                if (p < 0.20F) {
+                    float u = p / 0.20F;
                     float s = u * u * (3.0F - 2.0F * u);
-                    thrust = -0.30F * s;
-                } else if (p < 0.50F) {
-                    float u = (p - 0.18F) / 0.32F;
+                    thrust = -0.32F * s;
+                } else if (p < 0.48F) {
+                    float u = (p - 0.20F) / 0.28F;
                     float s = u * u * (3.0F - 2.0F * u);
-                    thrust = Mth.lerp(s, -0.30F, 1.00F);
+                    thrust = Mth.lerp(s, -0.32F, 1.00F);
                 } else {
-                    float u = (p - 0.50F) / 0.50F;
+                    float u = (p - 0.48F) / 0.52F;
                     float s = u * u * (3.0F - 2.0F * u);
                     thrust = Mth.lerp(s, 1.00F, 0.00F);
                 }
-                whipShiftX += -0.08F * Math.max(0.0F, thrust) * dir;
-                whipShiftY += 0.03F * thrust;
-                whipShiftZ = -0.14F * thrust;
-                whipYaw = (isFirst ? 12.0F : 3.5F) * thrust * dir;
-                whipPitch = -7.0F * Math.max(0.0F, thrust);
-                whipRoll = (isFirst ? 12.0F : 5.0F) * thrust * dir;
+                whipShiftX = -0.06F * Math.max(0.0F, thrust) * dir;
+                whipShiftY = 0.03F * thrust;
+                whipShiftZ = -0.16F * thrust;
+                whipYaw = (isFirst ? 10.0F : 4.0F) * thrust * dir;
+                whipPitch = -10.0F * Math.max(0.0F, thrust);
+                whipRoll = (isFirst ? 8.0F : 4.0F) * thrust * dir;
             }
 
             poseStack.translate(guardShiftX + whipShiftX, guardShiftY + whipShiftY, armSlipZ + whipShiftZ);

@@ -15,10 +15,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 /**
- * 独特异形武器「骸啸裂颚（Shriekmaw）」活体可变形 3D 骨骼模型（128x128，V8 六骨肋实鞭版）。
+ * 独特异形武器「骸啸裂颚（Shriekmaw）」活体可变形 3D 骨骼模型（128x128，V12 六肋绞合筋腱长鞭牵引态）。
  * <p>配合 {@code ShriekmawItemRenderer} 实现 60fps 平滑无级变形：</p>
  * <ul>
- *   <li>左键六骨肋活体长鞭：主刃保留手中作剑身主体，两侧 6 根骨肋逐节弹出 6×6 实体骨刃与铸铁链节，外绽后向准星前方 4.5~5 格交汇抽击；</li>
+ *   <li>左键挥鞭：上下裂颚大幅张开露幽火腔，6 根骨肋前倾张爪牵引 6 股魂筋，向世界空间绞合射出高密柔韧筋腱长鞭；</li>
  *   <li>短按右键套臂骸骨重炮：6 根黑铁骨肋向 +Z 后方反折扣紧前臂、裂颚张开成宽口径炮口；</li>
  *   <li>长按右键可移动魂盾 + 举盾冲撞：6 根铁肋扇形展开或前倾化作冲撞尖锥骨刺。</li>
  * </ul>
@@ -27,9 +27,6 @@ public class ShriekmawModel extends Model {
 
     public static final ModelLayerLocation LAYER_LOCATION =
             new ModelLayerLocation(new ResourceLocation("goetyarcana", "shriekmaw"), "main");
-
-    private static final int RIB_COUNT = 6;
-    private static final int WHIP_SEGS = 6;
 
     private final ModelPart root;
     private final ModelPart pommel;
@@ -53,8 +50,6 @@ public class ShriekmawModel extends Model {
     private final ModelPart ribR1;
     private final ModelPart ribR2;
     private final ModelPart ribR3;
-    private final ModelPart[][] ribWhipSegs = new ModelPart[RIB_COUNT][WHIP_SEGS];
-    private final ModelPart[][] ribWhipLinks = new ModelPart[RIB_COUNT][WHIP_SEGS];
 
     public ShriekmawModel(ModelPart rootPart) {
         super(RenderType::entityCutoutNoCull);
@@ -80,18 +75,6 @@ public class ShriekmawModel extends Model {
         this.ribR1 = this.coreGuard.getChild("rib_r1");
         this.ribR2 = this.coreGuard.getChild("rib_r2");
         this.ribR3 = this.coreGuard.getChild("rib_r3");
-
-        ModelPart[] ribs = {this.ribL1, this.ribL2, this.ribL3, this.ribR1, this.ribR2, this.ribR3};
-        for (int r = 0; r < RIB_COUNT; r++) {
-            ModelPart parent = ribs[r];
-            for (int s = 0; s < WHIP_SEGS; s++) {
-                ModelPart seg = parent.getChild("rib_" + r + "_seg_" + s);
-                ModelPart link = seg.getChild("rib_" + r + "_link_" + s);
-                this.ribWhipSegs[r][s] = seg;
-                this.ribWhipLinks[r][s] = link;
-                parent = seg;
-            }
-        }
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -188,41 +171,6 @@ public class ShriekmawModel extends Model {
                 .texOffs(23, 39).addBox(-8.0F, -1.0F, -1.0F, 8.0F, 2.0F, 2.0F),
                 PartPose.offsetAndRotation(-2.00F, 3.00F, -2.50F, -0.140F, -1.120F, -0.220F));
 
-        // 为 6 根骨肋依次挂载 6 节父子串联实体骨鞭 + 6 节铸铁锁链（非鞭刃态全部 visible=false，零穿模零开销）
-        PartDefinition[] ribDefs = {ribL1Def, ribL2Def, ribL3Def, ribR1Def, ribR2Def, ribR3Def};
-        for (int r = 0; r < RIB_COUNT; r++) {
-            boolean isLeft = r < 3;
-            float ax = isLeft ? 1.0F : -1.0F;
-            float baseLen = (r == 1 || r == 4) ? 9.0F : 8.0F;
-            PartDefinition parent = ribDefs[r];
-            float attachX = ax * baseLen;
-            for (int s = 0; s < WHIP_SEGS; s++) {
-                float segLen = (s == WHIP_SEGS - 1) ? 7.5F : 6.2F;
-                float halfW = (s == WHIP_SEGS - 1) ? 1.15F : (0.95F - s * 0.05F);
-                int texU = (s & 1) == 0 ? 24 : 11;
-                int texV = (s & 1) == 0 ? 31 : 16;
-                CubeListBuilder segBoxes = CubeListBuilder.create()
-                        .texOffs(texU, texV)
-                        .addBox(isLeft ? 0.0F : -segLen, -halfW, -halfW, segLen, halfW * 2.0F, halfW * 2.0F);
-                if (s == WHIP_SEGS - 1) {
-                    // 末梢骨爪附加背部古铜倒钩棘齿
-                    segBoxes.texOffs(36, 0).addBox(isLeft ? 1.0F : -5.5F, -halfW - 0.9F, -0.7F, 4.5F, 1.0F, 1.4F);
-                }
-                PartDefinition segDef = parent.addOrReplaceChild("rib_" + r + "_seg_" + s,
-                        segBoxes, PartPose.offset(attachX, 0.0F, 0.0F));
-
-                // 节间桥接实心铸铁锁链（偶数/奇数 45° 交替扭扣，随间隙动态伸缩）
-                segDef.addOrReplaceChild("rib_" + r + "_link_" + s,
-                        CubeListBuilder.create()
-                                .texOffs(36, 0)
-                                .addBox(isLeft ? -4.8F : 0.0F, -0.55F, -0.55F, 4.8F, 1.1F, 1.1F),
-                        PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, (s & 1) == 0 ? 0.0F : 0.785F, 0.0F, 0.0F));
-
-                parent = segDef;
-                attachX = ax * segLen;
-            }
-        }
-
         return LayerDefinition.create(mesh, 128, 128);
     }
 
@@ -270,12 +218,6 @@ public class ShriekmawModel extends Model {
         this.ribR1.setPos(-2.00F, -3.00F, -2.50F); this.ribR1.xRot = 0.140F; this.ribR1.yRot = -1.120F; this.ribR1.zRot = 0.220F; this.ribR1.xScale = 1.0F; this.ribR1.yScale = 1.0F; this.ribR1.zScale = 1.0F;
         this.ribR2.setPos(-2.20F, 0.00F, -2.50F); this.ribR2.xRot = 0.000F; this.ribR2.yRot = -1.180F; this.ribR2.zRot = 0.000F; this.ribR2.xScale = 1.0F; this.ribR2.yScale = 1.0F; this.ribR2.zScale = 1.0F;
         this.ribR3.setPos(-2.00F, 3.00F, -2.50F); this.ribR3.xRot = -0.140F; this.ribR3.yRot = -1.120F; this.ribR3.zRot = -0.220F; this.ribR3.xScale = 1.0F; this.ribR3.yScale = 1.0F; this.ribR3.zScale = 1.0F;
-        for (int r = 0; r < RIB_COUNT; r++) {
-            for (int s = 0; s < WHIP_SEGS; s++) {
-                this.ribWhipSegs[r][s].visible = false;
-                this.ribWhipLinks[r][s].visible = false;
-            }
-        }
 
         // 平时活体裂颚微呼吸起伏
         float pulse = Mth.sin(ageTicks * 0.14F);
@@ -283,83 +225,30 @@ public class ShriekmawModel extends Model {
         this.jawUpper.xRot -= idleBreathe;
         this.jawLower.xRot += idleBreathe;
 
-        // 1. 左键：6 根骨肋真正多节拉展成 6 条实体骨鞭（弧线外绽 -> 准星前方 4.5~5 格交汇抽击）
+        // 1. 左键：裂颚张口露幽火腔，5 节主刃紧凑微弹蓄势，6 根骨肋前倾张爪牵引 6 股魂筋射出世界主筋腱鞭
         if (whipT > 0.001F || (whipPhase > 0.001F && whipPhase < 0.999F)) {
             float p = Mth.clamp(whipPhase, 0.0F, 1.0F);
             boolean usePhase = whipPhase > 0.001F && whipPhase < 0.999F;
-            float dir = comboDir >= 0 ? 1.0F : -1.0F;
             float jawEnv = usePhase ? whipSegEnv(p, 0.00F) : Mth.clamp(whipT, 0.0F, 1.0F);
-            float e0 = usePhase ? whipSegEnv(p, 0.00F) : jawEnv;
 
-            // 方案 A：裂颚张口露幽火，主刃稳稳留在手中作为暗黑剑身主体，只做紧凑蓄力微伸
-            this.jawUpper.xRot -= 0.30F * jawEnv;
-            this.jawLower.xRot += 0.34F * jawEnv;
-            float mainWave = 0.06F * e0 * dir;
-            this.sinewU1.z -= 1.0F * e0; this.sinewU1.zScale = 1.0F + 0.35F * e0;
-            this.bladeU1.z -= 1.2F * e0; this.bladeU1.yRot += mainWave;
-            this.bladeU2.z -= 0.9F * e0; this.bladeU2.yRot += mainWave * 0.8F;
-            this.bladeU3.z -= 0.7F * e0;
-            this.sinewL1.z -= 0.9F * e0; this.sinewL1.zScale = 1.0F + 0.35F * e0;
-            this.bladeL1.z -= 1.1F * e0; this.bladeL1.yRot += mainWave * 0.9F;
-            this.bladeL2.z -= 0.8F * e0;
+            this.jawUpper.xRot -= 0.36F * jawEnv;
+            this.jawLower.xRot += 0.38F * jawEnv;
+            this.sinewU1.z -= 1.2F * jawEnv; this.sinewU1.zScale = 1.0F + 0.45F * jawEnv;
+            this.bladeU1.z -= 1.5F * jawEnv;
+            this.bladeU2.z -= 1.2F * jawEnv;
+            this.bladeU3.z -= 1.0F * jawEnv;
+            this.sinewL1.z -= 1.1F * jawEnv; this.sinewL1.zScale = 1.0F + 0.45F * jawEnv;
+            this.bladeL1.z -= 1.4F * jawEnv;
+            this.bladeL2.z -= 1.1F * jawEnv;
 
-            // 方案 ①：6 根骨肋逐节弹出 6 节骨刃 + 铸铁链节，聚束紧凑直指准星前方 4.9~5.3 格
-            ModelPart[] ribs = {this.ribL1, this.ribL2, this.ribL3, this.ribR1, this.ribR2, this.ribR3};
-            float[] baseYRotAbs = {1.120F, 1.180F, 1.120F, 1.120F, 1.180F, 1.120F};
-            float[] baseZRot = {-0.220F, 0.000F, 0.220F, 0.220F, 0.000F, -0.220F};
-            for (int r = 0; r < RIB_COUNT; r++) {
-                boolean isLeft = r < 3;
-                float ax = isLeft ? 1.0F : -1.0F;
-                int row = (r % 3) - 1;
-                float baseLen = (r == 1 || r == 4) ? 9.0F : 8.0F;
-                float ribEnv = usePhase ? whipSegEnv(p, 0.02F * Math.abs(row)) : jawEnv;
-
-                ModelPart rib = ribs[r];
-                rib.yRot = ax * Mth.lerp(ribEnv, baseYRotAbs[r], 1.50F);
-                rib.zRot = baseZRot[r] * (1.0F - 0.65F * ribEnv) + ax * row * 0.05F * ribEnv;
-                rib.xScale = 1.0F;
-
-                for (int s = 0; s < WHIP_SEGS; s++) {
-                    float se = usePhase ? whipSegEnv(p, 0.018F * s + 0.012F * Math.abs(row)) : jawEnv;
-                    ModelPart seg = this.ribWhipSegs[r][s];
-                    ModelPart link = this.ribWhipLinks[r][s];
-                    if (se <= 0.025F) {
-                        seg.visible = false;
-                        link.visible = false;
-                        continue;
-                    }
-                    seg.visible = true;
-                    link.visible = true;
-
-                    float prevLen = (s == 0) ? baseLen : 6.2F;
-                    float gap = 3.8F * se;
-                    seg.setPos(ax * (prevLen + gap), 0.0F, 0.0F);
-                    seg.xScale = 1.0F;
-                    seg.yScale = 1.0F;
-                    seg.zScale = 1.0F;
-
-                    // s==0 极微外绽分股，s>=1 稳定向准星微内收聚束
-                    float arcY = (s == 0)
-                            ? -ax * 0.045F * se
-                            : ax * (0.022F + (s - 1) * 0.005F) * se;
-                    float arcZ = (s == 0)
-                            ? ax * row * 0.045F * se
-                            : -ax * row * (0.024F + (s - 1) * 0.006F) * se;
-                    // 行进 S 形软鞭波（跨越 ~330° 正负抵消，整鞭呈灵动蛇腹 S 弧并牢指正前方敌人）
-                    float waveSweep = usePhase
-                            ? Mth.sin(p * (float) Math.PI * 2.2F - s * 1.15F) * (0.055F + s * 0.014F) * se * dir
-                            : 0.03F * se * dir;
-                    seg.yRot = arcY + waveSweep;
-                    seg.zRot = arcZ;
-                    seg.xRot = 0.03F * Mth.sin((usePhase ? p * 10.0F : ageTicks * 0.25F) + s + r) * se;
-
-                    link.setPos(0.0F, 0.0F, 0.0F);
-                    link.xRot = (s & 1) == 0 ? 0.0F : 0.785F;
-                    link.xScale = Mth.clamp(gap / 3.8F, 0.15F, 1.05F);
-                    link.yScale = 1.0F;
-                    link.zScale = 1.0F;
-                }
-            }
+            // 护手两侧 6 根骨肋前倾张爪（与世界空间 6 股绞合魂筋根束一一咬合）
+            float ribFwd = 1.8F * jawEnv;
+            this.ribL1.z -= ribFwd; this.ribL1.yRot = Mth.lerp(jawEnv, 1.120F, 1.34F); this.ribL1.zRot -= 0.08F * jawEnv;
+            this.ribL2.z -= ribFwd; this.ribL2.yRot = Mth.lerp(jawEnv, 1.180F, 1.36F);
+            this.ribL3.z -= ribFwd; this.ribL3.yRot = Mth.lerp(jawEnv, 1.120F, 1.34F); this.ribL3.zRot += 0.08F * jawEnv;
+            this.ribR1.z -= ribFwd; this.ribR1.yRot = -Mth.lerp(jawEnv, 1.120F, 1.34F); this.ribR1.zRot += 0.08F * jawEnv;
+            this.ribR2.z -= ribFwd; this.ribR2.yRot = -Mth.lerp(jawEnv, 1.180F, 1.36F);
+            this.ribR3.z -= ribFwd; this.ribR3.yRot = -Mth.lerp(jawEnv, 1.120F, 1.34F); this.ribR3.zRot -= 0.08F * jawEnv;
         }
 
         // 2. 短按右键：反折骸骨臂炮（握柄隐入袖内，6 根铁肋向 +Z 后方紧抱小臂，裂颚张开成炮口）

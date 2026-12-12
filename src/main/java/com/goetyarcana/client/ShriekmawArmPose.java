@@ -87,7 +87,7 @@ public final class ShriekmawArmPose {
         float targetY = -0.08F * side;
         float targetZ = 0.04F * side;
 
-        // 2. 左键 6 长条甩鞭：高位蓄力 -> 正前方凌厉平抽斜扫 -> 平滑回正
+        // 2. 左键挥鞭：单手利落扬起 -> 抖腕前压爆抽 -> 优雅回正
         if (snap.whipPhase > 0.001F && snap.whipPhase < 0.999F) {
             float p = snap.whipPhase;
             float dir = snap.whipCombo >= 0 ? 1.0F : -1.0F;
@@ -95,30 +95,30 @@ public final class ShriekmawArmPose {
             float wY;
             float wZ;
             float balance;
-            if (p < 0.18F) {
-                float s = smoothstep(p / 0.18F);
-                wX = Mth.lerp(s, targetX, -1.72F);
-                wY = Mth.lerp(s, targetY, -0.36F * dir * side);
-                wZ = Mth.lerp(s, targetZ, -0.14F * dir);
-                balance = s * 0.45F;
-            } else if (p < 0.54F) {
-                float s = smoothstep((p - 0.18F) / 0.36F);
-                wX = Mth.lerp(s, -1.72F, -1.44F);
-                wY = Mth.lerp(s, -0.36F * dir * side, 0.36F * dir * side);
-                wZ = Mth.lerp(s, -0.14F * dir, 0.16F * dir);
-                balance = 0.45F + 0.55F * Mth.sin(s * (float) Math.PI);
+            if (p < 0.20F) {
+                float s = smoothstep(p / 0.20F);
+                wX = Mth.lerp(s, targetX, -1.78F);
+                wY = Mth.lerp(s, targetY, -0.22F * dir * side);
+                wZ = Mth.lerp(s, targetZ, -0.10F * dir);
+                balance = s * 0.40F;
+            } else if (p < 0.48F) {
+                float s = smoothstep((p - 0.20F) / 0.28F);
+                wX = Mth.lerp(s, -1.78F, -1.28F);
+                wY = Mth.lerp(s, -0.22F * dir * side, 0.26F * dir * side);
+                wZ = Mth.lerp(s, -0.10F * dir, 0.10F * dir);
+                balance = 0.40F + 0.45F * Mth.sin(s * (float) Math.PI);
             } else {
-                float s = smoothstep((p - 0.54F) / 0.46F);
-                wX = Mth.lerp(s, -1.44F, targetX);
-                wY = Mth.lerp(s, 0.36F * dir * side, targetY);
-                wZ = Mth.lerp(s, 0.16F * dir, targetZ);
-                balance = 0.45F * (1.0F - s);
+                float s = smoothstep((p - 0.48F) / 0.52F);
+                wX = Mth.lerp(s, -1.28F, targetX);
+                wY = Mth.lerp(s, 0.26F * dir * side, targetY);
+                wZ = Mth.lerp(s, 0.10F * dir, targetZ);
+                balance = 0.40F * (1.0F - s);
             }
             targetX = wX;
             targetY = wY;
             targetZ = wZ;
-            offArm.xRot = Mth.lerp(balance, offArm.xRot, 0.42F);
-            offArm.zRot = Mth.lerp(balance, offArm.zRot, -0.18F * side);
+            offArm.xRot = Mth.lerp(balance, offArm.xRot, 0.36F);
+            offArm.zRot = Mth.lerp(balance, offArm.zRot, -0.16F * side);
         }
 
         // 3. 短按右键套臂重炮：随头视角水平抬平瞄准 + 开火后坐力
