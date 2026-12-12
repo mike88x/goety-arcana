@@ -225,26 +225,34 @@ public class ShriekmawModel extends Model {
         this.jawUpper.xRot -= idleBreathe;
         this.jawLower.xRot += idleBreathe;
 
-        // 1. 左键：断面蛇腹鞭刃 2 段交替波浪伸展（5 节刃段大力脱节拉长 + 延迟鞭尾甩弧）
-        if (whipT > 0.001F) {
-            float w = Mth.clamp(whipT, 0.0F, 1.0F);
+        // 1. 左键：断面蛇腹鞭刃逐节波浪延迟伸展（近节先出、远节逐帧拉脱并带末梢微震）
+        if (whipT > 0.001F || (whipPhase > 0.001F && whipPhase < 0.999F)) {
+            float p = Mth.clamp(whipPhase, 0.0F, 1.0F);
+            boolean usePhase = whipPhase > 0.001F && whipPhase < 0.999F;
             float dir = comboDir >= 0 ? 1.0F : -1.0F;
-            float snap = Mth.sin(Mth.clamp(whipPhase, 0.0F, 1.0F) * (float) Math.PI);
-            float ext = Math.max(w, snap * 0.95F);
-            this.jawUpper.xRot -= 0.10F * ext;
-            this.jawLower.xRot += 0.14F * ext;
+            float jawEnv = usePhase ? whipSegEnv(p, 0.00F) : Mth.clamp(whipT, 0.0F, 1.0F);
+            float e0 = usePhase ? whipSegEnv(p, 0.00F) : jawEnv;
+            float e1 = usePhase ? whipSegEnv(p, 0.07F) : jawEnv;
+            float e2 = usePhase ? whipSegEnv(p, 0.14F) : jawEnv;
 
-            this.sinewU1.z -= 2.2F * ext; this.sinewU1.yRot += 0.14F * ext * dir;
-            this.bladeU1.z -= 6.4F * ext; this.bladeU1.yRot += 0.24F * ext * dir; this.bladeU1.xRot += 0.08F * ext;
-            this.sinewU2.z -= 2.4F * ext; this.sinewU2.yRot += 0.18F * ext * dir;
-            this.bladeU2.z -= 7.2F * ext; this.bladeU2.yRot += 0.34F * ext * dir; this.bladeU2.xRot += 0.14F * ext;
-            this.sinewU3.z -= 2.4F * ext; this.sinewU3.yRot += 0.20F * ext * dir;
-            this.bladeU3.z -= 7.6F * ext; this.bladeU3.yRot += 0.42F * ext * dir; this.bladeU3.xRot += 0.20F * ext;
+            this.jawUpper.xRot -= 0.14F * jawEnv;
+            this.jawLower.xRot += 0.18F * jawEnv;
 
-            this.sinewL1.z -= 1.9F * ext; this.sinewL1.yRot += 0.12F * ext * dir;
-            this.bladeL1.z -= 5.8F * ext; this.bladeL1.yRot += 0.22F * ext * dir; this.bladeL1.xRot += 0.10F * ext;
-            this.sinewL2.z -= 2.1F * ext; this.sinewL2.yRot += 0.16F * ext * dir;
-            this.bladeL2.z -= 6.6F * ext; this.bladeL2.yRot += 0.32F * ext * dir; this.bladeL2.xRot += 0.16F * ext;
+            float wave1 = 0.10F * e0 * dir;
+            float wave2 = 0.16F * e1 * dir;
+            float wave3 = 0.22F * e2 * dir;
+
+            this.sinewU1.z -= 2.4F * e0; this.sinewU1.yRot += wave1 * 0.7F;
+            this.bladeU1.z -= 6.8F * e0; this.bladeU1.yRot += wave1; this.bladeU1.xRot += 0.05F * e0;
+            this.sinewU2.z -= 2.6F * e1; this.sinewU2.yRot += wave2 * 0.7F;
+            this.bladeU2.z -= 7.6F * e1; this.bladeU2.yRot += wave2; this.bladeU2.xRot += 0.08F * e1;
+            this.sinewU3.z -= 2.6F * e2; this.sinewU3.yRot += wave3 * 0.7F;
+            this.bladeU3.z -= 8.0F * e2; this.bladeU3.yRot += wave3; this.bladeU3.xRot += 0.12F * e2;
+
+            this.sinewL1.z -= 2.1F * e0; this.sinewL1.yRot += wave1 * 0.65F;
+            this.bladeL1.z -= 6.2F * e0; this.bladeL1.yRot += wave1 * 0.9F; this.bladeL1.xRot += 0.06F * e0;
+            this.sinewL2.z -= 2.3F * e1; this.sinewL2.yRot += wave2 * 0.65F;
+            this.bladeL2.z -= 7.0F * e1; this.bladeL2.yRot += wave2 * 0.9F; this.bladeL2.xRot += 0.10F * e1;
         }
 
         // 2. 短按右键：反折骸骨臂炮（握柄隐入袖内，6 根铁肋向 +Z 后方紧抱小臂，裂颚张开成炮口）
@@ -299,6 +307,16 @@ public class ShriekmawModel extends Model {
             this.ribR2.yRot += (0.94F - bashFold) * guardSpread;
             this.ribR3.yRot += (0.86F - bashFold) * guardSpread; this.ribR3.zRot -= 0.16F * guardSpread;
         }
+    }
+
+    private static float whipSegEnv(float p, float delay) {
+        if (p <= delay) {
+            return 0.0F;
+        }
+        float u = Mth.clamp((p - delay) / (1.0F - delay), 0.0F, 1.0F);
+        float base = Mth.sin((float) Math.pow(u, 0.72D) * (float) Math.PI);
+        float rebound = u > 0.58F ? 0.06F * Mth.sin((u - 0.58F) * 14.0F) * (1.0F - u) : 0.0F;
+        return Mth.clamp(base + rebound, 0.0F, 1.05F);
     }
 
     @Override

@@ -23,6 +23,14 @@ public final class ModEntities {
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, GoetyArcanaMod.MOD_ID);
 
+    /** 骸骨臂炮弹。 */
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.ShriekmawBoltEntity>> SHRIEKMAW_BOLT =
+            ENTITY_TYPES.register("shriekmaw_bolt", () -> EntityType.Builder
+                    .<com.goetyarcana.entity.ShriekmawBoltEntity>of(
+                            com.goetyarcana.entity.ShriekmawBoltEntity::new, MobCategory.MISC)
+                    .sized(0.4F, 0.4F).clientTrackingRange(8).updateInterval(1)
+                    .build(GoetyArcanaMod.MOD_ID + ":shriekmaw_bolt"));
+
     /** 尖啸之夜限定精英：尖啸拼骸。 */
     public static final RegistryObject<EntityType<com.goetyarcana.entity.ShriekAmalgamEntity>> SHRIEK_AMALGAM =
             ENTITY_TYPES.register("shriek_amalgam", () -> EntityType.Builder

@@ -188,6 +188,13 @@
       { "name": "goetyarcana:shriekmaw_cannon", "stream": false, "attenuation_distance": 36 }
     ]
   },
+  "shriekmaw_cannon_impact": {
+    "category": "player",
+    "subtitle": "subtitles.goetyarcana.shriekmaw_cannon_impact",
+    "sounds": [
+      { "name": "goetyarcana:shriekmaw_cannon_impact", "stream": false, "attenuation_distance": 44 }
+    ]
+  },
   "shriekmaw_shield_open": {
     "category": "player",
     "subtitle": "subtitles.goetyarcana.shriekmaw_shield_open",

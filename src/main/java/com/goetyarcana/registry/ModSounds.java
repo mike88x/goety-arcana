@@ -8,7 +8,7 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
-/** 自定义音效与尖啸之夜音乐事件（完整超集：含既有 21 项 + Phase 3 新增 8 项，共 29 项）。 */
+/** 自定义音效与尖啸之夜音乐事件（完整超集：含既有 21 项 + Phase 3 新增 9 项，共 30 项）。 */
 public final class ModSounds {
 
     public static final DeferredRegister<SoundEvent> SOUND_EVENTS =
@@ -104,8 +104,11 @@ public final class ModSounds {
     /** 骸啸裂颚左键断面蛇腹鞭刃：骨节脱节破风抽击与收刀脆响。 */
     public static final RegistryObject<SoundEvent> SHRIEKMAW_WHIP = register("shriekmaw_whip");
 
-    /** 骸啸裂颚短按右键套臂骸骨重炮：铁肋扣臂锁死 + 高压声波炮轰鸣。 */
+    /** 骸啸裂颚短按右键套臂骸骨重炮：铁肋扣臂锁死 + 膛口炮轰鸣。 */
     public static final RegistryObject<SoundEvent> SHRIEKMAW_CANNON = register("shriekmaw_cannon");
+
+    /** 骸啸裂颚重炮弹撞击目标或地形轰爆：低频重锤冲击 + 骨壳碎裂深渊滚雷。 */
+    public static final RegistryObject<SoundEvent> SHRIEKMAW_CANNON_IMPACT = register("shriekmaw_cannon_impact");
 
     /** 骸啸裂颚长按右键肋骨魂盾展开：6 肋扇形张开与魂膜嗡鸣。 */
     public static final RegistryObject<SoundEvent> SHRIEKMAW_SHIELD_OPEN = register("shriekmaw_shield_open");

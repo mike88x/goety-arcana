@@ -26,6 +26,7 @@ public class ShriekmawItem extends SwordItem {
 
     public static final String CHARGED = "shriekmaw_charged";
     public static final String BASH_READY = "shriekmaw_bash_ready";
+    public static final String CANNON_CD = "shriekmaw_cannon_cd";
 
     public ShriekmawItem() {
         super(Tiers.NETHERITE, 7, -2.2F, new Properties().durability(2031));
@@ -98,52 +99,27 @@ public class ShriekmawItem extends SwordItem {
         Vec3 look = player.getLookAngle();
         Vec3 eye = player.getEyePosition().subtract(0, 0.15D, 0);
         if (used < 6) {
-            // 短按：臂炮
+            // 短按：臂炮（真炮弹 + 独立 1.5s 冷却，不锁举盾）
+            long now = level.getGameTime();
+            long ready = stack.getOrCreateTag().getLong(CANNON_CD);
+            if (now < ready) {
+                level.playSound(null, player.blockPosition(),
+                        net.minecraft.sounds.SoundEvents.ARROW_HIT_PLAYER,
+                        SoundSource.PLAYERS, 0.3F, 1.6F);
+                return;
+            }
+            stack.getOrCreateTag().putLong(CANNON_CD, now + 30L);
+            level.addFreshEntity(new com.goetyarcana.entity.ShriekmawBoltEntity(level, player, charged));
             ShriekPhase3Visuals.triggerShriekmawCannon(player.getId(),
                     eye.x, eye.y, eye.z, look.x, look.y, look.z, charged);
             level.playSound(null, player.blockPosition(),
                     ModSounds.SHRIEKMAW_CANNON.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
-            fireSonicBolt(player, eye, look, charged);
             if (charged) {
                 stack.getOrCreateTag().putBoolean(CHARGED, false);
             }
         } else {
             ShriekPhase3Visuals.syncShriekmawState(player.getId(),
                     ShriekPhase3Visuals.WEAPON_STATE_IDLE, false, 6);
-        }
-    }
-
-    private static void fireSonicBolt(Player player, Vec3 eye, Vec3 look, boolean charged) {
-        if (!(player.level() instanceof net.minecraft.server.level.ServerLevel server)) {
-            return;
-        }
-        double range = 16.0D;
-        Vec3 end = eye.add(look.scale(range));
-        var hit = server.clip(new net.minecraft.world.level.ClipContext(eye, end,
-                net.minecraft.world.level.ClipContext.Block.COLLIDER,
-                net.minecraft.world.level.ClipContext.Fluid.NONE, player));
-        double limit = hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS
-                ? range : Math.sqrt(hit.getLocation().distanceToSqr(eye));
-        float damage = charged ? 18.0F : 10.0F;
-        for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class,
-                player.getBoundingBox().inflate(range), e -> e != player && e.isAlive())) {
-            Vec3 to = victim.getBoundingBox().getCenter().subtract(eye);
-            double dist = to.length();
-            if (dist > range || dist > limit + 2.0D) {
-                continue;
-            }
-            if (to.normalize().dot(look) < 0.92D) {
-                continue;
-            }
-            victim.invulnerableTime = 0;
-            victim.hurt(server.damageSources().magic(), damage);
-            if (charged) {
-                victim.push(look.x * 0.9D, 0.3D, look.z * 0.9D);
-                victim.hurtMarked = true;
-            }
-            if (victim instanceof com.goetyarcana.entity.ShriekAmalgamEntity amalgam) {
-                amalgam.onCannonHit();
-            }
         }
     }
 

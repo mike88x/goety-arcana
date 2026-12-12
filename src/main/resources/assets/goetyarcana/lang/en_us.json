@@ -177,7 +177,7 @@
   "item.goetyarcana.amalgam_heart.desc": "A pressurized composite core torn from the iron-ribbed chest of a Shriek Amalgam.",
   "item.goetyarcana.shriekmaw": "Shriekmaw",
   "item.goetyarcana.shriekmaw.desc_melee": "LMB: Segmented Bone-Whip Slash (5.5B Reach)",
-  "item.goetyarcana.shriekmaw.desc_cannon": "Tap RMB: Clamp Forearm into Soul-Maw Arm Cannon",
+  "item.goetyarcana.shriekmaw.desc_cannon": "Tap RMB: Clamp Forearm into Soul-Maw Arm Cannon (Fires Detonating Soul-Shell)",
   "item.goetyarcana.shriekmaw.desc_shield": "Hold RMB: Mobile Hex Soul Shield (LMB Cone Shield Bash)",
   "item.goetyarcana.shriekmaw.charged": "§d[Parry Boost Ready] §7Next Arm-Cannon shot fires an empowered violet blast",
   "subtitles.goetyarcana.shriek_amalgam_intro": "Shriek Amalgam tears into form",
@@ -192,5 +192,7 @@
   "hud.goetyarcana.shriek_amalgam.lineage.lantern": "Lantern",
   "hud.goetyarcana.shriek_amalgam.lineage.stalker": "Stalker",
   "hud.goetyarcana.shriek_amalgam.lineage.trinity": "Trinity",
-  "hud.goetyarcana.shriek_amalgam.core_charging": "Core Charging · Interruptible"
+  "hud.goetyarcana.shriek_amalgam.core_charging": "Core Charging · Interruptible",
+  "entity.goetyarcana.shriekmaw_bolt": "Shriekmaw Soul-Shell",
+  "subtitles.goetyarcana.shriekmaw_cannon_impact": "Shriekmaw cannon shell detonates"
 }

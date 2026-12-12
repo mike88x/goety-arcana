@@ -72,6 +72,11 @@ public final class ModNetwork {
                 .consumerMainThread(SoulPursuitPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(ShriekmawCannonImpactPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ShriekmawCannonImpactPacket::encode)
+                .decoder(ShriekmawCannonImpactPacket::decode)
+                .consumerMainThread(ShriekmawCannonImpactPacket::handle)
+                .add();
         CHANNEL.messageBuilder(ShriekmawWhipPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ShriekmawWhipPacket::encode)
                 .decoder(ShriekmawWhipPacket::decode)
@@ -207,6 +212,37 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+    }
+
+    /** 臂炮轰爆特效广播。 */
+    public static void sendShriekmawCannonImpact(ServerLevel level, int shooterId,
+                                                 double x, double y, double z, boolean charged) {
+        CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
+                        x, y, z, 64.0D, level.dimension())),
+                new ShriekmawCannonImpactPacket(shooterId, x, y, z, charged));
+    }
+
+    public record ShriekmawCannonImpactPacket(int shooterId, double x, double y, double z, boolean charged) {
+        public static void encode(ShriekmawCannonImpactPacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.shooterId());
+            b.writeDouble(p.x());
+            b.writeDouble(p.y());
+            b.writeDouble(p.z());
+            b.writeBoolean(p.charged());
+        }
+
+        public static ShriekmawCannonImpactPacket decode(FriendlyByteBuf b) {
+            return new ShriekmawCannonImpactPacket(b.readVarInt(), b.readDouble(), b.readDouble(),
+                    b.readDouble(), b.readBoolean());
+        }
+
+        public static void handle(ShriekmawCannonImpactPacket p, Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.event.ShriekPhase3Visuals.triggerShriekmawCannonImpact(
+                            p.shooterId(), p.x(), p.y(), p.z(), p.charged())));
+            c.setPacketHandled(true);
+        }
     }
 
     /** 客户端左键鞭刃（含空挥）。 */

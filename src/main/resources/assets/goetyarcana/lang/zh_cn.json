@@ -177,7 +177,7 @@
   "item.goetyarcana.amalgam_heart.desc": "封存于尖啸拼骸铁笼胸腔深处的高压魂核，三魂一体之枢。",
   "item.goetyarcana.shriekmaw": "骸啸裂颚",
   "item.goetyarcana.shriekmaw.desc_melee": "左键：断面蛇腹鞭刃伸展（5.5 格长距劈砍）",
-  "item.goetyarcana.shriekmaw.desc_cannon": "短按右键：反折铁肋抱臂为骸骨重炮（声波穿透/格挡反噬）",
+  "item.goetyarcana.shriekmaw.desc_cannon": "短按右键：反折铁肋抱臂为骸骨重炮（发射魂核重炮弹，撞击范围轰爆）",
   "item.goetyarcana.shriekmaw.desc_shield": "长按右键：展开移动镇魂魂盾（举盾左键尖锥冲撞并充能）",
   "item.goetyarcana.shriekmaw.charged": "§d[反噬炮已充能] §7下一次短按右键将轰出炽紫强化炮",
   "subtitles.goetyarcana.shriek_amalgam_intro": "尖啸拼骸：三魂撕裂凝形",
@@ -192,5 +192,7 @@
   "hud.goetyarcana.shriek_amalgam.lineage.lantern": "镇魂",
   "hud.goetyarcana.shriek_amalgam.lineage.stalker": "噬裂",
   "hud.goetyarcana.shriek_amalgam.lineage.trinity": "三渊畸变",
-  "hud.goetyarcana.shriek_amalgam.core_charging": "核心蓄力 · 破核可断"
+  "hud.goetyarcana.shriek_amalgam.core_charging": "核心蓄力 · 破核可断",
+  "entity.goetyarcana.shriekmaw_bolt": "骸骨魂核重炮弹",
+  "subtitles.goetyarcana.shriekmaw_cannon_impact": "骸啸裂颚：重炮弹轰爆"
 }

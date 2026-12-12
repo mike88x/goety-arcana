@@ -28,13 +28,29 @@ public final class ShriekmawClientInput {
         if (!(mc.player.getMainHandItem().getItem() instanceof ShriekmawItem)) {
             return;
         }
-        if (mc.player.isUsingItem()) {
-            com.goetyarcana.network.ModNetwork.sendShriekmawBash();
-        } else {
+        if (!mc.player.isUsingItem()) {
             com.goetyarcana.network.ModNetwork.sendShriekmawWhip();
         }
         event.setCanceled(true);
-        event.setSwingHand(true);
+        event.setSwingHand(false);
+    }
+
+    /** 举盾时左键被原版吞掉的兜底：直接发冲撞。 */
+    @SubscribeEvent
+    public static void onMouse(InputEvent.MouseButton.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.screen != null
+                || event.getAction() != org.lwjgl.glfw.GLFW.GLFW_PRESS) {
+            return;
+        }
+        if (!mc.player.isUsingItem()
+                || !(mc.player.getUseItem().getItem() instanceof ShriekmawItem)) {
+            return;
+        }
+        if (mc.options.keyAttack.matchesMouse(event.getButton())) {
+            com.goetyarcana.network.ModNetwork.sendShriekmawBash();
+            event.setCanceled(true);
+        }
     }
 
     /** 举盾使用物品时补回原版 0.2 移动乘数。 */

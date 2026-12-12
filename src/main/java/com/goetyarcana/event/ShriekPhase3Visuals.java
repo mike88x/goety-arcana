@@ -85,6 +85,9 @@ public final class ShriekPhase3Visuals {
     /** 举盾点左键：尖锥魂盾冲撞（前凸撞角高速突进）。 */
     public static final int WEAPON_STATE_BASH = 4;
 
+    /** 重炮弹命中目标或撞墙时的轰爆 3D 冲击波（V5 新增）。 */
+    public static final int WEAPON_STATE_CANNON_IMPACT = 5;
+
     @FunctionalInterface
     public interface AmalgamIntroSink {
         /**
@@ -281,5 +284,13 @@ public final class ShriekPhase3Visuals {
     /** 同步持续持盾/充能状态。 */
     public static void syncShriekmawState(int playerEntityId, int weaponState, boolean parryCharged, int durationTicks) {
         weaponTriggerSink.accept(playerEntityId, weaponState, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 1.0D, parryCharged, durationTicks);
+    }
+
+    /** 触发「骸啸裂颚」重炮弹命中目标或撞墙时的轰爆 3D 冲击波与低频爆炸音效（V5 新增）。 */
+    public static void triggerShriekmawCannonImpact(int shooterEntityId,
+                                                    double x, double y, double z,
+                                                    boolean parryCharged) {
+        weaponTriggerSink.accept(shooterEntityId, WEAPON_STATE_CANNON_IMPACT, x, y, z,
+                0.0D, 1.0D, 0.0D, parryCharged, parryCharged ? 20 : 15);
     }
 }

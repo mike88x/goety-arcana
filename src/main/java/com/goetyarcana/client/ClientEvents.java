@@ -38,6 +38,8 @@ public final class ClientEvents {
         event.registerEntityRenderer(ModEntities.SOUL_BURST.get(), SoulBurstRenderer::new);
         event.registerEntityRenderer(ModEntities.BRIMSTONE_RAIN.get(),
                 net.minecraft.client.renderer.entity.NoopRenderer::new);
+        event.registerEntityRenderer(ModEntities.SHRIEKMAW_BOLT.get(),
+                com.goetyarcana.client.renderer.ShriekmawBoltRenderer::new);
         event.registerEntityRenderer(ModEntities.SHRIEK_AMALGAM.get(),
                 com.goetyarcana.client.renderer.ShriekAmalgamRenderer::new);
         event.registerEntityRenderer(ModEntities.SHRIEK_WRAITH.get(),

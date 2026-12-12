@@ -31,6 +31,7 @@ public final class ShriekPhase3Handler {
 
     private static final UUID REACH_UUID = UUID.fromString("c1a2b3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d");
     private static final String BASH_CD = "shriekmaw_bash_cd";
+    private static final String WHIP_CD = "shriekmaw_whip_cd";
     private static final UUID BASH_MOVE_UUID =
             UUID.fromString("d2b3c4e5-6f70-4a8b-9c0d-1e2f3a4b5c6d");
     private static final double BASH_COOLDOWN = 80.0D;
@@ -176,6 +177,13 @@ public final class ShriekPhase3Handler {
         if (!(held.getItem() instanceof ShriekmawItem)) {
             return;
         }
+        long now = player.level().getGameTime();
+        long last = held.getOrCreateTag().getLong(WHIP_CD);
+        if (now < last) {
+            return;
+        }
+        held.getOrCreateTag().putLong(WHIP_CD, now + 9L);
+        player.resetAttackStrengthTicker();
         Vec3 look = player.getLookAngle();
         Vec3 eye = player.getEyePosition().subtract(0, 0.15D, 0);
         ShriekPhase3Visuals.triggerShriekmawWhip(player.getId(),
@@ -219,11 +227,19 @@ public final class ShriekPhase3Handler {
                 player.getX(), player.getEyeY() - 0.35D, player.getZ(),
                 look.x, 0.0D, look.z,
                 held.getOrCreateTag().getBoolean(ShriekmawItem.CHARGED), 10);
-        DASH.put(player.getUUID(), new DashState(look.x, look.z,
-                held.getOrCreateTag().getBoolean(ShriekmawItem.CHARGED), 8));
+        double len = Math.max(0.01D, Math.hypot(look.x, look.z));
+        double dx = look.x / len;
+        double dz = look.z / len;
+        boolean charged = held.getOrCreateTag().getBoolean(ShriekmawItem.CHARGED);
+        if (charged) {
+            held.getOrCreateTag().putBoolean(ShriekmawItem.CHARGED, false);
+        }
+        player.playSound(com.goetyarcana.registry.ModSounds.SHRIEKMAW_SHIELD_BASH.get(), 1.0F, 1.0F);
+        DASH.put(player.getUUID(), new DashState(dx, dz, charged, 8, new java.util.HashSet<>()));
     }
 
-    private record DashState(double dx, double dz, boolean charged, int ticks) {
+    private record DashState(double dx, double dz, boolean charged, int ticks,
+                             java.util.Set<java.util.UUID> hit) {
     }
 
     private static final java.util.Map<java.util.UUID, DashState> DASH =
@@ -249,10 +265,10 @@ public final class ShriekPhase3Handler {
             for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class,
                     player.getBoundingBox().inflate(2.2D),
                     e -> e != player && e.isAlive())) {
-                if (BASH_HIT.contains(victim.getUUID() + "@" + player.getUUID())) {
+                if (state.hit().contains(victim.getUUID())) {
                     continue;
                 }
-                BASH_HIT.add(victim.getUUID() + "@" + player.getUUID());
+                state.hit().add(victim.getUUID());
                 victim.hurt(server.damageSources().playerAttack(player),
                         state.charged() ? 14.0F : 8.0F);
                 victim.knockback(1.2D, -state.dx(), -state.dz());
@@ -261,15 +277,10 @@ public final class ShriekPhase3Handler {
         }
         if (state.ticks() <= 1) {
             DASH.remove(player.getUUID());
-            ItemStack held = player.getUseItem();
-            if (held.getItem() instanceof ShriekmawItem) {
-                held.getOrCreateTag().putBoolean(ShriekmawItem.CHARGED, true);
-            }
         } else {
             DASH.put(player.getUUID(), new DashState(state.dx(), state.dz(),
-                    state.charged(), state.ticks() - 1));
+                    state.charged(), state.ticks() - 1, state.hit()));
         }
     }
 
-    private static final java.util.Set<String> BASH_HIT = java.util.concurrent.ConcurrentHashMap.newKeySet();
 }
