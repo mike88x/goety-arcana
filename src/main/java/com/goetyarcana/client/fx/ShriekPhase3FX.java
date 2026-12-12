@@ -22,6 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -720,15 +721,26 @@ public final class ShriekPhase3FX {
                     && mcWhip.options.getCameraType().isFirstPerson());
             Vec3 origin;
             if (owner != null && !firstPersonSelf) {
+                double armSide = (owner instanceof Player pl && pl.getMainArm() == HumanoidArm.LEFT) ? -1.0D : 1.0D;
+                Vec3 bodyRight = handRight;
+                if (owner instanceof LivingEntity living) {
+                    float bodyYawRad = Mth.rotLerp(pt, living.yBodyRotO, living.yBodyRot) * Mth.DEG_TO_RAD;
+                    Vec3 bodyFwd = new Vec3(-Mth.sin(bodyYawRad), 0.0D, Mth.cos(bodyYawRad));
+                    bodyRight = bodyFwd.cross(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+                }
+                double armLift = p < 0.20F ? (0.14D * (p / 0.20F))
+                        : (p < 0.48F ? Mth.lerp((p - 0.20F) / 0.28F, 0.14D, -0.04D)
+                        : Mth.lerp((p - 0.48F) / 0.52F, -0.04D, -0.22D));
                 origin = owner.getPosition(pt)
-                        .add(0.0D, 1.24D, 0.0D)
-                        .add(handRight.scale(0.36D))
-                        .add(handFwd.scale(0.56D));
+                        .add(0.0D, owner.getEyeHeight() - 0.24D, 0.0D)
+                        .add(bodyRight.scale(0.35D * armSide))
+                        .add(handFwd.scale(1.06D))
+                        .add(handUp.scale(armLift));
             } else {
                 origin = eyeBase
-                        .add(handFwd.scale(0.58D))
-                        .add(handRight.scale(0.37D - 0.06D * swingSin))
-                        .add(handUp.scale(-0.30D - 0.06D * swingSin));
+                        .add(handFwd.scale(0.62D))
+                        .add(handRight.scale(0.40D - 0.03D * swingSin))
+                        .add(handUp.scale(-0.25D - 0.03D * swingSin));
             }
 
             // 视觉自动锁敌终点（未锁定或目标已亡则退回准星前方 5.2 格）
@@ -1086,7 +1098,7 @@ public final class ShriekPhase3FX {
 
             poseStack.popPose();
         } else if (fx.kind == WorldBurstFx.KIND_SHIELD_BASH) {
-            // V13 幽冥巨兽风「盾前厚重破风浪」（块状重甲风压墙 + 贴地翻滚方块尘雾 + 收尾重踏震波）
+            // V14 《我的世界：地下城 2》铜巨兽风「抛物面冲压破风穹罩 + 螺旋破风亮脊 + 飞溅方块火花 + 防穿模高亮震波环」
             Vec3 forward = new Vec3(fx.dx, fx.dy, fx.dz);
             if (forward.lengthSqr() < 1.0E-6D) {
                 forward = new Vec3(0.0D, 0.0D, 1.0D);
@@ -1121,77 +1133,146 @@ public final class ShriekPhase3FX {
             Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
                     (float) forward.x, (float) forward.y, (float) forward.z);
             int worldLight = LevelRenderer.getLightColor(level, BlockPos.containing(bx, by, bz));
+            double groundY = (owner != null ? owner.getPosition(pt).y : (by - 1.00D)) + 0.18D;
 
             Minecraft mcBash = Minecraft.getInstance();
             boolean firstPersonSelf = (owner != null && owner == mcBash.player
                     && mcBash.options.getCameraType().isFirstPerson());
             VertexConsumer smokeVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_SOLID_BLADE);
             VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
+            float ease = 1.0F - (1.0F - p) * (1.0F - p);
+            float domeFade = Mth.clamp(Mth.sin(Mth.clamp(p, 0.0F, 1.0F) * (float) Math.PI) * 1.35F, 0.0F, 1.0F);
 
-            // 1. 盾前 3 层叠压「块状厚重 V 型破风气浪墙」（标准 Alpha 绝不泛白，第一人称中路镂空留足视野）
-            for (int layer = 0; layer < 3; layer++) {
-                float lp = Mth.clamp(p * 1.32F - layer * 0.15F, 0.0F, 1.0F);
-                if (lp <= 0.01F || lp >= 0.99F) {
-                    continue;
-                }
-                float layerAlpha = Mth.sin(lp * (float) Math.PI)
-                        * (layer == 2 ? 0.92F : (layer == 1 ? 0.86F : 0.76F));
-                int wa = toByte(layerAlpha);
-                int wr = fx.charged ? (layer == 2 ? 214 : (layer == 1 ? 126 : 42))
-                                    : (layer == 2 ? 92 : (layer == 1 ? 34 : 12));
-                int wg = fx.charged ? (layer == 2 ? 152 : (layer == 1 ? 48 : 16))
-                                    : (layer == 2 ? 206 : (layer == 1 ? 146 : 34));
-                int wb = fx.charged ? (layer == 2 ? 92 : (layer == 1 ? 198 : 68))
-                                    : (layer == 2 ? 228 : (layer == 1 ? 178 : 58));
-
-                double baseDist = (firstPersonSelf ? 1.38D : 0.92D)
-                        + lp * (firstPersonSelf ? 1.25D : 1.05D)
-                        + layer * 0.18D;
-
+            // 1. 无缝曲面「抛物面冲压破风穹罩」（6 环 x 16 段，标准 Alpha 零泛白，第一人称镂空中心 2 环防遮视野）
+            if (domeFade > 0.04F) {
+                double domeFwd = (firstPersonSelf ? 0.68D : 0.35D) + ease * 0.45D;
                 poseStack.pushPose();
-                poseStack.translate(bx + forward.x * baseDist, by + forward.y * baseDist, bz + forward.z * baseDist);
+                poseStack.translate(bx + forward.x * domeFwd, by + forward.y * domeFwd, bz + forward.z * domeFwd);
                 poseStack.mulPose(align);
+                Matrix4f domeMat = poseStack.last().pose();
 
-                for (int s = -3; s <= 3; s++) {
-                    float frac = s / 3.0F;
-                    float spanX = (0.98F + lp * (1.15F + layer * 0.16F)) * frac;
-                    float sweepZ = -0.58F * frac * frac * (0.85F + lp * 0.45F);
-                    float halfW = 0.24F + lp * 0.14F;
-                    float halfH = (layer == 2 ? 0.34F : (layer == 1 ? 0.56F : 0.68F))
-                            * (1.0F - 0.24F * Math.abs(frac))
-                            * (0.85F + 0.35F * lp);
-                    float halfT = (layer == 2 ? 0.055F : (layer == 1 ? 0.11F : 0.15F));
-                    float yOff = -0.06F;
-                    if (firstPersonSelf && Math.abs(s) <= 1) {
-                        yOff = -0.62F;
-                        halfH *= 0.42F;
+                float noseZ = 1.28F;
+                float domeLen = 1.82F;
+                float maxRad = 1.38F + ease * 0.48F;
+                int rings = 6;
+                int radSegs = 16;
+                int startRing = firstPersonSelf ? 2 : 0;
+                float timePhase = (fx.age + pt) * 0.75F;
+                float alphaBase = firstPersonSelf ? 0.68F : 0.86F;
+
+                for (int r = startRing; r < rings; r++) {
+                    float u0 = r / (float) rings;
+                    float u1 = (r + 1) / (float) rings;
+                    float z0 = noseZ - domeLen * u0 * u0;
+                    float z1 = noseZ - domeLen * u1 * u1;
+                    int ia0 = toByte((1.0F - u0 * u0) * alphaBase * domeFade);
+                    int ia1 = toByte((1.0F - u1 * u1) * alphaBase * domeFade);
+
+                    int cr0 = fx.charged ? Math.round(Mth.lerp(u0, 232.0F, 42.0F)) : Math.round(Mth.lerp(u0, 118.0F, 10.0F));
+                    int cg0 = fx.charged ? Math.round(Mth.lerp(u0, 174.0F, 14.0F)) : Math.round(Mth.lerp(u0, 232.0F, 34.0F));
+                    int cb0 = fx.charged ? Math.round(Mth.lerp(u0, 118.0F, 68.0F)) : Math.round(Mth.lerp(u0, 245.0F, 58.0F));
+                    int cr1 = fx.charged ? Math.round(Mth.lerp(u1, 232.0F, 42.0F)) : Math.round(Mth.lerp(u1, 118.0F, 10.0F));
+                    int cg1 = fx.charged ? Math.round(Mth.lerp(u1, 174.0F, 14.0F)) : Math.round(Mth.lerp(u1, 232.0F, 34.0F));
+                    int cb1 = fx.charged ? Math.round(Mth.lerp(u1, 118.0F, 68.0F)) : Math.round(Mth.lerp(u1, 245.0F, 58.0F));
+
+                    for (int i = 0; i < radSegs; i++) {
+                        float ang0 = (i / (float) radSegs) * ((float) Math.PI * 2.0F);
+                        float ang1 = ((i + 1) / (float) radSegs) * ((float) Math.PI * 2.0F);
+
+                        float w00 = 1.0F + 0.07F * u0 * Mth.sin(ang0 * 4.0F - timePhase);
+                        float w01 = 1.0F + 0.07F * u0 * Mth.sin(ang1 * 4.0F - timePhase);
+                        float w10 = 1.0F + 0.07F * u1 * Mth.sin(ang0 * 4.0F - timePhase);
+                        float w11 = 1.0F + 0.07F * u1 * Mth.sin(ang1 * 4.0F - timePhase);
+
+                        float rad00 = (0.14F + maxRad * Mth.sqrt(u0)) * w00;
+                        float rad01 = (0.14F + maxRad * Mth.sqrt(u0)) * w01;
+                        float rad10 = (0.14F + maxRad * Mth.sqrt(u1)) * w10;
+                        float rad11 = (0.14F + maxRad * Mth.sqrt(u1)) * w11;
+
+                        float x00 = Mth.cos(ang0) * rad00, y00 = Mth.sin(ang0) * rad00;
+                        float x01 = Mth.cos(ang1) * rad01, y01 = Mth.sin(ang1) * rad01;
+                        float x11 = Mth.cos(ang1) * rad11, y11 = Mth.sin(ang1) * rad11;
+                        float x10 = Mth.cos(ang0) * rad10, y10 = Mth.sin(ang0) * rad10;
+
+                        smokeVc.vertex(domeMat, x00, y00, z0).color(cr0, cg0, cb0, ia0).endVertex();
+                        smokeVc.vertex(domeMat, x01, y01, z0).color(cr0, cg0, cb0, ia0).endVertex();
+                        smokeVc.vertex(domeMat, x11, y11, z1).color(cr1, cg1, cb1, ia1).endVertex();
+                        smokeVc.vertex(domeMat, x10, y10, z1).color(cr1, cg1, cb1, ia1).endVertex();
                     }
-                    poseStack.pushPose();
-                    poseStack.translate(spanX, yOff, sweepZ);
-                    poseStack.mulPose(Axis.YP.rotationDegrees(-frac * 42.0F));
-                    poseStack.mulPose(Axis.XP.rotationDegrees(10.0F));
-                    emitSolidColorBox(smokeVc, poseStack.last().pose(), halfW, halfH, halfT, wr, wg, wb, wa);
-                    poseStack.popPose();
+                }
+
+                // 2. 10 道紧贴穹罩表面的螺旋顺流破风亮脊 + 外沿翻卷撕裂气舌
+                int ribs = 10;
+                int rr = fx.charged ? 242 : 110;
+                int rg = fx.charged ? 188 : 238;
+                int rb = fx.charged ? 108 : 250;
+                for (int k = 0; k < ribs; k++) {
+                    float baseAng = (k / (float) ribs) * ((float) Math.PI * 2.0F);
+                    for (int r = startRing; r < rings; r++) {
+                        float u0 = r / (float) rings;
+                        float u1 = (r + 1) / (float) rings;
+                        float z0 = noseZ - domeLen * u0 * u0 + 0.025F;
+                        float z1 = noseZ - domeLen * u1 * u1 + 0.025F;
+                        float ang0 = baseAng + u0 * 0.42F + p * 1.15F;
+                        float ang1 = baseAng + u1 * 0.42F + p * 1.15F;
+
+                        float flare1 = (r == rings - 1 && (k & 1) == 0) ? 1.16F : 1.0F;
+                        float rad0 = 0.14F + maxRad * Mth.sqrt(u0);
+                        float rad1 = (0.14F + maxRad * Mth.sqrt(u1)) * flare1;
+
+                        float px0 = Mth.cos(ang0) * rad0, py0 = Mth.sin(ang0) * rad0;
+                        float px1 = Mth.cos(ang1) * rad1, py1 = Mth.sin(ang1) * rad1;
+                        float hw0 = 0.036F;
+                        float hw1 = (r == rings - 1 && (k & 1) == 0) ? 0.052F : 0.036F;
+                        float tx0 = -Mth.sin(ang0) * hw0, ty0 = Mth.cos(ang0) * hw0;
+                        float tx1 = -Mth.sin(ang1) * hw1, ty1 = Mth.cos(ang1) * hw1;
+
+                        int ra0 = toByte(Mth.sin(u0 * (float) Math.PI) * 0.84F * domeFade);
+                        int ra1 = toByte(Mth.sin(u1 * (float) Math.PI) * 0.84F * domeFade);
+                        pureVc.vertex(domeMat, px0 - tx0, py0 - ty0, z0).color(rr, rg, rb, ra0).endVertex();
+                        pureVc.vertex(domeMat, px0 + tx0, py0 + ty0, z0).color(rr, rg, rb, ra0).endVertex();
+                        pureVc.vertex(domeMat, px1 + tx1, py1 + ty1, z1).color(rr, rg, rb, ra1).endVertex();
+                        pureVc.vertex(domeMat, px1 - tx1, py1 - ty1, z1).color(rr, rg, rb, ra1).endVertex();
+                    }
                 }
                 poseStack.popPose();
             }
 
-            // 2. 贴地 12 枚翻滚 3D 方块尘雾/幽冥烟团 + 贴地暗影犁地双尾迹
-            int dustAlpha = toByte(alpha * 0.84F);
-            for (int k = 0; k < 12; k++) {
+            // 3. 14 枚高对比飞溅像素方块火花 + 10 枚幽青翻滚贴地烟尘方块 + 8 枚 3D 碎石飞块
+            int sparkAlpha = toByte(alpha * 0.94F);
+            for (int k = 0; k < 14; k++) {
+                float az = k * 0.4487989F + p * 0.95F;
+                float rad = 0.85F + (k % 3) * 0.25F + p * 0.42F;
+                double fwd = (firstPersonSelf ? 1.15D : 0.65D) - p * 0.95D - (k % 2) * 0.35D;
+                Vec3 sp = new Vec3(bx, by, bz)
+                        .add(forward.scale(fwd))
+                        .add(right.scale(Math.cos(az) * rad))
+                        .add(up.scale(Math.sin(az) * rad * 0.78D));
+                float bs = (0.055F + (k % 3) * 0.015F) * (1.0F - p * 0.45F);
+                poseStack.pushPose();
+                poseStack.translate(sp.x, sp.y, sp.z);
+                poseStack.mulPose(Axis.XP.rotationDegrees((fx.age + pt) * (26.0F + k * 4.0F)));
+                poseStack.mulPose(Axis.ZP.rotationDegrees((fx.age + pt) * 20.0F));
+                emitSolidColorBox(pureVc, poseStack.last().pose(), bs, bs, bs,
+                        fx.charged ? 255 : 150, fx.charged ? 210 : 245, fx.charged ? 115 : 255, sparkAlpha);
+                poseStack.popPose();
+            }
+
+            int dustAlpha = toByte(alpha * 0.86F);
+            for (int k = 0; k < 10; k++) {
                 float side = (k % 2 == 0) ? 1.0F : -1.0F;
                 int row = k / 2;
-                float fwd = 0.35F + row * 0.38F + p * 0.72F;
-                float lat = side * (0.48F + row * 0.14F + p * (0.78F + (k % 3) * 0.22F));
-                float rise = 0.10F + p * (0.46F + (k % 3) * 0.18F);
-                Vec3 dp = new Vec3(bx, by - 0.78D + rise, bz)
+                float fwd = 0.30F + row * 0.36F + p * 0.65F;
+                float lat = side * (0.44F + row * 0.14F + p * (0.76F + (k % 3) * 0.20F));
+                double rise = 0.06D + p * (0.44D + (k % 3) * 0.16D);
+                Vec3 dp = new Vec3(bx, groundY + rise, bz)
                         .add(forward.scale(fwd))
                         .add(right.scale(lat));
-                float boxH = (0.18F + (k % 3) * 0.06F) * (1.0F - p * 0.42F);
+                float boxH = (0.17F + (k % 3) * 0.055F) * (1.0F - p * 0.42F);
                 boolean even = (k % 2 == 0);
-                int dr = fx.charged ? (even ? 28 : 46) : (even ? 28 : 18);
-                int dg = fx.charged ? (even ? 30 : 22) : (even ? 30 : 44);
-                int db = fx.charged ? (even ? 38 : 68) : (even ? 38 : 66);
+                int dr = fx.charged ? (even ? 96 : 142) : (even ? 36 : 56);
+                int dg = fx.charged ? (even ? 46 : 74) : (even ? 86 : 116);
+                int db = fx.charged ? (even ? 138 : 182) : (even ? 112 : 142);
                 poseStack.pushPose();
                 poseStack.translate(dp.x, dp.y, dp.z);
                 poseStack.mulPose(Axis.XP.rotationDegrees((fx.age + pt) * (18.0F + k * 3.0F)));
@@ -1200,42 +1281,21 @@ public final class ShriekPhase3FX {
                 poseStack.popPose();
             }
 
-            for (int sgn = -1; sgn <= 1; sgn += 2) {
-                Vec3 sideVec = right.scale(sgn);
-                Vec3 frontFoot = new Vec3(bx, by - 0.88D, bz).add(forward.scale(1.08D)).add(sideVec.scale(0.32D));
-                Vec3 backWing = new Vec3(bx, by - 0.84D, bz).add(forward.scale(-1.25D)).add(sideVec.scale(1.50D + p * 0.50D));
-                Matrix4f wakeMat = poseStack.last().pose();
-                int wa = toByte(alpha * 0.84F);
-                int wfr = fx.charged ? 126 : 36;
-                int wfg = fx.charged ? 52 : 128;
-                int wfb = fx.charged ? 192 : 164;
-                int wbr = fx.charged ? 32 : 12;
-                int wbg = fx.charged ? 16 : 30;
-                int wbb = fx.charged ? 54 : 52;
-                Vec3 wOff = sideVec.scale(0.52D);
-                smokeVc.vertex(wakeMat, (float) frontFoot.x, (float) frontFoot.y, (float) frontFoot.z).color(wfr, wfg, wfb, wa).endVertex();
-                smokeVc.vertex(wakeMat, (float) (frontFoot.x + wOff.x), (float) frontFoot.y, (float) (frontFoot.z + wOff.z)).color(wfr, wfg, wfb, wa).endVertex();
-                smokeVc.vertex(wakeMat, (float) (backWing.x + wOff.x), (float) backWing.y, (float) (backWing.z + wOff.z)).color(wbr, wbg, wbb, 0).endVertex();
-                smokeVc.vertex(wakeMat, (float) backWing.x, (float) backWing.y, (float) backWing.z).color(wbr, wbg, wbb, 0).endVertex();
-            }
-
-            // 3. 10 枚重型 3D 实体暗铁/古石碎块向左右两侧爆溅飞散
             float debrisScale = Mth.clamp((1.0F - p) * 1.25F, 0.0F, 1.0F);
             if (debrisScale > 0.08F) {
                 VertexConsumer chipVc = buffers.getBuffer(RenderType.entityCutoutNoCull(SHRIEKMAW_3D_TEX));
-                for (int k = 0; k < 10; k++) {
+                for (int k = 0; k < 8; k++) {
                     float side = (k % 2 == 0 ? 1.0F : -1.0F);
-                    float fwd = 0.45F + (k / 2) * 0.36F + p * 0.85F;
-                    float lat = side * (0.52F + p * (0.85F + (k % 3) * 0.24F));
-                    Vec3 dp = new Vec3(bx, by - 0.82D, bz)
+                    float fwd = 0.40F + (k / 2) * 0.38F + p * 0.80F;
+                    float lat = side * (0.50F + p * (0.82F + (k % 3) * 0.22F));
+                    Vec3 dp = new Vec3(bx, groundY + Math.max(0.02D, 0.85D * p - 1.15D * p * p), bz)
                             .add(forward.scale(fwd))
-                            .add(right.scale(lat))
-                            .add(up.scale(Math.max(0.0D, 0.85D * p - 1.15D * p * p)));
+                            .add(right.scale(lat));
                     poseStack.pushPose();
                     poseStack.translate(dp.x, dp.y, dp.z);
                     poseStack.mulPose(Axis.XP.rotationDegrees((fx.age + pt) * 28.0F + k * 18.0F));
                     poseStack.mulPose(Axis.YP.rotationDegrees((fx.age + pt) * 22.0F));
-                    float bs = 0.092F * debrisScale;
+                    float bs = 0.088F * debrisScale;
                     emitTexturedBox(chipVc, poseStack.last().pose(), poseStack.last().normal(),
                             bs, bs * 0.82F, bs * 1.25F,
                             41.0F / 128.0F, 5.0F / 128.0F, 48.0F / 128.0F, 13.0F / 128.0F, worldLight);
@@ -1243,17 +1303,17 @@ public final class ShriekPhase3FX {
                 }
             }
 
-            // 4. 冲刺收尾重踏贴地震波环
+            // 4. 冲刺收尾「高亮贴地冲击震波环」（groundY 抬高 0.18 格防地形穿模黑虚线）
             if (p > 0.58F) {
                 float sp = (p - 0.58F) / 0.42F;
                 float sease = 1.0F - (1.0F - sp) * (1.0F - sp);
                 float salpha = 1.0F - sp * sp;
                 poseStack.pushPose();
-                poseStack.translate(bx, by - 0.88D, bz);
-                emitRing(smokeVc, poseStack.last().pose(), 0.55F + sease * 2.45F, 0.38F,
-                        fx.charged ? 0.18F : 0.05F, fx.charged ? 0.08F : 0.15F, fx.charged ? 0.28F : 0.24F, salpha * 0.85F);
-                emitRing(pureVc, poseStack.last().pose(), 0.52F + sease * 2.55F, 0.11F,
-                        fx.charged ? 0.84F : 0.34F, fx.charged ? 0.60F : 0.82F, fx.charged ? 0.36F : 0.92F, salpha * 0.88F);
+                poseStack.translate(bx, groundY, bz);
+                emitRing(smokeVc, poseStack.last().pose(), 0.52F + sease * 2.45F, 0.34F,
+                        fx.charged ? 0.42F : 0.09F, fx.charged ? 0.16F : 0.46F, fx.charged ? 0.62F : 0.62F, salpha * 0.88F);
+                emitRing(pureVc, poseStack.last().pose(), 0.50F + sease * 2.52F, 0.16F,
+                        fx.charged ? 0.98F : 0.50F, fx.charged ? 0.78F : 0.94F, fx.charged ? 0.42F : 1.00F, salpha * 0.96F);
                 poseStack.popPose();
             }
         } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_SLAM) {
