@@ -34,6 +34,7 @@ public class SoulArrowEntity extends Arrow {
     @Override
     protected void onHitEntity(EntityHitResult result) {
         if (this.level().isClientSide()) {
+            this.discard();
             return;
         }
         Entity target = result.getEntity();
@@ -63,7 +64,8 @@ public class SoulArrowEntity extends Arrow {
         float splash = (float) (base * 0.4D);
         for (LivingEntity e : this.level().getEntitiesOfClass(LivingEntity.class,
                 living.getBoundingBox().inflate(2.2D),
-                e -> e != living && e != owner && e.isAlive()
+                e -> e != living && e != owner && e.isAlive() && !(e instanceof net.minecraft.world.entity.player.Player)
+                        && !(e instanceof net.minecraft.world.entity.TamableAnimal)
                         && !(owner instanceof LivingEntity lo && SoulPhoenixEntity.isAllyOf(lo, e)))) {
             e.hurt(source, splash);
         }
@@ -84,11 +86,8 @@ public class SoulArrowEntity extends Arrow {
             }
         }
 
-        if (this.getPierceLevel() > 0) {
-            this.setPierceLevel((byte) (this.getPierceLevel() - 1));
-        } else {
-            this.discard();
-        }
+        // 命中即消失：避免留在目标体内被逐 tick 重复判定导致卡死
+        this.discard();
     }
 
     @Override
