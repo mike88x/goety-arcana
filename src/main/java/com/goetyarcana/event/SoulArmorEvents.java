@@ -55,6 +55,8 @@ public final class SoulArmorEvents {
         long time = player.level().getGameTime();
         if (time % 20 == 0) {
             com.goetyarcana.network.ModNetwork.sendSoulEnergy(player, SoulArmor.soulEnergy(player));
+            com.goetyarcana.network.ModNetwork.sendSoulHearts(player.serverLevel(), player,
+                    SoulArmor.hearts(player));
             // 自愈：没满血就花灵魂回血；最近受过伤则更快
             if (player.getHealth() < player.getMaxHealth()) {
                 boolean recentlyHurt = player.getLastHurtByMobTimestamp() != 0
@@ -76,7 +78,7 @@ public final class SoulArmorEvents {
 
         // 免费生心：满血 30t/颗、非满血 70t/颗，不再消耗灵魂
         int interval = player.getHealth() >= player.getMaxHealth() ? 30 : 70;
-        if (time % interval == 0 && SoulArmor.hearts(player) < SoulArmor.MAX_HEARTS) {
+        if (time % interval == 0 && SoulArmor.hearts(player) < SoulArmor.maxHearts(player)) {
             SoulArmor.setHearts(player, SoulArmor.hearts(player) + 1);
             ArcanaLog.debug(ArcanaLog.Cat.ARMOR, "heart +1 free: hearts=%d", SoulArmor.hearts(player));
         }

@@ -128,6 +128,9 @@ public final class SoulWingsEvents {
             return;
         }
 
+        if (player.isShiftKeyDown()) {
+            return; // Shift 悬停交给 VoidSoulReworkEvents 阻尼
+        }
         // 1) 光翼飞行：改为“加速度 + 惯性”，避免直升机式的瞬间垂直移动
         Vec3 motion = player.getDeltaMovement();
         Vec3 look = player.getLookAngle();

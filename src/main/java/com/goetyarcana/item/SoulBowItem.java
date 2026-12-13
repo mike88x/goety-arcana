@@ -33,6 +33,9 @@ public class SoulBowItem extends BowItem {
             return 0.0F;
         }
         int used = stack.getUseDuration() - player.getUseItemRemainingTicks();
+        if (player.isFallFlying()) {
+            used = (int) (used * 1.2F);
+        }
         return Mth.clamp(used / (float) FULL_CHARGE_TICKS, 0.0F, 1.0F);
     }
 
@@ -95,12 +98,18 @@ public class SoulBowItem extends BowItem {
     }
 
     private void spawnPhoenix(Level level, Player player, ItemStack stack, boolean free) {
+        int cap = SoulArmor.hasSoulForm(player) ? 2 : 1;
+        long alive = level.getEntitiesOfClass(SoulPhoenixEntity.class,
+                player.getBoundingBox().inflate(64.0D),
+                p -> p.getOwner() == player).size();
+        if (alive >= cap) {
+            return;
+        }
         SoulPhoenixEntity phoenix = new SoulPhoenixEntity(level, player);
         level.addFreshEntity(phoenix);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.PARROT_FLY, SoundSource.PLAYERS, 1.0F, 0.75F);
-        level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 1.2F, 1.4F);
+                com.goetyarcana.registry.ModSounds.SOUL_PHOENIX_CRY.get(),
+                SoundSource.PLAYERS, 1.2F, 1.0F);
         if (!player.getAbilities().instabuild) {
             stack.hurtAndBreak(1, player, broken -> broken.broadcastBreakEvent(player.getUsedItemHand()));
         }

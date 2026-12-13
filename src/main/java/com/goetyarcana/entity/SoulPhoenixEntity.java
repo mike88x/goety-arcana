@@ -1,5 +1,6 @@
 package com.goetyarcana.entity;
 
+import com.goetyarcana.event.VoidSoulReworkEvents;
 import com.goetyarcana.registry.ModEffects;
 import com.goetyarcana.registry.ModEntities;
 import net.minecraft.core.particles.ParticleTypes;
@@ -14,6 +15,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
@@ -74,33 +76,121 @@ public class SoulPhoenixEntity extends Projectile {
     protected void defineSynchedData() {
     }
 
+    private Vec3 launchDir;
+    private int orbitTicks;
+    private int swoopTicks;
+
     @Override
     public void tick() {
         super.tick();
-        // Projectile 基类不会自己移动，这里按恒定速度手动推进
-        Vec3 velocity = this.getDeltaMovement();
-        if (velocity.lengthSqr() < 1.0E-6D) {
-            velocity = this.getLookAngle();
-        }
-        velocity = velocity.normalize().scale(SPEED);
-        this.setDeltaMovement(velocity);
-        this.setPos(this.getX() + velocity.x, this.getY() + velocity.y, this.getZ() + velocity.z);
         if (!level().isClientSide) {
             if (this.tickCount > LIFETIME) {
                 this.discard();
                 return;
             }
-            // 保持恒定速度（Projectile.tick 会按 deltaMovement 移动）
-            Vec3 dir = this.getDeltaMovement();
-            if (dir.lengthSqr() < 1.0E-6D) {
-                dir = this.getLookAngle();
-            }
-            this.setDeltaMovement(dir.normalize().scale(SPEED));
-            applyToNearby();
-        } else {
-            spawnTrail();
         }
-        alignRotation();
+        LivingEntity owner = this.getOwner() instanceof LivingEntity l ? l : null;
+        Vec3 vel;
+        if (this.tickCount <= 16) {
+            if (this.launchDir == null) {
+                Vec3 v = this.getDeltaMovement();
+                this.launchDir = v.lengthSqr() < 1.0E-6D ? this.getLookAngle() : v.normalize();
+            }
+            vel = this.launchDir.scale(SPEED);
+        } else if (this.swoopTicks > 0) {
+            LivingEntity target = this.resolveTarget(owner);
+            if (target == null) {
+                this.swoopTicks = 0;
+                vel = this.getDeltaMovement();
+            } else {
+                Vec3 to = target.getBoundingBox().getCenter().subtract(this.position());
+                this.swoopTicks--;
+                if (to.length() <= 2.6D) {
+                    this.lotusBlast();
+                    vel = this.getDeltaMovement();
+                } else {
+                    vel = to.normalize().scale(SPEED * 1.6D);
+                }
+            }
+        } else {
+            // 巡航：主人上空 16 格内盘旋
+            if (this.orbitTicks <= 0) {
+                this.orbitTicks = 44;
+                LivingEntity priority = this.resolveTarget(owner);
+                if (priority != null && this.swoopCooldown <= 0) {
+                    this.swoopTicks = 20;
+                }
+            } else {
+                this.orbitTicks--;
+            }
+            Vec3 center = owner != null ? owner.position().add(0.0D, 6.0D, 0.0D) : this.position();
+            double angle = (this.tickCount * 0.06D) + this.getId();
+            Vec3 desired = center.add(Math.cos(angle) * 9.0D, 0.0D, Math.sin(angle) * 9.0D);
+            Vec3 to = desired.subtract(this.position());
+            vel = to.lengthSqr() < 1.0E-4D ? this.getDeltaMovement()
+                    : to.normalize().scale(SPEED);
+        }
+        if (this.swoopCooldown > 0) {
+            this.swoopCooldown--;
+        }
+        this.setDeltaMovement(vel);
+        this.setPos(this.getX() + vel.x, this.getY() + vel.y, this.getZ() + vel.z);
+        if (!level().isClientSide) {
+            this.applyToNearby();
+            if (owner instanceof ServerPlayer sp && com.goetyarcana.combat.SoulArmor.hasSoulForm(sp)
+                    && this.position().distanceToSqr(sp.position()) < 9.0D) {
+                VoidSoulReworkEvents.triggerRebirth(sp);
+            }
+        } else {
+            this.spawnTrail();
+        }
+        this.alignRotation();
+    }
+
+    private LivingEntity resolveTarget(LivingEntity owner) {
+        if (this.priorityTargetUUID != null) {
+            for (LivingEntity le : this.level().getEntitiesOfClass(LivingEntity.class,
+                    this.getBoundingBox().inflate(64.0D),
+                    e -> e.getUUID().equals(this.priorityTargetUUID))) {
+                if (le.isAlive()) {
+                    return le;
+                }
+            }
+            this.priorityTargetUUID = null;
+        }
+        if (owner == null) {
+            return null;
+        }
+        return this.level().getEntitiesOfClass(LivingEntity.class,
+                owner.getBoundingBox().inflate(24.0D),
+                e -> e.isAlive() && !isAllyOf(owner, e) && !(e instanceof Player))
+                .stream().findFirst().orElse(null);
+    }
+
+    private void lotusBlast() {
+        if (!(this.level() instanceof net.minecraft.server.level.ServerLevel server)) {
+            return;
+        }
+        this.swoopTicks = 0;
+        this.swoopCooldown = 28;
+        this.priorityTargetUUID = null;
+        LivingEntity owner = this.getOwner() instanceof LivingEntity l ? l : null;
+        for (LivingEntity e : server.getEntitiesOfClass(LivingEntity.class,
+                this.getBoundingBox().inflate(3.5D),
+                e -> e.isAlive() && (owner == null || !isAllyOf(owner, e)) && !(e instanceof Player))) {
+            e.hurt(com.goetyarcana.registry.ModDamageTypes.source(server,
+                    com.goetyarcana.registry.ModDamageTypes.SOUL, this, owner), 10.0F);
+            e.addEffect(new MobEffectInstance(ModEffects.PHOENIX_WRATH.get(), EFFECT_TICKS, 0,
+                    false, true, true));
+        }
+        server.playSound(null, this.blockPosition(),
+                com.goetyarcana.registry.ModSounds.SOUL_PHOENIX_CRY.get(),
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+        com.goetyarcana.network.ModNetwork.sendVoidSoulFx(server,
+                this.getX(), this.getY(), this.getZ(),
+                new com.goetyarcana.network.ModNetwork.VoidSoulFxPacket(6,
+                        owner != null ? owner.getId() : -1,
+                        this.getX(), this.getY(), this.getZ(), 0, 0, 0, false, 3.5F));
     }
 
     private void applyToNearby() {

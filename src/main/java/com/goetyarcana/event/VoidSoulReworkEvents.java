@@ -72,9 +72,10 @@ public final class VoidSoulReworkEvents {
             return;
         }
         data.putInt(RIFT_CHARGES, data.getInt(RIFT_CHARGES) - 1);
-        if (data.getInt(RIFT_CHARGES) <= 0) {
-            data.putLong(RIFT_READY, now + (inCollapse ? 50L : 100L));
-            data.putLong(RIFT_TOTAL, inCollapse ? 50L : 100L);
+        if (data.getLong(RIFT_READY) <= now) {
+            long period = inCollapse ? 50L : 100L;
+            data.putLong(RIFT_READY, now + period);
+            data.putLong(RIFT_TOTAL, period);
         }
         syncHud(player);
 
@@ -106,13 +107,14 @@ public final class VoidSoulReworkEvents {
             }
         }
         player.teleportTo(landing.x, landing.y, landing.z);
-        player.invulnerableTime = 7;
+        player.invulnerableTime = 27;
         level.playSound(null, player.blockPosition(), ModSounds.VOID_RIFT_STEP.get(),
                 SoundSource.PLAYERS, 1.0F, 1.0F);
         markAlongLine(player, level, start, landing);
         ModNetwork.sendVoidSoulFx(level, player.getX(), player.getY(), player.getZ(),
                 new ModNetwork.VoidSoulFxPacket(0, player.getId(),
-                        start.x, start.y, start.z, dir.x, dir.y, dir.z, inCollapse, 0.0F));
+                        start.x, start.y, start.z,
+                        landing.x, landing.y, landing.z, inCollapse, 0.0F));
     }
 
     private static void markAlongLine(ServerPlayer player, ServerLevel level, Vec3 from, Vec3 to) {
@@ -128,9 +130,21 @@ public final class VoidSoulReworkEvents {
                 continue;
             }
             var mark = e.getEffect(ModEffects.VOID_MARK.get());
-            int amp = mark == null ? 0 : mark.getAmplifier() + 1;
-            e.addEffect(new MobEffectInstance(ModEffects.VOID_MARK.get(), 200,
-                    Math.min(4, amp), false, true, true));
+            int stacks = (mark == null ? 0 : mark.getAmplifier() + 1) + 1;
+            if (stacks >= 5) {
+                e.removeEffect(ModEffects.VOID_MARK.get());
+                e.invulnerableTime = 0;
+                e.hurt(ModDamageTypes.source(level, ModDamageTypes.VOID_BLAST, player, player),
+                        e.getMaxHealth() * 0.25F);
+                var pd = player.getPersistentData();
+                if (pd.getInt(RIFT_CHARGES) < 2 && pd.getLong(RIFT_READY) > 0L) {
+                    pd.putLong(RIFT_READY, pd.getLong(RIFT_READY)
+                            - Math.max(1L, pd.getLong(RIFT_TOTAL) / 2L));
+                }
+            } else {
+                e.addEffect(new MobEffectInstance(ModEffects.VOID_MARK.get(), 200,
+                        stacks - 1, false, true, true));
+            }
         }
     }
 
@@ -151,7 +165,7 @@ public final class VoidSoulReworkEvents {
             Vec3 look = player.getLookAngle();
             player.setDeltaMovement(player.getDeltaMovement().add(look.scale(0.95D)));
             player.hurtMarked = true;
-            player.invulnerableTime = 8;
+            player.invulnerableTime = 28;
             level.playSound(null, player.blockPosition(), ModSounds.SOUL_AERIAL_DASH.get(),
                     SoundSource.PLAYERS, 1.0F, 1.0F);
             ModNetwork.sendVoidSoulFx(level, player.getX(), player.getY(), player.getZ(),
@@ -169,7 +183,7 @@ public final class VoidSoulReworkEvents {
         }
         data.putLong(AEGIS_READY, now + 240L);
         SoulArmor.setHearts(player, Math.min(10, SoulArmor.hearts(player) + 5));
-        player.invulnerableTime = 10;
+        player.invulnerableTime = 30;
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
                 player.getBoundingBox().inflate(3.5D),
                 e -> e != player && e.isAlive() && !player.isAlliedTo(e))) {
@@ -215,7 +229,7 @@ public final class VoidSoulReworkEvents {
         }
     }
 
-    private static void triggerRebirth(ServerPlayer player) {
+    public static void triggerRebirth(ServerPlayer player) {
         var data = player.getPersistentData();
         player.removeEffect(ModEffects.SOUL_FORM.get());
         player.setHealth(4.0F);
@@ -239,7 +253,12 @@ public final class VoidSoulReworkEvents {
         if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide()) {
             return;
         }
-        if (!(event.player instanceof ServerPlayer player) || !SoulArmor.isFullSet(player)) {
+        if (!(event.player instanceof ServerPlayer player)) {
+            return;
+        }
+        boolean voidSet = com.goetyarcana.event.VoidArmorEvents.isFullSet(player);
+        boolean soulSet = SoulArmor.isFullSet(player);
+        if (!voidSet && !soulSet) {
             return;
         }
         var data = player.getPersistentData();
@@ -249,8 +268,11 @@ public final class VoidSoulReworkEvents {
         if (now % 20L == 0L) {
             syncHud(player);
         }
-        // 裂界步充能
-        if (com.goetyarcana.event.VoidArmorEvents.isFullSet(player)) {
+        // 裂界步充能（虚空套）
+        if (voidSet) {
+            if (data.getInt(RIFT_CHARGES) == 0 && data.getLong(RIFT_READY) == 0L) {
+                data.putInt(RIFT_CHARGES, 2);
+            }
             if (data.getInt(RIFT_CHARGES) < 2 && now >= data.getLong(RIFT_READY)) {
                 data.putInt(RIFT_CHARGES, data.getInt(RIFT_CHARGES) + 1);
                 if (data.getInt(RIFT_CHARGES) < 2) {
@@ -263,6 +285,10 @@ public final class VoidSoulReworkEvents {
             }
         }
 
+        if (!soulSet) {
+            return;
+        }
+
         if (player.isFallFlying() && player.isShiftKeyDown()) {
             Vec3 v = player.getDeltaMovement();
             player.setDeltaMovement(v.x * 0.84D, -0.03D, v.z * 0.84D);
@@ -273,6 +299,10 @@ public final class VoidSoulReworkEvents {
                 && player.getXRot() > 32.0F && player.getDeltaMovement().lengthSqr() > 0.42D;
         int ticks = data.getInt(DIVE_TICKS);
         if (charging) {
+            if (ticks == 0) {
+                level.playSound(null, player.blockPosition(), ModSounds.SOUL_DIVE_WHOOSH.get(),
+                        SoundSource.PLAYERS, 1.0F, 1.0F);
+            }
             ticks++;
             data.putInt(DIVE_TICKS, ticks);
             if (ticks % 3 == 0) {
@@ -292,7 +322,7 @@ public final class VoidSoulReworkEvents {
             }
         } else if (ticks > 0) {
             if (data.getInt(DIVE_TICKS) >= 8 && now >= data.getLong(DIVE_READY)
-                    && player.onGround()) {
+                    && player.onGround() && !player.isShiftKeyDown()) {
                 diveImpact(player, level, now);
             }
             data.putInt(DIVE_TICKS, 0);
@@ -308,12 +338,17 @@ public final class VoidSoulReworkEvents {
         float damage = (float) net.minecraft.util.Mth.clamp(8.0D + speed * 9.5D, 8.0D, 22.0D);
         float radius = (float) net.minecraft.util.Mth.clamp(4.5D + speed * 1.1D, 4.5D, 6.5D);
         player.getPersistentData().putLong(DIVE_READY, now + 60L);
+        float dealt = 0.0F;
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
                 player.getBoundingBox().inflate(radius),
                 e -> e.isAlive() && !player.isAlliedTo(e) && !(e instanceof Player)
                         && !(e instanceof net.minecraft.world.entity.TamableAnimal)
                         && !(e instanceof net.minecraft.world.entity.npc.Villager))) {
             e.hurt(ModDamageTypes.source(level, ModDamageTypes.SOUL, player, player), damage);
+            dealt += damage;
+        }
+        if (dealt > 0.0F) {
+            SoulArmor.addSoul(player, Math.round(dealt * 3.5F));
         }
         level.playSound(null, player.blockPosition(), ModSounds.SOUL_DIVE_IMPACT.get(),
                 SoundSource.PLAYERS, 1.2F, 1.0F);
@@ -353,11 +388,11 @@ public final class VoidSoulReworkEvents {
             int remaining = charges >= 2 ? 0 : (int) Math.max(0L, ready - now);
             ModNetwork.sendArmorSubSkillHud(player, charges, 2, remaining, (int) total);
         } else {
-            long aegis = data.getLong(AEGIS_READY);
-            long dash = data.getLong(DASH_READY);
-            long max = Math.max(aegis, dash);
-            int remaining = (int) Math.max(0L, max - now);
-            ModNetwork.sendArmorSubSkillHud(player, remaining > 0 ? 0 : 1, 1, remaining, 240);
+            boolean air = player.isFallFlying();
+            long ready = air ? data.getLong(DASH_READY) : data.getLong(AEGIS_READY);
+            int total = air ? 50 : 240;
+            int remaining = (int) Math.max(0L, ready - now);
+            ModNetwork.sendArmorSubSkillHud(player, remaining > 0 ? 0 : 1, 1, remaining, total);
         }
     }
 }

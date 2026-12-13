@@ -97,7 +97,15 @@ public class ArcanaArmorItem extends ArmorItem {
             return true;
         }
         // 每 2 tick 只扣 1 灵魂（降耗 75%）
-        return flightTicks % 2 != 0 || com.goetyarcana.combat.SoulArmor.spendSoul(player, 1);
+        if (flightTicks % 2 != 0) {
+            return true;
+        }
+        if (com.goetyarcana.combat.SoulArmor.spendSoul(player, 1)) {
+            return true;
+        }
+        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                net.minecraft.world.effect.MobEffects.SLOW_FALLING, 80, 0, false, true, true));
+        return false;
     }
 
     @Override
