@@ -63,7 +63,7 @@ public class SoulPhoenixRenderer<T extends Entity> extends EntityRenderer<T> {
         poseStack.pushPose();
 
         // 2) 对齐弹射物飞行方向（实机验证：yaw - 180.0F 与 +pitch 为昂首正飞）
-        float yaw = Mth.lerp(partialTick, entity.yRotO, entity.getYRot());
+        float yaw = Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot());
         float pitch = Mth.lerp(partialTick, entity.xRotO, entity.getXRot());
         poseStack.mulPose(Axis.YP.rotationDegrees(yaw - 180.0F));
         poseStack.mulPose(Axis.XP.rotationDegrees(pitch));

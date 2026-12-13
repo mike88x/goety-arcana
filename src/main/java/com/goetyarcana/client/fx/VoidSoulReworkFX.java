@@ -46,6 +46,7 @@ public final class VoidSoulReworkFX {
     private static final List<DiveShockwaveFx> DIVE_SHOCKWAVES = new ArrayList<>();
     private static final List<AerialDashFx> AERIAL_DASHES = new ArrayList<>();
     private static final List<RebirthPillarFx> REBIRTH_PILLARS = new ArrayList<>();
+    private static final List<PhoenixLotusFx> PHOENIX_LOTUSES = new ArrayList<>();
     private static final Map<Integer, DiveChargeState> DIVE_CHARGES = new ConcurrentHashMap<>();
 
     private static final SoundEvent SFX_RIFT_STEP = SoundEvent.createVariableRangeEvent(
@@ -193,12 +194,8 @@ public final class VoidSoulReworkFX {
 
     private static void handlePhoenixSwoop(double x, double y, double z, float radius) {
         float safeRad = Mth.clamp(radius, 2.2F, 5.5F);
-        synchronized (RING_BURSTS) {
-            // 凤凰俯冲双环：青蓝外灵环 + 金白炽焰内环
-            RING_BURSTS.add(new RingBurstFx(x, y + 0.08D, z, safeRad, 14,
-                    0.30F, 0.90F, 1.0F, 0.90F, 8, true));
-            RING_BURSTS.add(new RingBurstFx(x, y + 0.14D, z, safeRad * 0.68F, 12,
-                    1.0F, 0.86F, 0.45F, 0.92F, 8, false));
+        synchronized (PHOENIX_LOTUSES) {
+            PHOENIX_LOTUSES.add(new PhoenixLotusFx(x, y, z, safeRad, 18));
         }
         playLocalSound(SFX_PHOENIX_CRY, SoundEvents.BLAZE_SHOOT, x, y + 0.6D, z, 0.85F, 1.15F);
     }
@@ -231,6 +228,9 @@ public final class VoidSoulReworkFX {
         }
         synchronized (REBIRTH_PILLARS) {
             tickList(REBIRTH_PILLARS);
+        }
+        synchronized (PHOENIX_LOTUSES) {
+            tickList(PHOENIX_LOTUSES);
         }
         Iterator<Map.Entry<Integer, DiveChargeState>> it = DIVE_CHARGES.entrySet().iterator();
         while (it.hasNext()) {
@@ -276,6 +276,9 @@ public final class VoidSoulReworkFX {
         synchronized (REBIRTH_PILLARS) {
             REBIRTH_PILLARS.clear();
         }
+        synchronized (PHOENIX_LOTUSES) {
+            PHOENIX_LOTUSES.clear();
+        }
         DIVE_CHARGES.clear();
     }
 
@@ -305,6 +308,7 @@ public final class VoidSoulReworkFX {
         renderAerialDashes(poseStack, lightVc, partial);
         renderDiveCones(mc.level, poseStack, lightVc, partial);
         renderRebirthPillars(poseStack, lightVc, partial);
+        renderPhoenixLotuses(poseStack, lightVc, partial);
 
         poseStack.popPose();
         buffers.endBatch(ReworkRenderTypes.PURE_LIGHTNING);
@@ -500,6 +504,83 @@ public final class VoidSoulReworkFX {
                     20, 0.40F, 0.93F, 1.0F, alpha * 0.85F);
             addGroundRing(mat, vc, fx.x, fx.y + 0.12D, fx.z, Math.max(0.1F, rad * 0.65F - 0.35F), rad * 0.65F,
                     16, 1.0F, 0.85F, 0.45F, alpha * 0.90F);
+        }
+    }
+
+    private static void renderPhoenixLotuses(PoseStack ps, VertexConsumer vc, float partial) {
+        List<PhoenixLotusFx> snap;
+        synchronized (PHOENIX_LOTUSES) {
+            if (PHOENIX_LOTUSES.isEmpty()) {
+                return;
+            }
+            snap = new ArrayList<>(PHOENIX_LOTUSES);
+        }
+        Matrix4f mat = ps.last().pose();
+        for (PhoenixLotusFx fx : snap) {
+            float t = Mth.clamp((fx.age + partial) / fx.maxAge, 0.0F, 1.0F);
+            float ease = easeOut(t);
+            float alpha = (1.0F - t) * (1.0F - 0.25F * t);
+            float rad = Mth.lerp(ease, 0.55F, fx.radius);
+
+            // 1) 贴地细灵青外环（克制亮度，防止白天过曝成白圈）
+            addGroundRing(mat, vc, fx.x, fx.y + 0.05D, fx.z,
+                    Math.max(0.08F, rad - 0.22F), rad,
+                    20, 0.12F, 0.72F, 0.96F, alpha * 0.55F);
+
+            // 2) 外层 8 瓣立体上翘深灵青莲瓣
+            int petals = 8;
+            float spin = t * 0.25F;
+            for (int i = 0; i < petals; i++) {
+                double ang = (Math.PI * 2.0D * i) / petals + spin;
+                double dx = Math.cos(ang), dz = Math.sin(ang);
+                double px = -dz, pz = dx;
+                float rBase = rad * 0.20F;
+                float rMid = rad * 0.66F;
+                float rTip = rad * 1.02F;
+                float halfW = rad * 0.22F * (1.0F - 0.25F * t);
+                float hMid = (0.35F + 0.45F * ease) * (1.0F - 0.2F * t);
+                float hTip = (0.90F + 0.85F * ease) * (1.0F - 0.15F * t);
+                addQuad(mat, vc,
+                        fx.x + dx * rBase, fx.y + 0.06D, fx.z + dz * rBase,
+                        fx.x + dx * rMid - px * halfW, fx.y + hMid, fx.z + dz * rMid - pz * halfW,
+                        fx.x + dx * rTip, fx.y + hTip, fx.z + dz * rTip,
+                        fx.x + dx * rMid + px * halfW, fx.y + hMid, fx.z + dz * rMid + pz * halfW,
+                        0.06F, 0.58F, 0.92F, alpha * 0.56F);
+            }
+
+            // 3) 内层 8 瓣交错炽焰金橘莲瓣（偏转 PI/8，瓣尖更挺拔）
+            for (int i = 0; i < petals; i++) {
+                double ang = (Math.PI * 2.0D * i) / petals + Math.PI / petals + spin * 1.2F;
+                double dx = Math.cos(ang), dz = Math.sin(ang);
+                double px = -dz, pz = dx;
+                float rBase = rad * 0.12F;
+                float rMid = rad * 0.44F;
+                float rTip = rad * 0.68F;
+                float halfW = rad * 0.15F * (1.0F - 0.25F * t);
+                float hMid = (0.48F + 0.55F * ease) * (1.0F - 0.2F * t);
+                float hTip = (1.15F + 1.05F * ease) * (1.0F - 0.15F * t);
+                addQuad(mat, vc,
+                        fx.x + dx * rBase, fx.y + 0.08D, fx.z + dz * rBase,
+                        fx.x + dx * rMid - px * halfW, fx.y + hMid, fx.z + dz * rMid - pz * halfW,
+                        fx.x + dx * rTip, fx.y + hTip, fx.z + dz * rTip,
+                        fx.x + dx * rMid + px * halfW, fx.y + hMid, fx.z + dz * rMid + pz * halfW,
+                        0.95F, 0.50F, 0.08F, alpha * 0.60F);
+            }
+
+            // 4) 8 枚螺旋升腾青金火羽菱片
+            for (int i = 0; i < petals; i++) {
+                double ang = (Math.PI * 2.0D * i) / petals + t * 1.4D;
+                double dist = rad * (0.28D + 0.56D * ease);
+                double fy = fx.y + 0.35D + ease * (1.55D + (i % 2) * 0.45D);
+                boolean gold = (i % 2 == 1);
+                addVerticalDiamondSlice(mat, vc,
+                        fx.x + Math.cos(ang) * dist, fy, fx.z + Math.sin(ang) * dist,
+                        0.11F, 0.28F * (1.0F - 0.35F * t),
+                        gold ? 0.96F : 0.10F,
+                        gold ? 0.62F : 0.76F,
+                        gold ? 0.14F : 0.98F,
+                        alpha * 0.62F);
+            }
         }
     }
 
@@ -756,6 +837,19 @@ public final class VoidSoulReworkFX {
             this.x = x;
             this.y = y;
             this.z = z;
+        }
+    }
+
+    private static final class PhoenixLotusFx extends AgedFx {
+        final double x, y, z;
+        final float radius;
+
+        PhoenixLotusFx(double x, double y, double z, float radius, int maxAge) {
+            super(maxAge);
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.radius = radius;
         }
     }
 

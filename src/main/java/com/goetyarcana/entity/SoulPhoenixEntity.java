@@ -83,37 +83,44 @@ public class SoulPhoenixEntity extends Projectile {
     @Override
     public void tick() {
         super.tick();
-        if (!level().isClientSide) {
-            if (this.tickCount > LIFETIME) {
-                this.discard();
-                return;
-            }
+        if (this.level().isClientSide) {
+            this.spawnTrail();
+            this.alignRotation();
+            return;
+        }
+        if (this.tickCount > LIFETIME) {
+            this.discard();
+            return;
         }
         LivingEntity owner = this.getOwner() instanceof LivingEntity l ? l : null;
-        Vec3 vel;
+        Vec3 desired;
+        double speed;
         if (this.tickCount <= 16) {
             if (this.launchDir == null) {
                 Vec3 v = this.getDeltaMovement();
                 this.launchDir = v.lengthSqr() < 1.0E-6D ? this.getLookAngle() : v.normalize();
             }
-            vel = this.launchDir.scale(SPEED);
+            desired = this.launchDir;
+            speed = SPEED;
         } else if (this.swoopTicks > 0) {
             LivingEntity target = this.resolveTarget(owner);
             if (target == null) {
                 this.swoopTicks = 0;
-                vel = this.getDeltaMovement();
+                desired = this.deltaMovementOrLook();
+                speed = 0.60D;
             } else {
                 Vec3 to = target.getBoundingBox().getCenter().subtract(this.position());
                 this.swoopTicks--;
                 if (to.length() <= 2.6D) {
-                    this.lotusBlast();
-                    vel = this.getDeltaMovement();
+                    this.lotusBlast(target);
+                    desired = this.deltaMovementOrLook();
+                    speed = 0.60D;
                 } else {
-                    vel = to.normalize().scale(SPEED * 1.6D);
+                    desired = to;
+                    speed = SPEED * 1.45D;
                 }
             }
         } else {
-            // 巡航：主人上空 16 格内盘旋
             if (this.orbitTicks <= 0) {
                 this.orbitTicks = 44;
                 LivingEntity priority = this.resolveTarget(owner);
@@ -125,26 +132,33 @@ public class SoulPhoenixEntity extends Projectile {
             }
             Vec3 center = owner != null ? owner.position().add(0.0D, 6.0D, 0.0D) : this.position();
             double angle = (this.tickCount * 0.06D) + this.getId();
-            Vec3 desired = center.add(Math.cos(angle) * 9.0D, 0.0D, Math.sin(angle) * 9.0D);
-            Vec3 to = desired.subtract(this.position());
-            vel = to.lengthSqr() < 1.0E-4D ? this.getDeltaMovement()
-                    : to.normalize().scale(SPEED);
+            Vec3 targetPos = center.add(Math.cos(angle) * 9.0D, 0.0D, Math.sin(angle) * 9.0D);
+            desired = targetPos.subtract(this.position());
+            speed = 0.58D;
         }
         if (this.swoopCooldown > 0) {
             this.swoopCooldown--;
         }
+        // 速度平滑插值，避免鬼畜瞬移/甩头
+        Vec3 cur = this.getDeltaMovement();
+        Vec3 mix = cur.scale(0.55D).add(desired.normalize().scale(0.45D));
+        if (mix.lengthSqr() < 1.0E-6D) {
+            mix = desired.normalize();
+        }
+        Vec3 vel = mix.normalize().scale(speed);
         this.setDeltaMovement(vel);
-        this.setPos(this.getX() + vel.x, this.getY() + vel.y, this.getZ() + vel.z);
-        if (!level().isClientSide) {
-            this.applyToNearby();
-            if (owner instanceof ServerPlayer sp && com.goetyarcana.combat.SoulArmor.hasSoulForm(sp)
-                    && this.position().distanceToSqr(sp.position()) < 9.0D) {
-                VoidSoulReworkEvents.triggerRebirth(sp);
-            }
-        } else {
-            this.spawnTrail();
+        this.hasImpulse = true;
+        this.applyToNearby();
+        if (owner instanceof ServerPlayer sp && com.goetyarcana.combat.SoulArmor.hasSoulForm(sp)
+                && this.position().distanceToSqr(sp.position()) < 9.0D) {
+            VoidSoulReworkEvents.triggerRebirth(sp);
         }
         this.alignRotation();
+    }
+
+    private Vec3 deltaMovementOrLook() {
+        Vec3 v = this.getDeltaMovement();
+        return v.lengthSqr() < 1.0E-6D ? this.getLookAngle() : v;
     }
 
     private LivingEntity resolveTarget(LivingEntity owner) {
@@ -167,7 +181,7 @@ public class SoulPhoenixEntity extends Projectile {
                 .stream().findFirst().orElse(null);
     }
 
-    private void lotusBlast() {
+    private void lotusBlast(LivingEntity target) {
         if (!(this.level() instanceof net.minecraft.server.level.ServerLevel server)) {
             return;
         }
@@ -186,11 +200,13 @@ public class SoulPhoenixEntity extends Projectile {
         server.playSound(null, this.blockPosition(),
                 com.goetyarcana.registry.ModSounds.SOUL_PHOENIX_CRY.get(),
                 net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
-        com.goetyarcana.network.ModNetwork.sendVoidSoulFx(server,
-                this.getX(), this.getY(), this.getZ(),
+        double tx = target.getX();
+        double ty = target.getY();
+        double tz = target.getZ();
+        com.goetyarcana.network.ModNetwork.sendVoidSoulFx(server, tx, ty, tz,
                 new com.goetyarcana.network.ModNetwork.VoidSoulFxPacket(6,
                         owner != null ? owner.getId() : -1,
-                        this.getX(), this.getY(), this.getZ(), 0, 0, 0, false, 3.5F));
+                        tx, ty, tz, 0, 0, 0, false, 3.5F));
     }
 
     private void applyToNearby() {
@@ -246,10 +262,12 @@ public class SoulPhoenixEntity extends Projectile {
         Vec3 motion = this.getDeltaMovement();
         double horizontal = motion.horizontalDistance();
         if (horizontal > 1.0E-5D) {
-            this.setYRot((float) (Mth.atan2(motion.x, motion.z) * (180.0D / Math.PI)));
+            float targetYaw = (float) (Mth.atan2(motion.x, motion.z) * (180.0D / Math.PI));
+            this.setYRot(Mth.rotLerp(0.25F, this.getYRot(), targetYaw));
         }
         if (motion.lengthSqr() > 1.0E-5D) {
-            this.setXRot((float) (-Mth.atan2(motion.y, horizontal) * (180.0D / Math.PI)));
+            float targetPitch = (float) (-Mth.atan2(motion.y, horizontal) * (180.0D / Math.PI));
+            this.setXRot(Mth.rotLerp(0.25F, this.getXRot(), targetPitch));
         }
     }
 

@@ -147,6 +147,25 @@ public final class ArmorSubSkillHud implements IGuiOverlay {
             bus = Mod.EventBusSubscriber.Bus.FORGE)
     public static final class Events {
 
+        private static int lastCastClientTick = -100;
+
+        private static void tryFireSubSkill(Minecraft mc) {
+            if (mc.player == null || mc.screen != null) {
+                return;
+            }
+            if (!VoidArmorEvents.isFullSet(mc.player) && !SoulArmor.isFullSet(mc.player)) {
+                return;
+            }
+            int now = mc.player.tickCount;
+            if (now >= lastCastClientTick && now - lastCastClientTick < 4) {
+                return;
+            }
+            lastCastClientTick = now;
+            if (!VoidSoulReworkVisuals.requestSubSkillCast()) {
+                GoetyArcanaMod.LOGGER.warn("[VoidSoulRework] subSkillCastSender is null! Check ClientEvents.onClientSetup.");
+            }
+        }
+
         @SubscribeEvent
         public static void onClientTick(TickEvent.ClientTickEvent event) {
             if (event.phase != TickEvent.Phase.END) {
@@ -157,9 +176,21 @@ public final class ArmorSubSkillHud implements IGuiOverlay {
                 return;
             }
             while (KEY_ARMOR_SUBSKILL.consumeClick()) {
-                if (mc.screen == null && (VoidArmorEvents.isFullSet(mc.player) || SoulArmor.isFullSet(mc.player))) {
-                    VoidSoulReworkVisuals.requestSubSkillCast();
-                }
+                tryFireSubSkill(mc);
+            }
+        }
+
+        @SubscribeEvent
+        public static void onKeyInput(net.minecraftforge.client.event.InputEvent.Key event) {
+            if (event.getAction() != GLFW.GLFW_PRESS) {
+                return;
+            }
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null || mc.level == null || mc.screen != null) {
+                return;
+            }
+            if (KEY_ARMOR_SUBSKILL.matches(event.getKey(), event.getScanCode())) {
+                tryFireSubSkill(mc);
             }
         }
 

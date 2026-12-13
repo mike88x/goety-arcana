@@ -47,6 +47,11 @@ public final class VoidSoulReworkEvents {
     // ------------------------------------------------------------ 副技入口
 
     public static void onSubSkillKey(ServerPlayer player) {
+        com.goetyarcana.log.ArcanaLog.info(com.goetyarcana.log.ArcanaLog.Cat.ARMOR,
+                "sub-skill key: %s void=%s soul=%s",
+                player.getGameProfile().getName(),
+                com.goetyarcana.event.VoidArmorEvents.isFullSet(player),
+                SoulArmor.isFullSet(player));
         if (com.goetyarcana.event.VoidArmorEvents.isFullSet(player)) {
             tryRiftStep(player);
         } else if (SoulArmor.isFullSet(player)) {
@@ -96,9 +101,9 @@ public final class VoidSoulReworkEvents {
             }
             best = candidate;
         }
-        // 找脚下可行落脚面
+        // 找脚下可行落脚面（先平地，再台阶/落差）
         Vec3 landing = best;
-        for (int dy = 2; dy >= -2; dy--) {
+        for (int dy : new int[]{0, 1, -1, 2, -2}) {
             Vec3 cand = best.add(0.0D, dy, 0.0D);
             AABB box = player.getBoundingBox().move(cand.subtract(start));
             if (level.noCollision(player, box)) {

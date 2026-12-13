@@ -115,12 +115,14 @@ public final class VoidSoulReworkVisuals {
         subSkillCastSender = sender;
     }
 
-    /** 客户端按 G 键时触发：向服务端发送副技施放请求。 */
-    public static void requestSubSkillCast() {
+    /** 客户端按 G 键时触发：向服务端发送副技施放请求（返回回调是否已就绪）。 */
+    public static boolean requestSubSkillCast() {
         Runnable sender = subSkillCastSender;
         if (sender != null) {
             sender.run();
+            return true;
         }
+        return false;
     }
 
     /** 同步副技 HUD 状态（充能数、最大充能、当前冷却剩余 tick、单层总冷却 tick）。 */
