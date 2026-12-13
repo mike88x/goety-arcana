@@ -452,7 +452,7 @@ public final class DevCommands {
                 return fail(source, "kind: void/soul/shriekmaw");
             }
         }
-        com.goetyarcana.combat.SoulArmor.addSoul(player, 200000);
+        com.goetyarcana.combat.SoulArmor.setSoul(player, 50000);
         return msg(source, "kit " + kind);
     }
 

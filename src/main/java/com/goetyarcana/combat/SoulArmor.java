@@ -98,6 +98,19 @@ public final class SoulArmor {
                 });
     }
 
+    /** 直接设定灵魂能量（dev 配装用，避免累加到离谱数值）。 */
+    public static void setSoul(Player player, int amount) {
+        player.getCapability(
+                        com.Polarice3.Goety.common.capabilities.soulenergy.SEProvider.CAPABILITY)
+                .ifPresent(energy -> {
+                    energy.setSoulEnergy(Math.max(0, amount));
+                    if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                        com.goetyarcana.network.ModNetwork.sendSoulEnergy(serverPlayer,
+                                energy.getSoulEnergy());
+                    }
+                });
+    }
+
     public static boolean spendSoul(Player player, int amount) {
         // 灵魂溢流：期间所有灵魂消耗全部免除
         if (player.hasEffect(com.goetyarcana.registry.ModEffects.SOUL_OVERFLOW.get())) {
