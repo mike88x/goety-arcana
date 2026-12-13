@@ -523,6 +523,13 @@ public final class ShriekNightManager {
     /** 供 dev 命令使用。 */
     public static String devToggle(ServerLevel level, boolean on) {
         if (on) {
+            // dev 入口：白天直接强制拨到当夜 18000，免得 isDay() 立刻收夜
+            long day = level.getDayTime() / 24000L;
+            long tod = level.getDayTime() % 24000L;
+            if (tod < 13000L || tod >= 23000L) {
+                level.setDayTime(day * 24000L + 18000L);
+                syncWorldTimeNow(level);
+            }
             start(level, 1.0F);
             return "shriek_night=on";
         }
