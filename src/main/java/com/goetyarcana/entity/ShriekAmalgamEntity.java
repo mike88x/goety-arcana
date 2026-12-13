@@ -53,11 +53,17 @@ public class ShriekAmalgamEntity extends Monster {
     private static final int A_EVADE = 9;
     private static final int A_AMBUSH = 10;
 
-    private static final float LOCK_66 = 288.0F * 0.66F;
-    private static final float LOCK_33 = 288.0F * 0.33F;
+    private float lock66() {
+        return this.getMaxHealth() * 0.66F;
+    }
+
+    private float lock33() {
+        return this.getMaxHealth() * 0.33F;
+    }
     private static final int LOCK_TICKS = 140;
 
     private int introTicks = 60;
+    private boolean deathHandled = false;
     private boolean introAnnounced = false;
     private boolean bound = false;
     private int banishTicks = -1;
@@ -152,6 +158,13 @@ public class ShriekAmalgamEntity extends Monster {
         if (this.banishTicks >= 0) {
             return;
         }
+        if (this.tickCount % 10 == 0
+                && this.invulnTicks <= 0
+                && !this.coreCharging
+                && !this.laserCharging
+                && this.laserSweepTicks <= 0) {
+            banner(false, false);
+        }
         if (this.introTicks > 0) {
             tickIntro(server);
             return;
@@ -220,7 +233,7 @@ public class ShriekAmalgamEntity extends Monster {
         }
         if (this.coreCooldown <= 0 && dist <= 10.0D) {
             this.coreCooldown = 220;
-            if (this.getHealth() <= LOCK_33) {
+            if (this.getHealth() <= lock33()) {
                 startLaser(server);
             } else {
                 startCoreCharge(server);
@@ -748,13 +761,16 @@ public class ShriekAmalgamEntity extends Monster {
         float shield = this.invulnTicks > 0 ? this.invulnTicks / (float) LOCK_TICKS : 0.0F;
         ShriekPhase3Visuals.updateBossBannerEx(this.getId(),
                 this.getHealth() / this.getMaxHealth(), shield, this.lineage,
-                coreExposed || this.getHealth() <= LOCK_33, coreCharging, false, 40);
+                coreExposed || this.getHealth() <= lock33(), coreCharging, false, 40);
     }
 
     // ------------------------------------------------------------ 受伤
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
+        if (this.isDeadOrDying()) {
+            return false;
+        }
         if (this.banishTicks >= 0
                 && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
@@ -769,13 +785,13 @@ public class ShriekAmalgamEntity extends Monster {
             amount = Math.min(amount, 30.0F);
             float hp = this.getHealth();
             if (this.level() instanceof ServerLevel lockLevel) {
-                if (!this.locked66 && hp > LOCK_66 && hp - amount <= LOCK_66) {
-                    this.setHealth(LOCK_66);
+                if (!this.locked66 && hp > lock66() && hp - amount <= lock66()) {
+                    this.setHealth(lock66());
                     this.triggerPhaseLock(lockLevel, false);
                     return true;
                 }
-                if (!this.locked33 && hp > LOCK_33 && hp - amount <= LOCK_33) {
-                    this.setHealth(LOCK_33);
+                if (!this.locked33 && hp > lock33() && hp - amount <= lock33()) {
+                    this.setHealth(lock33());
                     this.triggerPhaseLock(lockLevel, true);
                     return true;
                 }
@@ -799,11 +815,11 @@ public class ShriekAmalgamEntity extends Monster {
         boolean hurt = super.hurt(source, amount);
         // 易伤/溢出兜底：super.hurt 之后若击穿锁血线，强锁并进入 140t 护盾
         if (hurt && this.isAlive() && this.level() instanceof ServerLevel lockLevel) {
-            if (!this.locked66 && this.getHealth() <= LOCK_66) {
-                this.setHealth(LOCK_66);
+            if (!this.locked66 && this.getHealth() <= lock66()) {
+                this.setHealth(lock66());
                 this.triggerPhaseLock(lockLevel, false);
-            } else if (this.locked66 && !this.locked33 && this.getHealth() <= LOCK_33) {
-                this.setHealth(LOCK_33);
+            } else if (this.locked66 && !this.locked33 && this.getHealth() <= lock33()) {
+                this.setHealth(lock33());
                 this.triggerPhaseLock(lockLevel, true);
             }
         }
@@ -839,6 +855,10 @@ public class ShriekAmalgamEntity extends Monster {
 
     @Override
     public void die(DamageSource source) {
+        if (this.deathHandled) {
+            return;
+        }
+        this.deathHandled = true;
         ShriekPhase3Visuals.clearBossBanner(this.getId());
         if (this.level() instanceof ServerLevel server) {
             server.playSound(null, this.blockPosition(), ModSounds.SHRIEK_AMALGAM_DEATH.get(),
