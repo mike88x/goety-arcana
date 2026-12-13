@@ -33,9 +33,20 @@ public class SoulArrowEntity extends Arrow {
     }
 
     @Override
+    protected boolean canHitEntity(Entity entity) {
+        return super.canHitEntity(entity)
+                && entity != this.getOwner()
+                && !this.piercedIds.contains(entity.getId());
+    }
+
+    @Override
     protected void onHitEntity(EntityHitResult result) {
+        Entity firstTarget = result.getEntity();
         if (this.level().isClientSide()) {
-            this.discard();
+            this.piercedIds.add(firstTarget.getId());
+            if (this.getPierceLevel() <= 0) {
+                this.discard();
+            }
             return;
         }
         Entity target = result.getEntity();
@@ -45,6 +56,7 @@ public class SoulArrowEntity extends Arrow {
         }
         Entity owner = this.getOwner();
         if (living == owner || !this.piercedIds.add(living.getId())) {
+            this.discard();
             return;
         }
         DamageSource source = soulSource(living);
@@ -90,13 +102,6 @@ public class SoulArrowEntity extends Arrow {
         // 穿透：剩余层数 > 0 时把箭向前推离目标碰撞箱，避免逐 tick 重复命中
         if (this.getPierceLevel() > 0) {
             this.setPierceLevel((byte) (this.getPierceLevel() - 1));
-            Vec3 v = this.getDeltaMovement();
-            if (v.lengthSqr() < 1.0E-6D) {
-                v = this.getLookAngle();
-            }
-            this.setPos(this.getX() + v.x * 1.2D, this.getY() + v.y * 1.2D,
-                    this.getZ() + v.z * 1.2D);
-            this.setDeltaMovement(v);
         } else {
             this.discard();
         }

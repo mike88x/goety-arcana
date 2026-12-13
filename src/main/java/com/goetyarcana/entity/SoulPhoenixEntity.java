@@ -84,6 +84,8 @@ public class SoulPhoenixEntity extends Projectile {
     public void tick() {
         super.tick();
         if (this.level().isClientSide) {
+            Vec3 cv = this.getDeltaMovement();
+            this.setPos(this.getX() + cv.x, this.getY() + cv.y, this.getZ() + cv.z);
             this.spawnTrail();
             this.alignRotation();
             return;
@@ -147,6 +149,7 @@ public class SoulPhoenixEntity extends Projectile {
         }
         Vec3 vel = mix.normalize().scale(speed);
         this.setDeltaMovement(vel);
+        this.setPos(this.getX() + vel.x, this.getY() + vel.y, this.getZ() + vel.z);
         this.hasImpulse = true;
         this.applyToNearby();
         if (owner instanceof ServerPlayer sp && com.goetyarcana.combat.SoulArmor.hasSoulForm(sp)
