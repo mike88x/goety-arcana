@@ -50,7 +50,8 @@ public final class SoulSiphonHud implements IGuiOverlay {
         }
 
         // 画在快捷栏左侧（左侧空间比右侧空，且不会被物品栏/生命条压住）
-        int x = screenWidth / 2 - 91 - 6 - SIZE;
+        boolean hasOffhand = !mc.player.getOffhandItem().isEmpty();
+        int x = com.goetyarcana.client.ArmorSubSkillHud.computeAnchorX(screenWidth, hasOffhand, 0);
         int y = screenHeight - 22;
         // 贴图是 32×32，缩到 16×16 显示（直接 blit 只会取左上角四分之一）
         graphics.pose().pushPose();

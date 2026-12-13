@@ -38,6 +38,22 @@ public final class ModNetwork {
 
     public static void register() {
         int id = 0;
+        CHANNEL.messageBuilder(ArmorSubSkillCastPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ArmorSubSkillCastPacket::encode)
+                .decoder(ArmorSubSkillCastPacket::decode)
+                .consumerMainThread(ArmorSubSkillCastPacket::handle)
+                .add();
+        CHANNEL.messageBuilder(ArmorSubSkillHudPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ArmorSubSkillHudPacket::encode)
+                .decoder(ArmorSubSkillHudPacket::decode)
+                .consumerMainThread(ArmorSubSkillHudPacket::handle)
+                .add();
+        CHANNEL.messageBuilder(VoidSoulFxPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(VoidSoulFxPacket::encode)
+                .decoder(VoidSoulFxPacket::decode)
+                .consumerMainThread(VoidSoulFxPacket::handle)
+                .add();
+
         CHANNEL.messageBuilder(AbyssalCollapseCastPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(AbyssalCollapseCastPacket::encode)
                 .decoder(AbyssalCollapseCastPacket::decode)
@@ -293,6 +309,119 @@ public final class ModNetwork {
             });
             c.setPacketHandled(true);
         }
+    }
+
+
+    // ---------------------------------------------------------------- 虚空/灵魂体系加强
+
+    public static void sendArmorSubSkillCast() {
+        CHANNEL.sendToServer(new ArmorSubSkillCastPacket());
+    }
+
+    public record ArmorSubSkillCastPacket() {
+        public static void encode(ArmorSubSkillCastPacket p, FriendlyByteBuf b) {
+        }
+
+        public static ArmorSubSkillCastPacket decode(FriendlyByteBuf b) {
+            return new ArmorSubSkillCastPacket();
+        }
+
+        public static void handle(ArmorSubSkillCastPacket p, java.util.function.Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> {
+                ServerPlayer sender = c.getSender();
+                if (sender != null) {
+                    com.goetyarcana.event.VoidSoulReworkEvents.onSubSkillKey(sender);
+                }
+            });
+            c.setPacketHandled(true);
+        }
+    }
+
+    public static void sendArmorSubSkillHud(ServerPlayer player, int charges, int maxCharges,
+                                            int remainingTicks, int totalTicks) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                new ArmorSubSkillHudPacket(charges, maxCharges, remainingTicks, totalTicks));
+    }
+
+    public record ArmorSubSkillHudPacket(int charges, int maxCharges, int remainingTicks, int totalTicks) {
+        public static void encode(ArmorSubSkillHudPacket p, FriendlyByteBuf b) {
+            b.writeVarInt(p.charges());
+            b.writeVarInt(p.maxCharges());
+            b.writeVarInt(p.remainingTicks());
+            b.writeVarInt(p.totalTicks());
+        }
+
+        public static ArmorSubSkillHudPacket decode(FriendlyByteBuf b) {
+            return new ArmorSubSkillHudPacket(b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt());
+        }
+
+        public static void handle(ArmorSubSkillHudPacket p, java.util.function.Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.goetyarcana.event.VoidSoulReworkVisuals.syncSubSkillHud(
+                            p.charges(), p.maxCharges(), p.remainingTicks(), p.totalTicks())));
+            c.setPacketHandled(true);
+        }
+    }
+
+    /** 通用视觉包（含玩家 id、6 个 double、1 个 boolean、1 个 float）。 */
+    public record VoidSoulFxPacket(int kind, int id, double a, double b, double c,
+                                   double d, double e, double f, boolean flag, float value) {
+        public static void encode(VoidSoulFxPacket p, FriendlyByteBuf buf) {
+            buf.writeByte(p.kind());
+            buf.writeVarInt(p.id());
+            buf.writeDouble(p.a());
+            buf.writeDouble(p.b());
+            buf.writeDouble(p.c());
+            buf.writeDouble(p.d());
+            buf.writeDouble(p.e());
+            buf.writeDouble(p.f());
+            buf.writeBoolean(p.flag());
+            buf.writeFloat(p.value());
+        }
+
+        public static VoidSoulFxPacket decode(FriendlyByteBuf buf) {
+            return new VoidSoulFxPacket(buf.readUnsignedByte(), buf.readVarInt(),
+                    buf.readDouble(), buf.readDouble(), buf.readDouble(),
+                    buf.readDouble(), buf.readDouble(), buf.readDouble(),
+                    buf.readBoolean(), buf.readFloat());
+        }
+
+        public static void handle(VoidSoulFxPacket p, java.util.function.Supplier<NetworkEvent.Context> ctx) {
+            NetworkEvent.Context c = ctx.get();
+            c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> {
+                        var v = com.goetyarcana.event.VoidSoulReworkVisuals.class;
+                        switch (p.kind()) {
+                            case 0 -> com.goetyarcana.event.VoidSoulReworkVisuals.triggerRiftStep(
+                                    p.id(), p.a(), p.b(), p.c(), p.d(), p.e(), p.f(), p.flag());
+                            case 1 -> com.goetyarcana.event.VoidSoulReworkVisuals.triggerSoulAegis(
+                                    p.id(), p.a(), p.b(), p.c());
+                            case 2 -> com.goetyarcana.event.VoidSoulReworkVisuals.triggerSoulAerialDash(
+                                    p.id(), p.a(), p.b(), p.c(), p.d(), p.e(), p.f());
+                            case 3 -> com.goetyarcana.event.VoidSoulReworkVisuals.syncDiveCharge(
+                                    p.id(), p.flag(), p.value());
+                            case 4 -> com.goetyarcana.event.VoidSoulReworkVisuals.triggerDiveShockwave(
+                                    p.a(), p.b(), p.c(), p.value(), p.flag());
+                            case 5 -> com.goetyarcana.event.VoidSoulReworkVisuals.triggerSoulArrowSplash(
+                                    p.a(), p.b(), p.c(), p.flag());
+                            case 6 -> com.goetyarcana.event.VoidSoulReworkVisuals.triggerPhoenixSwoop(
+                                    p.a(), p.b(), p.c(), p.value());
+                            case 7 -> com.goetyarcana.event.VoidSoulReworkVisuals.triggerSoulFormRebirth(
+                                    p.id(), p.a(), p.b(), p.c());
+                            default -> {
+                            }
+                        }
+                    }));
+            c.setPacketHandled(true);
+        }
+    }
+
+    public static void sendVoidSoulFx(ServerLevel level, double x, double y, double z,
+                                      VoidSoulFxPacket packet) {
+        CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
+                x, y, z, 64.0D, level.dimension())), packet);
     }
 
     // ---------------------------------------------------------------- 尖啸之夜 Phase 2B
@@ -1068,8 +1197,10 @@ public final class ModNetwork {
     /** 把「某只生物中了砰砰诅咒」告诉附近客户端（BOSS 上效果会被即时清掉，只能这样同步）。 */
     public static void sendSoulHearts(net.minecraft.server.level.ServerLevel level,
                                       net.minecraft.world.entity.player.Player player, int hearts) {
+        boolean hardened = com.goetyarcana.combat.SoulArmor.hardened(player);
+        float perHeart = com.goetyarcana.combat.SoulArmor.shieldPerHeart(player);
         CHANNEL.send(net.minecraftforge.network.PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player),
-                new SoulHeartsPacket(player.getId(), hearts));
+                new SoulHeartsPacket(player.getId(), hearts, hardened, perHeart));
     }
 
     public static void sendVoidCurse(ServerLevel level, Entity target, int durationTicks) {

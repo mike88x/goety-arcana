@@ -218,5 +218,13 @@
   "subtitles.goetyarcana.nightquell_ward_use": "静谧镇夜瓶：消音钟鸣",
   "message.goetyarcana.nightquell_ward.dispelled": "静谧钟鸣抚平了裂月，尖啸之夜已和平退散，未来 4 个自然日内不再降临。",
   "message.goetyarcana.nightquell_ward.warded": "静谧之幕已落下，未来 4 个自然日内尖啸之夜将不会降临。",
-  "message.goetyarcana.shriek_night.cooldown": "裂月尚在沉寂中，还需 %s 个自然日方可再次唤起。"
+  "message.goetyarcana.shriek_night.cooldown": "裂月尚在沉寂中，还需 %s 个自然日方可再次唤起。",
+  "key.goetyarcana.armor_subskill": "套装副技（裂界步 / 灵纱振翅）",
+  "subtitles.goetyarcana.void_rift_step": "虚空裂界折跃",
+  "subtitles.goetyarcana.soul_aegis_cast": "灵纱屏障展开",
+  "subtitles.goetyarcana.soul_aerial_dash": "灵魂光翼振翅闪避",
+  "subtitles.goetyarcana.soul_dive_whoosh": "灵翼破风俯冲",
+  "subtitles.goetyarcana.soul_dive_impact": "苍穹坠击冲击波",
+  "subtitles.goetyarcana.soul_phoenix_cry": "灵魂凤凰清鸣",
+  "message.goetyarcana.soul_form.rebirth": "逆命涅槃：灵魂重新凝聚！"
 }

@@ -50,7 +50,8 @@ public final class AbyssalHud implements IGuiOverlay {
             return;
         }
 
-        int x = screenWidth / 2 - 91 - 6 - SIZE - GAP;
+        boolean hasOffhand = !mc.player.getOffhandItem().isEmpty();
+        int x = com.goetyarcana.client.ArmorSubSkillHud.computeAnchorX(screenWidth, hasOffhand, 0);
         int y = screenHeight - 22;
         ResourceLocation tex = remaining > 0 ? ICON_CD : ICON;
         graphics.pose().pushPose();

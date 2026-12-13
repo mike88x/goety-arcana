@@ -1,0 +1,38 @@
+{
+  "name": "Love is Hate / Hate is Love",
+  "icon": "goetyarcana:sanctified_heart",
+  "category": "goety:goetyarcana",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Some brews do not alter flesh at all; they simply twist the direction of cause and effect by half a turn.$(br2)When wound and remedy share the same inverted sigil, mercy begins to bite, and every blade stitches what it cuts."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Love is Hate (150 Soul)",
+      "text": "Brewed with a $(thing)Blighted Heart$() and 150 Soul in a Witch's Cauldron (lasts 180 seconds).$(br2)While active, $(bad)all incoming healing is reduced to zero$() and immediately dealt back as equal magic damage. The stronger the heal, the heavier the backlash."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Hate is Love (400 Soul)",
+      "text": "Brewed with a $(thing)Sanctified Heart$() and 400 Soul (lasts 20 seconds).$(br2)All non-invulnerability-bypassing damage is $(good)nullified and converted into equal healing$(). Each bottle carries a conversion cap of $(thing)max(200, Max HP x 8) x (1 + 0.5 x level)$(); hitting the cap shatters the effect."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Priority & Safeguards",
+      "text": "If both effects are active at once, $(good)Hate is Love$() takes precedence over Love is Hate so the target never loops to instant death.$(br2)Lingering clouds carrying Hate is Love are $(bad)canceled before landing$(), and void or kill-type damage bypassing invulnerability cannot be turned into healing."
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goetyarcana:blighted_heart"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goetyarcana:sanctified_heart"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goetyarcana:blighted_heart": 4,
+    "goetyarcana:sanctified_heart": 5
+  }
+}

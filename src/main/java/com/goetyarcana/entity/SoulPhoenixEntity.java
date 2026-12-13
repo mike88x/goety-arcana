@@ -37,13 +37,24 @@ import java.util.UUID;
  */
 public class SoulPhoenixEntity extends Projectile {
 
-    public static final int LIFETIME = 200;
-    public static final double SPEED = 0.75D;
+    public static final int LIFETIME = 240;
+    public static final double SPEED = 0.85D;
     public static final int EFFECT_TICKS = 200;
     /** 掠过敌人时造成的一次性灵魂伤害。 */
     public static final float PHOENIX_DAMAGE = 8.0F;
 
     private final Set<UUID> touched = new HashSet<>();
+    private UUID priorityTargetUUID;
+    private int swoopCooldown;
+
+    public void setPriorityTarget(LivingEntity target) {
+        this.priorityTargetUUID = target.getUUID();
+        this.swoopCooldown = 0;
+    }
+
+    public UUID getPriorityTargetUUID() {
+        return this.priorityTargetUUID;
+    }
 
     public SoulPhoenixEntity(EntityType<? extends SoulPhoenixEntity> type, Level level) {
         super(type, level);

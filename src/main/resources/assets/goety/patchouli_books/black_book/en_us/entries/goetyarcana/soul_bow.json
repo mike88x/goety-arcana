@@ -5,23 +5,31 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Soul iron drawn into thread does not behave like a string when strung on a wooden bow. It behaves like a stretched nerve. The moment an arrow rests on it, the bow asks a question: will you pay in soul?"
+      "text": "Soul iron drawn into thread does not behave like a string when strung on wood; it behaves like a taut nerve. It now scales properly with $(thing)Power$() enchantments, draws faster, and charges 20 percent quicker while gliding or hovering."
     },
     {
       "type": "patchouli:text",
-      "text": "Two parts of soul buy one arrow soaked in ectoplasm: a pale blue point, phoenix-tail fletching, and a soft note on impact that no metal should make. If you have nothing left to pay, it still shoots - just a plain wooden arrow, and it remembers."
+      "title": "Soul Arrows: Pierce & Splash",
+      "text": "Spending 20 soul fires an infused bolt that pierces up to 2 targets and bursts into a 2.2-block cyan splash.$(br2)Against targets marked with $(thing)Phoenix Wrath$(), arrows deal 35 percent bonus soul damage and extend the curse by 2 seconds. With no soul left, it falls back to normal arrows."
     },
     {
       "type": "patchouli:text",
-      "text": "Draw it full for three breaths while wearing the full Soul set, and a Soul Phoenix rises from the string. It flies for ten seconds: passing enemies it lays Wrath - all damage they take burns straight into the soul, and they can no longer be revived; passing your servants it lays Grace - faster, and with a four-in-ten chance to be rekindled on death."
+      "title": "Soul Phoenix: Aerial Patrol",
+      "text": "Full draw (26 ticks) while wearing full Soul Armor releases a $(thing)Soul Phoenix$() (100 soul, 8s cooldown).$(br2)After a 14-block opening sweep applying Wrath to enemies and Grace to allies, it $(thing)patrols within 16 blocks for 12 seconds$(), swooping every 2.2 seconds in a 3.5-block fire-lotus strike that can re-hit foes."
     },
     {
       "type": "patchouli:text",
-      "text": "If you are already walking in soul form, do not bother charging: the bow knows you have little time left, and every draw releases a phoenix at once."
+      "title": "Arrow-Guided Focus Fire",
+      "text": "No extra hotkey is needed to command the Phoenix: $(good)whichever enemy your Soul Arrow hits becomes its immediate swoop target$()!$(br2)Up to 1 Phoenix may patrol at a time, rising to 2 instant-cast Phoenixes while you walk in $(thing)Soul Form$()."
     },
     {
       "type": "goety:ritual",
       "recipe": "goetyarcana:soul_bow"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Aerial Combat Quick-Ref",
+      "text": "$(bold)Core Loop:$()$(br)1. Double-jump to unfold Soul Wings, then hold $(bold)Sneak$() to hover and steady your aim.$(br)2. Release a Soul Phoenix, then snipe priority foes with Soul Arrows to call down focused swoops.$(br)3. Press $(bold)X$() to Aerial Dash through volleys or dive steeply to unleash a ground shockwave."
     }
   ],
   "extra_recipe_mappings": {

@@ -101,6 +101,9 @@ public final class ClientEvents {
                 () -> com.goetyarcana.registry.ModEffects.LOVE_IS_HATE.get(),
                 () -> com.goetyarcana.registry.ModEffects.HATE_IS_LOVE.get()));
         event.enqueueWork(() -> {
+            com.goetyarcana.client.fx.VoidSoulReworkFX.init();
+            com.goetyarcana.event.VoidSoulReworkVisuals.bindSubSkillSender(
+                    com.goetyarcana.network.ModNetwork::sendArmorSubSkillCast);
             com.goetyarcana.client.SoulSiphonClient.initPoseCallbacks();
             com.goetyarcana.client.fx.SoulFormVisualHandler.setRemainRatioProvider(entity -> {
                 var inst = entity.getEffect(com.goetyarcana.registry.ModEffects.SOUL_FORM.get());
@@ -121,7 +124,7 @@ public final class ClientEvents {
                         net.minecraft.client.model.PlayerModel<net.minecraft.world.entity.player.Player>>(
                         (net.minecraft.client.renderer.entity.RenderLayerParent) renderer,
                         (net.minecraft.world.entity.player.Player player)
-                                -> com.goetyarcana.client.SoulHeartsCache.get(player.getId()) / 20.0D));
+                                -> com.goetyarcana.client.SoulHeartsCache.get(player.getId()) / 10.0D));
                 renderer.addLayer(new com.goetyarcana.client.renderer.SoulWingsLayer(renderer,
                         event.getEntityModels(),
                         entity -> entity instanceof net.minecraft.world.entity.player.Player player

@@ -9,16 +9,28 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Armor made from it drinks what its wearer kills. Every blow that lands may tear a second wound out of the same flesh - a soul-deep cut that no plate can stop. When the wearer is whole and at rest, the iron gathers the leftovers into pale blue hearts that can be spent to strike harder."
+      "title": "Dynamic Soul Hearts",
+      "text": "Wearing the full set $(good)regenerates Soul Hearts for free$(), and melee strikes $(thing)no longer spend hearts$() - as long as any heart remains, each one grants a steady 5 percent attack bonus.$(br2)At high soul (2000+), the cap rises to $(thing)10 hearts$() shielding 3 damage each (+50 percent ATK). When soul runs low (under 500), the cap tightens to $(thing)5 hardened hearts$() absorbing up to $(good)6 damage each$(), preserving 30 total shield."
     },
     {
       "type": "patchouli:text",
-      "text": "Should the wearer fall, the iron refuses to let go at once: he walks a little longer as a soul, burning whatever he touches with his own departing light, and then follows it out."
+      "title": "Soul Form & Defiant Rebirth",
+      "text": "Should you fall, the iron lets you walk ten final seconds in Soul Form with tripled damage before fading away.$(br2)Yet if during those ten seconds you $(good)slay 3 enemies$(), defeat an $(thing)elite or boss$(), or are swept past by your own $(thing)Soul Phoenix$(), you shatter the fatal tether and revive with 4 health (3 minute cooldown)."
     },
     {
       "type": "patchouli:text",
-      "title": "Active: Soul Siphon",
-      "text": "One who wears the full set may press $(bold)R$() to take the notion of movement out of a nine-block field. Creatures hang in place, heads lifted, and every fifth of a second two drops of blood are drawn out and returned as forty soul.$(br2)Finishing the channel leaves ten seconds of $(thing)Soul Overflow$(): in those ten seconds hearts, wings, arrows and phoenixes cost nothing at all."
+      "title": "Active: Soul Siphon (R)",
+      "text": "Press $(bold)R$() to freeze enemies within nine blocks for three seconds, draining health into soul energy.$(br2)Finishing the channel grants ten seconds of $(thing)Soul Overflow$(): wings, sub-skills, soul arrows, and phoenixes cost zero soul."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Sub-Skill: Aegis & Dash (X)",
+      "text": "Pressing $(bold)X$() adapts automatically to where you stand:$(br2)$(thing)On Ground -> Soul Aegis$(): 60 soul (12s CD) instantly restores 5 hearts, grants 0.5s invulnerability, and pushes close foes 3 blocks back.$(br2)$(thing)Gliding -> Aerial Dash$(): 25 soul (2.5s CD) surges forward along your gaze with 0.4s evasion invulnerability."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Soul Wings & Dive Shockwave",
+      "text": "Aerial wings cost 75 percent less soul (1 soul every 2 ticks). Hold $(bold)Sneak$() to hover and steady your aim mid-air, and enjoy fall and wall-impact protection (plus 4s slow-falling if soul runs dry).$(br2)Diving steeply charges a $(thing)sonic wind cone$(); colliding with enemies or slamming down unleashes a 4.5-6.5 block shockwave (8-22 soul damage, 350 percent leech). Tap Sneak before landing to cancel safely."
     },
     {
       "type": "goety:ritual",
@@ -38,9 +50,9 @@
     }
   ],
   "extra_recipe_mappings": {
-    "goetyarcana:soul_helmet": 4,
-    "goetyarcana:soul_chestplate": 5,
-    "goetyarcana:soul_leggings": 6,
-    "goetyarcana:soul_boots": 7
+    "goetyarcana:soul_helmet": 6,
+    "goetyarcana:soul_chestplate": 7,
+    "goetyarcana:soul_leggings": 8,
+    "goetyarcana:soul_boots": 9
   }
 }

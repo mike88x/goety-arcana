@@ -14,7 +14,7 @@ public final class SoulArmor {
 
     /** 额外心数量（每颗 = 2 点血，最多 20 颗）。 */
     public static final String HEARTS_TAG = "goetyarcana.soul_hearts";
-    public static final int MAX_HEARTS = 20;
+    public static final int MAX_HEARTS = 10;
     /** 满血时每 2 秒 +1 颗心，消耗 100 灵魂。 */
     public static final int HEART_COST = 100;
     public static final int HEART_INTERVAL = 40;
@@ -59,9 +59,30 @@ public final class SoulArmor {
         // 什么都不做
     }
 
-    /** 灵魂护盾点数（每颗心 2 点）。 */
+    /** 当前魂能对应的灵心上限（5~10 颗）。 */
+    public static int maxHearts(Player player) {
+        int soul = soulEnergy(player);
+        if (soul >= 2000) {
+            return 10;
+        }
+        if (soul <= 500) {
+            return 5;
+        }
+        return (int) Math.min(10, 5 + Math.floor((soul - 500) / 300.0D));
+    }
+
+    /** 单颗灵心的护盾厚度：总护盾守恒约 30 点。 */
+    public static float shieldPerHeart(Player player) {
+        return 30.0F / Math.max(1, maxHearts(player));
+    }
+
+    public static boolean hardened(Player player) {
+        return maxHearts(player) <= 6;
+    }
+
+    /** 灵魂护盾点数（按当前单颗厚度计算）。 */
     public static float shield(Player player) {
-        return hearts(player) * 2.0F;
+        return hearts(player) * shieldPerHeart(player);
     }
 
     /** 用护盾吸收伤害，返回剩下的伤害。 */
@@ -72,7 +93,7 @@ public final class SoulArmor {
         }
         float absorbed = Math.min(shield, amount);
         float left = shield - absorbed;
-        setHearts(player, (int) Math.ceil(left / 2.0F));
+        setHearts(player, (int) Math.ceil(left / Math.max(0.5F, shieldPerHeart(player))));
         return amount - absorbed;
     }
 

@@ -218,5 +218,13 @@
   "subtitles.goetyarcana.nightquell_ward_use": "Nightquell Ward: Muting Chime",
   "message.goetyarcana.nightquell_ward.dispelled": "A quiet chime mends the rifted sky—Shriek Night recedes peacefully for 4 natural days.",
   "message.goetyarcana.nightquell_ward.warded": "A calm veil settles—Shriek Night is warded off for the next 4 natural days.",
-  "message.goetyarcana.shriek_night.cooldown": "The Rift Moon lies quiescent for %s more natural day(s)."
+  "message.goetyarcana.shriek_night.cooldown": "The Rift Moon lies quiescent for %s more natural day(s).",
+  "key.goetyarcana.armor_subskill": "Armor Sub-Skill (Rift Step / Aegis & Dash)",
+  "subtitles.goetyarcana.void_rift_step": "Void Rift Step folds space",
+  "subtitles.goetyarcana.soul_aegis_cast": "Soul Aegis blooms",
+  "subtitles.goetyarcana.soul_aerial_dash": "Soul Wings surge",
+  "subtitles.goetyarcana.soul_dive_whoosh": "Sonic dive wind tears",
+  "subtitles.goetyarcana.soul_dive_impact": "Dive shockwave erupts",
+  "subtitles.goetyarcana.soul_phoenix_cry": "Soul Phoenix cries",
+  "message.goetyarcana.soul_form.rebirth": "Defiant Rebirth: Your soul anchors itself once more!"
 }

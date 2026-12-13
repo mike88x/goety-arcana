@@ -96,7 +96,8 @@ public class ArcanaArmorItem extends ArmorItem {
         if (player.getAbilities().instabuild || player.isSpectator()) {
             return true;
         }
-        return com.goetyarcana.combat.SoulArmor.spendSoul(player, 2);
+        // 每 2 tick 只扣 1 灵魂（降耗 75%）
+        return flightTicks % 2 != 0 || com.goetyarcana.combat.SoulArmor.spendSoul(player, 1);
     }
 
     @Override

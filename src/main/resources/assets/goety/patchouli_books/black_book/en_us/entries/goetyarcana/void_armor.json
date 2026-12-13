@@ -13,12 +13,22 @@
     },
     {
       "type": "patchouli:text",
-      "text": "The marks it leaves on enemies are not wounds but promises - five of them, and the promise comes due."
+      "text": "The marks it leaves on enemies are not wounds but promises - five of them, and the promise comes due. Heavy toughness, 80 percent knockback resistance, adaptive damage reduction up to 60 percent, and a soul buffer anchor the frontline."
     },
     {
       "type": "patchouli:text",
-      "title": "Active: Abyssal Collapse",
-      "text": "One who wears the full set may press $(bold)V$() and let a small piece of the world begin to fall inward.$(br2)It costs two hundred soul. Within ten blocks the ground raises an eight-pointed sigil, violet mist climbs the boundary, and a dark violet shell closes over the sky - the sun is still there, it simply no longer shines on you.$(br2)Things inside are dragged slowly toward the centre, their footing softens, and effects that are not theirs surface one after another: sometimes strength, sometimes weakness, as if the world were rifling through their pockets.$(br2)For those eight seconds you are nearly untouchable (seven tenths of all damage is swallowed), and every drop of blood they lose returns a thread of soul to you.$(br2)When the eight seconds end the whole domain folds inward with a dull report and settles the account: $(thing)the more effects they carry - harmful or beneficial - the harder it hits$(), up to thirty-five percent of their maximum health."
+      "title": "Active: Abyssal Collapse (V)",
+      "text": "One who wears the full set may press $(bold)V$() to let a small piece of the world begin to fall inward for 200 soul.$(br2)Within ten blocks the ground raises an eight-pointed sigil and a dark violet shell closes over the sky. Creatures inside are pulled inward, slowed, and stripped of momentum.$(br2)For eight seconds seventy percent of incoming damage is swallowed, and when the collapse ends it detonates for up to thirty-five percent of their maximum health."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Sub-Skill: Rift Step (X)",
+      "text": "Heavy plate need not be slow. Press $(bold)X$() while wearing the full Void set (30 soul) to tear forward along your horizontal gaze up to 8 blocks, gaining 0.35 seconds of brief evasion invulnerability at the fold.$(br2)Rift Step holds up to $(thing)2 charges$() (5 seconds per charge), letting you close gaps on teleporting foes or slip past lethal beams."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Domain & Mark Synergy",
+      "text": "Every enemy you dash through during Rift Step receives $(thing)+1 Void Mark$() - passing through a four-mark target detonates all five immediately.$(br2)Detonating a five-stack mark or scoring a kill refunds half of the active charge cooldown. Inside your own $(thing)Abyssal Collapse$() domain, Rift Step costs $(good)zero soul and recharges twice as fast$()."
     },
     {
       "type": "goety:ritual",
@@ -38,9 +48,9 @@
     }
   ],
   "extra_recipe_mappings": {
-    "goetyarcana:void_helmet": 4,
-    "goetyarcana:void_chestplate": 5,
-    "goetyarcana:void_leggings": 6,
-    "goetyarcana:void_boots": 7
+    "goetyarcana:void_helmet": 6,
+    "goetyarcana:void_chestplate": 7,
+    "goetyarcana:void_leggings": 8,
+    "goetyarcana:void_boots": 9
   }
 }

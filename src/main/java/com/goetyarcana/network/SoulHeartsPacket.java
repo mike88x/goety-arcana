@@ -15,25 +15,36 @@ public class SoulHeartsPacket {
 
     private final int entityId;
     private final int hearts;
+    private final boolean hardened;
+    private final float shieldPerHeart;
 
-    public SoulHeartsPacket(int entityId, int hearts) {
+    public SoulHeartsPacket(int entityId, int hearts, boolean hardened, float shieldPerHeart) {
         this.entityId = entityId;
         this.hearts = hearts;
+        this.hardened = hardened;
+        this.shieldPerHeart = shieldPerHeart;
     }
 
     public static void encode(SoulHeartsPacket packet, FriendlyByteBuf buffer) {
         buffer.writeVarInt(packet.entityId);
         buffer.writeVarInt(packet.hearts);
+        buffer.writeBoolean(packet.hardened);
+        buffer.writeFloat(packet.shieldPerHeart);
     }
 
     public static SoulHeartsPacket decode(FriendlyByteBuf buffer) {
-        return new SoulHeartsPacket(buffer.readVarInt(), buffer.readVarInt());
+        return new SoulHeartsPacket(buffer.readVarInt(), buffer.readVarInt(),
+                buffer.readBoolean(), buffer.readFloat());
     }
 
     public static void handle(SoulHeartsPacket packet, Supplier<NetworkEvent.Context> context) {
         NetworkEvent.Context ctx = context.get();
         ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                () -> () -> SoulHeartsCache.set(packet.entityId, packet.hearts)));
+                () -> () -> {
+                    SoulHeartsCache.set(packet.entityId, packet.hearts);
+                    com.goetyarcana.event.VoidSoulReworkVisuals.syncHardenedHearts(
+                            packet.entityId, packet.hardened, packet.shieldPerHeart);
+                }));
         ctx.setPacketHandled(true);
     }
 }

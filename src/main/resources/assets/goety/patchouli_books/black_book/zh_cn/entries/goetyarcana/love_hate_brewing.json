@@ -1,0 +1,38 @@
+{
+  "name": "爱既是恨 / 恨既是爱",
+  "icon": "goetyarcana:sanctified_heart",
+  "category": "goety:goetyarcana",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "某些药酿不是改变身体，而是把「因果的方向」反过来拧半圈。$(br2)当痛觉与愈合被同一张符文倒置，慈悲就会开始咬人，而刀锋反而会替你缝合伤口。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "爱既是恨（150 灵魂）",
+      "text": "以$(thing)怨毒之心$()为催化剂在酿造锅内投入 150 点灵魂即可成药（持续 180 秒）。$(br2)效果期间，目标受到的一切$(bad)治疗量全部清零$()，并立刻转化为等量的魔法伤害；治疗越猛烈，反噬越沉重。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "恨既是爱（400 灵魂）",
+      "text": "以$(thing)圣棘之心$()为催化剂投入 400 点灵魂酿成（持续 20 秒）。$(br2)效果期间，目标承受的非穿无敌伤害$(good)全部清零并转为等量回复$()。单瓶转化设有上限：$(thing)max(200, 最大生命 × 8) × (1 + 0.5 × 等级)$()；打满即碎裂并伴随破盾声。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "法则冲突与防滥用",
+      "text": "若两种效果同时在身，$(good)「恨既是爱」$()优先于「爱既是恨」，防止自身陷入伤害与治疗的无限死循环。$(br2)携带「恨既是爱」的$(bad)滞留药水云会被直接拦截消散$()；虚空、指令等无视无敌的伤害亦不会被转化为治疗。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goetyarcana:blighted_heart"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goetyarcana:sanctified_heart"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goetyarcana:blighted_heart": 4,
+    "goetyarcana:sanctified_heart": 5
+  }
+}

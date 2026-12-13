@@ -22,7 +22,7 @@ import net.minecraft.world.level.Level;
 public class SoulBowItem extends BowItem {
 
     /** 满蓄所需 tick（`pull` 属性的分母必须与它一致）。 */
-    public static final int FULL_CHARGE_TICKS = 35;
+    public static final int FULL_CHARGE_TICKS = 26;
 
     public SoulBowItem(Properties properties) {
         super(properties);
@@ -58,8 +58,13 @@ public class SoulBowItem extends BowItem {
             return;
         }
 
-        // 2) 满蓄 + 穿齐灵魂套：放凤凰
-        if (charge >= 1.0F && SoulArmor.isFullSet(player) && SoulArmor.spendSoul(player, PHOENIX_COST)) {
+        // 2) 满蓄 + 穿齐灵魂套：放凤凰（8 秒冷却）
+        long phoenixCd = player.getPersistentData().getLong("goetyarcana.phoenix_cd");
+        if (charge >= 1.0F && SoulArmor.isFullSet(player)
+                && player.level().getGameTime() >= phoenixCd
+                && SoulArmor.spendSoul(player, PHOENIX_COST)) {
+            player.getPersistentData().putLong("goetyarcana.phoenix_cd",
+                    player.level().getGameTime() + 160L);
             spawnPhoenix(level, player, stack, false);
             return;
         }
@@ -73,8 +78,11 @@ public class SoulBowItem extends BowItem {
             }
             SoulArrowEntity arrow = new SoulArrowEntity(level, player);
             float power = Math.max(0.25F, charge);
-            arrow.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, power * 3.0F, 1.0F);
-            arrow.setBaseDamage(2.0D + power * 4.0D);
+            arrow.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, power * 3.4F, 1.0F);
+            int pow = net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(
+                    net.minecraft.world.item.enchantment.Enchantments.POWER_ARROWS, stack);
+            arrow.setBaseDamage(2.0D + power * 8.0D + 0.5D + 0.5D * pow);
+            arrow.setPierceLevel((byte) 2);
             level.addFreshEntity(arrow);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 0.9F, 1.35F);

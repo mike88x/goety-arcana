@@ -74,16 +74,11 @@ public final class SoulArmorEvents {
             return;
         }
 
-        // 满血时攒额外心
-        if (time % SoulArmor.HEART_INTERVAL == 0
-                && player.getHealth() >= player.getMaxHealth()
-                && SoulArmor.hearts(player) < SoulArmor.MAX_HEARTS) {
-            int before = SoulArmor.soulEnergy(player);
-            if (SoulArmor.spendSoul(player, SoulArmor.HEART_COST)) {
-                SoulArmor.setHearts(player, SoulArmor.hearts(player) + 1);
-                ArcanaLog.debug(ArcanaLog.Cat.ARMOR, "heart +1: soul %d -> %d hearts=%d",
-                        before, SoulArmor.soulEnergy(player), SoulArmor.hearts(player));
-            }
+        // 免费生心：满血 30t/颗、非满血 70t/颗，不再消耗灵魂
+        int interval = player.getHealth() >= player.getMaxHealth() ? 30 : 70;
+        if (time % interval == 0 && SoulArmor.hearts(player) < SoulArmor.MAX_HEARTS) {
+            SoulArmor.setHearts(player, SoulArmor.hearts(player) + 1);
+            ArcanaLog.debug(ArcanaLog.Cat.ARMOR, "heart +1 free: hearts=%d", SoulArmor.hearts(player));
         }
     }
 
@@ -130,17 +125,10 @@ public final class SoulArmorEvents {
         if (event.getSource().is(ModDamageTypes.SOUL)) {
             return;
         }
-        // 消耗额外心：一次挥击只扣一次（4 tick 内不再扣，避免横扫/追加连续触发）
-        long now = player.level().getGameTime();
-        long last = player.getPersistentData().getLong("goetyarcana.soul_spend_tick");
-        if (now - last >= 4) {
-            int hearts = SoulArmor.hearts(player);
-            int spend = Math.min(MAX_SPEND_HEARTS, hearts);
-            if (spend > 0) {
-                player.getPersistentData().putLong("goetyarcana.soul_spend_tick", now);
-                SoulArmor.setHearts(player, hearts - spend);
-                amount *= 1.0F + 0.10F * spend;
-            }
+        // 常驻增伤：只要有心就 +5%/颗，不再扣心
+        int hearts = SoulArmor.hearts(player);
+        if (hearts > 0) {
+            amount *= 1.0F + 0.05F * hearts;
         }
 
         event.setAmount(amount);
