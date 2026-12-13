@@ -74,6 +74,11 @@ public class ResonantShriekSpell extends Spell {
         return list;
     }
 
+    /** 关闭 Goety 默认的持续施法长条粒子，视觉全部交给 ShriekPhase4FX。 */
+    @Override
+    public void useParticle(net.minecraft.world.level.Level level, LivingEntity caster, ItemStack staff) {
+    }
+
     // ------------------------------------------------------------ 普通魔杖：瞬发音爆锥
 
     @Override
