@@ -249,11 +249,10 @@ public class ShriekAmalgamEntity extends Monster {
     }
 
     private boolean isCreeperTaunter(LivingEntity e) {
-        if (!(e instanceof com.Polarice3.Goety.api.entities.ally.IServant) || !e.isAlive()) {
+        if (e == null || !e.isAlive()) {
             return false;
         }
-        var key = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
-        return key != null && key.getPath().contains("creeper");
+        return e instanceof VoidCreeperServant || e instanceof EnchantedVoidCreeperServant;
     }
 
     private void pickTarget(ServerLevel server) {
