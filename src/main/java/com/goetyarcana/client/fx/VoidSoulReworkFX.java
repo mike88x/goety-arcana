@@ -198,7 +198,7 @@ public final class VoidSoulReworkFX {
             dir = dir.normalize();
         }
         synchronized (AERIAL_DASHES) {
-            AERIAL_DASHES.add(new AerialDashFx(playerId, x, y, z, dir.x, dir.y, dir.z, 14));
+            AERIAL_DASHES.add(new AerialDashFx(playerId, x, y, z, dir.x, dir.y, dir.z, 16));
         }
         if (playerId >= 0) {
             AERIAL_DASH_STATES.put(playerId, new AerialDashState(16));
@@ -520,18 +520,18 @@ public final class VoidSoulReworkFX {
             addSlopedShockRing(mat, vc, fx.x, fx.y + 0.08D, fx.z, innerR, outerR, 0.55F * (1.0F - t),
                     24, 0.24F, 0.82F, 1.0F, alpha * 0.88F);
 
-            // 2) 内层高速冰白波峰环
+            // 2) 内层圣金免疫波峰环（与外层灵青斜坡环呼应，告别发灰）
             float crestR = Mth.lerp(ease, 0.35F, fx.radius * 0.68F);
-            addGroundRing(mat, vc, fx.x, fx.y + 0.14D, fx.z, Math.max(0.08F, crestR - 0.36F), crestR,
-                    20, 0.88F, 0.98F, 1.0F, alpha * 0.92F);
+            addGroundRing(mat, vc, fx.x, fx.y + 0.14D, fx.z, Math.max(0.08F, crestR - 0.34F), crestR,
+                    24, 1.00F, 0.88F, 0.42F, alpha * 0.88F);
 
             // 3) 中央垂直半透明灵羽气柱（非浮空撞击时贴地升腾）
             float colH = (fx.airborneHit ? 2.4F : 4.2F) * (0.45F + 0.55F * ease);
             float colR = 0.62F * (1.0F - 0.65F * t);
             addVerticalCylinder(mat, vc, fx.x, fx.y, fx.z, colR, colH, 10,
-                    0.55F, 0.95F, 1.0F, alpha * 0.52F);
+                    0.48F, 0.94F, 1.0F, alpha * 0.52F);
 
-            // 4) 16 枚放射飞羽碎片
+            // 4) 16 枚青金交替放射飞羽碎片
             int shards = 16;
             for (int i = 0; i < shards; i++) {
                 double ang = (Math.PI * 2.0D * i) / shards + t * 0.35D;
@@ -539,8 +539,12 @@ public final class VoidSoulReworkFX {
                 double sx = fx.x + Math.cos(ang) * dist;
                 double sz = fx.z + Math.sin(ang) * dist;
                 double sy = fx.y + 0.35D + Math.sin(t * Math.PI) * (0.9D + (i % 3) * 0.35D);
-                addVerticalDiamondSlice(mat, vc, sx, sy, sz, 0.14F, 0.34F * (1.0F - t),
-                        0.82F, 0.97F, 1.0F, alpha * 0.85F);
+                boolean gold = (i % 3 == 0);
+                addVerticalDiamondSlice(mat, vc, sx, sy, sz, 0.13F, 0.32F * (1.0F - t),
+                        gold ? 1.00F : 0.38F,
+                        gold ? 0.86F : 0.93F,
+                        gold ? 0.38F : 1.00F,
+                        alpha * 0.86F);
             }
         }
     }
@@ -583,57 +587,93 @@ public final class VoidSoulReworkFX {
                     Math.max(0.08F, innerR - 0.16F), innerR, 16,
                     1.0F, 0.86F, 0.38F, alpha * 0.82F * fpMul);
 
-            // 2) 对准冲刺方向绘制左右对称 V 字双翼风刃切带 + 10 枚螺旋飞散飞羽菱片
+            // 2) 实时跟随玩家本体绘制：随身免疫风切环 + 加长加宽左右对称 V 字双翼风刃切带 + 12 枚螺旋飞羽菱片
+            Entity ent = mc.level != null ? mc.level.getEntity(fx.playerId) : null;
+            double px = ox;
+            double py = oy;
+            double pz = oz;
+            Vec3 curDir = dir;
+            if (ent != null && ent.isAlive()) {
+                px = Mth.lerp(partial, ent.xo, ent.getX());
+                py = Mth.lerp(partial, ent.yo, ent.getY()) + ent.getBbHeight() * 0.52D;
+                pz = Mth.lerp(partial, ent.zo, ent.getZ());
+                Vec3 vel = ent.getDeltaMovement();
+                if (vel.lengthSqr() > 0.02D) {
+                    curDir = vel.normalize();
+                } else {
+                    Vec3 look = ent.getLookAngle();
+                    if (look.lengthSqr() > 1.0E-5D) {
+                        curDir = look.normalize();
+                    }
+                }
+            }
+
+            // 随身轻盈冰青/圣金免疫风切环（环绕腰胸不遮视野）
+            float bodyRingR = 1.05F + 0.20F * ease;
+            double bodyRingFwd = firstPersonSelf ? 1.45D : 0.28D;
+            float ringAlphaMul = firstPersonSelf ? 0.36F : 0.82F;
+            addOrientedRing(worldMat, lightVc,
+                    px + curDir.x * bodyRingFwd, py + curDir.y * bodyRingFwd, pz + curDir.z * bodyRingFwd,
+                    curDir.x, curDir.y, curDir.z,
+                    bodyRingR - 0.10F, bodyRingR, 20,
+                    0.52F, 0.96F, 1.0F, alpha * ringAlphaMul);
+            addOrientedRing(worldMat, lightVc,
+                    px + curDir.x * (bodyRingFwd + 0.14D), py + curDir.y * (bodyRingFwd + 0.14D), pz + curDir.z * (bodyRingFwd + 0.14D),
+                    curDir.x, curDir.y, curDir.z,
+                    bodyRingR - 0.16F, bodyRingR - 0.08F, 18,
+                    1.00F, 0.88F, 0.42F, alpha * ringAlphaMul * 0.90F);
+
             Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
-                    (float) dir.x, (float) dir.y, (float) dir.z);
+                    (float) curDir.x, (float) curDir.y, (float) curDir.z);
             ps.pushPose();
-            double anchorFwd = firstPersonSelf ? (1.15D + ease * 1.40D) : (0.35D + ease * 1.65D);
-            ps.translate(ox + dir.x * anchorFwd, oy + dir.y * anchorFwd, oz + dir.z * anchorFwd);
+            double anchorFwd = firstPersonSelf ? 1.45D : 0.18D;
+            ps.translate(px + curDir.x * anchorFwd, py + curDir.y * anchorFwd, pz + curDir.z * anchorFwd);
             ps.mulPose(align);
             Matrix4f mat = ps.last().pose();
 
-            // 2 对左右对称后掠 V 字双翼风刃（上下主副翼面，冰青底刃 + 圣金亮芯）
-            int bladeAlpha = toByte(alpha * 0.68F * fpMul);
-            int coreAlpha = toByte(alpha * 0.78F * fpMul);
+            // 2 对加长加宽左右对称后掠 V 字双翼风刃（上下主副翼面，冰青底刃 + 圣金亮芯）
+            float bladeAlphaScale = firstPersonSelf ? 0.36F : 0.82F;
+            int bladeAlpha = toByte(alpha * bladeAlphaScale);
+            int coreAlpha = toByte(alpha * Math.min(1.0F, bladeAlphaScale + 0.12F));
             for (int side = -1; side <= 1; side += 2) {
                 for (int pair = 0; pair < 2; pair++) {
-                    float yOff = pair == 0 ? 0.22F : -0.20F;
-                    float wingSpan = (pair == 0 ? 1.55F : 1.25F) * (0.65F + 0.35F * ease);
-                    float tailZ = -(1.45F + 0.90F * ease);
-                    float noseZ = 0.45F;
+                    float yOff = pair == 0 ? 0.24F : -0.22F;
+                    float wingSpan = (pair == 0 ? 1.85F : 1.45F) * (0.72F + 0.28F * ease);
+                    float tailZ = -(2.10F + 0.85F * ease);
+                    float noseZ = 0.55F;
 
                     // 冰青宽刃
-                    float bx0 = side * 0.28F, by0 = yOff;
-                    float bx1 = side * wingSpan, by1 = yOff + (pair == 0 ? 0.38F : -0.30F);
-                    float w0 = 0.07F, w1 = 0.16F;
+                    float bx0 = side * 0.30F, by0 = yOff;
+                    float bx1 = side * wingSpan, by1 = yOff + (pair == 0 ? 0.44F : -0.34F);
+                    float w0 = 0.085F, w1 = 0.19F;
                     solidVc.vertex(mat, bx0, by0 - w0, noseZ).color(72, 226, 255, bladeAlpha).endVertex();
                     solidVc.vertex(mat, bx0, by0 + w0, noseZ).color(72, 226, 255, bladeAlpha).endVertex();
                     solidVc.vertex(mat, bx1, by1 + w1, tailZ).color(24, 155, 225, 0).endVertex();
                     solidVc.vertex(mat, bx1, by1 - w1, tailZ).color(24, 155, 225, 0).endVertex();
 
                     // 圣金中脊亮线
-                    float cw0 = 0.028F, cw1 = 0.065F;
+                    float cw0 = 0.036F, cw1 = 0.082F;
                     lightVc.vertex(mat, bx0, by0 - cw0, noseZ).color(255, 224, 118, coreAlpha).endVertex();
                     lightVc.vertex(mat, bx0, by0 + cw0, noseZ).color(255, 224, 118, coreAlpha).endVertex();
-                    lightVc.vertex(mat, bx1, by1 + cw1, tailZ * 0.88F).color(255, 198, 72, 0).endVertex();
-                    lightVc.vertex(mat, bx1, by1 - cw1, tailZ * 0.88F).color(255, 198, 72, 0).endVertex();
+                    lightVc.vertex(mat, bx1, by1 + cw1, tailZ * 0.90F).color(255, 198, 72, 0).endVertex();
+                    lightVc.vertex(mat, bx1, by1 - cw1, tailZ * 0.90F).color(255, 198, 72, 0).endVertex();
                 }
             }
 
-            // 10 枚沿冲刺航迹螺旋飞散的轻盈青金飞羽菱片
-            int featherAlpha = toByte(alpha * 0.86F * fpMul);
-            for (int i = 0; i < 10; i++) {
-                float ang = i * 0.6283185F + t * 2.4F;
-                float r = 0.45F + (i % 3) * 0.32F + ease * 0.65F;
+            // 12 枚沿冲刺航迹螺旋飞散的轻盈青金飞羽菱片
+            int featherAlpha = toByte(alpha * (firstPersonSelf ? 0.42F : 0.90F));
+            for (int i = 0; i < 12; i++) {
+                float ang = i * 0.5235988F + t * 2.8F;
+                float r = 0.55F + (i % 3) * 0.34F + ease * 0.65F;
                 float fxPos = Mth.cos(ang) * r;
                 float fyPos = Mth.sin(ang) * r;
-                float fzPos = 0.40F - ease * 2.10F - (i % 4) * 0.28F;
+                float fzPos = 0.45F - ease * 2.35F - (i % 4) * 0.30F;
                 boolean gold = (i % 3 == 0);
                 int fr = gold ? 255 : 92;
                 int fg = gold ? 222 : 238;
                 int fb = gold ? 105 : 255;
-                float fw = 0.048F * (1.0F - 0.35F * t);
-                float fl = 0.16F * (1.0F - 0.25F * t);
+                float fw = 0.056F * (1.0F - 0.30F * t);
+                float fl = 0.20F * (1.0F - 0.20F * t);
                 lightVc.vertex(mat, fxPos, fyPos, fzPos + fl).color(fr, fg, fb, featherAlpha).endVertex();
                 lightVc.vertex(mat, fxPos + fw, fyPos + fw * 0.5F, fzPos).color(fr, fg, fb, featherAlpha).endVertex();
                 lightVc.vertex(mat, fxPos, fyPos, fzPos - fl).color(fr, fg, fb, 0).endVertex();
@@ -684,7 +724,7 @@ public final class VoidSoulReworkFX {
         Vec3 forward = dirInput.lengthSqr() < 1.0E-6D ? new Vec3(0.0D, 0.0D, 1.0D) : dirInput.normalize();
         Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
                 (float) forward.x, (float) forward.y, (float) forward.z);
-        double domeFwd = firstPersonSelf ? (1.60D + ease * 0.85D) : (0.55D + ease * 0.35D);
+        double domeFwd = firstPersonSelf ? (1.60D + ease * 0.85D) : (1.02D + ease * 0.35D);
 
         ps.pushPose();
         ps.translate(cx + forward.x * domeFwd, cy + forward.y * domeFwd, cz + forward.z * domeFwd);

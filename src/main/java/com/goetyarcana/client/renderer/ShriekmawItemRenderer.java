@@ -145,17 +145,17 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
                     : Mth.clamp(whipT, 0.0F, 1.0F);
             float pitchDeg = isFirst
                     ? (Mth.lerp(cannonT, 28.0F, 0.0F) * (1.0F - shieldT * 0.88F) - bashT * 10.0F)
-                    : (Mth.lerp(cannonT, 28.0F, 0.0F) * (1.0F - shieldT) - bashT * 6.0F);
+                    : (Mth.lerp(cannonT, 14.0F, 0.0F) * (1.0F - shieldT) - bashT * 6.0F);
             pitchDeg = Mth.lerp(whipLift, pitchDeg, isFirst ? 8.0F : 0.0F);
             float armSlipZ = idleFwdZ
-                    + (isFirst ? (0.36F * cannonT + 0.12F * recoilT) : (0.24F * cannonT + 0.06F * recoilT))
+                    + (isFirst ? (0.36F * cannonT + 0.12F * recoilT) : (0.46F * cannonT + 0.08F * recoilT))
                     - 0.22F * shieldT - 0.24F * bashT;
             float guardShiftX = isFirst
                     ? (isFirstRight ? (-0.28F * shieldT - 0.16F * bashT) : (0.28F * shieldT + 0.16F * bashT))
                     : ((isThirdRight ? -0.18F : 0.18F) * shieldT);
             float guardShiftY = isFirst
                     ? (idleLiftY - 0.04F * cannonT - 0.02F * shieldT + 0.05F * bashT)
-                    : (idleLiftY - 0.04F * cannonT + 0.28F * shieldT + 0.08F * bashT);
+                    : (idleLiftY + 0.04F * shieldT + 0.04F * bashT);
 
             // 2. 干脆利落单手甩腕前点（匹配柔韧长鞭甩出，不糊脸不大甩）
             float whipShiftX = 0.0F;

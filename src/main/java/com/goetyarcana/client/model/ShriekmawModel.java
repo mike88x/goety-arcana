@@ -271,18 +271,18 @@ public class ShriekmawModel extends Model {
             this.bladeL1.z += 1.2F * c; this.bladeL1.xRot -= 0.20F * c;
             this.bladeL2.z += 1.4F * c; this.bladeL2.xRot -= 0.14F * c;
 
-            // 铁肋反折向后抓紧手臂
-            this.ribL1.x += 0.4F * c; this.ribL1.y += 0.8F * c; this.ribL1.z += 2.4F * c;
-            this.ribL1.yRot -= 2.30F * c; this.ribL1.zRot += 0.20F * c;
-            this.ribL2.x += 0.4F * c; this.ribL2.z += 2.4F * c; this.ribL2.yRot -= 2.36F * c;
-            this.ribL3.x += 0.4F * c; this.ribL3.y -= 0.8F * c; this.ribL3.z += 2.4F * c;
-            this.ribL3.yRot -= 2.30F * c; this.ribL3.zRot -= 0.20F * c;
+            // 铁肋反折向后紧箍抓紧前臂/盔甲袖筒
+            this.ribL1.x -= 0.15F * c; this.ribL1.y += 0.8F * c; this.ribL1.z += 2.8F * c;
+            this.ribL1.yRot -= 2.46F * c; this.ribL1.zRot += 0.20F * c;
+            this.ribL2.x -= 0.15F * c; this.ribL2.z += 2.8F * c; this.ribL2.yRot -= 2.50F * c;
+            this.ribL3.x -= 0.15F * c; this.ribL3.y -= 0.8F * c; this.ribL3.z += 2.8F * c;
+            this.ribL3.yRot -= 2.46F * c; this.ribL3.zRot -= 0.20F * c;
 
-            this.ribR1.x -= 0.4F * c; this.ribR1.y += 0.8F * c; this.ribR1.z += 2.4F * c;
-            this.ribR1.yRot += 2.30F * c; this.ribR1.zRot -= 0.20F * c;
-            this.ribR2.x -= 0.4F * c; this.ribR2.z += 2.4F * c; this.ribR2.yRot += 2.36F * c;
-            this.ribR3.x -= 0.4F * c; this.ribR3.y -= 0.8F * c; this.ribR3.z += 2.4F * c;
-            this.ribR3.yRot += 2.30F * c; this.ribR3.zRot += 0.20F * c;
+            this.ribR1.x += 0.15F * c; this.ribR1.y += 0.8F * c; this.ribR1.z += 2.8F * c;
+            this.ribR1.yRot += 2.46F * c; this.ribR1.zRot -= 0.20F * c;
+            this.ribR2.x += 0.15F * c; this.ribR2.z += 2.8F * c; this.ribR2.yRot += 2.50F * c;
+            this.ribR3.x += 0.15F * c; this.ribR3.y -= 0.8F * c; this.ribR3.z += 2.8F * c;
+            this.ribR3.yRot += 2.46F * c; this.ribR3.zRot += 0.20F * c;
         }
 
         // 3. 长按右键：可移动肋骨魂盾 + 举盾冲撞尖锥突刺收拢

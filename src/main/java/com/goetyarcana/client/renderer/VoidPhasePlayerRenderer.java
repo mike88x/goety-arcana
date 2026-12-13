@@ -23,6 +23,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.ForgeHooksClient;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -156,7 +157,8 @@ public final class VoidPhasePlayerRenderer {
 
         boolean savedCrouching = model.crouching;
 
-        // 1) 先绘制至多 4 具落后于当前位置的紫靛全身残影（由远及近逐渐淡出）
+        // 1) 先绘制至多 4 具落后于当前位置的紫靛全身残影（含相机近距防糊镜头剔除与淡出）
+        Vec3 camPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         Deque<PhaseSnapshot> deque = GHOST_TRAILS.get(pid);
         if (deque != null) {
             List<PhaseSnapshot> snaps;
@@ -164,8 +166,16 @@ public final class VoidPhasePlayerRenderer {
                 snaps = new ArrayList<>(deque);
             }
             for (PhaseSnapshot snap : snaps) {
+                double camDx = snap.x - camPos.x;
+                double camDy = (snap.y + 0.9D) - camPos.y;
+                double camDz = snap.z - camPos.z;
+                double camDist = Math.sqrt(camDx * camDx + camDy * camDy + camDz * camDz);
+                if (camDist < 1.65D) {
+                    continue;
+                }
+                float camFade = Mth.clamp((float) ((camDist - 1.65D) / 1.40D), 0.0F, 1.0F);
                 float t = Mth.clamp((snap.age + pt) / snap.maxAge, 0.0F, 1.0F);
-                float ghostAlpha = Mth.lerp(t, 0.32F, 0.05F);
+                float ghostAlpha = Mth.lerp(t, 0.32F, 0.05F) * camFade;
                 float r = Mth.lerp(t, 0.56F, 0.34F);
                 float g = Mth.lerp(t, 0.24F, 0.16F);
                 float b = Mth.lerp(t, 0.96F, 0.78F);

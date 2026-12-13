@@ -56,7 +56,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class SoulSprintPlayerRenderer {
 
     private static final int MAX_GHOSTS = 3;
-    private static final int GHOST_MAX_AGE = 8;
+    private static final int GHOST_MAX_AGE = 7;
 
     private static final ResourceLocation WINGS_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/soul_wings.png");
@@ -170,7 +170,8 @@ public final class SoulSprintPlayerRenderer {
 
         boolean savedCrouching = model.crouching;
 
-        // Pass A：先渲染至多 3 具半透明带翼滑翔残影（包含 3D 灵魂甲与展开翼影）
+        // Pass A：先渲染至多 3 具半透明带翼滑翔残影（含相机近距防糊镜头剔除与淡出）
+        Vec3 camPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         Deque<SprintSnapshot> deque = GHOST_TRAILS.get(pid);
         if (deque != null) {
             List<SprintSnapshot> snaps;
@@ -178,21 +179,35 @@ public final class SoulSprintPlayerRenderer {
                 snaps = new ArrayList<>(deque);
             }
             for (SprintSnapshot snap : snaps) {
+                double camDx = snap.x - camPos.x;
+                double camDy = (snap.y + 0.9D) - camPos.y;
+                double camDz = snap.z - camPos.z;
+                double camDist = Math.sqrt(camDx * camDx + camDy * camDy + camDz * camDz);
+                if (camDist < 1.85D) {
+                    continue;
+                }
+                float camFade = Mth.clamp((float) ((camDist - 1.85D) / 1.55D), 0.0F, 1.0F);
+                double bodyDx = snap.x - curX;
+                double bodyDy = snap.y - curY;
+                double bodyDz = snap.z - curZ;
+                double bodyDist = Math.sqrt(bodyDx * bodyDx + bodyDy * bodyDy + bodyDz * bodyDz);
+                float bodyGapFade = Mth.clamp((float) ((bodyDist - 0.55D) / 0.85D), 0.0F, 1.0F);
+
                 float t = Mth.clamp((snap.age + pt) / snap.maxAge, 0.0F, 1.0F);
                 float ghostAlpha;
                 float r;
                 float g;
                 float b;
                 if (snap.diving) {
-                    ghostAlpha = Mth.lerp(t, 0.36F, 0.05F);
-                    r = Mth.lerp(t, 0.72F, 0.42F);
-                    g = Mth.lerp(t, 0.94F, 0.82F);
-                    b = Mth.lerp(t, 1.00F, 0.96F);
+                    ghostAlpha = Mth.lerp(t, 0.24F, 0.03F) * camFade * bodyGapFade;
+                    r = Mth.lerp(t, 0.78F, 0.48F);
+                    g = Mth.lerp(t, 0.96F, 0.88F);
+                    b = 1.00F;
                 } else {
-                    ghostAlpha = Mth.lerp(t, 0.38F, 0.06F);
-                    r = Mth.lerp(t, 0.56F, 0.26F);
-                    g = Mth.lerp(t, 0.96F, 0.86F);
-                    b = Mth.lerp(t, 1.00F, 0.98F);
+                    ghostAlpha = Mth.lerp(t, 0.26F, 0.03F) * camFade * bodyGapFade;
+                    r = Mth.lerp(t, 0.68F, 0.34F);
+                    g = Mth.lerp(t, 0.98F, 0.90F);
+                    b = 1.00F;
                 }
 
                 poseStack.pushPose();
@@ -222,15 +237,15 @@ public final class SoulSprintPlayerRenderer {
                 vel.x, vel.z, look.x, look.z,
                 diving, 1.0F, 0.85F, 0.97F, 1.00F, 0.94F, true, true, true);
 
-        // 外层 1.055x 圣金/冰青免疫光晕轮廓壳
-        float auraR = diving ? 1.00F : 0.62F;
-        float auraG = diving ? 0.88F : 0.96F;
-        float auraB = diving ? 0.45F : 1.00F;
+        // 外层 1.075x 圣金/冰青免疫光晕轮廓壳（含 3D 盔甲外轮廓）
+        float auraR = diving ? 1.00F : 0.58F;
+        float auraG = diving ? 0.88F : 0.97F;
+        float auraB = diving ? 0.42F : 1.00F;
         renderGlidingFigure(poseStack, buffers, player, model, skinTex,
                 bodyYaw, headYaw, headPitch, limbSwing, limbSwingAmount,
                 player.tickCount, pt, player.isFallFlying(), player.getFallFlyingTicks(),
                 vel.x, vel.z, look.x, look.z,
-                diving, 1.055F, auraR, auraG, auraB, 0.24F, false, false, false);
+                diving, 1.075F, auraR, auraG, auraB, 0.28F, true, false, false);
 
         model.crouching = savedCrouching;
     }
@@ -311,15 +326,24 @@ public final class SoulSprintPlayerRenderer {
             if (wingsModel != null) {
                 poseStack.pushPose();
                 model.body.translateAndRotate(poseStack);
+                if (!fallFlying) {
+                    poseStack.translate(0.0F, -0.18F, 0.0F);
+                    poseStack.scale(0.78F, 0.78F, 0.78F);
+                }
                 wingsModel.setupAnim(player, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, 1.0F);
                 VertexConsumer wingVc = buffers.getBuffer(RenderType.entityTranslucentEmissive(WINGS_TEX));
                 wingsModel.renderToBuffer(poseStack, wingVc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
                         r, g, b, alpha);
                 if (goldWingHalo) {
                     poseStack.pushPose();
-                    poseStack.scale(1.08F, 1.08F, 1.08F);
-                    wingsModel.renderToBuffer(poseStack, wingVc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-                            1.00F, 0.88F, 0.42F, 0.42F);
+                    poseStack.scale(1.14F, 1.14F, 1.14F);
+                    if (diving) {
+                        wingsModel.renderToBuffer(poseStack, wingVc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+                                1.00F, 0.88F, 0.42F, 0.52F);
+                    } else {
+                        wingsModel.renderToBuffer(poseStack, wingVc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+                                0.58F, 0.97F, 1.00F, 0.56F);
+                    }
                     poseStack.popPose();
                 }
                 poseStack.popPose();

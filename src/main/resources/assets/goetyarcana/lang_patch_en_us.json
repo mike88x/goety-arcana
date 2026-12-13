@@ -1,0 +1,13 @@
+{
+  "key.goetyarcana.armor_subskill": "Armor Sub-Skill (Rift Step / Aegis & Dash)",
+  "subtitles.goetyarcana.void_rift_step": "Void Rift Step folds space",
+  "subtitles.goetyarcana.soul_aegis_cast": "Soul Aegis blooms",
+  "subtitles.goetyarcana.soul_aerial_dash": "Soul Wings surge",
+  "subtitles.goetyarcana.soul_dive_whoosh": "Sonic dive wind tears",
+  "subtitles.goetyarcana.soul_dive_impact": "Dive shockwave erupts",
+  "subtitles.goetyarcana.soul_phoenix_cry": "Soul Phoenix cries",
+  "subtitles.goetyarcana.void_phase_shift": "Void Phase shifts",
+  "message.goetyarcana.soul_form.rebirth": "Defiant Rebirth: Your soul anchors itself once more!",
+  "message.goetyarcana.void_phase.enter": "Void Stride: Phased into the Void (damage-immune while sprinting)",
+  "message.goetyarcana.void_phase.exit": "Void Phase faded (20s cooldown)"
+}
