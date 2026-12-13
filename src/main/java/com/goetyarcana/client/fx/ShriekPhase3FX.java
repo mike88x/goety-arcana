@@ -87,14 +87,37 @@ public final class ShriekPhase3FX {
     private static long clientAge = 0L;
 
     static {
+        // 服务端（单人整合服线程）触发时必须丢回客户端主线程，
+        // 否则 playLocalSound / level.random 会跨线程访问 LegacyRandomSource 直接崩端。
         ShriekPhase3Visuals.bindClientSinksEx(
-                ShriekPhase3FX::handleAmalgamIntro,
-                ShriekPhase3FX::handleAmalgamAction,
-                ShriekBossBannerHud::updateBanner,
-                ShriekPhase3FX::handleBannerEx,
-                ShriekPhase3FX::handleAmalgamWorldFx,
-                ShriekPhase3FX::handleWeaponTrigger
+                (entityId, ex, ey, ez, durationTicks,
+                 s1x, s1y, s1z, hasS1, s2x, s2y, s2z, hasS2,
+                 s3x, s3y, s3z, hasS3) -> onClient(() ->
+                        ShriekPhase3FX.handleAmalgamIntro(entityId, ex, ey, ez, durationTicks,
+                                s1x, s1y, s1z, hasS1, s2x, s2y, s2z, hasS2,
+                                s3x, s3y, s3z, hasS3)),
+                (entityId, actionType, durationTicks) -> onClient(() ->
+                        ShriekPhase3FX.handleAmalgamAction(entityId, actionType, durationTicks)),
+                (entityId, hpRatio, shieldRatio, showIntroBanner, ttlTicks) -> onClient(() ->
+                        ShriekBossBannerHud.updateBanner(entityId, hpRatio, shieldRatio,
+                                showIntroBanner, ttlTicks)),
+                (entityId, hpRatio, shieldRatio, lineage, coreExposed, coreCharging,
+                 showIntroBanner, ttlTicks) -> onClient(() ->
+                        ShriekPhase3FX.handleBannerEx(entityId, hpRatio, shieldRatio, lineage,
+                                coreExposed, coreCharging, showIntroBanner, ttlTicks)),
+                (entityId, fxKind, x, y, z, dx, dy, dz) -> onClient(() ->
+                        ShriekPhase3FX.handleAmalgamWorldFx(entityId, fxKind, x, y, z, dx, dy, dz)),
+                (playerEntityId, weaponState, ox, oy, oz, dx, dy, dz, charged, durationTicks) ->
+                        onClient(() -> ShriekPhase3FX.handleWeaponTrigger(playerEntityId, weaponState,
+                                ox, oy, oz, dx, dy, dz, charged, durationTicks))
         );
+    }
+
+    private static void onClient(Runnable task) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc != null) {
+            mc.execute(task);
+        }
     }
 
     private ShriekPhase3FX() {
