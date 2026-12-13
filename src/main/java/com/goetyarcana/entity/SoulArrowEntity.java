@@ -11,6 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * 灵魂箭：普通箭被灵魂能量转化后的形态。
@@ -86,8 +87,19 @@ public class SoulArrowEntity extends Arrow {
             }
         }
 
-        // 命中即消失：避免留在目标体内被逐 tick 重复判定导致卡死
-        this.discard();
+        // 穿透：剩余层数 > 0 时把箭向前推离目标碰撞箱，避免逐 tick 重复命中
+        if (this.getPierceLevel() > 0) {
+            this.setPierceLevel((byte) (this.getPierceLevel() - 1));
+            Vec3 v = this.getDeltaMovement();
+            if (v.lengthSqr() < 1.0E-6D) {
+                v = this.getLookAngle();
+            }
+            this.setPos(this.getX() + v.x * 1.2D, this.getY() + v.y * 1.2D,
+                    this.getZ() + v.z * 1.2D);
+            this.setDeltaMovement(v);
+        } else {
+            this.discard();
+        }
     }
 
     @Override
