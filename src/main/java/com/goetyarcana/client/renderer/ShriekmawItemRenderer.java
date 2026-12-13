@@ -113,6 +113,15 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
         if (bashT > 0.01F) {
             shieldT = Math.max(shieldT, 1.0F);
         }
+        // 形态互斥清洗：防止盾/炮/鞭位移在 BEWLR 层叠加拉扯
+        if (shieldT > 0.15F || bashT > 0.05F) {
+            cannonT = 0.0F;
+            whipT = 0.0F;
+            whipPhase = 0.0F;
+        } else if (cannonT > 0.15F) {
+            whipT = 0.0F;
+            whipPhase = 0.0F;
+        }
 
         ShriekmawModel m = ensureModel();
         m.applyMorphPose(whipT, whipPhase, whipCombo, cannonT, shieldT, bashT, charged, ageTicks);
@@ -138,7 +147,9 @@ public final class ShriekmawItemRenderer extends BlockEntityWithoutLevelRenderer
                     ? (Mth.lerp(cannonT, 28.0F, 0.0F) * (1.0F - shieldT * 0.88F) - bashT * 10.0F)
                     : (Mth.lerp(cannonT, 28.0F, 0.0F) * (1.0F - shieldT) - bashT * 6.0F);
             pitchDeg = Mth.lerp(whipLift, pitchDeg, isFirst ? 8.0F : 0.0F);
-            float armSlipZ = idleFwdZ + 0.36F * cannonT + 0.14F * recoilT - 0.22F * shieldT - 0.24F * bashT;
+            float armSlipZ = idleFwdZ
+                    + (isFirst ? (0.36F * cannonT + 0.12F * recoilT) : (0.24F * cannonT + 0.06F * recoilT))
+                    - 0.22F * shieldT - 0.24F * bashT;
             float guardShiftX = isFirst
                     ? (isFirstRight ? (-0.28F * shieldT - 0.16F * bashT) : (0.28F * shieldT + 0.16F * bashT))
                     : ((isThirdRight ? -0.18F : 0.18F) * shieldT);

@@ -12,6 +12,7 @@ import net.minecraftforge.client.gui.overlay.ForgeGui;
 import net.minecraftforge.client.gui.overlay.IGuiOverlay;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 
 /**
@@ -44,8 +45,25 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
     private static int introAgeTicks = 0;
     private static int hudTicks = 0;
     private static boolean introActive = false;
+    private static Boolean topTooltipModLoaded;
 
     private ShriekBossBannerHud() {
+    }
+
+    private static boolean hasTopTooltipMod() {
+        if (topTooltipModLoaded == null) {
+            try {
+                ModList modList = ModList.get();
+                topTooltipModLoaded = modList != null && (
+                        modList.isLoaded("jade")
+                                || modList.isLoaded("wthit")
+                                || modList.isLoaded("theoneprobe")
+                );
+            } catch (Throwable ignored) {
+                topTooltipModLoaded = Boolean.FALSE;
+            }
+        }
+        return topTooltipModLoaded;
     }
 
     @SubscribeEvent
@@ -172,6 +190,9 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
             shakeY = Math.round(Mth.cos(animT * 3.1F) * amp * 0.5F);
         }
 
+        // 检测到 Jade / WTHIT / TOP 时平稳下移 44px 让出顶部居中信息框，未装时保持贴顶原位
+        int topOffset = (hasTopTooltipMod() && screenHeight >= 220) ? 44 : 0;
+
         if (introActive) {
             float p = Mth.clamp((introAgeTicks + partialTick) / (float) INTRO_TICKS, 0.0F, 1.0F);
             float openAlpha = p < 0.18F ? (p / 0.18F) : (p > 0.85F ? (1.0F - (p - 0.85F) / 0.15F) : 1.0F);
@@ -180,7 +201,7 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
             int bw = Math.min(460, screenWidth - 40);
             int bh = 58;
             int bx = (screenWidth - bw) / 2 + shakeX;
-            int by = 14 + shakeY;
+            int by = 14 + topOffset + shakeY;
 
             int bgA = toByte(0.78F * alpha);
             graphics.fill(bx, by, bx + bw, by + bh, (bgA << 24) | 0x090C18);
@@ -209,7 +230,7 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
             // 常驻紧凑顶端三段暗金铆钉精英血条
             int barW = Math.min(272, screenWidth - 80);
             int barX = (screenWidth - barW) / 2 + shakeX;
-            int barY = 20 + shakeY;
+            int barY = 20 + topOffset + shakeY;
             int panelBottom = coreCharging ? barY + 23 : barY + 13;
             graphics.fill(barX - 10, barY - 15, barX + barW + 10, panelBottom, (toByte(0.52F * fade) << 24) | 0x090C18);
 

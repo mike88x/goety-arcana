@@ -225,11 +225,16 @@ public class ShriekmawModel extends Model {
         this.jawUpper.xRot -= idleBreathe;
         this.jawLower.xRot += idleBreathe;
 
-        // 1. 左键：裂颚张口露幽火腔，5 节主刃紧凑微弹蓄势，6 根骨肋前倾张爪牵引 6 股魂筋射出世界主筋腱鞭
-        if (whipT > 0.001F || (whipPhase > 0.001F && whipPhase < 0.999F)) {
+        // 三态严格单态主导权重隔离，根治连招快切时 6 根骨肋与裂颚多态叠加拧麻花
+        float shieldW = Mth.clamp(Math.max(shieldT, bashT), 0.0F, 1.0F);
+        float cannonW = Mth.clamp(cannonT * (1.0F - shieldW), 0.0F, 1.0F);
+        float whipMask = Mth.clamp(1.0F - Math.max(shieldW, cannonW) * 1.4F, 0.0F, 1.0F);
+
+        // 1. 左键：裂颚张口露幽火腔，5 节主刃紧凑微弹蓄势，6 根骨肋前倾张爪
+        if (whipMask > 0.01F && (whipT > 0.001F || (whipPhase > 0.001F && whipPhase < 0.999F))) {
             float p = Mth.clamp(whipPhase, 0.0F, 1.0F);
             boolean usePhase = whipPhase > 0.001F && whipPhase < 0.999F;
-            float jawEnv = usePhase ? whipSegEnv(p, 0.00F) : Mth.clamp(whipT, 0.0F, 1.0F);
+            float jawEnv = (usePhase ? whipSegEnv(p, 0.00F) : Mth.clamp(whipT, 0.0F, 1.0F)) * whipMask;
 
             this.jawUpper.xRot -= 0.36F * jawEnv;
             this.jawLower.xRot += 0.38F * jawEnv;
@@ -241,7 +246,7 @@ public class ShriekmawModel extends Model {
             this.bladeL1.z -= 1.4F * jawEnv;
             this.bladeL2.z -= 1.1F * jawEnv;
 
-            // 护手两侧 6 根骨肋前倾张爪（与世界空间 6 股绞合魂筋根束一一咬合）
+            // 护手两侧 6 根骨肋前倾张爪（与世界空间骨鞭咬合）
             float ribFwd = 1.8F * jawEnv;
             this.ribL1.z -= ribFwd; this.ribL1.yRot = Mth.lerp(jawEnv, 1.120F, 1.34F); this.ribL1.zRot -= 0.08F * jawEnv;
             this.ribL2.z -= ribFwd; this.ribL2.yRot = Mth.lerp(jawEnv, 1.180F, 1.36F);
@@ -252,8 +257,8 @@ public class ShriekmawModel extends Model {
         }
 
         // 2. 短按右键：反折骸骨臂炮（握柄隐入袖内，6 根铁肋向 +Z 后方紧抱小臂，裂颚张开成炮口）
-        if (cannonT > 0.001F) {
-            float c = Mth.clamp(cannonT, 0.0F, 1.0F);
+        if (cannonW > 0.001F) {
+            float c = cannonW;
             float shrink = Mth.lerp(c, 1.0F, 0.05F);
             this.pommel.xScale = shrink; this.pommel.yScale = shrink; this.pommel.zScale = shrink;
             this.grip.xScale = shrink; this.grip.yScale = shrink; this.grip.zScale = shrink;
@@ -281,12 +286,11 @@ public class ShriekmawModel extends Model {
         }
 
         // 3. 长按右键：可移动肋骨魂盾 + 举盾冲撞尖锥突刺收拢
-        float guardSpread = Mth.clamp(shieldT * (1.0F - cannonT * 0.75F), 0.0F, 1.0F);
-        if (guardSpread > 0.001F) {
+        if (shieldW > 0.001F) {
             float b = Mth.clamp(bashT, 0.0F, 1.0F);
             float bashFold = 0.42F * b;
-            this.jawUpper.xRot -= 0.26F * guardSpread - 0.18F * b;
-            this.jawLower.xRot += 0.26F * guardSpread - 0.18F * b;
+            this.jawUpper.xRot -= 0.26F * shieldW - 0.18F * b;
+            this.jawLower.xRot += 0.26F * shieldW - 0.18F * b;
 
             this.ribL1.z -= 1.6F * b;
             this.ribL2.z -= 2.0F * b;
@@ -295,13 +299,13 @@ public class ShriekmawModel extends Model {
             this.ribR2.z -= 2.0F * b;
             this.ribR3.z -= 1.6F * b;
 
-            this.ribL1.yRot -= (0.86F - bashFold) * guardSpread; this.ribL1.zRot -= 0.16F * guardSpread;
-            this.ribL2.yRot -= (0.94F - bashFold) * guardSpread;
-            this.ribL3.yRot -= (0.86F - bashFold) * guardSpread; this.ribL3.zRot += 0.16F * guardSpread;
+            this.ribL1.yRot -= (0.86F - bashFold) * shieldW; this.ribL1.zRot -= 0.16F * shieldW;
+            this.ribL2.yRot -= (0.94F - bashFold) * shieldW;
+            this.ribL3.yRot -= (0.86F - bashFold) * shieldW; this.ribL3.zRot += 0.16F * shieldW;
 
-            this.ribR1.yRot += (0.86F - bashFold) * guardSpread; this.ribR1.zRot += 0.16F * guardSpread;
-            this.ribR2.yRot += (0.94F - bashFold) * guardSpread;
-            this.ribR3.yRot += (0.86F - bashFold) * guardSpread; this.ribR3.zRot -= 0.16F * guardSpread;
+            this.ribR1.yRot += (0.86F - bashFold) * shieldW; this.ribR1.zRot += 0.16F * shieldW;
+            this.ribR2.yRot += (0.94F - bashFold) * shieldW;
+            this.ribR3.yRot += (0.86F - bashFold) * shieldW; this.ribR3.zRot -= 0.16F * shieldW;
         }
     }
 
