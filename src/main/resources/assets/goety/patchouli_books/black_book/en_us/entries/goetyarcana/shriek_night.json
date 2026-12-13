@@ -1,12 +1,12 @@
 {
-  "name": "Shriek Night & Altar",
+  "name": "Shriek Night: Compendium",
   "icon": "goetyarcana:shriek_altar",
   "category": "goety:goetyarcana",
   "pages": [
     {
       "type": "patchouli:text",
-      "title": "The Rift Moon",
-      "text": "This is no ordinary blood moon. It does not stain the moon red—it tears a sculk rift straight across the sky.$(br2)Offer an $(item)Echo Shard$() to a completed $(item)Shriek Altar$(), and the night is pinned in place. Monsters gain brittle Soul Shields and leave restless Echoes behind."
+      "title": "The Rift Moon & Soul Draw",
+      "text": "No ordinary blood moon—it tears a sculk rift directly across the night sky.$(br2)• $(bold)Soul-Scaled Odds$(): Higher Soul Energy among Overworld players increases natural odds (0% below 1,000 up to 38% at high reserves);$(br)• $(bold)4-Day Quiescence$(): After any Shriek Night ends or is blocked, it cannot trigger again for $(bold)4 natural days$();$(br)• $(bold)Dynamic Tiers$(): Tier I keeps the Amalgam sealed; Tier II/III open wide rifts."
     },
     {
       "type": "patchouli:multiblock",
@@ -50,17 +50,79 @@
         },
         "symmetrical": true
       },
-      "text": "Any deepslate brick variant works for the base. Stack two $(item)Shriek Pillars$() and one $(item)Shriek Brazier$() on each corner."
+      "text": "Any deepslate brick base works; stack two $(item)Wailing Pillars$() and one $(item)Soul-Shriek Brazier$() on each corner. Offer an $(item)Echo Shard$() outside the 4-day quiescence window to awaken the night."
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goetyarcana:shriek_altar",
+      "title": "Ritual: Shriek Altar",
+      "text": "Forged through a Magic Ritual around a Sculk Shrieker; all four braziers ignite with soul flame once complete."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "goetyarcana:shriek_pillar",
+      "recipe2": "goetyarcana:shriek_brazier",
+      "title": "Pillars & Braziers",
+      "text": "Built from deepslate bricks, sculk, soul sand, iron, and soul lanterns."
     },
     {
       "type": "patchouli:text",
-      "title": "Dynamic Tiers",
-      "text": "The moon weighs your gear before unveiling its worst:$(br)• $(bold)Tier I$(): Restrained spawning; the Shriek Amalgam never appears.$(br)• $(bold)Tier II / III$(): Rifts tear wider and summon elite horrors past midnight."
+      "title": "Nightquell Ward (Suppressor)",
+      "text": "An early-game silencing phial for builders or travelers wishing to hush the Rift Moon.$(br2)• $(bold)During Shriek Night$(): Shatter with RMB to emit a muting dome, ending the night peacefully and restoring sleep (grants no clear reward);$(br)• $(bold)Outside Shriek Night$(): Seals both natural and altar awakenings for the next $(bold)4 natural days$()."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "goetyarcana:nightquell_ward",
+      "title": "Nightquell Ward Recipe",
+      "text": "Combines sound-damping wool, amethyst shards, soul sand, soul torch, and a glass bottle."
     },
     {
       "type": "patchouli:text",
-      "title": "Night Horrors",
-      "text": "Three sculk-bound creatures stalk the night:$(br)• $(bold)Shriek Wraith$(): Fires armor-eroding sonic bolts (drops $(item)Wraith Vocal Sac$()).$(br)• $(bold)Shriek Lanternbearer$(): Sustains rifts and rallies allies (drops $(item)Lantern Soul Ribs$()).$(br)• $(bold)Rift Stalker$(): Devours echoes to lunge in frenzy (drops $(item)Stalker Void Maw$())."
+      "title": "Three Night Horrors",
+      "text": "Alongside shielded foes and Shriek Echoes, three hunters prowl the rift:$(br)• $(bold)Shriek Wraith$(): Fires armor-eroding sonic bolts; drops $(item)Wraith Vocal Sac$().$(br)• $(bold)Shriek Lanternbearer$(): Sustains rifts and buffs allies; drops $(item)Soul-Cage Ribs$().$(br)• $(bold)Rift Stalker$(): Devours echoes to lunge in frenzy; drops $(item)Rift-Stalker Maw$()."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Shriek Amalgam — Lineage",
+      "text": "Past 3:00 AM, challengers in $(bold)Tier II or III$() draw the $(bold)Shriek Amalgam$(), which tears three night hunters apart at 18–28 blocks to fuse into a twin-skulled horror.$(br2)It inherits a random dominant lineage ($(bold)Wraith / Lantern / Stalker / Trinity$()) and commands a $(bold)solid bone-iron grappling claw$(), spectral lantern summons, and shadow ambushes."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Rivets & Chest Core Laser",
+      "text": "Capped at 30 damage per hit, guarded by two hard phase locks:$(br)• At $(bold)66%$() and $(bold)33%$() HP, rivets snap to lock health and raise a $(bold)7-second invulnerable shield$();$(br)• Strike its exposed chest core while charging or sweeping its 33% laser to stagger and break it;$(br)• Slaying it drops $(item)Amalgam Soul Core$() and $(bold)ends the Shriek Night immediately$()."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Shriekmaw — Moon-Forging",
+      "text": "A breathing bone weapon cannot be assembled on a crafting table.$(br2)Gather $(item)Wraith Vocal Sac$(), $(item)Soul-Cage Ribs$(), $(item)Rift-Stalker Maw$(), and $(item)Amalgam Soul Core$() (in inventory or beside the altar). Beneath a Shriek Night moon, right-click a formed $(item)Shriek Altar$() while holding $(bold)any one$() of the four relics for a 4-second moon-forging."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Shriekmaw — Three Forms",
+      "text": "• $(bold)LMB — 6.0B Latching Whip$(): Exact 1:1 6.0-block reach; strikes cleave $(bold)2.4 blocks$() around impact for 65% AoE and latch onto the main target for 0.9s (3 continuous bite ticks, instantly released if you swap forms);$(br)• $(bold)Tap RMB — Arm Cannon$(): Fires a heavy detonating soul-shell;$(br)• $(bold)Hold RMB — Occult Ward$(): Mobile hex shield; LMB while guarding to shield-bash and charge the cannon."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Resonant Shriek Focus",
+      "text": "A Necromancy focus infused with sculk resonance.$(br2)• $(bold)Standard Wand$(): Emits a wall-piercing sonic cone branding 5s Echomark and triggering chaining echo blasts;$(br)• $(bold)Necro Staff$(): Channels up to a 6-second sustained death beam blocked by solid walls but piercing mobs to chain echo lightning. Half Soul cost and longer reach during Shriek Night."
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goetyarcana:resonant_shriek_focus",
+      "title": "Ritual: Resonant Focus",
+      "text": "Crafted in a Necroturgy Ritual using Echo Shards and night relics."
     }
-  ]
+  ],
+  "extra_recipe_mappings": {
+    "goetyarcana:shriek_altar": 2,
+    "goetyarcana:shriek_pillar": 3,
+    "goetyarcana:shriek_brazier": 3,
+    "goetyarcana:nightquell_ward": 5,
+    "goetyarcana:wraith_vocal_sac": 6,
+    "goetyarcana:lantern_soul_ribs": 6,
+    "goetyarcana:stalker_void_maw": 6,
+    "goetyarcana:amalgam_heart": 8,
+    "goetyarcana:shriekmaw": 9,
+    "goetyarcana:resonant_shriek_focus": 12
+  }
 }

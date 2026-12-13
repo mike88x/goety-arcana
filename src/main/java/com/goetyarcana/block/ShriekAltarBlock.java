@@ -154,6 +154,12 @@ public class ShriekAltarBlock extends Block {
                     "message.goetyarcana.shriek_altar.echo"), true);
             return InteractionResult.CONSUME;
         }
+        if (com.goetyarcana.event.ShriekNightManager.onCooldown(server)) {
+            player.displayClientMessage(Component.translatable(
+                    "message.goetyarcana.shriek_night.cooldown",
+                    com.goetyarcana.event.ShriekNightManager.cooldownDaysLeft(server)), true);
+            return InteractionResult.CONSUME;
+        }
         if (ShriekNightManager.isActive(server) || state.getValue(STAGE) == ShriekAltarStage.ACTIVE) {
             player.displayClientMessage(Component.translatable(
                     "message.goetyarcana.shriek_altar.active"), true);

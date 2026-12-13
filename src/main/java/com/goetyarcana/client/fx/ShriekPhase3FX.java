@@ -511,7 +511,8 @@ public final class ShriekPhase3FX {
 
         if (weaponState == ShriekPhase3Visuals.WEAPON_STATE_WHIP) {
             st.whipCombo = -st.whipCombo;
-            int whipDur = 14;
+            int targetId = level != null ? findVisualWhipTarget(level, playerEntityId, new Vec3(ox, oy, oz), dir) : -1;
+            int whipDur = targetId >= 0 ? 22 : 14;
             st.whipAge = 0;
             st.whipDuration = whipDur;
             st.whipActive = true;
@@ -533,13 +534,17 @@ public final class ShriekPhase3FX {
                         BURST_FX.removeIf(b -> b.kind == WorldBurstFx.KIND_WHIP_SLASH && b.ownerEntityId == playerEntityId);
                     }
                 }
-                int targetId = findVisualWhipTarget(level, playerEntityId, new Vec3(ox, oy, oz), dir);
                 addBurst(new WorldBurstFx(WorldBurstFx.KIND_WHIP_SLASH, ox, oy, oz, dir.x, dir.y, dir.z,
                         parryCharged, whipDur, 0, playerEntityId, st.whipCombo, targetId));
                 level.playLocalSound(ox, oy, oz, ModSounds.SHRIEKMAW_WHIP.get(),
                         SoundSource.PLAYERS, 0.95F, 0.94F + level.random.nextFloat() * 0.12F, false);
             }
         } else if (weaponState == ShriekPhase3Visuals.WEAPON_STATE_CANNON) {
+            if (playerEntityId >= 0) {
+                synchronized (BURST_FX) {
+                    BURST_FX.removeIf(b -> b.kind == WorldBurstFx.KIND_WHIP_SLASH && b.ownerEntityId == playerEntityId);
+                }
+            }
             st.cannonHoldTicks = Math.max(st.cannonHoldTicks, Mth.clamp(Math.min(durationTicks, 12), 8, 14));
             st.recoil = 1.0F;
             st.whipActive = false;
@@ -565,6 +570,11 @@ public final class ShriekPhase3FX {
                         SoundSource.PLAYERS, 1.05F, parryCharged ? 0.86F : 1.00F, false);
             }
         } else if (weaponState == ShriekPhase3Visuals.WEAPON_STATE_BASH) {
+            if (playerEntityId >= 0) {
+                synchronized (BURST_FX) {
+                    BURST_FX.removeIf(b -> b.kind == WorldBurstFx.KIND_WHIP_SLASH && b.ownerEntityId == playerEntityId);
+                }
+            }
             int bashDur = Mth.clamp(durationTicks, 8, 24);
             int bashFxDur = Math.max(16, bashDur);
             st.bashHoldTicks = Math.max(st.bashHoldTicks, bashDur);
@@ -585,6 +595,11 @@ public final class ShriekPhase3FX {
                         SoundSource.PLAYERS, 1.08F, 0.98F, false);
             }
         } else if (weaponState == ShriekPhase3Visuals.WEAPON_STATE_SHIELD) {
+            if (playerEntityId >= 0) {
+                synchronized (BURST_FX) {
+                    BURST_FX.removeIf(b -> b.kind == WorldBurstFx.KIND_WHIP_SLASH && b.ownerEntityId == playerEntityId);
+                }
+            }
             st.shieldHoldTicks = Math.max(st.shieldHoldTicks, Mth.clamp(durationTicks, 4, 40));
             st.whipActive = false;
             st.whipHoldTicks = 0;
@@ -979,8 +994,9 @@ public final class ShriekPhase3FX {
                 }
             }
 
-            // 视觉自动锁敌终点（未锁定或目标已亡则退回准星前方 5.2 格）
-            Vec3 targetPos = eyeBase.add(forward.scale(5.2D));
+            // V19.5 视觉锁敌终点与 6.0 格 1:1 鞭长统一（未锁定退回准星前方 6.0 格）
+            Vec3 targetPos = eyeBase.add(forward.scale(6.0D));
+            boolean latched = fx.targetEntityId >= 0 && fx.maxAge >= 20;
             if (fx.targetEntityId >= 0) {
                 Entity tEnt = level.getEntity(fx.targetEntityId);
                 if (tEnt != null && tEnt.isAlive()) {
@@ -988,15 +1004,19 @@ public final class ShriekPhase3FX {
                     Vec3 span = aimPt.subtract(origin);
                     double len = span.length();
                     if (len > 0.4D) {
-                        targetPos = len > 6.5D ? origin.add(span.scale(6.5D / len)) : aimPt;
+                        targetPos = len > 6.0D ? origin.add(span.scale(6.0D / len)) : aimPt;
                     }
+                } else {
+                    latched = false;
                 }
             }
 
-            // 三次贝塞尔直吐软鞭曲线（前 25% 沿裂颚口方向直吐，后段高弹力大弧甩抽与弹性卷回）
-            float ext = computeTendonExtension(p);
+            // 三次贝塞尔直吐软鞭曲线（前段沿裂颚口直吐，咬住期间高频绷颤啮噬，结束后弹性卷回）
+            float ext = computeTendonExtension(p, latched);
             float whipCrack;
-            if (p < 0.28F) {
+            if (latched && p >= 0.18F && p <= 0.82F) {
+                whipCrack = (float) Math.sin((fx.age + pt) * 1.9D) * 0.085F;
+            } else if (p < 0.28F) {
                 float u = p / 0.28F;
                 whipCrack = Mth.sin(u * (float) Math.PI) * 1.15F;
             } else if (p < 0.52F) {
@@ -1009,6 +1029,10 @@ public final class ShriekPhase3FX {
 
             Vec3 p0 = origin;
             Vec3 p3 = origin.lerp(targetPos, ext);
+            if (latched && p >= 0.18F && p <= 0.82F) {
+                double jitter = Math.sin((fx.age + pt) * 1.9D) * 0.045D;
+                p3 = p3.add(right.scale(jitter * dirSign)).add(up.scale(Math.cos((fx.age + pt) * 2.4D) * 0.032D));
+            }
             double distNow = Math.max(0.25D, p3.subtract(p0).length());
             Vec3 toTarget = p3.subtract(p0).normalize();
             Vec3 launchDir = exitDir.scale(0.68D).add(toTarget.scale(0.32D)).normalize();
@@ -1086,9 +1110,11 @@ public final class ShriekPhase3FX {
                         minBoneSq, fadeBoneSq, minFrontDot, dirSign, fade * 1.01F, FULL_LIGHT, true);
             }
 
-            // 层 3：抽中瞬间（p=0.24..0.62）在 targetPos 爆出斜向鞭花破空斩弧 + 6 枚四溅火星（贴脸安全裁剪）
-            if (p > 0.24F && p < 0.62F) {
-                float slashT = (p - 0.24F) / 0.38F;
+            // 层 3：命中瞬间 2.4 格范围扫伤横向裂弧 + 咬住期间 3 次持续啮噬咬痕星芒（贴脸安全裁剪）
+            float sweepStart = latched ? 0.16F : 0.24F;
+            float sweepEnd = latched ? 0.46F : 0.62F;
+            if (p > sweepStart && p < sweepEnd) {
+                float slashT = (p - sweepStart) / (sweepEnd - sweepStart);
                 float slashAlpha = Mth.sin(slashT * (float) Math.PI) * 0.90F;
                 Vec3 tipHit = pts[segs];
                 boolean tipSafe = tipHit.distanceToSqr(camPos) >= minBoneSq
@@ -1101,10 +1127,18 @@ public final class ShriekPhase3FX {
                     poseStack.mulPose(Axis.YP.rotation(yaw));
                     poseStack.mulPose(Axis.XP.rotationDegrees(64.0F));
                     poseStack.mulPose(Axis.ZP.rotationDegrees((float) (dirSign * (-28.0D + slashT * 56.0D))));
-                    float half = 0.95F + slashT * 0.32F;
+                    float half = 1.45F + slashT * 0.95F;
                     VertexConsumer arcVc = buffers.getBuffer(RenderType.entityTranslucent(WHIP_SLASH_TEX));
                     emitBillboardQuad(arcVc, poseStack.last().pose(), poseStack.last().normal(), half,
                             fx.charged ? 0.84F : 0.44F, fx.charged ? 0.54F : 0.72F, fx.charged ? 0.96F : 0.86F, slashAlpha);
+                    poseStack.popPose();
+
+                    // 克制的 2.4 格范围扫伤外沿细弧环
+                    poseStack.pushPose();
+                    poseStack.translate(tipHit.x, tipHit.y, tipHit.z);
+                    VertexConsumer ringVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
+                    emitRing(ringVc, poseStack.last().pose(), 0.65F + slashT * 1.75F, 0.12F,
+                            fx.charged ? 0.82F : 0.44F, fx.charged ? 0.52F : 0.86F, 1.0F, slashAlpha * 0.72F);
                     poseStack.popPose();
                 }
 
@@ -1112,14 +1146,14 @@ public final class ShriekPhase3FX {
                 int sa = toByte(slashAlpha * 0.92F);
                 for (int k = 0; k < 6; k++) {
                     float az = k * 1.0471976F + (float) dirSign * 0.45F;
-                    float spread = 0.24F + slashT * 1.05F;
+                    float spread = 0.30F + slashT * 1.55F;
                     Vec3 sp = tipHit
                             .add(right.scale(Math.cos(az) * spread))
                             .add(up.scale(Math.sin(az) * spread * 0.70D - slashT * 0.28D));
                     if (sp.distanceToSqr(camPos) < minStripSq) {
                         continue;
                     }
-                    float boxH = 0.046F * (1.0F - slashT * 0.55F);
+                    float boxH = 0.048F * (1.0F - slashT * 0.55F);
                     poseStack.pushPose();
                     poseStack.translate(sp.x, sp.y, sp.z);
                     poseStack.mulPose(Axis.XP.rotationDegrees((fx.age + pt) * (24.0F + k * 5.0F)));
@@ -1127,6 +1161,47 @@ public final class ShriekPhase3FX {
                     emitSolidColorBox(sparkVc, poseStack.last().pose(), boxH, boxH, boxH * 1.35F,
                             fx.charged ? 216 : 72, fx.charged ? 156 : 198, fx.charged ? 244 : 224, sa);
                     poseStack.popPose();
+                }
+            }
+
+            // 咬住滞留期（0.20..0.80）：3 个啮噬节拍中心（0.24 / 0.48 / 0.72）在目标处炸出交叉咬痕星芒 + 小骨星
+            if (latched && p >= 0.20F && p <= 0.80F) {
+                Vec3 tipHit = pts[segs];
+                boolean tipSafe = tipHit.distanceToSqr(camPos) >= minBoneSq
+                        && (firstPersonSelf || tipHit.subtract(camPos).dot(camFwd) > minFrontDot);
+                float[] biteBeats = {0.24F, 0.48F, 0.72F};
+                for (int bIdx = 0; bIdx < biteBeats.length; bIdx++) {
+                    float dBeat = Math.abs(p - biteBeats[bIdx]);
+                    if (dBeat > 0.09F) {
+                        continue;
+                    }
+                    float bt = 1.0F - dBeat / 0.09F;
+                    if (tipSafe) {
+                        VertexConsumer biteVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
+                        Matrix4f bMat = poseStack.last().pose();
+                        Vec3 slash1A = tipHit.add(right.scale(-0.34D)).add(up.scale(0.30D));
+                        Vec3 slash1B = tipHit.add(right.scale(0.34D)).add(up.scale(-0.30D));
+                        Vec3 slash2A = tipHit.add(right.scale(-0.34D)).add(up.scale(-0.30D));
+                        Vec3 slash2B = tipHit.add(right.scale(0.34D)).add(up.scale(0.30D));
+                        int ba = toByte(bt * 0.90F);
+                        emitCrossStrip(biteVc, bMat, slash1A, slash1B, up, forward, 0.024F, 0.024F, 128, 246, 255, ba);
+                        emitCrossStrip(biteVc, bMat, slash2A, slash2B, up, forward, 0.024F, 0.024F, 212, 134, 255, ba);
+
+                        VertexConsumer sparkVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_SOLID_BLADE);
+                        for (int k = 0; k < 4; k++) {
+                            double ang = k * 1.5707963D + bIdx * 0.65D;
+                            double rOut = 0.16D + (1.0F - bt) * 0.42D;
+                            Vec3 sp = tipHit.add(right.scale(Math.cos(ang) * rOut)).add(up.scale(Math.sin(ang) * rOut));
+                            if (sp.distanceToSqr(camPos) < minStripSq) {
+                                continue;
+                            }
+                            poseStack.pushPose();
+                            poseStack.translate(sp.x, sp.y, sp.z);
+                            emitSolidColorBox(sparkVc, poseStack.last().pose(), 0.036F * bt, 0.036F * bt, 0.036F * bt,
+                                    218, 246, 255, ba);
+                            poseStack.popPose();
+                        }
+                    }
                 }
             }
         } else if (fx.kind == WorldBurstFx.KIND_CANNON_BLAST) {
@@ -1979,9 +2054,9 @@ public final class ShriekPhase3FX {
     // 顶点绘制工具（V12 筋腱骨鞭曲线、交叉筋腱带与高密骨节链）
     // -----------------------------------------------------------------------
 
-    /** 客户端 6.2 格视线圆锥内视觉锁敌，用于让鞭梢精确抽击面前目标胸口。 */
+    /** 客户端 6.0 格视线圆锥内视觉锁敌，用于让鞭梢精确抽击面前目标胸口（与服务端攻击距离 1:1）。 */
     private static int findVisualWhipTarget(ClientLevel level, int ownerEntityId, Vec3 eyePos, Vec3 lookDir) {
-        AABB box = new AABB(eyePos, eyePos.add(lookDir.scale(6.2D))).inflate(2.2D);
+        AABB box = new AABB(eyePos, eyePos.add(lookDir.scale(6.0D))).inflate(2.2D);
         int bestId = -1;
         double bestScore = Double.MAX_VALUE;
         for (LivingEntity ent : level.getEntitiesOfClass(LivingEntity.class, box,
@@ -1989,7 +2064,7 @@ public final class ShriekPhase3FX {
             Vec3 center = ent.position().add(0.0D, ent.getBbHeight() * 0.55D, 0.0D);
             Vec3 to = center.subtract(eyePos);
             double dist = to.length();
-            if (dist < 0.8D || dist > 6.2D) {
+            if (dist < 0.8D || dist > 6.0D) {
                 continue;
             }
             double dot = to.scale(1.0D / dist).dot(lookDir);
@@ -2005,6 +2080,22 @@ public final class ShriekPhase3FX {
     }
 
     private static float computeTendonExtension(float p) {
+        return computeTendonExtension(p, false);
+    }
+
+    private static float computeTendonExtension(float p, boolean latched) {
+        if (latched) {
+            if (p < 0.18F) {
+                float u = Mth.clamp(p / 0.18F, 0.0F, 1.0F);
+                float inv = 1.0F - u;
+                return 1.0F - inv * inv * inv;
+            }
+            if (p < 0.82F) {
+                return 1.0F;
+            }
+            float u = Mth.clamp((p - 0.82F) / 0.18F, 0.0F, 1.0F);
+            return 1.0F - u * u;
+        }
         if (p < 0.28F) {
             float u = Mth.clamp(p / 0.28F, 0.0F, 1.0F);
             float inv = 1.0F - u;

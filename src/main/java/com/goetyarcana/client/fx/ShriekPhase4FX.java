@@ -12,6 +12,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -45,8 +47,11 @@ public final class ShriekPhase4FX {
     private static final List<MoonForgeFx> MOON_FORGES = new ArrayList<>();
     private static final List<ResonantWaveFx> WAVE_FX = new ArrayList<>();
     private static final List<EchoChainFx> CHAIN_FX = new ArrayList<>();
+    private static final List<NightquellDomeFx> DOME_FX = new ArrayList<>();
     private static final Map<Integer, EchoMarkState> ECHO_MARKS = new ConcurrentHashMap<>();
     private static final Map<Integer, ResonantBeamState> ACTIVE_BEAMS = new ConcurrentHashMap<>();
+    private static final SoundEvent NIGHTQUELL_CHIME_EVENT = SoundEvent.createVariableRangeEvent(
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "nightquell_ward_use"));
 
     static {
         // 所有回调统一丢回客户端渲染主线程，杜绝单机整合服线程并发崩溃
@@ -61,6 +66,10 @@ public final class ShriekPhase4FX {
         ShriekPhase4Visuals.bindBeamSink(
                 (cid, ox, oy, oz, ex, ey, ez, night, ttl) -> runOnClientThread(
                         () -> handleResonantBeam(cid, ox, oy, oz, ex, ey, ez, night, ttl))
+        );
+        ShriekPhase4Visuals.bindNightquellSink(
+                (x, y, z, dispelled) -> runOnClientThread(
+                        () -> handleNightquellDome(x, y, z, dispelled))
         );
     }
 
@@ -153,6 +162,17 @@ public final class ShriekPhase4FX {
         }
     }
 
+    private static void handleNightquellDome(double x, double y, double z, boolean dispelledNight) {
+        synchronized (DOME_FX) {
+            DOME_FX.add(new NightquellDomeFx(x, y, z, dispelledNight, ShriekPhase4Visuals.DEFAULT_NIGHTQUELL_TICKS));
+        }
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != null) {
+            level.playLocalSound(x, y + 0.8D, z, NIGHTQUELL_CHIME_EVENT,
+                    SoundSource.PLAYERS, 1.05F, dispelledNight ? 0.96F : 1.06F, false);
+        }
+    }
+
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
@@ -191,6 +211,15 @@ public final class ShriekPhase4FX {
             Iterator<EchoChainFx> it = CHAIN_FX.iterator();
             while (it.hasNext()) {
                 EchoChainFx fx = it.next();
+                if (++fx.age >= fx.maxAge) {
+                    it.remove();
+                }
+            }
+        }
+        synchronized (DOME_FX) {
+            Iterator<NightquellDomeFx> it = DOME_FX.iterator();
+            while (it.hasNext()) {
+                NightquellDomeFx fx = it.next();
                 if (++fx.age >= fx.maxAge) {
                     it.remove();
                 }
@@ -240,6 +269,9 @@ public final class ShriekPhase4FX {
         synchronized (CHAIN_FX) {
             CHAIN_FX.clear();
         }
+        synchronized (DOME_FX) {
+            DOME_FX.clear();
+        }
         ECHO_MARKS.clear();
         ACTIVE_BEAMS.clear();
     }
@@ -266,8 +298,12 @@ public final class ShriekPhase4FX {
         synchronized (CHAIN_FX) {
             chainSnap = CHAIN_FX.isEmpty() ? List.of() : new ArrayList<>(CHAIN_FX);
         }
+        List<NightquellDomeFx> domeSnap;
+        synchronized (DOME_FX) {
+            domeSnap = DOME_FX.isEmpty() ? List.of() : new ArrayList<>(DOME_FX);
+        }
         if (forgeSnap.isEmpty() && waveSnap.isEmpty() && chainSnap.isEmpty()
-                && ECHO_MARKS.isEmpty() && ACTIVE_BEAMS.isEmpty()) {
+                && domeSnap.isEmpty() && ECHO_MARKS.isEmpty() && ACTIVE_BEAMS.isEmpty()) {
             return;
         }
 
@@ -287,6 +323,9 @@ public final class ShriekPhase4FX {
         }
         for (EchoChainFx fx : chainSnap) {
             renderEchoChain(fx, pt, poseStack, buffers);
+        }
+        for (NightquellDomeFx fx : domeSnap) {
+            renderNightquellDome(fx, pt, poseStack, buffers);
         }
         renderEchoMarks(level, pt, poseStack, buffers);
         renderResonantBeams(mc, level, pt, poseStack, buffers);
@@ -727,6 +766,68 @@ public final class ShriekPhase4FX {
     }
 
     // -----------------------------------------------------------------------
+    // 6. 止夜阻断剂「静谧镇夜瓶」消音穹波 3D 特效
+    // -----------------------------------------------------------------------
+
+    private static void renderNightquellDome(NightquellDomeFx fx, float pt,
+                                             PoseStack poseStack, MultiBufferSource.BufferSource buffers) {
+        float p = Mth.clamp((fx.age + pt) / (float) fx.maxAge, 0.0F, 1.0F);
+        float ease = 1.0F - (1.0F - p) * (1.0F - p);
+        float alpha = (p < 0.12F ? (p / 0.12F) : (1.0F - (p - 0.12F) / 0.88F));
+        alpha = Mth.clamp(alpha * alpha * 0.92F, 0.0F, 0.92F);
+        if (alpha <= 0.02F) {
+            return;
+        }
+        VertexConsumer pureVc = buffers.getBuffer(Phase4RenderType.PURE_COLOR_LIGHTNING);
+        VertexConsumer solidVc = buffers.getBuffer(Phase4RenderType.PURE_COLOR_SOLID_BLADE);
+
+        float maxRad = fx.dispelledNight ? 5.2F : 3.6F;
+        poseStack.pushPose();
+        poseStack.translate(fx.x, fx.y + 0.08D, fx.z);
+        // 三圈柔和银白 / 古铜金 / 银青贴地扩散环
+        emitRing(pureVc, poseStack.last().pose(), 0.45F + ease * maxRad, 0.12F,
+                0.76F, 0.96F, 1.0F, alpha * 0.72F);
+        emitRing(pureVc, poseStack.last().pose(), 0.35F + ease * maxRad * 0.76F, 0.09F,
+                0.96F, 0.86F, 0.56F, alpha * 0.68F);
+        emitRing(pureVc, poseStack.last().pose(), 0.25F + ease * maxRad * 0.52F, 0.07F,
+                0.94F, 0.97F, 1.0F, alpha * 0.65F);
+
+        // 6 条穹顶收拢静谧弧丝（从地面贴环弓起收向头顶 2.2 格处）
+        Matrix4f dMat = poseStack.last().pose();
+        float domeR = 0.42F + ease * maxRad * 0.72F;
+        float domeH = (1.65F + ease * 0.95F) * (1.0F - p * 0.25F);
+        Vec3 upVec = new Vec3(0.0D, 1.0D, 0.0D);
+        int arcA = toByte(alpha * 0.52F);
+        for (int k = 0; k < 6; k++) {
+            float az = k * 1.0471976F + p * 0.75F;
+            double cx = Math.cos(az);
+            double cz = Math.sin(az);
+            Vec3 base = new Vec3(cx * domeR, 0.02D, cz * domeR);
+            Vec3 mid = new Vec3(cx * domeR * 0.58D, domeH * 0.72D, cz * domeR * 0.58D);
+            Vec3 apex = new Vec3(0.0D, domeH, 0.0D);
+            Vec3 tan = new Vec3(-cz, 0.0D, cx);
+            emitCrossStrip(solidVc, dMat, base, mid, tan, upVec, 0.024F, 0.018F, 184, 238, 248, arcA);
+            emitCrossStrip(solidVc, dMat, mid, apex, tan, upVec, 0.018F, 0.010F, 236, 214, 152, arcA);
+        }
+
+        // 12 枚缓慢浮升的静谧金银微星
+        for (int s = 0; s < 12; s++) {
+            float saz = s * 0.5235988F + p * 1.1F;
+            float sr = 0.55F + ((s % 3) * 0.28F + ease * maxRad * 0.55F);
+            float sy = 0.35F + (s % 4) * 0.42F + ease * 1.55F;
+            poseStack.pushPose();
+            poseStack.translate(Math.cos(saz) * sr, sy, Math.sin(saz) * sr);
+            poseStack.mulPose(Axis.YP.rotationDegrees((fx.age + pt) * 14.0F + s * 30.0F));
+            float sz = 0.042F * (1.0F - p * 0.5F);
+            boolean gold = (s & 1) == 0;
+            emitSolidColorBox(pureVc, poseStack.last().pose(), sz, sz, sz,
+                    gold ? 242 : 212, gold ? 216 : 248, gold ? 148 : 255, toByte(alpha * 0.85F));
+            poseStack.popPose();
+        }
+        poseStack.popPose();
+    }
+
+    // -----------------------------------------------------------------------
     // 原生几何绘制工具
     // -----------------------------------------------------------------------
 
@@ -915,6 +1016,21 @@ public final class ShriekPhase4FX {
             this.shriekNight = shriekNight;
             this.ttl = ttl;
             this.fadeOut = 0;
+        }
+    }
+
+    private static final class NightquellDomeFx {
+        final double x, y, z;
+        final boolean dispelledNight;
+        final int maxAge;
+        int age;
+
+        NightquellDomeFx(double x, double y, double z, boolean dispelledNight, int maxAge) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.dispelledNight = dispelledNight;
+            this.maxAge = maxAge;
         }
     }
 

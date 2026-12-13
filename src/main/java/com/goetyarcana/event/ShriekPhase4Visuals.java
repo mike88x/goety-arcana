@@ -17,6 +17,9 @@ public final class ShriekPhase4Visuals {
     /** 死灵法杖强化「持续蚀鸣死光」默认心跳保活时间（6 ticks）。 */
     public static final int DEFAULT_BEAM_TTL_TICKS = 6;
 
+    /** 止夜阻断剂「静谧镇夜瓶」消音穹波默认演出时长（36 ticks）。 */
+    public static final int DEFAULT_NIGHTQUELL_TICKS = 36;
+
     @FunctionalInterface
     public interface MoonForgeSink {
         void accept(double x, double y, double z, int durationTicks);
@@ -45,11 +48,17 @@ public final class ShriekPhase4Visuals {
                     double ex, double ey, double ez, boolean shriekNight, int ttlTicks);
     }
 
+    @FunctionalInterface
+    public interface NightquellDomeSink {
+        void accept(double x, double y, double z, boolean dispelledNight);
+    }
+
     private static volatile MoonForgeSink moonForgeSink;
     private static volatile ResonantWaveSink resonantWaveSink;
     private static volatile EchoMarkSink echoMarkSink;
     private static volatile EchoChainSink echoChainSink;
     private static volatile ResonantBeamSink resonantBeamSink;
+    private static volatile NightquellDomeSink nightquellDomeSink;
 
     private ShriekPhase4Visuals() {
     }
@@ -68,12 +77,17 @@ public final class ShriekPhase4Visuals {
         resonantBeamSink = beamSink;
     }
 
+    public static void bindNightquellSink(NightquellDomeSink domeSink) {
+        nightquellDomeSink = domeSink;
+    }
+
     public static void clearClientSinks() {
         moonForgeSink = null;
         resonantWaveSink = null;
         echoMarkSink = null;
         echoChainSink = null;
         resonantBeamSink = null;
+        nightquellDomeSink = null;
     }
 
     /** 触发悲鸣石碑「尖啸祭坛 · 月下缝合」3D 光柱、魂锁丝线与半空重铸演出。 */
@@ -118,6 +132,14 @@ public final class ShriekPhase4Visuals {
         ResonantBeamSink sink = resonantBeamSink;
         if (sink != null) {
             sink.accept(casterId, ox, oy, oz, ex, ey, ez, shriekNight, ttlTicks);
+        }
+    }
+
+    /** 触发止夜阻断剂「静谧镇夜瓶」柔和消音穹波特效与静谧钟鸣音效。 */
+    public static void triggerNightquellDome(double x, double y, double z, boolean dispelledNight) {
+        NightquellDomeSink sink = nightquellDomeSink;
+        if (sink != null) {
+            sink.accept(x, y, z, dispelledNight);
         }
     }
 }

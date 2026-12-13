@@ -43,7 +43,7 @@ public final class ShriekNightManager {
     private static final int NATURAL_WINDOW_START = 13000;
     private static final int NATURAL_WINDOW_END = 13200;
     private static final float NATURAL_CHANCE = 0.10F;
-    private static final int NATURAL_COOLDOWN_DAYS = 5;
+    private static final int NATURAL_COOLDOWN_DAYS = 4;
 
     private ShriekNightManager() {
     }
@@ -111,6 +111,48 @@ public final class ShriekNightManager {
     public static Data data(MinecraftServer server) {
         ServerLevel overworld = server.overworld();
         return overworld.getDataStorage().computeIfAbsent(Data::load, Data::new, DATA_NAME);
+    }
+
+    /** 按主世界最高魂能计算自然触发概率（0% → 38%）。 */
+    private static float naturalChanceFromSouls(ServerLevel level) {
+        int max = 0;
+        for (var player : level.players()) {
+            var cap = player.getCapability(
+                    com.Polarice3.Goety.common.capabilities.soulenergy.SEProvider.CAPABILITY)
+                    .resolve();
+            if (cap.isPresent()) {
+                max = Math.max(max, cap.get().getSoulEnergy());
+            }
+        }
+        if (max < 1000) {
+            return 0.0F;
+        }
+        if (max < 5000) {
+            return 0.05F + 0.07F * (max - 1000) / 4000.0F;
+        }
+        if (max < 20000) {
+            return 0.12F + 0.13F * (max - 5000) / 15000.0F;
+        }
+        return 0.25F + 0.13F * Math.min(1.0F, (max - 20000) / 30000.0F);
+    }
+
+    /** 沉寂期检查（自然/祭坛均受限，dev 不受限）。 */
+    public static boolean onCooldown(ServerLevel level) {
+        return day(level) < data(level.getServer()).cooldownUntilDay;
+    }
+
+    public static long cooldownDaysLeft(ServerLevel level) {
+        return Math.max(0L, data(level.getServer()).cooldownUntilDay - day(level));
+    }
+
+    /** 止夜阻断剂：压制未来 N 个自然日（取最大值）。 */
+    public static void suppressForDays(ServerLevel level, int days) {
+        Data data = data(level.getServer());
+        long target = day(level) + days;
+        if (target > data.cooldownUntilDay) {
+            data.cooldownUntilDay = target;
+            data.setDirty();
+        }
     }
 
     public static boolean isActive(ServerLevel level) {
@@ -433,7 +475,7 @@ public final class ShriekNightManager {
                 && data.lastRolledDay != day && day >= data.cooldownUntilDay) {
             data.lastRolledDay = day;
             data.setDirty();
-            if (overworld.random.nextFloat() < NATURAL_CHANCE) {
+            if (overworld.random.nextFloat() < naturalChanceFromSouls(overworld)) {
                 start(overworld, 1.0F);
             }
         }

@@ -1,12 +1,12 @@
 {
-  "name": "尖啸之夜与悲鸣祭坛",
+  "name": "尖啸之夜：完整卷宗",
   "icon": "goetyarcana:shriek_altar",
   "category": "goety:goetyarcana",
   "pages": [
     {
       "type": "patchouli:text",
-      "title": "裂月降临",
-      "text": "这并非寻常的血月。它不借月亮本身的颜色，而是直接把幽匿的裂隙撕在夜空上。$(br2)用$(item)回响碎片$()唤醒成型的$(item)悲鸣石碑$()，整片主世界都会落入尖啸之夜：时间被死死钉在夜幕之下，怪物裹上冷脆的灵魂护盾，死后原地凝出一缕仍会作祟的残魂。"
+      "title": "裂月降临 · 魂涌感召",
+      "text": "这并非寻常血月，而是直接撕裂天穹的幽匿裂隙。$(br2)• $(bold)灵魂感应$()：主世界行者积累的$(bold)灵魂能量越高$()，入夜后自然诱发概率越大（1,000 以下安全，随魂能渐增至最高 38%）；$(br)• $(bold)4 日沉寂期$()：无论自然降临、祭坛强开或被阻断驱散，后续 $(bold)4 个自然日$() 内均不会再度触发；$(br)• $(bold)动态阶级$()：Ⅰ 阶克制绝不出拼骸，Ⅱ/Ⅲ 阶裂隙洞开并现身强敌。"
     },
     {
       "type": "patchouli:multiblock",
@@ -50,17 +50,79 @@
         },
         "symmetrical": true
       },
-      "text": "底座可用深板岩砖系方块；四角各叠两根$(item)怨纹石柱$()与一座$(item)幽鸣火盆$()，成型时四盆同燃幽青魂火。"
+      "text": "5×5 深板岩砖系底座，四角各叠两根$(item)怨纹石柱$()与一座$(item)幽鸣火盆$()。夜幕或白昼用$(item)回响碎片$()右键成型的$(item)悲鸣石碑$()即可强行开夜（避开 4 日沉寂期）。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goetyarcana:shriek_altar",
+      "title": "仪式：悲鸣石碑",
+      "text": "以幽匿尖啸体为核心在黑暗魔力仪式中铸就，祭坛成型时四盆同燃幽青魂火。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "goetyarcana:shriek_pillar",
+      "recipe2": "goetyarcana:shriek_brazier",
+      "title": "石柱与幽鸣火盆",
+      "text": "深板岩砖、灵魂沙与灵魂灯笼即可备齐整座悲鸣祭坛的四角柱体。"
     },
     {
       "type": "patchouli:text",
-      "title": "动态阶级与夜间异兽",
-      "text": "裂月会掂量你的甲胄与兵刃：$(br)• $(bold)Ⅰ 阶$()（早期铁甲）：裂隙克制，绝不放出拼骸，让你得以先积攒基础素材；$(br)• $(bold)Ⅱ / Ⅲ 阶$()（精良至终局装备）：裂隙全面洞开，夜空不断撕出传送门。"
+      "title": "静谧镇夜瓶（止夜阻断剂）",
+      "text": "前期不想迎战、或赶工建造时用以压制裂月的静谧道具。$(br2)• $(bold)尖啸之夜中右键捏碎$()：荡开银青消音穹波，立刻和平退散裂月并解除禁睡（不发破夜奖励）；$(br)• $(bold)平时右键使用$()：提前封印未来 $(bold)4 个自然日$() 内的一切自然与祭坛开夜，安心入眠与探索。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "goetyarcana:nightquell_ward",
+      "title": "静谧镇夜瓶配方",
+      "text": "以吸音羊毛、紫水晶碎片、灵魂沙与灵魂火把封瓶而成，下矿与初入下界即可早早备好。"
     },
     {
       "type": "patchouli:text",
       "title": "三位夜行猎手",
-      "text": "黑夜里不仅有老面孔：$(br)• $(bold)幽鸣怨灵$()：游曳半空，以音波凿穿护甲（掉$(item)怨灵声囊$()）；$(br)• $(bold)提灯司烛使$()：汲取残魂续命裂隙，并赋予同伴狂暴（掉$(item)提灯魂肋$()）；$(br)• $(bold)裂隙潜猎者$()：吞噬残魂狂化扑杀（掉$(item)噬影虚颚$()）。"
+      "text": "裂隙下不仅有套盾增幅的常驻怪物与残魂，还有三位专属猎手（战利品皆可投入月下缝合）：$(br)• $(bold)幽鸣怨灵$()：游曳半空喷射穿甲音波，掉落$(item)哀嚎声囊$()；$(br)• $(bold)提灯招魂俑$()：汲取残魂续命裂隙并给同伴挂狂暴，掉落$(item)镇魂铁肋$()；$(br)• $(bold)裂隙潜猎者$()：吞噬残魂狂化扑杀，掉落$(item)虚空裂颚$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "尖啸拼骸 · 三魂缝合",
+      "text": "凌晨三时之后，唯有具备 $(bold)Ⅱ 或 Ⅲ 阶$()战力的觉醒者才会引来它——$(bold)尖啸拼骸$()会在十八至二十八步外扯碎三只夜间异兽，当场凝成双颅笼骨巨兽。$(br2)它会随机继承主魂血统（$(bold)幽鸣 / 镇魂 / 噬裂 / 三渊畸变$()），并以$(bold)实心骨铁巨爪$()远距钩拉目标、晃动魂灯召唤无敌幻灵，或侧滑幽步突袭背身。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "破钉锁血与裸核激光",
+      "text": "拼骸拥有单次伤害上限（30 点）与两道强硬锁血铆钉：$(br)• 血量跌至 $(bold)66%$() 与 $(bold)33%$() 时，铆钉碎裂强锁血量并开启 $(bold)7 秒无敌护盾$()；$(br)• 胸口核心蓄能（含 33% 后的持续扫射死光）时攻打胸核可强制打断破防；$(br)• 伏诛后会掉落$(item)畸变缝合核心$()，并$(bold)立刻提前终结尖啸之夜$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "骸啸裂颚 · 月下缝合",
+      "text": "这把仍在喘息的活体骨刃拒绝工作台拼凑。$(br2)集齐$(item)哀嚎声囊$()、$(item)镇魂铁肋$()、$(item)虚空裂颚$()与$(item)畸变缝合核心$()（置入背包或丢在石碑旁），在$(bold)尖啸之夜的裂月之下$()，手持四材中$(bold)任意一件$()右键成型的$(item)悲鸣石碑$()——四秒月光仪式将把残骸重铸为$(item)骸啸裂颚$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "骸啸裂颚 · 裂颚三态",
+      "text": "• $(bold)左键 · 6.0 格噬咬骨鞭$()：攻击距离与吐出鞭身严格 1:1；命中瞬间对落点 $(bold)2.4 格$()敌群造成 65% 范围鞭扫，并短暂咬住主目标 0.9 秒跳出 3 段持续啮噬伤害（再攻击或切招立即松口）；$(br)• $(bold)短按右键 · 臂载重炮$()：轰出暗黑铁核重炮弹范围轰爆；$(br)• $(bold)长按右键 · 肋骨魂盾$()：撑开可移动哥特法阵盾；举盾按左键可破风冲撞并充能下发重炮。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "蚀鸣共振聚晶（死灵派系）",
+      "text": "死灵派系聚晶，却习得幽匿穿墙嗓音。$(br2)• $(bold)普通魔杖$()：瞬发穿墙幽青音爆锥并铭刻 5 秒$(bold)蚀鸣印记$()，重击或击杀印记目标爆出二次回声连锁震荡；$(br)• $(bold)死灵魔杖$()：质变为长按引导最长 6 秒的$(bold)持续蚀鸣死光$()（被实心墙阻挡但贯穿群敌持续烙印触发连锁）。尖啸之夜下灵魂消耗减半且射程更远。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goetyarcana:resonant_shriek_focus",
+      "title": "仪式：蚀鸣共振聚晶",
+      "text": "在死灵魔力仪式下以回响碎片与夜行残骸铸就，亦可直接在黑暗秘典内随时查看全套月下线索。"
     }
-  ]
+  ],
+  "extra_recipe_mappings": {
+    "goetyarcana:shriek_altar": 2,
+    "goetyarcana:shriek_pillar": 3,
+    "goetyarcana:shriek_brazier": 3,
+    "goetyarcana:nightquell_ward": 5,
+    "goetyarcana:wraith_vocal_sac": 6,
+    "goetyarcana:lantern_soul_ribs": 6,
+    "goetyarcana:stalker_void_maw": 6,
+    "goetyarcana:amalgam_heart": 8,
+    "goetyarcana:shriekmaw": 9,
+    "goetyarcana:resonant_shriek_focus": 12
+  }
 }

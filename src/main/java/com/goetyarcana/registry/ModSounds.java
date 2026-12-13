@@ -108,6 +108,9 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> SHRIEKMAW_CANNON = register("shriekmaw_cannon");
 
     /** 骸啸裂颚重炮弹撞击目标或地形轰爆：低频重锤冲击 + 骨壳碎裂深渊滚雷。 */
+    public static final RegistryObject<SoundEvent> NIGHTQUELL_WARD_USE =
+            register("nightquell_ward_use");
+
     public static final RegistryObject<SoundEvent> RESONANT_SHRIEK_CAST =
             register("resonant_shriek_cast");
     public static final RegistryObject<SoundEvent> RESONANT_SHRIEK_CHAIN =

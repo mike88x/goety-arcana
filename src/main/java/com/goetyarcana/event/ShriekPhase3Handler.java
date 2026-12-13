@@ -54,7 +54,7 @@ public final class ShriekPhase3Handler {
         boolean has = reach.getModifier(REACH_UUID) != null;
         if (holding && !has) {
             reach.addTransientModifier(new AttributeModifier(REACH_UUID,
-                    "goetyarcana:shriekmaw_reach", 2.5D, AttributeModifier.Operation.ADDITION));
+                    "goetyarcana:shriekmaw_reach", 3.0D, AttributeModifier.Operation.ADDITION));
         } else if (!holding && has) {
             reach.removeModifier(REACH_UUID);
         }
@@ -207,20 +207,108 @@ public final class ShriekPhase3Handler {
             return;
         }
         boolean charged = held.getOrCreateTag().getBoolean(ShriekmawItem.CHARGED);
-        double range = 5.5D;
+        double range = 6.0D;
+        clearBite(player);
+        java.util.List<LivingEntity> hits = new java.util.ArrayList<>();
+        LivingEntity main = null;
+        double best = Double.MAX_VALUE;
         for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class,
                 player.getBoundingBox().inflate(range),
-                e -> e != player && e.isAlive())) {
+                e -> e != player && e.isAlive() && !player.isAlliedTo(e))) {
             Vec3 to = victim.getBoundingBox().getCenter().subtract(eye);
             double dist = to.length();
-            if (dist > range) {
+            if (dist > range || to.normalize().dot(look) < 0.55D) {
                 continue;
             }
-            if (to.normalize().dot(look) < 0.55D) {
+            hits.add(victim);
+            if (dist < best) {
+                best = dist;
+                main = victim;
+            }
+        }
+        float damage = charged ? 11.0F : 7.0F;
+        for (LivingEntity victim : hits) {
+            boolean isMain = victim == main;
+            float amount = isMain ? damage : damage * 0.65F;
+            if (!isMain && (main == null
+                    || victim.position().distanceToSqr(main.position()) > 2.4D * 2.4D)) {
                 continue;
             }
-            victim.hurt(server.damageSources().playerAttack(player), charged ? 11.0F : 7.0F);
+            victim.hurt(server.damageSources().playerAttack(player), amount);
             victim.knockback(0.5D, -look.x, -look.z);
+        }
+        if (main != null) {
+            applyBite(main, player,
+                    (float) player.getAttributeValue(
+                            net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE));
+            main.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 8, 1,
+                    false, true, true));
+        }
+    }
+
+    // ------------------------------------------------------------ 咬住啮噬
+
+    private static final String BITE_OWNER = "goetyarcana.bite_owner";
+    private static final String BITE_UNTIL = "goetyarcana.bite_until";
+    private static final String BITE_NEXT = "goetyarcana.bite_next";
+    private static final String BITE_DMG = "goetyarcana.bite_dmg";
+
+    private static void applyBite(LivingEntity target, Player owner, float attackDamage) {
+        var tag = target.getPersistentData();
+        tag.putUUID(BITE_OWNER, owner.getUUID());
+        tag.putLong(BITE_UNTIL, target.level().getGameTime() + 18L);
+        tag.putLong(BITE_NEXT, target.level().getGameTime() + 6L);
+        tag.putFloat(BITE_DMG, Math.max(1.0F, attackDamage * 0.25F));
+    }
+
+    /** 再次挥鞭 / 开炮 / 举盾 / 冲撞都会松口。 */
+    public static void clearBite(Player owner) {
+        if (!(owner.level() instanceof ServerLevel server)) {
+            return;
+        }
+        for (LivingEntity e : server.getEntitiesOfClass(LivingEntity.class,
+                owner.getBoundingBox().inflate(16.0D))) {
+            var tag = e.getPersistentData();
+            if (tag.hasUUID(BITE_OWNER) && tag.getUUID(BITE_OWNER).equals(owner.getUUID())) {
+                tag.remove(BITE_OWNER);
+                tag.remove(BITE_UNTIL);
+                tag.remove(BITE_NEXT);
+                tag.remove(BITE_DMG);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onBiteTick(LivingEvent.LivingTickEvent event) {
+        LivingEntity e = event.getEntity();
+        if (e.level().isClientSide()) {
+            return;
+        }
+        var tag = e.getPersistentData();
+        if (!tag.hasUUID(BITE_OWNER)) {
+            return;
+        }
+        if (!(e.level() instanceof ServerLevel server)) {
+            return;
+        }
+        var owner = server.getPlayerByUUID(tag.getUUID(BITE_OWNER));
+        long now = server.getGameTime();
+        if (owner == null || !owner.isAlive() || now > tag.getLong(BITE_UNTIL)
+                || owner.distanceToSqr(e) > 7.5D * 7.5D) {
+            tag.remove(BITE_OWNER);
+            tag.remove(BITE_UNTIL);
+            tag.remove(BITE_NEXT);
+            tag.remove(BITE_DMG);
+            return;
+        }
+        if (now >= tag.getLong(BITE_NEXT)) {
+            tag.putLong(BITE_NEXT, now + 6L);
+            e.invulnerableTime = 0;
+            e.hurt(server.damageSources().playerAttack(owner), tag.getFloat(BITE_DMG));
+            e.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 8, 1,
+                    false, true, true));
         }
     }
 
@@ -241,6 +329,7 @@ public final class ShriekPhase3Handler {
                 player.getX(), player.getEyeY() - 0.35D, player.getZ(),
                 look.x, 0.0D, look.z,
                 held.getOrCreateTag().getBoolean(ShriekmawItem.CHARGED), 10);
+        clearBite(player);
         double len = Math.max(0.01D, Math.hypot(look.x, look.z));
         double dx = look.x / len;
         double dz = look.z / len;

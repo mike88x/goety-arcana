@@ -57,7 +57,7 @@ public class ShriekmawItem extends SwordItem {
             builder.put(net.minecraftforge.common.ForgeMod.ENTITY_REACH.get(),
                     new net.minecraft.world.entity.ai.attributes.AttributeModifier(
                             java.util.UUID.fromString("e4c5d6f7-8a9b-4c0d-9e1f-2a3b4c5d6e7f"),
-                            "goetyarcana:shriekmaw_reach", 2.5D,
+                            "goetyarcana:shriekmaw_reach", 3.0D,
                             net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION));
             return builder.build();
         }
@@ -111,6 +111,7 @@ public class ShriekmawItem extends SwordItem {
                 return;
             }
             stack.getOrCreateTag().putLong(CANNON_CD, now + 30L);
+            com.goetyarcana.event.ShriekPhase3Handler.clearBite(player);
             level.addFreshEntity(new com.goetyarcana.entity.ShriekmawBoltEntity(level, player, charged));
             ShriekPhase3Visuals.triggerShriekmawCannon(player.getId(),
                     eye.x, eye.y, eye.z, look.x, look.y, look.z, charged);
