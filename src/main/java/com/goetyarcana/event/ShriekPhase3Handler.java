@@ -217,12 +217,13 @@ public final class ShriekPhase3Handler {
                 e -> e != player && e.isAlive() && !player.isAlliedTo(e))) {
             Vec3 to = victim.getBoundingBox().getCenter().subtract(eye);
             double dist = to.length();
-            if (dist > range || to.normalize().dot(look) < 0.55D) {
+            double surfaceDist = Math.max(0.0D, dist - victim.getBbWidth() * 0.55D);
+            if (surfaceDist > range || to.normalize().dot(look) < 0.55D) {
                 continue;
             }
             hits.add(victim);
-            if (dist < best) {
-                best = dist;
+            if (surfaceDist < best) {
+                best = surfaceDist;
                 main = victim;
             }
         }
@@ -234,6 +235,7 @@ public final class ShriekPhase3Handler {
                     || victim.position().distanceToSqr(main.position()) > 2.4D * 2.4D)) {
                 continue;
             }
+            victim.invulnerableTime = 0;
             victim.hurt(server.damageSources().playerAttack(player), amount);
             victim.knockback(0.5D, -look.x, -look.z);
         }

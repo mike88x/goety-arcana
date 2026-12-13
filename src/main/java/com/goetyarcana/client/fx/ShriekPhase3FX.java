@@ -994,17 +994,18 @@ public final class ShriekPhase3FX {
                 }
             }
 
-            // V19.5 视觉锁敌终点与 6.0 格 1:1 鞭长统一（未锁定退回准星前方 6.0 格）
-            Vec3 targetPos = eyeBase.add(forward.scale(6.0D));
+            // V19.5b 视觉锁敌终点与 6.0 格碰撞箱边缘严格 1:1 统一（未锁定空挥止于眼正前方 5.45+0.55=6.00 格）
+            Vec3 targetPos = eyeBase.add(forward.scale(5.45D));
             boolean latched = fx.targetEntityId >= 0 && fx.maxAge >= 20;
             if (fx.targetEntityId >= 0) {
                 Entity tEnt = level.getEntity(fx.targetEntityId);
                 if (tEnt != null && tEnt.isAlive()) {
                     Vec3 aimPt = tEnt.getPosition(pt).add(0.0D, tEnt.getBbHeight() * 0.55D, 0.0D);
-                    Vec3 span = aimPt.subtract(origin);
-                    double len = span.length();
-                    if (len > 0.4D) {
-                        targetPos = len > 6.0D ? origin.add(span.scale(6.0D / len)) : aimPt;
+                    double surfaceDist = Math.max(0.0D, aimPt.subtract(eyeBase).length() - tEnt.getBbWidth() * 0.55D);
+                    if (surfaceDist <= 6.05D) {
+                        targetPos = aimPt;
+                    } else {
+                        latched = false;
                     }
                 } else {
                     latched = false;
@@ -1127,19 +1128,22 @@ public final class ShriekPhase3FX {
                     poseStack.mulPose(Axis.YP.rotation(yaw));
                     poseStack.mulPose(Axis.XP.rotationDegrees(64.0F));
                     poseStack.mulPose(Axis.ZP.rotationDegrees((float) (dirSign * (-28.0D + slashT * 56.0D))));
-                    float half = 1.45F + slashT * 0.95F;
+                    float half = latched ? (1.45F + slashT * 0.95F) : (0.72F + slashT * 0.28F);
                     VertexConsumer arcVc = buffers.getBuffer(RenderType.entityTranslucent(WHIP_SLASH_TEX));
                     emitBillboardQuad(arcVc, poseStack.last().pose(), poseStack.last().normal(), half,
-                            fx.charged ? 0.84F : 0.44F, fx.charged ? 0.54F : 0.72F, fx.charged ? 0.96F : 0.86F, slashAlpha);
+                            fx.charged ? 0.84F : 0.44F, fx.charged ? 0.54F : 0.72F, fx.charged ? 0.96F : 0.86F,
+                            latched ? slashAlpha : slashAlpha * 0.62F);
                     poseStack.popPose();
 
-                    // 克制的 2.4 格范围扫伤外沿细弧环
-                    poseStack.pushPose();
-                    poseStack.translate(tipHit.x, tipHit.y, tipHit.z);
-                    VertexConsumer ringVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
-                    emitRing(ringVc, poseStack.last().pose(), 0.65F + slashT * 1.75F, 0.12F,
-                            fx.charged ? 0.82F : 0.44F, fx.charged ? 0.52F : 0.86F, 1.0F, slashAlpha * 0.72F);
-                    poseStack.popPose();
+                    if (latched) {
+                        // 仅在真实命中目标时展开 2.4 格范围扫伤外沿细弧环，空挥绝不套大圈误导
+                        poseStack.pushPose();
+                        poseStack.translate(tipHit.x, tipHit.y, tipHit.z);
+                        VertexConsumer ringVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
+                        emitRing(ringVc, poseStack.last().pose(), 0.65F + slashT * 1.75F, 0.12F,
+                                fx.charged ? 0.82F : 0.44F, fx.charged ? 0.52F : 0.86F, 1.0F, slashAlpha * 0.72F);
+                        poseStack.popPose();
+                    }
                 }
 
                 VertexConsumer sparkVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_SOLID_BLADE);
@@ -2054,9 +2058,9 @@ public final class ShriekPhase3FX {
     // 顶点绘制工具（V12 筋腱骨鞭曲线、交叉筋腱带与高密骨节链）
     // -----------------------------------------------------------------------
 
-    /** 客户端 6.0 格视线圆锥内视觉锁敌，用于让鞭梢精确抽击面前目标胸口（与服务端攻击距离 1:1）。 */
+    /** 客户端 6.0 格碰撞箱边缘视觉锁敌，与服务端命中口径严格 1:1 对齐。 */
     private static int findVisualWhipTarget(ClientLevel level, int ownerEntityId, Vec3 eyePos, Vec3 lookDir) {
-        AABB box = new AABB(eyePos, eyePos.add(lookDir.scale(6.0D))).inflate(2.2D);
+        AABB box = new AABB(eyePos, eyePos.add(lookDir.scale(6.2D))).inflate(2.2D);
         int bestId = -1;
         double bestScore = Double.MAX_VALUE;
         for (LivingEntity ent : level.getEntitiesOfClass(LivingEntity.class, box,
@@ -2064,12 +2068,13 @@ public final class ShriekPhase3FX {
             Vec3 center = ent.position().add(0.0D, ent.getBbHeight() * 0.55D, 0.0D);
             Vec3 to = center.subtract(eyePos);
             double dist = to.length();
-            if (dist < 0.8D || dist > 6.0D) {
+            double surfaceDist = Math.max(0.0D, dist - ent.getBbWidth() * 0.55D);
+            if (dist < 0.6D || surfaceDist > 6.0D) {
                 continue;
             }
             double dot = to.scale(1.0D / dist).dot(lookDir);
             if (dot > 0.88D) {
-                double score = dist * (1.25D - dot);
+                double score = surfaceDist * (1.30D - dot);
                 if (score < bestScore) {
                     bestScore = score;
                     bestId = ent.getId();
