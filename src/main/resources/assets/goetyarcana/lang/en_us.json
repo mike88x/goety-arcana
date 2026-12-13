@@ -197,5 +197,15 @@
   "subtitles.goetyarcana.shriekmaw_cannon_impact": "Shriekmaw cannon shell detonates",
   "hud.goetyarcana.shriek_amalgam.core_laser": "Core Laser Beam · Interruptible",
   "hud.goetyarcana.shriek_amalgam.phase_invuln": "Rivet Shattered · Invulnerable",
-  "message.goetyarcana.shriek_night.amalgam_slain": "The Shriek Amalgam has fallen; the rift collapses—the Shriek Night ends early!"
+  "message.goetyarcana.shriek_night.amalgam_slain": "The Shriek Amalgam has fallen; the rift collapses—the Shriek Night ends early!",
+  "item.goetyarcana.resonant_shriek_focus": "Resonant Shriek Focus",
+  "item.goetyarcana.resonant_shriek_focus.lore.1": "Necromancy focus emitting wall-piercing sculk sonic cones that brand Echomark.",
+  "item.goetyarcana.resonant_shriek_focus.lore.2": "Re-hitting or slaying marked foes detonates a chaining echo blast; half Soul cost during Shriek Night.",
+  "subtitles.goetyarcana.resonant_shriek_cast": "Resonant Shriek Wave: Roars",
+  "subtitles.goetyarcana.resonant_shriek_chain": "Echomark: Chaining Blast",
+  "message.goetyarcana.shriek_altar.forge_start": "The Rift Moon pours its gaze—the Shriek Altar begins stitching the relics!",
+  "message.goetyarcana.shriek_altar.forge_done": "The jaws lock shut—Shriekmaw rises from the altar!",
+  "message.goetyarcana.shriek_altar.forge_need_night": "Only beneath the Rift Moon of a Shriek Night can these relics be stitched.",
+  "message.goetyarcana.shriek_altar.forge_need_organs": "Moon-forging requires Wraith Vocal Sac, Lantern Soul Ribs, and Stalker Void Maw.",
+  "message.goetyarcana.shriek_altar.forge_busy": "The Shriek Altar is already mid-stitching."
 }

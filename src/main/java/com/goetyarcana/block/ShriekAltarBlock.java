@@ -146,6 +146,9 @@ public class ShriekAltarBlock extends Block {
         if (state.getValue(STAGE) == ShriekAltarStage.DORMANT) {
             evaluateStructure(server, pos, player);
         }
+        if (stack.getItem() == com.goetyarcana.registry.ModItems.AMALGAM_HEART.get()) {
+            return com.goetyarcana.event.ShriekPhase4Handler.tryStartForge(server, pos, player, stack);
+        }
         if (stack.getItem() != Items.ECHO_SHARD && !player.isCreative()) {
             player.displayClientMessage(Component.translatable(
                     "message.goetyarcana.shriek_altar.echo"), true);

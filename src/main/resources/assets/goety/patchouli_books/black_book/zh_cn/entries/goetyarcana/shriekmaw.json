@@ -1,0 +1,17 @@
+{
+  "name": "骸啸裂颚",
+  "icon": "goetyarcana:shriekmaw",
+  "category": "goety:goetyarcana",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "尖啸祭坛 · 月下缝合",
+      "text": "这把仍在喘息的活体骨刃不能在工作台上草草拼凑。$(br2)请携齐$(item)怨灵声囊$()、$(item)提灯魂肋$()与$(item)噬影虚颚$()（置于背包或石碑四周），在$(bold)尖啸之夜的裂月之下$()，手持$(item)畸变缝合核心$()右键点击成型的$(l:goety:goetyarcana/shriek_night)悲鸣石碑$()——月光将把四份残骸在半空重铸为$(item)骸啸裂颚$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "裂颚三态",
+      "text": "• $(bold)左键 · 断面骨鞭$()：喉口吐出弯弧长鞭，抽击前方目标并附带魂啸余震；$(br)• $(bold)短按右键 · 臂载重炮$()：六肋向后扣死小臂，炮口轰出暗黑铁核重炮弹；$(br)• $(bold)长按右键 · 肋骨魂盾$()：六根黑铁骨肋扇形撑开哥特法阵盾；举盾时按下$(bold)左键$()，可向前破风冲撞并碾碎阻拦者。"
+    }
+  ]
+}

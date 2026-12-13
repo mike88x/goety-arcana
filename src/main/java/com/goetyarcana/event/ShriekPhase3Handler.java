@@ -141,6 +141,9 @@ public final class ShriekPhase3Handler {
         if (!ShriekNightManager.isActive(level) || ShriekNightManager.isAmalgamSpawned(level)) {
             return;
         }
+        if (ShriekNightManager.getDifficultyTier(level) <= 1) {
+            return;
+        }
         long tod = level.getDayTime() % 24000L;
         if (tod < 21000L) {
             return;
@@ -159,8 +162,11 @@ public final class ShriekPhase3Handler {
         if (level.random.nextFloat() > chance) {
             return;
         }
-        var pos = player.blockPosition().offset(level.random.nextInt(21) - 10, 0,
-                level.random.nextInt(21) - 10);
+        double angle = level.random.nextDouble() * Math.PI * 2.0D;
+        double radius = 18.0D + level.random.nextDouble() * 10.0D;
+        var pos = player.blockPosition().offset(
+                (int) Math.round(Math.cos(angle) * radius), 0,
+                (int) Math.round(Math.sin(angle) * radius));
         int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 pos.getX(), pos.getZ());
         var spawn = new net.minecraft.core.BlockPos(pos.getX(), y, pos.getZ());
@@ -174,6 +180,7 @@ public final class ShriekPhase3Handler {
         }
         amalgam.moveTo(spawn.getX() + 0.5D, y, spawn.getZ() + 0.5D,
                 level.random.nextFloat() * 360.0F, 0.0F);
+        amalgam.applyTier(ShriekNightManager.getDifficultyTier(level));
         level.addFreshEntity(amalgam);
         ShriekNightManager.markAmalgamSpawned(level);
     }

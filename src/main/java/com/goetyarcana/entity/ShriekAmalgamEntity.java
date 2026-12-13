@@ -62,6 +62,7 @@ public class ShriekAmalgamEntity extends Monster {
     private boolean bound = false;
     private int banishTicks = -1;
     private int lineage = ShriekPhase3Visuals.LINEAGE_NONE;
+    private float tierScale = 1.0F;
 
     private boolean locked66 = false;
     private boolean locked33 = false;
@@ -112,7 +113,19 @@ public class ShriekAmalgamEntity extends Monster {
             case 3 -> 1.15F;
             default -> 1.00F;
         };
-        return base * scale;
+        return base * scale * this.tierScale;
+    }
+
+    /** Ⅱ 阶温和版：216 HP / 0.78× 伤害。 */
+    public void applyTier(int tier) {
+        if (tier <= 2) {
+            this.tierScale = 0.78F;
+            var hp = this.getAttribute(Attributes.MAX_HEALTH);
+            if (hp != null) {
+                hp.setBaseValue(216.0D);
+                this.setHealth(216.0F);
+            }
+        }
     }
 
     private boolean isShriekAlly(Entity e) {

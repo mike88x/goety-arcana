@@ -108,6 +108,11 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> SHRIEKMAW_CANNON = register("shriekmaw_cannon");
 
     /** 骸啸裂颚重炮弹撞击目标或地形轰爆：低频重锤冲击 + 骨壳碎裂深渊滚雷。 */
+    public static final RegistryObject<SoundEvent> RESONANT_SHRIEK_CAST =
+            register("resonant_shriek_cast");
+    public static final RegistryObject<SoundEvent> RESONANT_SHRIEK_CHAIN =
+            register("resonant_shriek_chain");
+
     public static final RegistryObject<SoundEvent> SHRIEKMAW_CANNON_IMPACT = register("shriekmaw_cannon_impact");
 
     /** 骸啸裂颚长按右键肋骨魂盾展开：6 肋扇形张开与魂膜嗡鸣。 */

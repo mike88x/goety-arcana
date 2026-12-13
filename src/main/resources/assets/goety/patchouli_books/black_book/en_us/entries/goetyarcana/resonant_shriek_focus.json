@@ -1,0 +1,23 @@
+{
+  "name": "Resonant Shriek Focus",
+  "icon": "goetyarcana:resonant_shriek_focus",
+  "category": "goety:goetyarcana",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Bound to the Necromancy school, yet it speaks with the voice of sculk.$(br2)Each cast hurls a wall-piercing sonic cone that brands every struck enemy with $(bold)Echomark$() for five seconds—exposing their silhouette behind stone and stripping their defenses."
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goetyarcana:resonant_shriek_focus"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Echo Detonation",
+      "text": "The second strike is the lethal one: re-hitting a marked foe—or slaying it before the mark fades—triggers an $(bold)Echo Detonation$(), arcing sonic lightning to nearby enemies within six blocks.$(br2)During an active $(l:goety:goetyarcana/shriek_night)Shriek Night$(), Soul cost is halved; a $(l:crafts/staff/necro_staff)Necro Staff$() or Necro Robes extend both pierce range and chain count."
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goetyarcana:resonant_shriek_focus": 1
+  }
+}

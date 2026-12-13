@@ -43,6 +43,10 @@ public final class ModItems {
     public static final RegistryObject<Item> SOUL_BURST_FOCUS =
             ITEMS.register("soul_burst_focus", SoulBurstFocus::new);
 
+    /** 蚀鸣共振聚晶 */
+    public static final RegistryObject<Item> RESONANT_SHRIEK_FOCUS =
+            ITEMS.register("resonant_shriek_focus", com.goetyarcana.item.ResonantShriekFocus::new);
+
     /** 虚空镰刀 */
     public static final RegistryObject<Item> VOID_SCYTHE =
             ITEMS.register("void_scythe", VoidScytheItem::new);
