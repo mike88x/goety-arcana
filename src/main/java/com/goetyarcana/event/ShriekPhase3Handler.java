@@ -100,6 +100,9 @@ public final class ShriekPhase3Handler {
     /** 小怪掉部件。 */
     @SubscribeEvent
     public static void onDrops(LivingDropsEvent event) {
+        if (!event.isRecentlyHit()) {
+            return;
+        }
         LivingEntity dead = event.getEntity();
         if (dead.level().isClientSide()) {
             return;
@@ -116,7 +119,7 @@ public final class ShriekPhase3Handler {
 
     private static void drop(LivingDropsEvent event, net.minecraft.world.item.Item item,
                              int base, int looting) {
-        if (event.getEntity().getRandom().nextFloat() > 0.55F + looting * 0.1F) {
+        if (event.getEntity().getRandom().nextFloat() > 0.05F + looting * 0.06F) {
             return;
         }
         event.getDrops().add(new net.minecraft.world.entity.item.ItemEntity(

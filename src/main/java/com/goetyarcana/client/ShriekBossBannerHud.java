@@ -190,8 +190,8 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
             shakeY = Math.round(Mth.cos(animT * 3.1F) * amp * 0.5F);
         }
 
-        // 检测到 Jade / WTHIT / TOP 时平稳下移 64px，彻底避开 6 行详细实体信息与药水状态栏；未装时保持贴顶原位
-        int topOffset = (hasTopTooltipMod() && screenHeight >= 220) ? 64 : 0;
+        // 检测到 Jade / WTHIT / TOP 时平稳下移 78px，彻底避开含药水状态行的 7 行详细实体 Jade 框；未装时保持贴顶原位
+        int topOffset = (hasTopTooltipMod() && screenHeight >= 220) ? 78 : 0;
 
         if (introActive) {
             float p = Mth.clamp((introAgeTicks + partialTick) / (float) INTRO_TICKS, 0.0F, 1.0F);
