@@ -24,6 +24,8 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import com.mojang.math.Axis;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -78,13 +80,27 @@ public final class VoidSoulReworkFX {
         bindSinks();
     }
 
+    public static boolean isVoidPhasing(int playerId) {
+        return VOID_PHASES.containsKey(playerId);
+    }
+
+    public static float getVoidPhaseSpeedRatio(int playerId) {
+        VoidPhaseState st = VOID_PHASES.get(playerId);
+        return st != null ? st.speedRatio : 0.0F;
+    }
+
+    public static int getVoidPhaseAge(int playerId) {
+        VoidPhaseState st = VOID_PHASES.get(playerId);
+        return st != null ? st.age : 0;
+    }
+
     private static void bindSinks() {
         VoidSoulReworkVisuals.bindClientSinks(
                 (pid, ox, oy, oz, dx, dy, dz, col) -> runOnMainThread(
                         () -> handleRiftStep(ox, oy, oz, dx, dy, dz, col)),
                 (pid, x, y, z) -> runOnMainThread(() -> handleSoulAegis(x, y, z)),
                 (pid, x, y, z, vx, vy, vz) -> runOnMainThread(
-                        () -> handleSoulAerialDash(x, y, z, vx, vy, vz)),
+                        () -> handleSoulAerialDash(pid, x, y, z, vx, vy, vz)),
                 (pid, active, intensity) -> runOnMainThread(
                         () -> handleDiveCharge(pid, active, intensity)),
                 (x, y, z, rad, air) -> runOnMainThread(
@@ -151,7 +167,7 @@ public final class VoidSoulReworkFX {
         playLocalSound(SFX_AEGIS_CAST, SoundEvents.SHIELD_BLOCK, x, y + 0.8D, z, 0.95F, 1.12F);
     }
 
-    private static void handleSoulAerialDash(double x, double y, double z,
+    private static void handleSoulAerialDash(int playerId, double x, double y, double z,
                                              double vx, double vy, double vz) {
         Vec3 dir = new Vec3(vx, vy, vz);
         if (dir.lengthSqr() < 1.0E-6D) {
@@ -160,7 +176,7 @@ public final class VoidSoulReworkFX {
             dir = dir.normalize();
         }
         synchronized (AERIAL_DASHES) {
-            AERIAL_DASHES.add(new AerialDashFx(x, y, z, dir.x, dir.y, dir.z, 11));
+            AERIAL_DASHES.add(new AerialDashFx(playerId, x, y, z, dir.x, dir.y, dir.z, 14));
         }
         playLocalSound(SFX_AERIAL_DASH, SoundEvents.PHANTOM_FLAP, x, y, z, 0.90F, 1.24F);
     }
@@ -370,18 +386,20 @@ public final class VoidSoulReworkFX {
         poseStack.pushPose();
         poseStack.translate(-cam.x, -cam.y, -cam.z);
 
+        VertexConsumer solidVc = buffers.getBuffer(ReworkRenderTypes.PURE_TRANSLUCENT);
         VertexConsumer lightVc = buffers.getBuffer(ReworkRenderTypes.PURE_LIGHTNING);
         renderRiftSteps(poseStack, lightVc, partial);
         renderRingBursts(poseStack, lightVc, partial);
         renderDiveShockwaves(poseStack, lightVc, partial);
-        renderAerialDashes(poseStack, lightVc, partial);
-        renderDiveCones(mc.level, poseStack, lightVc, partial);
+        renderAerialDashes(mc, poseStack, solidVc, lightVc, partial);
+        renderDiveCones(mc, poseStack, solidVc, lightVc, partial);
         renderRebirthPillars(poseStack, lightVc, partial);
         renderPhoenixLotuses(poseStack, lightVc, partial);
         renderVoidPhases(mc.level, poseStack, lightVc, partial);
         renderVoidTrails(poseStack, lightVc, partial);
 
         poseStack.popPose();
+        buffers.endBatch(ReworkRenderTypes.PURE_TRANSLUCENT);
         buffers.endBatch(ReworkRenderTypes.PURE_LIGHTNING);
     }
 
@@ -493,7 +511,8 @@ public final class VoidSoulReworkFX {
         }
     }
 
-    private static void renderAerialDashes(PoseStack ps, VertexConsumer vc, float partial) {
+    private static void renderAerialDashes(Minecraft mc, PoseStack ps,
+                                           VertexConsumer solidVc, VertexConsumer lightVc, float partial) {
         List<AerialDashFx> snap;
         synchronized (AERIAL_DASHES) {
             if (AERIAL_DASHES.isEmpty()) {
@@ -501,26 +520,34 @@ public final class VoidSoulReworkFX {
             }
             snap = new ArrayList<>(AERIAL_DASHES);
         }
-        Matrix4f mat = ps.last().pose();
+        ClientLevel level = mc.level;
         for (AerialDashFx fx : snap) {
             float t = Mth.clamp((fx.age + partial) / fx.maxAge, 0.0F, 1.0F);
-            float alpha = (1.0F - t) * 0.88F;
-            float rad = 0.45F + 1.75F * easeOut(t);
-            addOrientedRing(mat, vc, fx.x, fx.y, fx.z, fx.dx, fx.dy, fx.dz,
-                    rad * 0.72F, rad, 16, 0.52F, 0.95F, 1.0F, alpha);
-            // 后方风切拖尾线
-            addBeamRibbon(mat, vc,
-                    fx.x - fx.dx * 2.6D, fx.y - fx.dy * 2.6D, fx.z - fx.dz * 2.6D,
-                    fx.x + fx.dx * 0.6D, fx.y + fx.dy * 0.6D, fx.z + fx.dz * 0.6D,
-                    0.18F * (1.0F - t), 0.85F, 0.98F, 1.0F, alpha);
+            float ease = 1.0F - (1.0F - t) * (1.0F - t);
+            float domeFade = Mth.clamp(Mth.sin(t * (float) Math.PI) * 1.35F, 0.0F, 1.0F);
+            Entity owner = (level != null && fx.playerId >= 0) ? level.getEntity(fx.playerId) : null;
+            double cx = fx.x;
+            double cy = fx.y + 0.95D;
+            double cz = fx.z;
+            if (owner != null && owner.isAlive()) {
+                cx = Mth.lerp(partial, owner.xo, owner.getX());
+                cy = Mth.lerp(partial, owner.yo, owner.getY()) + owner.getBbHeight() * 0.55D;
+                cz = Mth.lerp(partial, owner.zo, owner.getZ());
+            }
+            boolean firstPersonSelf = (owner != null && owner == mc.player
+                    && mc.options.getCameraType().isFirstPerson());
+            Vec3 dir = new Vec3(fx.dx, fx.dy, fx.dz);
+            renderSonicRamDome(ps, solidVc, lightVc, cx, cy, cz, dir,
+                    domeFade, ease, fx.age + partial, firstPersonSelf, 1.0F);
         }
     }
 
-    private static void renderDiveCones(ClientLevel level, PoseStack ps, VertexConsumer vc, float partial) {
-        if (DIVE_CHARGES.isEmpty()) {
+    private static void renderDiveCones(Minecraft mc, PoseStack ps,
+                                        VertexConsumer solidVc, VertexConsumer lightVc, float partial) {
+        if (DIVE_CHARGES.isEmpty() || mc.level == null) {
             return;
         }
-        Matrix4f mat = ps.last().pose();
+        ClientLevel level = mc.level;
         for (Map.Entry<Integer, DiveChargeState> entry : DIVE_CHARGES.entrySet()) {
             Entity ent = level.getEntity(entry.getKey());
             if (ent == null || !ent.isAlive()) {
@@ -534,24 +561,177 @@ public final class VoidSoulReworkFX {
             Vec3 vel = ent.getDeltaMovement();
             Vec3 dir = vel.lengthSqr() > 0.02D ? vel.normalize() : ent.getLookAngle().normalize();
 
-            float pulse = 0.85F + 0.15F * Mth.sin((st.age + partial) * 0.8F);
-            float alpha = Mth.clamp(0.45F * st.intensity * pulse, 0.25F, 0.78F);
-
-            // 前方 3D 半透明音爆破风锥壳（尖端在前，宽口在玩家周身）
-            Vec3 tip = new Vec3(px + dir.x * 1.45D, py + dir.y * 1.45D, pz + dir.z * 1.45D);
-            Vec3 base = new Vec3(px - dir.x * 0.75D, py - dir.y * 0.75D, pz - dir.z * 0.75D);
-            addShockCone(mat, vc, tip, base, dir, 0.95F * st.intensity, 12,
-                    0.78F, 0.97F, 1.0F, alpha);
-            // 外侧绕体激波环
-            addOrientedRing(mat, vc, base.x, base.y, base.z, dir.x, dir.y, dir.z,
-                    0.78F * st.intensity, 1.05F * st.intensity, 14,
-                    0.38F, 0.88F, 1.0F, alpha * 0.85F);
-            // 冲刺免伤圣光护膜细环（贴于后环外缘，直观标识俯冲免疫状态）
-            addOrientedRing(mat, vc, base.x - dir.x * 0.12D, base.y - dir.y * 0.12D, base.z - dir.z * 0.12D,
-                    dir.x, dir.y, dir.z,
-                    1.08F * st.intensity, 1.22F * st.intensity, 14,
-                    1.0F, 0.86F, 0.45F, alpha * 0.62F);
+            float pulse = 0.88F + 0.12F * Mth.sin((st.age + partial) * 0.75F);
+            float fade = Mth.clamp((0.65F + 0.35F * st.intensity) * pulse, 0.35F, 1.0F);
+            float ease = Mth.clamp(st.intensity, 0.25F, 1.0F);
+            boolean firstPersonSelf = (ent == mc.player && mc.options.getCameraType().isFirstPerson());
+            renderSonicRamDome(ps, solidVc, lightVc, px, py, pz, dir,
+                    fade, ease, st.age + partial, firstPersonSelf, 0.92F + 0.14F * st.intensity);
         }
+    }
+
+    /**
+     * 灵魂套光翼冲刺 / 俯冲「骸啸裂颚同款」灵青圣金抛物面冲压破风穹罩（第一人称前推防糊脸）。
+     */
+    private static void renderSonicRamDome(PoseStack ps, VertexConsumer solidVc, VertexConsumer lightVc,
+                                           double cx, double cy, double cz, Vec3 dirInput,
+                                           float domeFade, float ease, float ageT,
+                                           boolean firstPersonSelf, float scale) {
+        if (domeFade <= 0.03F) {
+            return;
+        }
+        Vec3 forward = dirInput.lengthSqr() < 1.0E-6D ? new Vec3(0.0D, 0.0D, 1.0D) : dirInput.normalize();
+        Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
+                (float) forward.x, (float) forward.y, (float) forward.z);
+        double domeFwd = firstPersonSelf ? (1.60D + ease * 0.85D) : (0.55D + ease * 0.35D);
+
+        ps.pushPose();
+        ps.translate(cx + forward.x * domeFwd, cy + forward.y * domeFwd, cz + forward.z * domeFwd);
+        ps.mulPose(align);
+        Matrix4f domeMat = ps.last().pose();
+
+        float noseZ = (firstPersonSelf ? 0.78F : 1.22F) * scale;
+        float domeLen = (firstPersonSelf ? 0.96F : 1.46F) * scale;
+        float maxRad = ((firstPersonSelf ? 1.15F : 1.28F) + ease * 0.38F) * scale;
+        int rings = 6;
+        int radSegs = 16;
+        float timePhase = ageT * 0.75F;
+        float alphaBase = firstPersonSelf ? 0.22F : 0.46F;
+
+        // 1) 6 环 × 16 段灵青抛物面破风穹罩主体（零泛白纯透，前端冰青白 -> 罩裙深灵青）
+        for (int r = 0; r < rings; r++) {
+            float u0 = r / (float) rings;
+            float u1 = (r + 1) / (float) rings;
+            float z0 = noseZ - domeLen * u0 * u0;
+            float z1 = noseZ - domeLen * u1 * u1;
+            int ia0 = toByte((1.0F - u0 * u0) * alphaBase * domeFade);
+            int ia1 = toByte((1.0F - u1 * u1) * alphaBase * domeFade);
+
+            int cr0 = Math.round(Mth.lerp(u0, 120.0F, 18.0F));
+            int cg0 = Math.round(Mth.lerp(u0, 240.0F, 128.0F));
+            int cb0 = Math.round(Mth.lerp(u0, 255.0F, 210.0F));
+            int cr1 = Math.round(Mth.lerp(u1, 120.0F, 18.0F));
+            int cg1 = Math.round(Mth.lerp(u1, 240.0F, 128.0F));
+            int cb1 = Math.round(Mth.lerp(u1, 255.0F, 210.0F));
+
+            for (int i = 0; i < radSegs; i++) {
+                float ang0 = (i / (float) radSegs) * ((float) Math.PI * 2.0F);
+                float ang1 = ((i + 1) / (float) radSegs) * ((float) Math.PI * 2.0F);
+
+                float w00 = 1.0F + 0.06F * u0 * Mth.sin(ang0 * 4.0F - timePhase);
+                float w01 = 1.0F + 0.06F * u0 * Mth.sin(ang1 * 4.0F - timePhase);
+                float w10 = 1.0F + 0.06F * u1 * Mth.sin(ang0 * 4.0F - timePhase);
+                float w11 = 1.0F + 0.06F * u1 * Mth.sin(ang1 * 4.0F - timePhase);
+
+                float rad00 = (0.14F + maxRad * Mth.sqrt(u0)) * w00;
+                float rad01 = (0.14F + maxRad * Mth.sqrt(u0)) * w01;
+                float rad10 = (0.14F + maxRad * Mth.sqrt(u1)) * w10;
+                float rad11 = (0.14F + maxRad * Mth.sqrt(u1)) * w11;
+
+                float x00 = Mth.cos(ang0) * rad00, y00 = Mth.sin(ang0) * rad00;
+                float x01 = Mth.cos(ang1) * rad01, y01 = Mth.sin(ang1) * rad01;
+                float x11 = Mth.cos(ang1) * rad11, y11 = Mth.sin(ang1) * rad11;
+                float x10 = Mth.cos(ang0) * rad10, y10 = Mth.sin(ang0) * rad10;
+
+                solidVc.vertex(domeMat, x00, y00, z0).color(cr0, cg0, cb0, ia0).endVertex();
+                solidVc.vertex(domeMat, x01, y01, z0).color(cr0, cg0, cb0, ia0).endVertex();
+                solidVc.vertex(domeMat, x11, y11, z1).color(cr1, cg1, cb1, ia1).endVertex();
+                solidVc.vertex(domeMat, x10, y10, z1).color(cr1, cg1, cb1, ia1).endVertex();
+            }
+        }
+
+        // 2) 2 道沿穹罩曲面的圣金免疫纬线音障环（标志冲刺伤害免疫）
+        float[] ringUs = {0.42F, 0.80F};
+        for (float ru : ringUs) {
+            float rz = noseZ - domeLen * ru * ru + 0.02F;
+            float rRad = 0.14F + maxRad * Mth.sqrt(ru);
+            float rFade = Mth.sin(ru * (float) Math.PI) * domeFade;
+            ps.pushPose();
+            ps.translate(0.0F, 0.0F, rz);
+            ps.mulPose(Axis.XP.rotationDegrees(90.0F));
+            Matrix4f ringMat = ps.last().pose();
+            addGroundRing(ringMat, solidVc, 0.0D, 0.0D, 0.0D, Math.max(0.05F, rRad - 0.08F), rRad,
+                    20, 0.96F, 0.78F, 0.28F, rFade * 0.56F);
+            addGroundRing(ringMat, lightVc, 0.0D, 0.0D, 0.0D, Math.max(0.05F, rRad - 0.036F), rRad,
+                    20, 1.0F, 0.88F, 0.42F, rFade * 0.52F);
+            ps.popPose();
+        }
+
+        // 3) 8 道螺旋顺流风纹 + 外沿翻卷气舌（灵青与圣金交替）
+        int ribs = 8;
+        for (int k = 0; k < ribs; k++) {
+            boolean goldRib = (k & 1) == 1;
+            int wr = goldRib ? 242 : 72;
+            int wg = goldRib ? 196 : 216;
+            int wb = goldRib ? 88 : 242;
+            int cr = goldRib ? 255 : 135;
+            int cg = goldRib ? 225 : 244;
+            int cb = goldRib ? 120 : 255;
+
+            float baseAng = (k / (float) ribs) * ((float) Math.PI * 2.0F);
+            for (int r = 0; r < rings; r++) {
+                float u0 = r / (float) rings;
+                float u1 = (r + 1) / (float) rings;
+                float z0 = noseZ - domeLen * u0 * u0 + 0.025F;
+                float z1 = noseZ - domeLen * u1 * u1 + 0.025F;
+                float ang0 = baseAng + u0 * 0.46F + timePhase * 0.06F;
+                float ang1 = baseAng + u1 * 0.46F + timePhase * 0.06F;
+
+                float flare1 = (r == rings - 1 && (k & 1) == 0) ? 1.12F : 1.0F;
+                float rad0 = 0.14F + maxRad * Mth.sqrt(u0);
+                float rad1 = (0.14F + maxRad * Mth.sqrt(u1)) * flare1;
+
+                float px0 = Mth.cos(ang0) * rad0, py0 = Mth.sin(ang0) * rad0;
+                float px1 = Mth.cos(ang1) * rad1, py1 = Mth.sin(ang1) * rad1;
+                float hw0 = 0.024F;
+                float hw1 = (r == rings - 1 && (k & 1) == 0) ? 0.032F : 0.024F;
+                float tx0 = -Mth.sin(ang0) * hw0, ty0 = Mth.cos(ang0) * hw0;
+                float tx1 = -Mth.sin(ang1) * hw1, ty1 = Mth.cos(ang1) * hw1;
+
+                int sa0 = toByte(Mth.sin(u0 * (float) Math.PI) * 0.50F * domeFade);
+                int sa1 = toByte(Mth.sin(u1 * (float) Math.PI) * 0.50F * domeFade);
+                solidVc.vertex(domeMat, px0 - tx0, py0 - ty0, z0).color(wr, wg, wb, sa0).endVertex();
+                solidVc.vertex(domeMat, px0 + tx0, py0 + ty0, z0).color(wr, wg, wb, sa0).endVertex();
+                solidVc.vertex(domeMat, px1 + tx1, py1 + ty1, z1).color(wr, wg, wb, sa1).endVertex();
+                solidVc.vertex(domeMat, px1 - tx1, py1 - ty1, z1).color(wr, wg, wb, sa1).endVertex();
+
+                float cw0 = hw0 * 0.50F;
+                float cw1 = hw1 * 0.50F;
+                float ctx0 = -Mth.sin(ang0) * cw0, cty0 = Mth.cos(ang0) * cw0;
+                float ctx1 = -Mth.sin(ang1) * cw1, cty1 = Mth.cos(ang1) * cw1;
+                int ca0 = toByte(Mth.sin(u0 * (float) Math.PI) * 0.42F * domeFade);
+                int ca1 = toByte(Mth.sin(u1 * (float) Math.PI) * 0.42F * domeFade);
+                lightVc.vertex(domeMat, px0 - ctx0, py0 - cty0, z0 + 0.004F).color(cr, cg, cb, ca0).endVertex();
+                lightVc.vertex(domeMat, px0 + ctx0, py0 + cty0, z0 + 0.004F).color(cr, cg, cb, ca0).endVertex();
+                lightVc.vertex(domeMat, px1 + ctx1, py1 + cty1, z1 + 0.004F).color(cr, cg, cb, ca1).endVertex();
+                lightVc.vertex(domeMat, px1 - ctx1, py1 - cty1, z1 + 0.004F).color(cr, cg, cb, ca1).endVertex();
+            }
+        }
+
+        // 4) 12 枚围绕罩裙向后掠过的精致小尺寸青/金流光火花
+        int sparkAlpha = toByte(domeFade * (firstPersonSelf ? 0.48F : 0.85F));
+        for (int k = 0; k < 12; k++) {
+            float az = k * 0.5235988F + timePhase * 0.14F;
+            float rad = maxRad * (0.82F + (k % 3) * 0.10F);
+            float sx = Mth.cos(az) * rad;
+            float sy = Mth.sin(az) * rad;
+            float sz = noseZ - domeLen * (0.55F + ((k * 0.27F + timePhase * 0.12F) % 0.65F));
+            boolean gold = (k % 3 == 0);
+            int sr = gold ? 255 : 105;
+            int sg = gold ? 220 : 236;
+            int sb = gold ? 105 : 255;
+            float sw = 0.030F;
+            float sl = 0.14F;
+            solidVc.vertex(domeMat, sx - sw, sy, sz + sl).color(sr, sg, sb, sparkAlpha).endVertex();
+            solidVc.vertex(domeMat, sx + sw, sy, sz + sl).color(sr, sg, sb, sparkAlpha).endVertex();
+            solidVc.vertex(domeMat, sx + sw * 0.4F, sy, sz - sl).color(sr, sg, sb, 0).endVertex();
+            solidVc.vertex(domeMat, sx - sw * 0.4F, sy, sz - sl).color(sr, sg, sb, 0).endVertex();
+        }
+        ps.popPose();
+    }
+
+    private static int toByte(float v) {
+        return Mth.clamp(Math.round(v * 255.0F), 0, 255);
     }
 
     private static void renderRebirthPillars(PoseStack ps, VertexConsumer vc, float partial) {
@@ -949,10 +1129,12 @@ public final class VoidSoulReworkFX {
     }
 
     private static final class AerialDashFx extends AgedFx {
+        final int playerId;
         final double x, y, z, dx, dy, dz;
 
-        AerialDashFx(double x, double y, double z, double dx, double dy, double dz, int maxAge) {
+        AerialDashFx(int playerId, double x, double y, double z, double dx, double dy, double dz, int maxAge) {
             super(maxAge);
+            this.playerId = playerId;
             this.x = x;
             this.y = y;
             this.z = z;
@@ -1020,6 +1202,23 @@ public final class VoidSoulReworkFX {
     }
 
     private static final class ReworkRenderTypes extends RenderType {
+
+        private static final RenderType PURE_TRANSLUCENT = create(
+                "goetyarcana_vs_rework_translucent",
+                DefaultVertexFormat.POSITION_COLOR,
+                VertexFormat.Mode.QUADS,
+                256,
+                false,
+                true,
+                CompositeState.builder()
+                        .setShaderState(POSITION_COLOR_SHADER)
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .setDepthTestState(LEQUAL_DEPTH_TEST)
+                        .setLightmapState(NO_LIGHTMAP)
+                        .setCullState(NO_CULL)
+                        .createCompositeState(false)
+        );
 
         private static final RenderType PURE_LIGHTNING = create(
                 "goetyarcana_vs_rework_lightning",

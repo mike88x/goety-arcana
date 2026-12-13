@@ -14,6 +14,7 @@ public final class SoulArmor {
 
     /** 额外心数量（每颗 = 2 点血，最多 20 颗）。 */
     public static final String HEARTS_TAG = "goetyarcana.soul_hearts";
+    public static final String SHIELD_TAG = "goetyarcana.soul_shield";
     public static final int MAX_HEARTS = 10;
     /** 满血时每 2 秒 +1 颗心，消耗 100 灵魂。 */
     public static final int HEART_COST = 100;
@@ -47,11 +48,33 @@ public final class SoulArmor {
 
     public static void setHearts(Player player, int value) {
         int clamped = net.minecraft.util.Mth.clamp(value, 0, MAX_HEARTS);
+        float pool = clamped * shieldPerHeart(player);
+        player.getPersistentData().putFloat(SHIELD_TAG, pool);
         player.getPersistentData().putInt(HEARTS_TAG, clamped);
-        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-            com.goetyarcana.network.ModNetwork.sendSoulHearts(serverPlayer.serverLevel(), player, clamped);
-        }
+        syncHearts(player);
         applyHeartModifier(player, clamped);
+    }
+
+    /** 浮点护盾池增加值（生心 / 灵纱回心）。 */
+    public static void addShield(Player player, float amount) {
+        if (amount <= 0.0F) {
+            return;
+        }
+        float sph = shieldPerHeart(player);
+        float max = maxHearts(player) * sph;
+        float cur = shield(player);
+        float next = Math.min(max, cur + amount);
+        player.getPersistentData().putFloat(SHIELD_TAG, next);
+        int display = next <= 0.0F ? 0 : Math.max(1, net.minecraft.util.Mth.ceil(next / sph));
+        player.getPersistentData().putInt(HEARTS_TAG, display);
+        syncHearts(player);
+    }
+
+    private static void syncHearts(Player player) {
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            com.goetyarcana.network.ModNetwork.sendSoulHearts(serverPlayer.serverLevel(), player,
+                    player.getPersistentData().getInt(HEARTS_TAG));
+        }
     }
 
     /** 兼容旧代码：现在不再改最大生命，改为伤害吸收式的灵魂护盾。 */
@@ -80,20 +103,29 @@ public final class SoulArmor {
         return maxHearts(player) <= 6;
     }
 
-    /** 灵魂护盾点数（按当前单颗厚度计算）。 */
+    /** 灵魂护盾点数（浮点池，守恒 30 点）。 */
     public static float shield(Player player) {
-        return hearts(player) * shieldPerHeart(player);
+        float stored = player.getPersistentData().getFloat(SHIELD_TAG);
+        if (stored <= 0.0F && hearts(player) > 0) {
+            return hearts(player) * shieldPerHeart(player);
+        }
+        return Math.min(stored,
+                maxHearts(player) * shieldPerHeart(player));
     }
 
-    /** 用护盾吸收伤害，返回剩下的伤害。 */
+    /** 用浮点护盾池吸收伤害，返回剩下的伤害（不再 Math.ceil 吞伤）。 */
     public static float absorb(Player player, float amount) {
-        float shield = shield(player);
-        if (shield <= 0.0F) {
+        float sph = Math.max(0.5F, shieldPerHeart(player));
+        float cur = shield(player);
+        if (cur <= 0.0F) {
             return amount;
         }
-        float absorbed = Math.min(shield, amount);
-        float left = shield - absorbed;
-        setHearts(player, (int) Math.ceil(left / Math.max(0.5F, shieldPerHeart(player))));
+        float absorbed = Math.min(cur, amount);
+        float left = Math.max(0.0F, cur - absorbed);
+        player.getPersistentData().putFloat(SHIELD_TAG, left);
+        int display = left <= 0.0F ? 0 : Math.max(1, net.minecraft.util.Mth.ceil(left / sph));
+        player.getPersistentData().putInt(HEARTS_TAG, display);
+        syncHearts(player);
         return amount - absorbed;
     }
 

@@ -296,7 +296,7 @@ public final class VoidSoulReworkEvents {
             return;
         }
         data.putLong(AEGIS_READY, now + 240L);
-        SoulArmor.setHearts(player, Math.min(10, SoulArmor.hearts(player) + 5));
+        SoulArmor.addShield(player, 5.0F * SoulArmor.shieldPerHeart(player));
         player.invulnerableTime = 30;
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
                 player.getBoundingBox().inflate(3.5D),

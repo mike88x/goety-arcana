@@ -76,10 +76,13 @@ public final class SoulArmorEvents {
             return;
         }
 
-        // 免费生心：满血 30t/颗、非满血 70t/颗，不再消耗灵魂
-        int interval = player.getHealth() >= player.getMaxHealth() ? 30 : 70;
-        if (time % interval == 0 && SoulArmor.hearts(player) < SoulArmor.maxHearts(player)) {
-            SoulArmor.setHearts(player, SoulArmor.hearts(player) + 1);
+        // 免费生心：脱战后满血 50t/颗、残血 80t/颗；5 秒内挨打则暂停
+        long lastHurt = player.getPersistentData().getLong("goetyarcana.last_shield_hurt_tick");
+        boolean inCombat = lastHurt > 0L && time - lastHurt < 100L;
+        int interval = player.getHealth() >= player.getMaxHealth() ? 50 : 80;
+        if (!inCombat && time % interval == 0
+                && SoulArmor.hearts(player) < SoulArmor.maxHearts(player)) {
+            SoulArmor.addShield(player, SoulArmor.shieldPerHeart(player));
             ArcanaLog.debug(ArcanaLog.Cat.ARMOR, "heart +1 free: hearts=%d", SoulArmor.hearts(player));
         }
     }
@@ -97,6 +100,10 @@ public final class SoulArmorEvents {
         }
         int heartsBefore = SoulArmor.hearts(player);
         float original = event.getAmount();
+        if (original > 0.0F) {
+            player.getPersistentData().putLong("goetyarcana.last_shield_hurt_tick",
+                    player.level().getGameTime());
+        }
         float left = SoulArmor.absorb(player, original);
         event.setAmount(left);
         boolean absorbed = left < original || SoulArmor.hearts(player) < heartsBefore;
