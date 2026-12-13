@@ -6,7 +6,7 @@
     {
       "type": "patchouli:text",
       "title": "The Rift Moon & Soul Draw",
-      "text": "No ordinary blood moon—it tears a sculk rift directly across the night sky.$(br2)• $(bold)Soul-Scaled Odds$(): Higher Soul Energy among Overworld players increases natural odds (0% below 1,000 up to 38% at high reserves);$(br)• $(bold)4-Day Quiescence$(): After any Shriek Night ends or is blocked, it cannot trigger again for $(bold)4 natural days$();$(br)• $(bold)Dynamic Tiers$(): Tier I keeps the Amalgam sealed; Tier II/III open wide rifts."
+      "text": "No ordinary blood moon—it tears a sculk rift directly across the night sky.$(br2)• $(bold)Soul-Scaled Odds$(): Higher Soul Energy among Overworld players increases natural odds (none below 1,000 up to 38 percent at high reserves);$(br)• $(bold)4-Day Quiescence$(): After any Shriek Night ends or is blocked, it cannot trigger again for $(bold)4 natural days$();$(br)• $(bold)Dynamic Tiers$(): Tier I keeps the Amalgam sealed; Tier II/III open wide rifts."
     },
     {
       "type": "patchouli:multiblock",
@@ -50,7 +50,7 @@
         },
         "symmetrical": true
       },
-      "text": "Any deepslate brick base works; stack two $(item)Wailing Pillars$() and one $(item)Soul-Shriek Brazier$() on each corner. Offer an $(item)Echo Shard$() outside the 4-day quiescence window to awaken the night."
+      "text": "5x5 deepslate brick base with two $(item)Wailing Pillars$() and a $(item)Soul-Shriek Brazier$() on each corner. Offer an $(item)Echo Shard$() to awaken the night."
     },
     {
       "type": "goety:ritual",
@@ -89,7 +89,7 @@
     {
       "type": "patchouli:text",
       "title": "Rivets & Chest Core Laser",
-      "text": "Capped at 30 damage per hit, guarded by two hard phase locks:$(br)• At $(bold)66%$() and $(bold)33%$() HP, rivets snap to lock health and raise a $(bold)7-second invulnerable shield$();$(br)• Strike its exposed chest core while charging or sweeping its 33% laser to stagger and break it;$(br)• Slaying it drops $(item)Amalgam Soul Core$() and $(bold)ends the Shriek Night immediately$()."
+      "text": "Capped at 30 damage per hit, guarded by two hard phase locks:$(br)• At $(bold)66 percent$() and $(bold)33 percent$() HP, rivets snap to lock health and raise a $(bold)7-second invulnerable shield$();$(br)• Strike its exposed chest core while charging or sweeping its 33 percent laser to stagger and break it;$(br)• Slaying it drops $(item)Amalgam Soul Core$() and $(bold)ends the Shriek Night immediately$()."
     },
     {
       "type": "patchouli:text",
@@ -99,7 +99,7 @@
     {
       "type": "patchouli:text",
       "title": "Shriekmaw — Three Forms",
-      "text": "• $(bold)LMB — 6.0B Latching Whip$(): Exact 1:1 6.0-block reach; strikes cleave $(bold)2.4 blocks$() around impact for 65% AoE and latch onto the main target for 0.9s (3 continuous bite ticks, instantly released if you swap forms);$(br)• $(bold)Tap RMB — Arm Cannon$(): Fires a heavy detonating soul-shell;$(br)• $(bold)Hold RMB — Occult Ward$(): Mobile hex shield; LMB while guarding to shield-bash and charge the cannon."
+      "text": "• $(bold)LMB — 6.0B Latching Whip$(): Exact 1:1 6.0-block reach; strikes cleave $(bold)2.4 blocks$() around impact for 65 percent AoE and latch onto the main target for 0.9s (3 continuous bite ticks, instantly released if you swap forms);$(br)• $(bold)Tap RMB — Arm Cannon$(): Fires a heavy detonating soul-shell;$(br)• $(bold)Hold RMB — Occult Ward$(): Mobile hex shield; LMB while guarding to shield-bash and charge the cannon."
     },
     {
       "type": "patchouli:text",
@@ -111,6 +111,11 @@
       "recipe": "goetyarcana:resonant_shriek_focus",
       "title": "Ritual: Resonant Focus",
       "text": "Crafted in a Necroturgy Ritual using Echo Shards and night relics."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Field Notes & Quick Index",
+      "text": "• $(bold)Relic Drops$(): Wraith drops $(item)Wraith Vocal Sac$(), Lanternbearer drops $(item)Soul-Cage Ribs$(), Stalker drops $(item)Rift-Stalker Maw$(), Amalgam drops $(item)Amalgam Soul Core$().$(br)• $(bold)Lineage Badge$(): Shown beside the Amalgam's boss bar to reveal its enhanced trait.$(br)• $(bold)Peaceful Exit$(): Carry a $(item)Nightquell Ward$() to dismiss the moon and seal 4 days."
     }
   ],
   "extra_recipe_mappings": {

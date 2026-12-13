@@ -248,9 +248,36 @@ public class ShriekAmalgamEntity extends Monster {
         }
     }
 
+    private boolean isCreeperTaunter(LivingEntity e) {
+        if (!(e instanceof com.Polarice3.Goety.api.entities.ally.IServant) || !e.isAlive()) {
+            return false;
+        }
+        var key = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
+        return key != null && key.getPath().contains("creeper");
+    }
+
     private void pickTarget(ServerLevel server) {
         LivingEntity current = this.getTarget();
-        if (current != null && current.isAlive() && !isShriekAlly(current)) {
+        if (isCreeperTaunter(current) && this.distanceToSqr(current) <= 40.0D * 40.0D) {
+            return;
+        }
+        Player nearestPlayer = null;
+        double bestPlayerDist = Double.MAX_VALUE;
+        for (Player p : server.getEntitiesOfClass(Player.class,
+                this.getBoundingBox().inflate(48.0D),
+                p -> p.isAlive() && !p.isCreative() && !p.isSpectator())) {
+            double d = this.distanceToSqr(p);
+            if (d < bestPlayerDist) {
+                bestPlayerDist = d;
+                nearestPlayer = p;
+            }
+        }
+        if (nearestPlayer != null) {
+            this.setTarget(nearestPlayer);
+            return;
+        }
+        if (current != null && current.isAlive() && !isShriekAlly(current)
+                && !(current instanceof Player cp && (cp.isCreative() || cp.isSpectator()))) {
             return;
         }
         LivingEntity best = null;
@@ -258,9 +285,11 @@ public class ShriekAmalgamEntity extends Monster {
         for (LivingEntity e : server.getEntitiesOfClass(LivingEntity.class,
                 this.getBoundingBox().inflate(32.0D),
                 e -> e.isAlive() && !isShriekAlly(e) && !e.isSpectator()
-                        && !(e instanceof ShriekAmalgamEntity))) {
-            if (e instanceof Player p && (p.isCreative() || p.isSpectator())) {
-                continue;
+                        && !(e instanceof ShriekAmalgamEntity)
+                        && !(e instanceof Player))) {
+            if (isCreeperTaunter(e)) {
+                this.setTarget(e);
+                return;
             }
             double d = this.distanceToSqr(e);
             if (d < bestDist) {
@@ -661,7 +690,7 @@ public class ShriekAmalgamEntity extends Monster {
     // ------------------------------------------------------------ 血统
 
     private void sacrificeNearby(ServerLevel server) {
-        var victims = server.getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(12.0D),
+        var victims = server.getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(28.0D),
                 e -> e != this && e.isAlive()
                         && !e.getPersistentData().getBoolean(PHANTOM_TAG)
                         && !e.getPersistentData().getBoolean("goetyarcana.shriek_echo")
@@ -702,6 +731,9 @@ public class ShriekAmalgamEntity extends Monster {
             this.lineage = ShriekPhase3Visuals.LINEAGE_LANTERN;
         } else if (stalker > 0) {
             this.lineage = ShriekPhase3Visuals.LINEAGE_STALKER;
+        }
+        if (this.lineage == ShriekPhase3Visuals.LINEAGE_NONE) {
+            this.lineage = 1 + this.random.nextInt(4);
         }
         ShriekPhase3Visuals.triggerAmalgamIntroSacrifice(this.getId(),
                 this.getX(), this.getY(), this.getZ(), 60,
@@ -755,7 +787,15 @@ public class ShriekAmalgamEntity extends Monster {
         }
         Entity attacker = source.getEntity();
         if (attacker instanceof LivingEntity le && !this.isShriekAlly(le)) {
-            this.setTarget(le);
+            LivingEntity cur = this.getTarget();
+            boolean attackerIsPlayer = le instanceof Player hp && !hp.isCreative() && !hp.isSpectator();
+            boolean curIsCreeper = isCreeperTaunter(cur);
+            boolean curIsPlayer = cur instanceof Player cp && cp.isAlive()
+                    && !cp.isCreative() && !cp.isSpectator();
+            if (isCreeperTaunter(le) || (attackerIsPlayer && !curIsCreeper)
+                    || (!curIsCreeper && !curIsPlayer)) {
+                this.setTarget(le);
+            }
         }
         boolean hurt = super.hurt(source, amount);
         // 易伤/溢出兜底：super.hurt 之后若击穿锁血线，强锁并进入 140t 护盾
@@ -813,7 +853,7 @@ public class ShriekAmalgamEntity extends Monster {
             server.getServer().getPlayerList().broadcastSystemMessage(
                     Component.translatable("message.goetyarcana.shriek_night.amalgam_slain")
                             .withStyle(net.minecraft.ChatFormatting.AQUA), false);
-            ShriekNightManager.stop(server);
+            ShriekNightManager.stop(server, false);
         }
         super.die(source);
     }

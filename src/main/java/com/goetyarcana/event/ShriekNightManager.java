@@ -266,6 +266,10 @@ public final class ShriekNightManager {
     }
 
     public static void stop(ServerLevel level) {
+        stop(level, true);
+    }
+
+    public static void stop(ServerLevel level, boolean announceDawn) {
         Data data = data(level.getServer());
         if (!data.active) {
             return;
@@ -279,7 +283,9 @@ public final class ShriekNightManager {
                     new BlockPos(data.altarX, data.altarY, data.altarZ), false);
         }
         broadcast(level);
-        announceEnd(level);
+        if (announceDawn) {
+            announceEnd(level);
+        }
     }
 
     /** 突破原版 20 tick 一次的时间同步限制，让日落每 tick 都丝滑。 */

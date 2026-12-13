@@ -638,6 +638,18 @@ public final class ShriekPhase3FX {
         }
     }
 
+    private static boolean isHoldingShriekmaw(Entity entity) {
+        if (!(entity instanceof LivingEntity living)) {
+            return false;
+        }
+        ItemStack main = living.getMainHandItem();
+        if (!main.isEmpty() && main.getItem().getClass().getSimpleName().contains("Shriekmaw")) {
+            return true;
+        }
+        ItemStack off = living.getOffhandItem();
+        return !off.isEmpty() && off.getItem().getClass().getSimpleName().contains("Shriekmaw");
+    }
+
     // -----------------------------------------------------------------------
     // Tick 推进与登出清理
     // -----------------------------------------------------------------------
@@ -692,6 +704,13 @@ public final class ShriekPhase3FX {
                     WeaponAnimState st = WEAPON_ANIMS.get(p.getId());
                     if (st != null) {
                         st.wasUsingShield = false;
+                        // 热切武器后立刻清零鞭击残留动画状态
+                        if (!isHoldingShriekmaw(p)) {
+                            st.whipActive = false;
+                            st.whipHoldTicks = 0;
+                            st.whip = 0.0F;
+                            st.prevWhip = 0.0F;
+                        }
                     }
                 }
             }
@@ -722,6 +741,13 @@ public final class ShriekPhase3FX {
             Iterator<WorldBurstFx> it = BURST_FX.iterator();
             while (it.hasNext()) {
                 WorldBurstFx fx = it.next();
+                if (fx.kind == WorldBurstFx.KIND_WHIP_SLASH && fx.ownerEntityId >= 0 && level != null) {
+                    Entity owner = level.getEntity(fx.ownerEntityId);
+                    if (owner == null || !isHoldingShriekmaw(owner)) {
+                        it.remove();
+                        continue;
+                    }
+                }
                 if (fx.delayTicks > 0) {
                     fx.delayTicks--;
                     continue;
@@ -909,6 +935,9 @@ public final class ShriekPhase3FX {
 
             Minecraft mcWhip = Minecraft.getInstance();
             Entity owner = fx.ownerEntityId >= 0 ? level.getEntity(fx.ownerEntityId) : null;
+            if (owner != null && !isHoldingShriekmaw(owner)) {
+                return;
+            }
             Vec3 eyeBase = new Vec3(fx.x, fx.y, fx.z);
             Vec3 handFwd = forward;
             Vec3 handRight = right;

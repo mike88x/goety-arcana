@@ -126,11 +126,13 @@ public final class ShriekPhase4Handler {
             if (map == null || map.isEmpty()) {
                 continue;
             }
-            map.entrySet().removeIf(entry -> {
+            var it = map.entrySet().iterator();
+            while (it.hasNext()) {
+                var entry = it.next();
                 int left = entry.getValue() - 1;
                 if (left > 0) {
                     entry.setValue(left);
-                    return false;
+                    continue;
                 }
                 BlockPos pos = entry.getKey();
                 ItemStack out = new ItemStack(ModItems.SHRIEKMAW.get());
@@ -142,8 +144,8 @@ public final class ShriekPhase4Handler {
                         net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 0.8F);
                 level.getServer().getPlayerList().broadcastSystemMessage(
                         Component.translatable("message.goetyarcana.shriek_altar.forge_done"), false);
-                return true;
-            });
+                it.remove();
+            }
         }
     }
 

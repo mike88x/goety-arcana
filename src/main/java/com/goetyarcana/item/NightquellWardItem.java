@@ -45,7 +45,7 @@ public class NightquellWardItem extends Item {
         }
         boolean shriekNight = ShriekNightManager.isActive(server);
         if (shriekNight) {
-            ShriekNightManager.stop(server);
+            ShriekNightManager.stop(server, false);
             player.displayClientMessage(Component.translatable(
                     "message.goetyarcana.nightquell_ward.dispelled"), true);
         } else {
