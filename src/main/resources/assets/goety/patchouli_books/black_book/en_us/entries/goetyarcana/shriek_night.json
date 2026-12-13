@@ -50,7 +50,7 @@
         },
         "symmetrical": true
       },
-      "text": "5x5 deepslate brick base with two $(item)Wailing Pillars$() and a $(item)Soul-Shriek Brazier$() on each corner. Offer an $(item)Echo Shard$() to awaken the night."
+      "text": "Two $(item)Wailing Pillars$() and a $(item)Brazier$() per corner; offer an $(item)Echo Shard$() to awaken."
     },
     {
       "type": "goety:ritual",
@@ -99,7 +99,7 @@
     {
       "type": "patchouli:text",
       "title": "Shriekmaw — Three Forms",
-      "text": "• $(bold)LMB — 6.0B Latching Whip$(): Exact 1:1 6.0-block reach; strikes cleave $(bold)2.4 blocks$() around impact for 65 percent AoE and latch onto the main target for 0.9s (3 continuous bite ticks, instantly released if you swap forms);$(br)• $(bold)Tap RMB — Arm Cannon$(): Fires a heavy detonating soul-shell;$(br)• $(bold)Hold RMB — Occult Ward$(): Mobile hex shield; LMB while guarding to shield-bash and charge the cannon."
+      "text": "Shift smoothly between three forms:$(br)• $(bold)LMB — 6.0B Whip$(): 1:1 reach; $(bold)2.4-block$() 65 percent cleave plus 0.9s latching bite (3 ticks);$(br)• $(bold)Tap RMB — Cannon$(): Fires a detonating soul-shell;$(br)• $(bold)Hold RMB — Ward$(): Mobile hex shield; LMB bashes and charges the cannon."
     },
     {
       "type": "patchouli:text",
@@ -115,7 +115,7 @@
     {
       "type": "patchouli:text",
       "title": "Field Notes & Quick Index",
-      "text": "• $(bold)Relic Drops$(): Wraith drops $(item)Wraith Vocal Sac$(), Lanternbearer drops $(item)Soul-Cage Ribs$(), Stalker drops $(item)Rift-Stalker Maw$(), Amalgam drops $(item)Amalgam Soul Core$().$(br)• $(bold)Lineage Badge$(): Shown beside the Amalgam's boss bar to reveal its enhanced trait.$(br)• $(bold)Peaceful Exit$(): Carry a $(item)Nightquell Ward$() to dismiss the moon and seal 4 days."
+      "text": "Quick night-hunt checklist:$(br)• $(bold)Relics$(): Wraith→$(item)Vocal Sac$(), Lantern→$(item)Soul Ribs$(), Stalker→$(item)Void Maw$(), Amalgam→$(item)Soul Core$().$(br)• $(bold)Lineage$(): Badge beside the boss bar shows its boosted trait.$(br)• $(bold)Exit$(): Use a $(item)Nightquell Ward$() to dismiss the moon and seal 4 days."
     }
   ],
   "extra_recipe_mappings": {

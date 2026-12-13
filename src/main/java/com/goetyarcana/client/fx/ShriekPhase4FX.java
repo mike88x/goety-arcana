@@ -343,30 +343,30 @@ public final class ShriekPhase4FX {
                                         PoseStack poseStack, MultiBufferSource.BufferSource buffers) {
         float p = Mth.clamp((fx.age + pt) / (float) fx.maxAge, 0.0F, 1.0F);
         float fade = p < 0.08F ? (p / 0.08F) : (p > 0.92F ? (1.0F - (p - 0.92F) / 0.08F) : 1.0F);
-        Vec3 coreCenter = new Vec3(fx.x, fx.y + 2.40D, fx.z);
+        Vec3 coreCenter = new Vec3(fx.x, fx.y + 2.25D, fx.z);
         VertexConsumer pureVc = buffers.getBuffer(Phase4RenderType.PURE_COLOR_LIGHTNING);
         VertexConsumer solidVc = buffers.getBuffer(Phase4RenderType.PURE_COLOR_SOLID_BLADE);
 
         // 0..0.86 裂月垂落双层紫青光柱 + 碑顶双层旋转哥特符文阵
         if (p < 0.86F) {
             float beamA = fade * (p > 0.72F ? (1.0F - (p - 0.72F) / 0.14F) : 1.0F);
-            Vec3 top = new Vec3(fx.x, fx.y + 28.0D, fx.z);
+            Vec3 top = new Vec3(fx.x, fx.y + 18.0D, fx.z);
             Vec3 bot = new Vec3(fx.x, fx.y + 0.45D, fx.z);
             Vec3 s1 = new Vec3(1.0D, 0.0D, 0.0D);
             Vec3 s2 = new Vec3(0.0D, 0.0D, 1.0D);
             Matrix4f mat = poseStack.last().pose();
-            emitCrossStrip(solidVc, mat, bot, top, s1, s2, 0.62F, 0.95F, 118, 48, 198, toByte(0.32F * beamA));
-            emitCrossStrip(pureVc, mat, bot, top, s1, s2, 0.22F, 0.36F, 112, 238, 255, toByte(0.68F * beamA));
+            emitCrossStrip(solidVc, mat, bot, top, s1, s2, 0.44F, 0.66F, 118, 48, 198, toByte(0.32F * beamA));
+            emitCrossStrip(pureVc, mat, bot, top, s1, s2, 0.16F, 0.25F, 112, 238, 255, toByte(0.68F * beamA));
 
             float shrink = p < 0.25F ? (p / 0.25F) : (1.0F - (p - 0.25F) / 0.61F * 0.42F);
             float spin = (fx.age + pt) * (6.0F + p * 14.0F);
             poseStack.pushPose();
             poseStack.translate(coreCenter.x, coreCenter.y, coreCenter.z);
             poseStack.mulPose(Axis.YP.rotationDegrees(spin));
-            emitRing(pureVc, poseStack.last().pose(), 2.25F * shrink, 0.14F, 0.34F, 0.94F, 1.0F, 0.88F * beamA);
+            emitRing(pureVc, poseStack.last().pose(), 1.65F * shrink, 0.105F, 0.34F, 0.94F, 1.0F, 0.88F * beamA);
             poseStack.mulPose(Axis.YP.rotationDegrees(-spin * 2.2F));
-            emitRing(pureVc, poseStack.last().pose(), 1.55F * shrink, 0.12F, 0.82F, 0.44F, 1.0F, 0.86F * beamA);
-            emitRing(pureVc, poseStack.last().pose(), 0.92F * shrink, 0.09F, 0.96F, 0.84F, 0.46F, 0.82F * beamA);
+            emitRing(pureVc, poseStack.last().pose(), 1.14F * shrink, 0.088F, 0.82F, 0.44F, 1.0F, 0.86F * beamA);
+            emitRing(pureVc, poseStack.last().pose(), 0.68F * shrink, 0.068F, 0.96F, 0.84F, 0.46F, 0.82F * beamA);
             poseStack.popPose();
         }
 
@@ -410,9 +410,9 @@ public final class ShriekPhase4FX {
             poseStack.translate(coreCenter.x, coreCenter.y, coreCenter.z);
             poseStack.mulPose(Axis.YP.rotationDegrees((fx.age + pt) * 12.0F));
             poseStack.mulPose(Axis.ZP.rotationDegrees(45.0F));
-            emitSolidColorBox(solidVc, poseStack.last().pose(), 0.16F + fp * 0.12F, 0.48F, 0.16F + fp * 0.12F,
+            emitSolidColorBox(solidVc, poseStack.last().pose(), 0.13F + fp * 0.09F, 0.38F, 0.13F + fp * 0.09F,
                     38, 22, 64, toByte(0.92F));
-            emitSolidColorBox(pureVc, poseStack.last().pose(), 0.11F, 0.34F, 0.11F,
+            emitSolidColorBox(pureVc, poseStack.last().pose(), 0.09F, 0.27F, 0.09F,
                     118, 246, 255, toByte(0.95F * pulse));
             poseStack.popPose();
         }
@@ -424,18 +424,18 @@ public final class ShriekPhase4FX {
             float bAlpha = 1.0F - bp;
             poseStack.pushPose();
             poseStack.translate(coreCenter.x, coreCenter.y, coreCenter.z);
-            emitRing(pureVc, poseStack.last().pose(), 0.45F + ease * 4.40F, 0.28F, 0.98F, 0.86F, 0.46F, bAlpha * 0.96F);
+            emitRing(pureVc, poseStack.last().pose(), 0.34F + ease * 3.10F, 0.20F, 0.98F, 0.86F, 0.46F, bAlpha * 0.96F);
             poseStack.mulPose(Axis.XP.rotationDegrees(34.0F));
-            emitRing(pureVc, poseStack.last().pose(), 0.35F + ease * 3.50F, 0.22F, 0.38F, 0.94F, 1.0F, bAlpha * 0.92F);
+            emitRing(pureVc, poseStack.last().pose(), 0.26F + ease * 2.45F, 0.16F, 0.38F, 0.94F, 1.0F, bAlpha * 0.92F);
             poseStack.mulPose(Axis.ZP.rotationDegrees(52.0F));
-            emitRing(pureVc, poseStack.last().pose(), 0.30F + ease * 2.60F, 0.18F, 0.84F, 0.44F, 1.0F, bAlpha * 0.88F);
+            emitRing(pureVc, poseStack.last().pose(), 0.22F + ease * 1.85F, 0.13F, 0.84F, 0.44F, 1.0F, bAlpha * 0.88F);
             poseStack.popPose();
 
             for (int k = 0; k < 12; k++) {
                 float az = k * 0.5235988F;
-                double rad = 0.40D + ease * (2.6D + (k % 2) * 1.1D);
-                double py = coreCenter.y + ((k % 3) - 1) * ease * 1.15D;
-                float boxH = 0.08F * (1.0F - bp * 0.6F);
+                double rad = 0.30D + ease * (1.85D + (k % 2) * 0.75D);
+                double py = coreCenter.y + ((k % 3) - 1) * ease * 0.85D;
+                float boxH = 0.065F * (1.0F - bp * 0.6F);
                 poseStack.pushPose();
                 poseStack.translate(coreCenter.x + Math.cos(az) * rad, py, coreCenter.z + Math.sin(az) * rad);
                 poseStack.mulPose(Axis.YP.rotationDegrees((fx.age + pt) * 24.0F + k * 20.0F));
