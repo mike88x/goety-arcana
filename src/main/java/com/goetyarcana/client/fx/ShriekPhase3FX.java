@@ -87,37 +87,14 @@ public final class ShriekPhase3FX {
     private static long clientAge = 0L;
 
     static {
-        // 服务端（单人整合服线程）触发时必须丢回客户端主线程，
-        // 否则 playLocalSound / level.random 会跨线程访问 LegacyRandomSource 直接崩端。
         ShriekPhase3Visuals.bindClientSinksEx(
-                (entityId, ex, ey, ez, durationTicks,
-                 s1x, s1y, s1z, hasS1, s2x, s2y, s2z, hasS2,
-                 s3x, s3y, s3z, hasS3) -> onClient(() ->
-                        ShriekPhase3FX.handleAmalgamIntro(entityId, ex, ey, ez, durationTicks,
-                                s1x, s1y, s1z, hasS1, s2x, s2y, s2z, hasS2,
-                                s3x, s3y, s3z, hasS3)),
-                (entityId, actionType, durationTicks) -> onClient(() ->
-                        ShriekPhase3FX.handleAmalgamAction(entityId, actionType, durationTicks)),
-                (entityId, hpRatio, shieldRatio, showIntroBanner, ttlTicks) -> onClient(() ->
-                        ShriekBossBannerHud.updateBanner(entityId, hpRatio, shieldRatio,
-                                showIntroBanner, ttlTicks)),
-                (entityId, hpRatio, shieldRatio, lineage, coreExposed, coreCharging,
-                 showIntroBanner, ttlTicks) -> onClient(() ->
-                        ShriekPhase3FX.handleBannerEx(entityId, hpRatio, shieldRatio, lineage,
-                                coreExposed, coreCharging, showIntroBanner, ttlTicks)),
-                (entityId, fxKind, x, y, z, dx, dy, dz) -> onClient(() ->
-                        ShriekPhase3FX.handleAmalgamWorldFx(entityId, fxKind, x, y, z, dx, dy, dz)),
-                (playerEntityId, weaponState, ox, oy, oz, dx, dy, dz, charged, durationTicks) ->
-                        onClient(() -> ShriekPhase3FX.handleWeaponTrigger(playerEntityId, weaponState,
-                                ox, oy, oz, dx, dy, dz, charged, durationTicks))
+                ShriekPhase3FX::handleAmalgamIntro,
+                ShriekPhase3FX::handleAmalgamAction,
+                ShriekPhase3FX::handleBannerCompat,
+                ShriekPhase3FX::handleBannerEx,
+                ShriekPhase3FX::handleAmalgamWorldFx,
+                ShriekPhase3FX::handleWeaponTrigger
         );
-    }
-
-    private static void onClient(Runnable task) {
-        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc != null) {
-            mc.execute(task);
-        }
     }
 
     private ShriekPhase3FX() {
@@ -278,9 +255,31 @@ public final class ShriekPhase3FX {
     // 回调处理入口
     // -----------------------------------------------------------------------
 
+    private static void handleBannerCompat(int entityId, float hpRatio, float shieldRatio,
+                                           boolean showIntroBanner, int ttlTicks) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) {
+            return;
+        }
+        if (!mc.isSameThread()) {
+            mc.execute(() -> handleBannerCompat(entityId, hpRatio, shieldRatio, showIntroBanner, ttlTicks));
+            return;
+        }
+        ShriekBossBannerHud.updateBanner(entityId, hpRatio, shieldRatio, showIntroBanner, ttlTicks);
+    }
+
     private static void handleBannerEx(int entityId, float hpRatio, float shieldRatio,
                                        int lineage, boolean coreExposed, boolean coreCharging,
                                        boolean showIntroBanner, int ttlTicks) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) {
+            return;
+        }
+        if (!mc.isSameThread()) {
+            mc.execute(() -> handleBannerEx(entityId, hpRatio, shieldRatio,
+                    lineage, coreExposed, coreCharging, showIntroBanner, ttlTicks));
+            return;
+        }
         if (ttlTicks <= 0) {
             AMALGAM_CORE_EXPOSED.remove(entityId);
         } else {
@@ -294,6 +293,15 @@ public final class ShriekPhase3FX {
                                            double s1x, double s1y, double s1z, boolean hasS1,
                                            double s2x, double s2y, double s2z, boolean hasS2,
                                            double s3x, double s3y, double s3z, boolean hasS3) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) {
+            return;
+        }
+        if (!mc.isSameThread()) {
+            mc.execute(() -> handleAmalgamIntro(entityId, ex, ey, ez, durationTicks,
+                    s1x, s1y, s1z, hasS1, s2x, s2y, s2z, hasS2, s3x, s3y, s3z, hasS3));
+            return;
+        }
         int dur = Mth.clamp(durationTicks <= 0 ? 60 : durationTicks, 24, 120);
         AMALGAM_ACTIONS.put(entityId, new AmalgamActionState(ShriekPhase3Visuals.ACTION_AMALGAM_INTRO_ASSEMBLE, dur));
 
@@ -331,11 +339,19 @@ public final class ShriekPhase3FX {
     }
 
     private static void handleAmalgamAction(int entityId, int actionType, int durationTicks) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) {
+            return;
+        }
+        if (!mc.isSameThread()) {
+            mc.execute(() -> handleAmalgamAction(entityId, actionType, durationTicks));
+            return;
+        }
         if (actionType <= ShriekPhase3Visuals.ACTION_AMALGAM_NONE || durationTicks <= 0) {
             AMALGAM_ACTIONS.remove(entityId);
             return;
         }
-        int dur = Mth.clamp(durationTicks, 6, 120);
+        int dur = Mth.clamp(durationTicks, 6, 200);
         AMALGAM_ACTIONS.put(entityId, new AmalgamActionState(actionType, dur));
 
         ClientLevel level = Minecraft.getInstance().level;
@@ -427,6 +443,14 @@ public final class ShriekPhase3FX {
     private static void handleAmalgamWorldFx(int entityId, int fxKind,
                                             double x, double y, double z,
                                             double dx, double dy, double dz) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) {
+            return;
+        }
+        if (!mc.isSameThread()) {
+            mc.execute(() -> handleAmalgamWorldFx(entityId, fxKind, x, y, z, dx, dy, dz));
+            return;
+        }
         if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_LANTERN_SLAM) {
             addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_SLAM, x, y + 0.12D, z, 0, 1, 0, false, 18, 0));
         } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_CORE_CHARGE) {
@@ -454,10 +478,18 @@ public final class ShriekPhase3FX {
                                             double ox, double oy, double oz,
                                             double dx, double dy, double dz,
                                             boolean parryCharged, int durationTicks) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) {
+            return;
+        }
+        if (!mc.isSameThread()) {
+            mc.execute(() -> handleWeaponTrigger(playerEntityId, weaponState,
+                    ox, oy, oz, dx, dy, dz, parryCharged, durationTicks));
+            return;
+        }
         WeaponAnimState st = WEAPON_ANIMS.computeIfAbsent(playerEntityId, id -> new WeaponAnimState());
         st.parryCharged = parryCharged;
 
-        Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         Vec3 dir = new Vec3(dx, dy, dz);
         if (dir.lengthSqr() < 1.0E-6D) {
@@ -1725,12 +1757,11 @@ public final class ShriekPhase3FX {
         } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_CORE_LASER) {
             // V19 33% 胸口持续扫射激光：0..0.25 聚能细预警瞄准线 -> 0.25..1.00 双层魂能激光束 + 能量环 + 命中灼烧
             Entity owner = fx.ownerEntityId >= 0 ? level.getEntity(fx.ownerEntityId) : null;
-            Vec3 origin = (owner != null && owner.isAlive())
-                    ? owner.position().add(0.0D, 1.45D, 0.0D)
-                    : new Vec3(fx.x, fx.y, fx.z);
-            Vec3 forward = (owner != null && owner.isAlive())
-                    ? owner.getLookAngle().normalize()
-                    : new Vec3(fx.dx, fx.dy, fx.dz);
+            if (owner == null || !owner.isAlive()) {
+                return;
+            }
+            Vec3 origin = owner.position().add(0.0D, 1.45D, 0.0D);
+            Vec3 forward = owner.getLookAngle().normalize();
             if (forward.lengthSqr() < 1.0E-6D) forward = new Vec3(0.0D, 0.0D, 1.0D);
             else forward = forward.normalize();
             Vec3 worldUp = Math.abs(forward.y) > 0.92D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(0.0D, 1.0D, 0.0D);

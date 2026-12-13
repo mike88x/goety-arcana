@@ -719,15 +719,17 @@ public class ShriekAmalgamEntity extends Monster {
         if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             amount = Math.min(amount, 30.0F);
             float hp = this.getHealth();
-            if (!this.locked66 && hp > LOCK_66 && hp - amount <= LOCK_66) {
-                this.setHealth(LOCK_66);
-                this.triggerPhaseLock((ServerLevel) this.level(), false);
-                return true;
-            }
-            if (!this.locked33 && hp > LOCK_33 && hp - amount <= LOCK_33) {
-                this.setHealth(LOCK_33);
-                this.triggerPhaseLock((ServerLevel) this.level(), true);
-                return true;
+            if (this.level() instanceof ServerLevel lockLevel) {
+                if (!this.locked66 && hp > LOCK_66 && hp - amount <= LOCK_66) {
+                    this.setHealth(LOCK_66);
+                    this.triggerPhaseLock(lockLevel, false);
+                    return true;
+                }
+                if (!this.locked33 && hp > LOCK_33 && hp - amount <= LOCK_33) {
+                    this.setHealth(LOCK_33);
+                    this.triggerPhaseLock(lockLevel, true);
+                    return true;
+                }
             }
         }
         if (this.staggerTicks > 0) {
