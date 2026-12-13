@@ -336,7 +336,8 @@ public final class ShriekPhase2AHandler {
     private static void spawnWaveNear(ServerPlayer player) {
         ServerLevel level = (ServerLevel) player.level();
         int existing = level.getEntitiesOfClass(Monster.class,
-                player.getBoundingBox().inflate(48.0D)).size();
+                player.getBoundingBox().inflate(48.0D),
+                m -> !m.getPersistentData().getBoolean("goetyarcana.amalgam_phantom")).size();
         int cap = switch (ShriekNightManager.getDifficultyTier((ServerLevel) player.level())) {
             case 1 -> 22;
             case 3 -> 38;
@@ -348,7 +349,8 @@ public final class ShriekPhase2AHandler {
         int tier = ShriekNightManager.getDifficultyTier(level);
         long specialNearby = level.getEntitiesOfClass(Mob.class,
                 player.getBoundingBox().inflate(48.0D),
-                m -> isPhase2BMob(m)).size();
+                m -> isPhase2BMob(m)
+                        && !m.getPersistentData().getBoolean("goetyarcana.amalgam_phantom")).size();
         int specialCap = switch (tier) {
             case 1 -> 4;
             case 3 -> 10;

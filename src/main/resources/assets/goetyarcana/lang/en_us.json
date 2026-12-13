@@ -194,5 +194,8 @@
   "hud.goetyarcana.shriek_amalgam.lineage.trinity": "Trinity",
   "hud.goetyarcana.shriek_amalgam.core_charging": "Core Charging · Interruptible",
   "entity.goetyarcana.shriekmaw_bolt": "Shriekmaw Soul-Shell",
-  "subtitles.goetyarcana.shriekmaw_cannon_impact": "Shriekmaw cannon shell detonates"
+  "subtitles.goetyarcana.shriekmaw_cannon_impact": "Shriekmaw cannon shell detonates",
+  "hud.goetyarcana.shriek_amalgam.core_laser": "Core Laser Beam · Interruptible",
+  "hud.goetyarcana.shriek_amalgam.phase_invuln": "Rivet Shattered · Invulnerable",
+  "message.goetyarcana.shriek_night.amalgam_slain": "The Shriek Amalgam is shattered. The Shriek Night recedes early."
 }

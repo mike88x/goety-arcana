@@ -36,6 +36,24 @@ public final class ShriekPhase3Visuals {
     /** 技能槽 6（V2 新增）：胸口核心蓄力被打断后的破核硬直跪颤态。 */
     public static final int ACTION_AMALGAM_CORE_STAGGER = 16;
 
+    /** 技能槽 7（V19 新增）：伸展巨爪·钩拉横斩（中近距抓取拉人+横劈）。 */
+    public static final int ACTION_AMALGAM_CLAW_GRAB = 17;
+
+    /** 技能槽 8（V19 新增）：左臂高举提灯唤灵·召 6 秒无敌幻影小怪。 */
+    public static final int ACTION_AMALGAM_LANTERN_SUMMON = 18;
+
+    /** 技能槽 9（V19 新增）：33% 破笼裸核持续扫射激光（可破核打断）。 */
+    public static final int ACTION_AMALGAM_CORE_LASER = 19;
+
+    /** 技能槽 10（V19 新增）：66%/33% 破钉锁血 7 秒无敌转阶段。 */
+    public static final int ACTION_AMALGAM_PHASE_LOCK = 20;
+
+    /** 技能槽 11（V19 新增）：精明 AI 侧滑幽步闪避。 */
+    public static final int ACTION_AMALGAM_EVADE = 21;
+
+    /** 技能槽 12（V19 新增）：精明 AI 低伏蓄势暗影突袭。 */
+    public static final int ACTION_AMALGAM_AMBUSH = 22;
+
     // -----------------------------------------------------------------------
     // 精英怪 1B 献祭血统 ID（V2 新增，用于血条徽章与 AI 偏科视觉化）
     // -----------------------------------------------------------------------
@@ -65,6 +83,11 @@ public final class ShriekPhase3Visuals {
     public static final int AMALGAM_FX_CORE_BREAK = 4;
     public static final int AMALGAM_FX_VOID_SCREAM = 5;
     public static final int AMALGAM_FX_RIVET_SNAP = 6;
+    public static final int AMALGAM_FX_CLAW_GRAB = 7;
+    public static final int AMALGAM_FX_LANTERN_SUMMON = 8;
+    public static final int AMALGAM_FX_CORE_LASER = 9;
+    public static final int AMALGAM_FX_PHASE_SHIELD = 10;
+    public static final int AMALGAM_FX_EVADE_DASH = 11;
 
     // -----------------------------------------------------------------------
     // 异形武器「骸啸裂颚（Shriekmaw）」形态状态 ID（供 NBT / 同步包使用）

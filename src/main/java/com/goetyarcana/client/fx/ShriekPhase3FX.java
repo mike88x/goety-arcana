@@ -27,7 +27,9 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -343,19 +345,59 @@ public final class ShriekPhase3FX {
                     ent.getX(), ent.getY() + 1.35D, ent.getZ(),
                     0.0D, 1.0D, 0.0D, true, 16, chargeDur, entityId, 1));
         } else if (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_VOID_SCREAM) {
+            Vec3 worldUp = Math.abs(look.y) > 0.92D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(0.0D, 1.0D, 0.0D);
+            Vec3 right = look.cross(worldUp).normalize();
+            Vec3 mouth = ent.position().add(0.0D, 1.95D, 0.0D).add(right.scale(0.55D)).add(look.scale(0.35D));
             addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_VOID_SCREAM,
-                    ent.getX(), ent.getY() + 2.0D, ent.getZ(),
-                    look.x, look.y, look.z, false, 16, 4));
+                    mouth.x, mouth.y, mouth.z,
+                    look.x, look.y, look.z, false, 18, 4, entityId, 1));
         } else if (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_CORE_STAGGER) {
-            // 破核打断后立即撤销预埋延迟核爆与聚能环，防止穿帮空炸
+            // 破核打断后立即撤销预埋延迟核爆、聚能环与激光，防止穿帮空炸/空射
             synchronized (BURST_FX) {
                 BURST_FX.removeIf(b -> b.ownerEntityId == entityId
                         && (b.kind == WorldBurstFx.KIND_AMALGAM_CORE_CHARGE
-                        || b.kind == WorldBurstFx.KIND_AMALGAM_CORE_BURST));
+                        || b.kind == WorldBurstFx.KIND_AMALGAM_CORE_BURST
+                        || b.kind == WorldBurstFx.KIND_AMALGAM_CORE_LASER));
             }
             addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_CORE_BREAK,
                     ent.getX(), ent.getY() + 1.45D, ent.getZ(),
                     0.0D, 1.0D, 0.0D, true, 18, 0, entityId, 1));
+        } else if (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_CLAW_GRAB) {
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_CLAW_GRAB,
+                    ent.getX(), ent.getY() + 1.45D, ent.getZ(),
+                    look.x, look.y, look.z, false, Math.max(18, dur), 0, entityId, 1));
+        } else if (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_LANTERN_SUMMON) {
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_LANTERN_SUMMON,
+                    ent.getX(), ent.getY() + 0.06D, ent.getZ(),
+                    look.x, look.y, look.z, false, Math.max(26, dur), 0, entityId, 1));
+            level.playLocalSound(ent.getX(), ent.getY(), ent.getZ(), ModSounds.SHRIEK_AMALGAM_SLAM.get(),
+                    SoundSource.HOSTILE, 0.95F, 1.28F, false);
+        } else if (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_CORE_LASER) {
+            synchronized (BURST_FX) {
+                BURST_FX.removeIf(b -> b.ownerEntityId == entityId
+                        && (b.kind == WorldBurstFx.KIND_AMALGAM_CORE_CHARGE
+                        || b.kind == WorldBurstFx.KIND_AMALGAM_CORE_BURST
+                        || b.kind == WorldBurstFx.KIND_AMALGAM_CORE_LASER));
+            }
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_CORE_LASER,
+                    ent.getX(), ent.getY() + 1.45D, ent.getZ(),
+                    look.x, look.y, look.z, true, Math.max(80, dur), 0, entityId, 1));
+        } else if (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_PHASE_LOCK) {
+            synchronized (BURST_FX) {
+                BURST_FX.removeIf(b -> b.ownerEntityId == entityId
+                        && b.kind == WorldBurstFx.KIND_AMALGAM_PHASE_SHIELD);
+            }
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_PHASE_SHIELD,
+                    ent.getX(), ent.getY() + 0.06D, ent.getZ(),
+                    look.x, look.y, look.z, true, Math.max(140, dur), 0, entityId, 1));
+            level.playLocalSound(ent.getX(), ent.getY(), ent.getZ(), ModSounds.SHRIEKMAW_SHIELD_OPEN.get(),
+                    SoundSource.HOSTILE, 1.15F, 0.72F, false);
+        } else if (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_EVADE
+                || actionType == ShriekPhase3Visuals.ACTION_AMALGAM_AMBUSH) {
+            boolean isAmbush = (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_AMBUSH);
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_EVADE_DASH,
+                    ent.getX(), ent.getY() + 1.10D, ent.getZ(),
+                    look.x, look.y, look.z, isAmbush, 14, 0, entityId, 1));
         }
     }
 
@@ -371,7 +413,17 @@ public final class ShriekPhase3FX {
         } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_CORE_BREAK || fxKind == ShriekPhase3Visuals.AMALGAM_FX_RIVET_SNAP) {
             addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_CORE_BREAK, x, y + 1.45D, z, 0, 1, 0, true, 18, 0));
         } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_VOID_SCREAM) {
-            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_VOID_SCREAM, x, y + 2.0D, z, dx, dy, dz, false, 16, 0));
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_VOID_SCREAM, x, y + 2.0D, z, dx, dy, dz, false, 18, 0));
+        } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_CLAW_GRAB) {
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_CLAW_GRAB, x, y + 1.45D, z, dx, dy, dz, false, 18, 0, entityId, 1));
+        } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_LANTERN_SUMMON) {
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_LANTERN_SUMMON, x, y + 0.06D, z, 0, 1, 0, false, 26, 0, entityId, 1));
+        } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_CORE_LASER) {
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_CORE_LASER, x, y + 1.45D, z, dx, dy, dz, true, 86, 0, entityId, 1));
+        } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_PHASE_SHIELD) {
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_PHASE_SHIELD, x, y + 0.06D, z, 0, 1, 0, true, 140, 0, entityId, 1));
+        } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_EVADE_DASH) {
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_EVADE_DASH, x, y + 1.10D, z, dx, dy, dz, false, 14, 0, entityId, 1));
         }
     }
 
@@ -1103,21 +1155,22 @@ public final class ShriekPhase3FX {
             Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
                     (float) forward.x, (float) forward.y, (float) forward.z);
             VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
-            for (int k = 0; k < 3; k++) {
-                float rp = Mth.clamp(p * 1.15F - k * 0.14F, 0.0F, 1.0F);
+            for (int k = 0; k < 4; k++) {
+                float rp = Mth.clamp(p * 1.24F - k * 0.11F, 0.0F, 1.0F);
                 if (rp <= 0.01F) {
                     continue;
                 }
-                double dist = 0.8D + rp * 7.8D;
+                double dist = 0.75D + rp * 8.6D;
                 poseStack.pushPose();
                 poseStack.translate(fx.x + forward.x * dist, fx.y + forward.y * dist, fx.z + forward.z * dist);
                 poseStack.mulPose(align);
                 poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
-                float r = k == 1 ? 0.48F : 0.82F;
-                float g = k == 1 ? 0.95F : 0.38F;
+                boolean cyanRing = (k & 1) == 1;
+                float r = cyanRing ? 0.45F : 0.86F;
+                float g = cyanRing ? 0.96F : 0.40F;
                 emitRing(pureVc, poseStack.last().pose(),
-                        0.28F + rp * (1.05F + k * 0.18F),
-                        0.14F, r, g, 1.0F, (1.0F - rp) * 0.92F);
+                        0.30F + rp * (1.12F + k * 0.22F),
+                        0.15F, r, g, 1.0F, (1.0F - rp * rp) * 0.94F);
                 poseStack.popPose();
             }
         } else if (fx.kind == WorldBurstFx.KIND_CANNON_IMPACT) {
@@ -1517,11 +1570,34 @@ public final class ShriekPhase3FX {
             float ease = 1.0F - (1.0F - p) * (1.0F - p);
             poseStack.pushPose();
             poseStack.translate(fx.x, fx.y, fx.z);
+            VertexConsumer smokeVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_SOLID_BLADE);
+            emitRing(smokeVc, poseStack.last().pose(), 0.55F + ease * 7.60F, 0.48F, 0.14F, 0.06F, 0.24F, alpha * 0.78F);
             VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
-            emitRing(pureVc, poseStack.last().pose(), 0.50F + ease * 7.80F, 0.36F, 0.54F, 0.98F, 1.0F, alpha * 0.94F);
+            emitRing(pureVc, poseStack.last().pose(), 0.50F + ease * 8.20F, 0.36F, 0.54F, 0.98F, 1.0F, alpha * 0.95F);
             poseStack.mulPose(Axis.XP.rotationDegrees(28.0F));
-            emitRing(pureVc, poseStack.last().pose(), 0.40F + ease * 6.40F, 0.26F, 0.84F, 0.46F, 1.0F, alpha * 0.88F);
+            emitRing(pureVc, poseStack.last().pose(), 0.40F + ease * 6.80F, 0.28F, 0.84F, 0.46F, 1.0F, alpha * 0.90F);
+            poseStack.mulPose(Axis.ZP.rotationDegrees(54.0F));
+            emitRing(pureVc, poseStack.last().pose(), 0.35F + ease * 5.40F, 0.22F, 0.88F, 0.96F, 1.0F, alpha * 0.84F);
             poseStack.popPose();
+
+            // 10 枚四散暗紫/幽青魂晶碎块
+            for (int k = 0; k < 10; k++) {
+                float az = k * 0.6283185F + 0.31F;
+                float elev = ((k % 3) - 1) * 0.35F;
+                double rad = 0.60D + ease * (4.6D + (k % 2) * 1.8D);
+                double px = fx.x + Math.cos(az) * rad;
+                double py = fx.y + Math.sin(az * 2.0F) * 0.45D + elev * ease * 2.2D;
+                double pz = fx.z + Math.sin(az) * rad;
+                float boxH = 0.085F * (1.0F - p * 0.65F);
+                poseStack.pushPose();
+                poseStack.translate(px, py, pz);
+                poseStack.mulPose(Axis.XP.rotationDegrees((fx.age + pt) * 26.0F + k * 24.0F));
+                poseStack.mulPose(Axis.YP.rotationDegrees((fx.age + pt) * 22.0F));
+                boolean cyan = (k & 1) == 0;
+                emitSolidColorBox(smokeVc, poseStack.last().pose(), boxH, boxH, boxH,
+                        cyan ? 82 : 196, cyan ? 236 : 104, 255, toByte(alpha * 0.92F));
+                poseStack.popPose();
+            }
         } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_CORE_BREAK) {
             // 破核打断成功：暗金 + 白青爆裂环
             float ease = 1.0F - (1.0F - p) * (1.0F - p);
@@ -1532,6 +1608,243 @@ public final class ShriekPhase3FX {
             poseStack.mulPose(Axis.ZP.rotationDegrees(54.0F));
             emitRing(pureVc, poseStack.last().pose(), 0.35F + ease * 2.90F, 0.22F, 0.65F, 0.98F, 1.0F, alpha * 0.90F);
             poseStack.popPose();
+        } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_CLAW_GRAB) {
+            // V19 伸展巨爪·钩拉横斩：高速前伸黑铁锁爪链 + 三叉利爪刃芒 + 末端抓扣环
+            Entity owner = fx.ownerEntityId >= 0 ? level.getEntity(fx.ownerEntityId) : null;
+            Vec3 forward = (owner != null && owner.isAlive())
+                    ? owner.getLookAngle().normalize()
+                    : new Vec3(fx.dx, fx.dy, fx.dz);
+            if (forward.lengthSqr() < 1.0E-6D) forward = new Vec3(0.0D, 0.0D, 1.0D);
+            else forward = forward.normalize();
+            Vec3 worldUp = Math.abs(forward.y) > 0.92D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(0.0D, 1.0D, 0.0D);
+            Vec3 right = forward.cross(worldUp).normalize();
+            Vec3 up = right.cross(forward).normalize();
+            Vec3 origin = (owner != null && owner.isAlive())
+                    ? owner.position().add(0.0D, 1.45D, 0.0D).add(right.scale(0.62D)).add(forward.scale(0.35D))
+                    : new Vec3(fx.x, fx.y, fx.z);
+
+            float ext;
+            if (p < 0.34F) {
+                float u = p / 0.34F;
+                ext = 1.0F - (1.0F - u) * (1.0F - u);
+            } else if (p < 0.56F) {
+                ext = 1.0F;
+            } else {
+                float u = (p - 0.56F) / 0.44F;
+                ext = 1.0F - u * u;
+            }
+            double reach = 0.8D + ext * 8.7D;
+            Vec3 tip = origin.add(forward.scale(reach));
+
+            VertexConsumer solidVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_SOLID_BLADE);
+            VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
+            Matrix4f mat = poseStack.last().pose();
+            int chainAlpha = toByte(alpha * 0.94F);
+            int segs = 10;
+            for (int k = 0; k < segs; k++) {
+                float u0 = k / (float) segs;
+                float u1 = (k + 1) / (float) segs;
+                Vec3 p0 = origin.lerp(tip, u0);
+                Vec3 p1 = origin.lerp(tip, u1);
+                float hw = (k & 1) == 0 ? 0.075F : 0.052F;
+                emitCrossStrip(solidVc, mat, p0, p1, right, up, hw, hw, 32, 20, 48, chainAlpha);
+                emitCrossStrip(pureVc, mat, p0, p1, right, up, hw * 0.45F, hw * 0.45F, 128, 226, 255, chainAlpha);
+            }
+            // 末端三叉鬼爪刃芒
+            for (int c = -1; c <= 1; c++) {
+                Vec3 clawBase = tip.add(right.scale(c * 0.14D));
+                Vec3 clawEnd = clawBase.add(forward.scale(0.55D * ext)).add(right.scale(c * 0.24D)).add(up.scale(-0.08D));
+                emitCrossStrip(pureVc, mat, clawBase, clawEnd, right, up, 0.055F, 0.012F,
+                        c == 0 ? 110 : 204, c == 0 ? 248 : 108, 255, chainAlpha);
+            }
+            if (p >= 0.26F && p <= 0.68F) {
+                float gp = (p - 0.26F) / 0.42F;
+                Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
+                        (float) forward.x, (float) forward.y, (float) forward.z);
+                poseStack.pushPose();
+                poseStack.translate(tip.x, tip.y, tip.z);
+                poseStack.mulPose(align);
+                poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+                emitRing(pureVc, poseStack.last().pose(), 0.25F + gp * 1.45F, 0.12F,
+                        0.82F, 0.42F, 1.0F, (1.0F - gp) * 0.95F);
+                poseStack.popPose();
+            }
+        } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_LANTERN_SUMMON) {
+            // V19 提灯唤灵：旋转哥特法阵 + 扩圈幽青环 + 3 道升腾魂柱
+            float ease = 1.0F - (1.0F - p) * (1.0F - p);
+            VertexConsumer hexVc = buffers.getBuffer(RenderType.entityTranslucent(HEX_SHIELD_TEX));
+            poseStack.pushPose();
+            poseStack.translate(fx.x, fx.y, fx.z);
+            poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+            poseStack.mulPose(Axis.ZP.rotationDegrees((fx.age + pt) * 8.0F));
+            emitBillboardQuad(hexVc, poseStack.last().pose(), poseStack.last().normal(),
+                    1.20F + ease * 2.40F, 0.42F, 0.94F, 1.0F, alpha * 0.86F);
+            poseStack.popPose();
+
+            VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
+            poseStack.pushPose();
+            poseStack.translate(fx.x, fx.y + 0.08D, fx.z);
+            emitRing(pureVc, poseStack.last().pose(), 0.50F + ease * 4.20F, 0.24F, 0.34F, 0.95F, 1.0F, alpha * 0.92F);
+            emitRing(pureVc, poseStack.last().pose(), 0.35F + ease * 2.70F, 0.18F, 0.78F, 0.44F, 1.0F, alpha * 0.84F);
+            poseStack.popPose();
+
+            Matrix4f mat = poseStack.last().pose();
+            int colAlpha = toByte(alpha * 0.78F);
+            Vec3 s1 = new Vec3(1.0D, 0.0D, 0.0D);
+            Vec3 s2 = new Vec3(0.0D, 0.0D, 1.0D);
+            for (int k = 0; k < 3; k++) {
+                float az = k * 2.094395F + (fx.age + pt) * 0.14F;
+                double rad = 1.40D + ease * 1.85D;
+                Vec3 base = new Vec3(fx.x + Math.cos(az) * rad, fx.y, fx.z + Math.sin(az) * rad);
+                Vec3 top = base.add(0.0D, 1.40D + ease * 2.60D, 0.0D);
+                emitCrossStrip(pureVc, mat, base, top, s1, s2, 0.11F, 0.03F, 92, 240, 255, colAlpha);
+            }
+        } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_CORE_LASER) {
+            // V19 33% 胸口持续扫射激光：0..0.25 聚能细预警瞄准线 -> 0.25..1.00 双层魂能激光束 + 能量环 + 命中灼烧
+            Entity owner = fx.ownerEntityId >= 0 ? level.getEntity(fx.ownerEntityId) : null;
+            Vec3 origin = (owner != null && owner.isAlive())
+                    ? owner.position().add(0.0D, 1.45D, 0.0D)
+                    : new Vec3(fx.x, fx.y, fx.z);
+            Vec3 forward = (owner != null && owner.isAlive())
+                    ? owner.getLookAngle().normalize()
+                    : new Vec3(fx.dx, fx.dy, fx.dz);
+            if (forward.lengthSqr() < 1.0E-6D) forward = new Vec3(0.0D, 0.0D, 1.0D);
+            else forward = forward.normalize();
+            Vec3 worldUp = Math.abs(forward.y) > 0.92D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(0.0D, 1.0D, 0.0D);
+            Vec3 right = forward.cross(worldUp).normalize();
+            Vec3 up = right.cross(forward).normalize();
+
+            Vec3 beamStart = origin.add(forward.scale(0.45D));
+            Vec3 maxEnd = beamStart.add(forward.scale(22.0D));
+            HitResult hit = level.clip(new ClipContext(beamStart, maxEnd,
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, owner));
+            Vec3 beamEnd = (hit != null && hit.getType() != HitResult.Type.MISS) ? hit.getLocation() : maxEnd;
+
+            VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
+            if (p < 0.25F) {
+                float cp = p / 0.25F;
+                float pulse = 0.55F + 0.45F * Mth.sin((fx.age + pt) * 1.4F);
+                poseStack.pushPose();
+                poseStack.translate(origin.x, origin.y, origin.z);
+                poseStack.pushPose();
+                poseStack.mulPose(Axis.YP.rotationDegrees((fx.age + pt) * 16.0F));
+                poseStack.mulPose(Axis.XP.rotationDegrees(60.0F));
+                emitRing(pureVc, poseStack.last().pose(), 0.30F + (1.0F - cp) * 1.50F, 0.14F, 0.96F, 0.44F, 1.0F, pulse * 0.92F);
+                poseStack.popPose();
+                poseStack.popPose();
+                emitCrossStrip(pureVc, poseStack.last().pose(), beamStart, beamEnd, right, up,
+                        0.032F, 0.022F, 240, 120, 255, toByte(0.45F + 0.45F * pulse));
+            } else {
+                float tailFade = p > 0.90F ? (1.0F - (p - 0.90F) / 0.10F) : 1.0F;
+                float beamScale = tailFade * (0.92F + 0.08F * Mth.sin((fx.age + pt) * 1.8F));
+                VertexConsumer solidVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_SOLID_BLADE);
+                Matrix4f mat = poseStack.last().pose();
+                emitCrossStrip(solidVc, mat, beamStart, beamEnd, right, up,
+                        0.32F * beamScale, 0.28F * beamScale, 152, 68, 255, toByte(0.68F * tailFade));
+                emitCrossStrip(pureVc, mat, beamStart, beamEnd, right, up,
+                        0.14F * beamScale, 0.12F * beamScale, 168, 250, 255, toByte(0.96F * tailFade));
+
+                Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
+                        (float) forward.x, (float) forward.y, (float) forward.z);
+                for (int k = 0; k < 5; k++) {
+                    float tRing = ((k / 5.0F) + (fx.age + pt) * 0.06F) % 1.0F;
+                    Vec3 rp = beamStart.lerp(beamEnd, tRing);
+                    poseStack.pushPose();
+                    poseStack.translate(rp.x, rp.y, rp.z);
+                    poseStack.mulPose(align);
+                    poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+                    emitRing(pureVc, poseStack.last().pose(), 0.42F * beamScale, 0.10F,
+                            0.50F, 0.96F, 1.0F, 0.85F * tailFade);
+                    poseStack.popPose();
+                }
+
+                // 胸口喷口脉冲环与命中末端灼烧环
+                poseStack.pushPose();
+                poseStack.translate(beamStart.x, beamStart.y, beamStart.z);
+                poseStack.mulPose(align);
+                poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+                emitRing(pureVc, poseStack.last().pose(), 0.56F * beamScale, 0.16F, 0.90F, 0.46F, 1.0F, 0.92F * tailFade);
+                poseStack.popPose();
+
+                poseStack.pushPose();
+                poseStack.translate(beamEnd.x, beamEnd.y, beamEnd.z);
+                emitRing(pureVc, poseStack.last().pose(), 0.72F * beamScale, 0.18F, 0.56F, 0.98F, 1.0F, 0.92F * tailFade);
+                poseStack.mulPose(Axis.XP.rotationDegrees(62.0F));
+                emitRing(pureVc, poseStack.last().pose(), 0.52F * beamScale, 0.14F, 0.94F, 0.50F, 1.0F, 0.88F * tailFade);
+                poseStack.popPose();
+            }
+        } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_PHASE_SHIELD) {
+            // V19 66%/33% 破钉锁血 7 秒无敌护盾：破钉闪爆 + 公转暗金/幽青双环 + 脚下护盾法阵
+            Entity owner = fx.ownerEntityId >= 0 ? level.getEntity(fx.ownerEntityId) : null;
+            if (owner == null || !owner.isAlive()) {
+                return;
+            }
+            double cx = owner.getX();
+            double cy = owner.getY();
+            double cz = owner.getZ();
+            float fadeEdge = p > 0.92F ? (1.0F - (p - 0.92F) / 0.08F) : 1.0F;
+            VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
+            if (fx.age < 20) {
+                float bp = (fx.age + pt) / 20.0F;
+                float bease = 1.0F - (1.0F - bp) * (1.0F - bp);
+                poseStack.pushPose();
+                poseStack.translate(cx, cy + 1.40D, cz);
+                emitRing(pureVc, poseStack.last().pose(), 0.50F + bease * 4.50F, 0.28F, 1.00F, 0.86F, 0.45F, (1.0F - bp) * 0.96F);
+                poseStack.mulPose(Axis.XP.rotationDegrees(38.0F));
+                emitRing(pureVc, poseStack.last().pose(), 0.40F + bease * 3.40F, 0.22F, 0.54F, 0.96F, 1.0F, (1.0F - bp) * 0.90F);
+                poseStack.popPose();
+            }
+            poseStack.pushPose();
+            poseStack.translate(cx, cy + 1.35D, cz);
+            poseStack.mulPose(Axis.YP.rotationDegrees((fx.age + pt) * 7.5F));
+            poseStack.mulPose(Axis.XP.rotationDegrees(26.0F));
+            emitRing(pureVc, poseStack.last().pose(), 1.65F, 0.14F, 0.95F, 0.83F, 0.53F, 0.82F * fadeEdge);
+            poseStack.popPose();
+
+            poseStack.pushPose();
+            poseStack.translate(cx, cy + 1.35D, cz);
+            poseStack.mulPose(Axis.YP.rotationDegrees(-(fx.age + pt) * 9.0F));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(32.0F));
+            emitRing(pureVc, poseStack.last().pose(), 1.48F, 0.12F, 0.38F, 0.92F, 1.0F, 0.78F * fadeEdge);
+            poseStack.popPose();
+
+            VertexConsumer hexVc = buffers.getBuffer(RenderType.entityTranslucent(HEX_SHIELD_TEX));
+            poseStack.pushPose();
+            poseStack.translate(cx, cy + 0.05D, cz);
+            poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+            poseStack.mulPose(Axis.ZP.rotationDegrees((fx.age + pt) * 3.5F));
+            emitBillboardQuad(hexVc, poseStack.last().pose(), poseStack.last().normal(),
+                    1.75F, 0.45F, 0.92F, 1.0F, 0.58F * fadeEdge);
+            poseStack.popPose();
+        } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_EVADE_DASH) {
+            // V19 精明 AI 侧滑闪避 / 暗影突袭疾风环与魂雾碎块
+            Vec3 forward = new Vec3(fx.dx, fx.dy, fx.dz);
+            if (forward.lengthSqr() < 1.0E-6D) forward = new Vec3(0.0D, 0.0D, 1.0D);
+            else forward = forward.normalize();
+            Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
+                    (float) forward.x, (float) forward.y, (float) forward.z);
+            float ease = 1.0F - (1.0F - p) * (1.0F - p);
+            VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
+            poseStack.pushPose();
+            poseStack.translate(fx.x, fx.y, fx.z);
+            poseStack.mulPose(align);
+            poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+            emitRing(pureVc, poseStack.last().pose(), 0.45F + ease * 1.95F, 0.18F,
+                    fx.charged ? 0.86F : 0.38F, fx.charged ? 0.42F : 0.92F, 1.0F, alpha * 0.92F);
+            poseStack.popPose();
+
+            VertexConsumer smokeVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_SOLID_BLADE);
+            for (int k = 0; k < 6; k++) {
+                float az = k * 1.0471976F + p * 1.8F;
+                double rad = 0.45D + ease * 1.35D;
+                poseStack.pushPose();
+                poseStack.translate(fx.x + Math.cos(az) * rad, fx.y + ((k % 3) - 1) * 0.35D, fx.z + Math.sin(az) * rad);
+                poseStack.mulPose(Axis.YP.rotationDegrees((fx.age + pt) * 20.0F));
+                float bh = 0.11F * (1.0F - p * 0.7F);
+                emitSolidColorBox(smokeVc, poseStack.last().pose(), bh, bh, bh,
+                        fx.charged ? 172 : 68, fx.charged ? 76 : 210, 255, toByte(alpha * 0.76F));
+                poseStack.popPose();
+            }
         }
     }
 
@@ -1903,6 +2216,11 @@ public final class ShriekPhase3FX {
         static final int KIND_AMALGAM_CORE_BREAK = 6;
         static final int KIND_AMALGAM_VOID_SCREAM = 7;
         static final int KIND_CANNON_IMPACT = 8;
+        static final int KIND_AMALGAM_CLAW_GRAB = 9;
+        static final int KIND_AMALGAM_LANTERN_SUMMON = 10;
+        static final int KIND_AMALGAM_CORE_LASER = 11;
+        static final int KIND_AMALGAM_PHASE_SHIELD = 12;
+        static final int KIND_AMALGAM_EVADE_DASH = 13;
 
         final int kind;
         final double x, y, z, dx, dy, dz;

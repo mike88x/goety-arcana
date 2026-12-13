@@ -60,6 +60,7 @@ public final class ShriekNightManager {
         public long timeWarpTargetDayTime;
         public long expectedDayTime;
         public int difficultyTier = 2;
+        public boolean amalgamSpawnedThisNight = false;
         public long lastTimeLockWarn;
         public int altarX = Integer.MIN_VALUE;
         public int altarY;
@@ -79,6 +80,7 @@ public final class ShriekNightManager {
             d.timeWarpTargetDayTime = tag.getLong("timeWarpTargetDayTime");
             d.expectedDayTime = tag.getLong("expectedDayTime");
             d.difficultyTier = tag.getInt("difficultyTier");
+            d.amalgamSpawnedThisNight = tag.getBoolean("amalgamSpawnedThisNight");
             d.altarX = tag.getInt("altarX");
             d.altarY = tag.getInt("altarY");
             d.altarZ = tag.getInt("altarZ");
@@ -98,6 +100,7 @@ public final class ShriekNightManager {
             tag.putLong("timeWarpTargetDayTime", timeWarpTargetDayTime);
             tag.putLong("expectedDayTime", expectedDayTime);
             tag.putInt("difficultyTier", difficultyTier);
+            tag.putBoolean("amalgamSpawnedThisNight", amalgamSpawnedThisNight);
             tag.putInt("altarX", altarX);
             tag.putInt("altarY", altarY);
             tag.putInt("altarZ", altarZ);
@@ -155,6 +158,7 @@ public final class ShriekNightManager {
         data.active = true;
         data.intensity = Math.max(0.2F, intensity);
         data.difficultyTier = evaluateDifficultyTier(level);
+        data.amalgamSpawnedThisNight = false;
         data.pendingStartAt = 0L;
         data.expectedDayTime = level.getDayTime();
         data.setDirty();
@@ -285,6 +289,17 @@ public final class ShriekNightManager {
     public static void restoreAutoTier(ServerLevel level) {
         Data data = data(level.getServer());
         data.difficultyTier = evaluateDifficultyTier(level);
+        data.amalgamSpawnedThisNight = false;
+        data.setDirty();
+    }
+
+    public static boolean isAmalgamSpawned(ServerLevel level) {
+        return data(level.getServer()).amalgamSpawnedThisNight;
+    }
+
+    public static void markAmalgamSpawned(ServerLevel level) {
+        Data data = data(level.getServer());
+        data.amalgamSpawnedThisNight = true;
         data.setDirty();
     }
 

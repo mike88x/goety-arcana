@@ -231,7 +231,8 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
             int barW = Math.min(272, screenWidth - 80);
             int barX = (screenWidth - barW) / 2 + shakeX;
             int barY = 20 + topOffset + shakeY;
-            int panelBottom = coreCharging ? barY + 23 : barY + 13;
+            boolean showPhaseInvuln = !coreCharging && shieldRatio > 0.005F;
+            int panelBottom = (coreCharging || showPhaseInvuln) ? barY + 23 : barY + 13;
             graphics.fill(barX - 10, barY - 15, barX + barW + 10, panelBottom, (toByte(0.52F * fade) << 24) | 0x090C18);
 
             drawTitleWithLineageBadge(mc, graphics, screenWidth / 2 + shakeX, barY - 12, title, lineage, fade);
@@ -239,11 +240,21 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
                     coreExposed, coreCharging, rivetSnapTicks66, rivetSnapTicks33, animT, fade);
 
             if (coreCharging) {
-                String warn = Component.translatable("hud.goetyarcana.shriek_amalgam.core_charging").getString();
+                String warnKey = coreExposed
+                        ? "hud.goetyarcana.shriek_amalgam.core_laser"
+                        : "hud.goetyarcana.shriek_amalgam.core_charging";
+                String warn = Component.translatable(warnKey).getString();
                 float pulse = 0.65F + 0.35F * Mth.sin(animT * 0.45F);
-                int warnCol = (toByte(fade * pulse) << 24) | 0xA8F6FF;
+                int warnRgb = coreExposed ? 0xE294FF : 0xA8F6FF;
+                int warnCol = (toByte(fade * pulse) << 24) | warnRgb;
                 int ww = mc.font.width(warn);
                 graphics.drawString(mc.font, warn, (screenWidth - ww) / 2 + shakeX, barY + 13, warnCol, true);
+            } else if (showPhaseInvuln) {
+                String invulnTxt = Component.translatable("hud.goetyarcana.shriek_amalgam.phase_invuln").getString();
+                float pulse = 0.68F + 0.32F * Mth.sin(animT * 0.32F);
+                int invCol = (toByte(fade * pulse) << 24) | 0xF2D488;
+                int iw = mc.font.width(invulnTxt);
+                graphics.drawString(mc.font, invulnTxt, (screenWidth - iw) / 2 + shakeX, barY + 13, invCol, true);
             }
         }
     }

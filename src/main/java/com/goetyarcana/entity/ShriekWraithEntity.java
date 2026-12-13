@@ -94,6 +94,11 @@ public class ShriekWraithEntity extends Monster {
             if (want.lengthSqr() > 4.0D) {
                 want = want.normalize().scale(0.12D);
                 this.setDeltaMovement(this.getDeltaMovement().scale(0.6D).add(want));
+                float wanted = (float) (net.minecraft.util.Mth.atan2(-want.x, want.z)
+                        * (180.0D / Math.PI));
+                this.setYRot(net.minecraft.util.Mth.rotLerp(0.25F, this.getYRot(), wanted));
+                this.yBodyRot = net.minecraft.util.Mth.rotLerp(0.25F, this.yBodyRot, wanted);
+                this.yHeadRot = net.minecraft.util.Mth.rotLerp(0.35F, this.yHeadRot, wanted);
             } else {
                 this.setDeltaMovement(this.getDeltaMovement().scale(0.65D));
             }

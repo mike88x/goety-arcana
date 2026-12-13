@@ -124,22 +124,22 @@ public final class ShriekPhase3Handler {
                 event.getEntity().getZ(), new ItemStack(item, base)));
     }
 
-    /** 夜间中后期刷出一只拼骸（每夜 1 只，Ⅲ阶后半夜可再加 1）。 */
+    /** 凌晨 3:00 起每 5 秒递增概率刷出拼骸，每夜至多 1 只。 */
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
         var server = event.getServer();
-        if (server.getTickCount() % 200 != 0) {
+        if (server.getTickCount() % 100 != 0) {
             return;
         }
         ServerLevel level = server.overworld();
-        if (!ShriekNightManager.isActive(level)) {
+        if (!ShriekNightManager.isActive(level) || ShriekNightManager.isAmalgamSpawned(level)) {
             return;
         }
         long tod = level.getDayTime() % 24000L;
-        if (tod < 16000L) {
+        if (tod < 21000L) {
             return;
         }
         var players = level.players();
@@ -147,10 +147,13 @@ public final class ShriekPhase3Handler {
             return;
         }
         var player = players.get(level.random.nextInt(players.size()));
-        long nearby = level.getEntitiesOfClass(ShriekAmalgamEntity.class,
-                player.getBoundingBox().inflate(64.0D)).size();
-        int cap = 1;
-        if (nearby >= cap || level.random.nextFloat() > 0.20F) {
+        if (!level.getEntitiesOfClass(ShriekAmalgamEntity.class,
+                player.getBoundingBox().inflate(96.0D)).isEmpty()) {
+            return;
+        }
+        double progress = (tod - 21000.0D) / 3000.0D;
+        float chance = (float) Math.min(1.0D, 0.18D + 0.82D * progress);
+        if (level.random.nextFloat() > chance) {
             return;
         }
         var pos = player.blockPosition().offset(level.random.nextInt(21) - 10, 0,
@@ -169,6 +172,7 @@ public final class ShriekPhase3Handler {
         amalgam.moveTo(spawn.getX() + 0.5D, y, spawn.getZ() + 0.5D,
                 level.random.nextFloat() * 360.0F, 0.0F);
         level.addFreshEntity(amalgam);
+        ShriekNightManager.markAmalgamSpawned(level);
     }
 
     /** 左键鞭刃：5.5 格锥形顺劈（空挥也会触发表现）。 */
