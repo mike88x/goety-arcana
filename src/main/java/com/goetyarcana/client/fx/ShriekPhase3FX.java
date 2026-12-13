@@ -70,6 +70,10 @@ public final class ShriekPhase3FX {
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/item/shriekmaw_3d.png");
     private static final ResourceLocation SHRIEKMAW_3D_GLOW_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/item/shriekmaw_3d_glow.png");
+    private static final ResourceLocation AMALGAM_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/shriek_amalgam.png");
+    private static final ResourceLocation AMALGAM_GLOW_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/shriek_amalgam_glow.png");
 
     private static final int FULL_LIGHT = 0xF000F0;
     private static final int MAX_CONCURRENT = 48;
@@ -352,6 +356,9 @@ public final class ShriekPhase3FX {
             return;
         }
         int dur = Mth.clamp(durationTicks, 6, 200);
+        if (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_CLAW_GRAB) {
+            dur = Math.max(26, dur);
+        }
         AMALGAM_ACTIONS.put(entityId, new AmalgamActionState(actionType, dur));
 
         ClientLevel level = Minecraft.getInstance().level;
@@ -402,9 +409,13 @@ public final class ShriekPhase3FX {
                     ent.getX(), ent.getY() + 1.45D, ent.getZ(),
                     0.0D, 1.0D, 0.0D, true, 18, 0, entityId, 1));
         } else if (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_CLAW_GRAB) {
+            synchronized (BURST_FX) {
+                BURST_FX.removeIf(b -> b.ownerEntityId == entityId
+                        && b.kind == WorldBurstFx.KIND_AMALGAM_CLAW_GRAB);
+            }
             addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_CLAW_GRAB,
                     ent.getX(), ent.getY() + 1.45D, ent.getZ(),
-                    look.x, look.y, look.z, false, Math.max(18, dur), 0, entityId, 1));
+                    look.x, look.y, look.z, false, Math.max(26, dur), 0, entityId, 1));
         } else if (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_LANTERN_SUMMON) {
             addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_LANTERN_SUMMON,
                     ent.getX(), ent.getY() + 0.06D, ent.getZ(),
@@ -462,7 +473,7 @@ public final class ShriekPhase3FX {
         } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_VOID_SCREAM) {
             addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_VOID_SCREAM, x, y + 2.0D, z, dx, dy, dz, false, 18, 0));
         } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_CLAW_GRAB) {
-            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_CLAW_GRAB, x, y + 1.45D, z, dx, dy, dz, false, 18, 0, entityId, 1));
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_CLAW_GRAB, x, y + 1.45D, z, dx, dy, dz, false, 26, 0, entityId, 1));
         } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_LANTERN_SUMMON) {
             addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_LANTERN_SUMMON, x, y + 0.06D, z, 0, 1, 0, false, 26, 0, entityId, 1));
         } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_CORE_LASER) {
@@ -1672,7 +1683,7 @@ public final class ShriekPhase3FX {
             emitRing(pureVc, poseStack.last().pose(), 0.35F + ease * 2.90F, 0.22F, 0.65F, 0.98F, 1.0F, alpha * 0.90F);
             poseStack.popPose();
         } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_CLAW_GRAB) {
-            // V19.2 伸展巨爪·钩拉横斩：粗壮弯弧 12 节暗骨爪臂 + 倒钩骨环 + 末端大号张合三指镰刀巨爪
+            // V19.4 真·实心 3D 骨铁巨爪：7 节交替黑铁/古骨脊椎臂 + 重甲爪掌 + 3 根两段弯曲实体镰刀爪（26 ticks 三拍节奏）
             Entity owner = fx.ownerEntityId >= 0 ? level.getEntity(fx.ownerEntityId) : null;
             Vec3 forward = (owner != null && owner.isAlive())
                     ? owner.getViewVector(pt)
@@ -1694,105 +1705,74 @@ public final class ShriekPhase3FX {
                 origin = new Vec3(fx.x, fx.y, fx.z);
             }
 
+            // 三拍动势：0.00..0.30 前伸张爪扑脸 -> 0.30..0.46 咔嚓扣合顿帧咬死 -> 0.46..1.00 握拳拖拽回收
             float ext;
-            if (p < 0.34F) {
-                float u = p / 0.34F;
+            float openAmt;
+            if (p < 0.30F) {
+                float u = p / 0.30F;
                 ext = 1.0F - (1.0F - u) * (1.0F - u);
-            } else if (p < 0.56F) {
+                openAmt = 0.78F + 0.32F * u;
+            } else if (p < 0.46F) {
                 ext = 1.0F;
+                float grip = Mth.clamp((p - 0.30F) / 0.11F, 0.0F, 1.0F);
+                openAmt = Mth.lerp(grip, 1.10F, 0.24F);
             } else {
-                float u = (p - 0.56F) / 0.44F;
+                float u = (p - 0.46F) / 0.54F;
                 ext = 1.0F - u * u;
+                openAmt = 0.24F + 0.06F * u;
             }
-            double reach = 0.85D + ext * 8.65D;
-            Vec3 tip = origin.add(forward.scale(reach));
-            double lateralArc = p < 0.56F
-                    ? 0.18D * ext
-                    : -0.62D * Mth.sin(((p - 0.56F) / 0.44F) * (float) Math.PI);
 
-            VertexConsumer solidVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_SOLID_BLADE);
-            VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
+            // 智能贴脸射程：正对本地玩家且在抓捕区间内时，精准停在眼前约 1.15 格处张爪扣合，防止穿入相机内部
+            double maxReach = 8.65D;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.player != null && mc.player.isAlive()
+                    && (owner == null || mc.player.getId() != owner.getId())) {
+                Vec3 toPlayer = mc.player.getEyePosition(pt).subtract(origin);
+                double pd = toPlayer.length();
+                if (pd >= 2.2D && pd <= 12.8D && toPlayer.normalize().dot(forward) > 0.72D) {
+                    maxReach = Mth.clamp(pd - 1.15D, 2.0D, 11.2D);
+                }
+            }
+            double reach = 0.85D + ext * maxReach;
+            Vec3 tip = origin.add(forward.scale(reach));
+            double lateralArc = p < 0.46F
+                    ? 0.16D * ext
+                    : -0.42D * Mth.sin(((p - 0.46F) / 0.54F) * (float) Math.PI);
+
+            int rawLight = LevelRenderer.getLightColor(level, BlockPos.containing(tip));
+            int skyNib = Math.max(8, (rawLight >> 20) & 0xF);
+            int blockNib = Math.max(8, (rawLight >> 4) & 0xF);
+            int clawLight = (skyNib << 20) | (blockNib << 4);
+
             Matrix4f mat = poseStack.last().pose();
-            int chainAlpha = toByte(alpha * 0.95F);
-            int segs = 12;
-            Vec3 prevPt = origin;
+            Matrix3f norm = poseStack.last().normal();
+
+            // 1. 极克制中心幽青细魂筋 & 扣抓微风丝（先于实心爪绘入，绝无发光紫大条）
+            VertexConsumer solidVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_SOLID_BLADE);
+            int tendonAlpha = toByte(alpha * 0.76F);
+            int segs = 7;
+            Vec3 prevCenter = origin;
             for (int k = 0; k < segs; k++) {
                 float u1 = (k + 1) / (float) segs;
                 float arc1 = Mth.sin(u1 * (float) Math.PI);
-                Vec3 curPt = origin.lerp(tip, u1)
-                        .add(up.scale(arc1 * 0.34D * ext))
+                Vec3 curCenter = origin.lerp(tip, u1)
+                        .add(up.scale(arc1 * 0.28D * ext))
                         .add(right.scale(arc1 * lateralArc));
-                float hw = (k & 1) == 0 ? 0.175F : 0.125F;
-                emitCrossStrip(solidVc, mat, prevPt, curPt, right, up, hw, hw, 34, 20, 52, chainAlpha);
-                emitCrossStrip(pureVc, mat, prevPt, curPt, right, up, hw * 0.38F, hw * 0.38F, 110, 232, 255, chainAlpha);
-                if (k % 3 == 1) {
-                    Vec3 mid = prevPt.lerp(curPt, 0.5D);
-                    Vec3 segTan = curPt.subtract(prevPt);
-                    if (segTan.lengthSqr() < 1.0E-6D) segTan = forward;
-                    else segTan = segTan.normalize();
-                    Quaternionf segAlign = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
-                            (float) segTan.x, (float) segTan.y, (float) segTan.z);
-                    poseStack.pushPose();
-                    poseStack.translate(mid.x, mid.y, mid.z);
-                    poseStack.mulPose(segAlign);
-                    poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
-                    emitRing(pureVc, poseStack.last().pose(), 0.21F, 0.055F,
-                            0.74F, 0.44F, 1.0F, alpha * 0.90F);
-                    poseStack.popPose();
-                }
-                prevPt = curPt;
+                emitCrossStrip(solidVc, mat, prevCenter, curCenter, right, up, 0.032F, 0.032F, 34, 148, 176, tendonAlpha);
+                prevCenter = curCenter;
+            }
+            if (p >= 0.28F && p <= 0.48F) {
+                Vec3 slashA = tip.add(right.scale(-0.52D)).add(forward.scale(0.55D));
+                Vec3 slashB = tip.add(right.scale(0.52D)).add(forward.scale(0.66D));
+                emitCrossStrip(solidVc, mat, slashA, slashB, up, forward, 0.016F, 0.016F, 64, 206, 228, toByte(alpha * 0.57F));
             }
 
-            Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
-                    (float) forward.x, (float) forward.y, (float) forward.z);
-            // 爪掌暗铁紫底座与掌心幽青魂核
-            poseStack.pushPose();
-            poseStack.translate(tip.x, tip.y, tip.z);
-            poseStack.mulPose(align);
-            emitSolidColorBox(solidVc, poseStack.last().pose(), 0.21F, 0.21F, 0.21F, 36, 20, 56, chainAlpha);
-            emitSolidColorBox(pureVc, poseStack.last().pose(), 0.10F, 0.10F, 0.10F, 118, 244, 255, chainAlpha);
-            poseStack.popPose();
+            // 2. 实体本色图层 + 局部微光图层（100% 采样 shriek_amalgam.png & shriek_amalgam_glow.png）
+            VertexConsumer baseVc = buffers.getBuffer(RenderType.entityCutoutNoCull(AMALGAM_TEX));
+            renderAmalgamSolidClawPass(baseVc, mat, norm, origin, right, up, forward, reach, lateralArc, ext, openAmt, clawLight, false);
 
-            // 末端大号张合三指弯曲镰刀骨巨爪：前伸大张 -> 抓扣猛然合拢死扣 -> 回拉紧握
-            float spread;
-            if (p < 0.34F) {
-                spread = Mth.lerp(p / 0.34F, 0.85F, 1.15F);
-            } else if (p < 0.56F) {
-                float grip = Mth.clamp((p - 0.34F) / 0.14F, 0.0F, 1.0F);
-                spread = Mth.lerp(grip, 1.15F, 0.32F);
-            } else {
-                spread = 0.38F;
-            }
-            for (int c = -1; c <= 1; c++) {
-                double latOff = c * 0.22D * spread;
-                double vertOff = (c == 0 ? 0.16D : -0.10D) * spread;
-                Vec3 clawBase = tip.add(right.scale(c * 0.15D)).add(up.scale(c == 0 ? 0.08D : -0.05D));
-                Vec3 clawJoint = clawBase.add(forward.scale(0.58D))
-                        .add(right.scale(latOff))
-                        .add(up.scale(vertOff));
-                Vec3 clawTip = clawJoint.add(forward.scale(0.62D))
-                        .add(right.scale(-c * 0.12D * (1.25F - spread * 0.45F)))
-                        .add(up.scale(c == 0 ? -0.22D : 0.10D));
-                // 近节粗骨刃 + 远节内勾镰刀尖
-                emitCrossStrip(solidVc, mat, clawBase, clawJoint, right, up, 0.088F, 0.058F, 28, 18, 46, chainAlpha);
-                emitCrossStrip(pureVc, mat, clawBase, clawJoint, right, up, 0.048F, 0.030F,
-                        c == 0 ? 110 : 204, c == 0 ? 248 : 108, 255, chainAlpha);
-                emitCrossStrip(solidVc, mat, clawJoint, clawTip, right, up, 0.058F, 0.024F, 28, 18, 46, chainAlpha);
-                emitCrossStrip(pureVc, mat, clawJoint, clawTip, right, up, 0.030F, 0.012F,
-                        c == 0 ? 140 : 216, c == 0 ? 252 : 124, 255, chainAlpha);
-            }
-            if (p >= 0.26F && p <= 0.68F) {
-                float gp = (p - 0.26F) / 0.42F;
-                poseStack.pushPose();
-                poseStack.translate(tip.x, tip.y, tip.z);
-                poseStack.mulPose(align);
-                poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
-                emitRing(pureVc, poseStack.last().pose(), 0.34F + gp * 1.55F, 0.14F,
-                        0.82F, 0.42F, 1.0F, (1.0F - gp) * 0.95F);
-                emitRing(pureVc, poseStack.last().pose(), 0.22F + gp * 1.05F, 0.10F,
-                        0.42F, 0.95F, 1.0F, (1.0F - gp) * 0.88F);
-                poseStack.popPose();
-            }
+            VertexConsumer glowVc = buffers.getBuffer(RenderType.eyes(AMALGAM_GLOW_TEX));
+            renderAmalgamSolidClawPass(glowVc, mat, norm, origin, right, up, forward, reach, lateralArc, ext, openAmt, FULL_LIGHT, true);
         } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_LANTERN_SUMMON) {
             // V19 提灯唤灵：旋转哥特法阵 + 扩圈幽青环 + 3 道升腾魂柱
             float ease = 1.0F - (1.0F - p) * (1.0F - p);
@@ -2241,6 +2221,204 @@ public final class ShriekPhase3FX {
         vc.vertex(mat, hx, -hy, -hz).color(255, 255, 255, 255).uv(u1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, -1.0F, 0.0F).endVertex();
         vc.vertex(mat, hx, -hy, hz).color(255, 255, 255, 255).uv(u1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, -1.0F, 0.0F).endVertex();
         vc.vertex(mat, -hx, -hy, hz).color(255, 255, 255, 255).uv(u0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, 0.0F, -1.0F, 0.0F).endVertex();
+    }
+
+    /** V19.4 实心实体巨爪通道：100% 按 ShriekAmalgamModel 256×256 UV 组装 7 节骨铁臂 + 重甲掌 + 三指镰刀骨爪。 */
+    private static void renderAmalgamSolidClawPass(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
+                                                   Vec3 origin, Vec3 right, Vec3 up, Vec3 forward,
+                                                   double reach, double lateralArc, float ext, float openAmt,
+                                                   int packedLight, boolean glowPass) {
+        float sc = glowPass ? 1.005F : 1.0F;
+        int cr = glowPass ? 205 : 255;
+        int cg = glowPass ? 205 : 255;
+        int cb = glowPass ? 225 : 255;
+
+        Vec3 tip = origin.add(forward.scale(reach));
+
+        // 1. 7 节交替咬合的实心黑铁重甲箍 + 苍白古骨脊椎臂
+        int segs = 7;
+        for (int k = 0; k < segs; k++) {
+            float u0 = k / (float) segs;
+            float u1 = (k + 1) / (float) segs;
+            float arc0 = Mth.sin(u0 * (float) Math.PI);
+            float arc1 = Mth.sin(u1 * (float) Math.PI);
+            Vec3 p0 = origin.lerp(tip, u0)
+                    .add(up.scale(arc0 * 0.28D * ext))
+                    .add(right.scale(arc0 * lateralArc));
+            Vec3 p1 = origin.lerp(tip, u1)
+                    .add(up.scale(arc1 * 0.28D * ext))
+                    .add(right.scale(arc1 * lateralArc));
+            Vec3 mid = p0.lerp(p1, 0.5D);
+            Vec3 segVec = p1.subtract(p0);
+            float segLen = (float) segVec.length() * 0.48F;
+            Vec3 sf = segVec.lengthSqr() > 1.0E-8D ? segVec.normalize() : forward;
+            Vec3 segWorldUp = Math.abs(sf.y) > 0.92D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(0.0D, 1.0D, 0.0D);
+            Vec3 sr = sf.cross(segWorldUp).normalize();
+            Vec3 su = sr.cross(sf).normalize();
+
+            if ((k & 1) == 0) {
+                emitAmalgamUvCube(vc, mat, norm, mid, sr, su, sf,
+                        0.145F * sc, 0.145F * sc, Math.max(0.14F, segLen * 0.90F) * sc,
+                        181, 56, 5, 10, 6, packedLight, cr, cg, cb);
+            } else {
+                Vec3 srRot = rotateVecAxis(sr, sf, 0.45F);
+                Vec3 suRot = rotateVecAxis(su, sf, 0.45F);
+                emitAmalgamUvCube(vc, mat, norm, mid, srRot, suRot, sf,
+                        0.095F * sc, 0.095F * sc, Math.max(0.16F, segLen * 0.96F) * sc,
+                        144, 39, 2, 2, 6, packedLight,
+                        glowPass ? 185 : 242, glowPass ? 185 : 242, glowPass ? 195 : 235);
+            }
+        }
+
+        // 2. 重甲黑铁爪掌（腕部骨箍 + 厚重主掌 + 左右斜展铁翼 + 掌心暗紫嵌核）
+        Vec3 wristPos = tip.subtract(forward.scale(0.24D));
+        emitAmalgamUvCube(vc, mat, norm, wristPos, right, up, forward,
+                0.17F * sc, 0.15F * sc, 0.11F * sc,
+                144, 39, 2, 2, 6, packedLight, cr, cg, cb);
+        emitAmalgamUvCube(vc, mat, norm, tip, right, up, forward,
+                0.24F * sc, 0.17F * sc, 0.28F * sc,
+                181, 56, 5, 10, 6, packedLight, cr, cg, cb);
+        for (int sideS = -1; sideS <= 1; sideS += 2) {
+            Vec3 wingPos = tip.add(right.scale(sideS * 0.25D)).add(up.scale(-0.02D));
+            Vec3 wR = rotateVecAxis(right, up, sideS * 0.30F);
+            Vec3 wF = rotateVecAxis(forward, up, sideS * 0.30F);
+            emitAmalgamUvCube(vc, mat, norm, wingPos, wR, up, wF,
+                    0.075F * sc, 0.12F * sc, 0.20F * sc,
+                    162, 56, 4, 10, 5, packedLight, cr, cg, cb);
+        }
+        Vec3 corePos = tip.add(forward.scale(0.22D));
+        emitAmalgamUvCube(vc, mat, norm, corePos, right, up, forward,
+                0.085F * sc, 0.085F * sc, 0.08F * sc,
+                19, 22, 4, 4, 2, packedLight,
+                glowPass ? 225 : 217, glowPass ? 195 : 166, 255);
+
+        // 3. 3 根两段式弯曲实体骨铁镰刀爪（openAmt 越大张得越开，合拢时向掌心前内扣死）
+        for (int c = -1; c <= 1; c++) {
+            boolean isMid = (c == 0);
+            Vec3 rootPos = tip
+                    .add(right.scale(c * 0.20D))
+                    .add(up.scale(isMid ? 0.12D : -0.07D))
+                    .add(forward.scale(0.24D));
+            float yawOut = -c * (0.20F + 0.38F * openAmt);
+            float pitchOut = isMid ? (0.18F + 0.34F * openAmt) : -(0.12F + 0.22F * openAmt);
+            Vec3 d1 = rotateVecAxis(forward, up, yawOut);
+            d1 = rotateVecAxis(d1, right, pitchOut);
+            Vec3 f1 = d1.lengthSqr() > 1.0E-8D ? d1.normalize() : forward;
+            Vec3 wu1 = Math.abs(f1.y) > 0.92D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(0.0D, 1.0D, 0.0D);
+            Vec3 r1 = f1.cross(wu1).normalize();
+            Vec3 u1 = r1.cross(f1).normalize();
+
+            float len1 = isMid ? 0.56F : 0.48F;
+            Vec3 mid1 = rootPos.add(f1.scale(len1 * 0.50D));
+            Vec3 joint = rootPos.add(f1.scale(len1));
+            emitAmalgamUvCube(vc, mat, norm, mid1, r1, u1, f1,
+                    (isMid ? 0.072F : 0.064F) * sc, (isMid ? 0.085F : 0.076F) * sc, len1 * 0.50F * sc,
+                    162, 56, 4, 10, 5, packedLight, cr, cg, cb);
+
+            // 关节苍白骨突
+            emitAmalgamUvCube(vc, mat, norm, joint, r1, u1, f1,
+                    0.078F * sc, 0.080F * sc, 0.072F * sc,
+                    144, 39, 2, 2, 6, packedLight, cr, cg, cb);
+
+            float clampFactor = 1.25F - 0.55F * openAmt;
+            float inwardYaw = c * 0.42F * clampFactor;
+            float inwardPitch = (isMid ? -0.78F : 0.58F) * clampFactor;
+            Vec3 d2 = rotateVecAxis(f1, u1, inwardYaw);
+            d2 = rotateVecAxis(d2, r1, inwardPitch);
+            Vec3 f2 = d2.lengthSqr() > 1.0E-8D ? d2.normalize() : f1;
+            Vec3 wu2 = Math.abs(f2.y) > 0.92D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(0.0D, 1.0D, 0.0D);
+            Vec3 r2 = f2.cross(wu2).normalize();
+            Vec3 u2 = r2.cross(f2).normalize();
+
+            float len2 = isMid ? 0.62F : 0.54F;
+            Vec3 mid2 = joint.add(f2.scale(len2 * 0.45D));
+            emitAmalgamUvCube(vc, mat, norm, mid2, r2, u2, f2,
+                    0.056F * sc, 0.074F * sc, len2 * 0.47F * sc,
+                    isMid ? 211 : 204, 56, 1, isMid ? 8 : 7, 2, packedLight, cr, cg, cb);
+
+            // 苍白骨刺尖
+            Vec3 tipMid = joint.add(f2.scale(len2 * 0.96D));
+            emitAmalgamUvCube(vc, mat, norm, tipMid, r2, u2, f2,
+                    0.032F * sc, 0.042F * sc, 0.16F * sc,
+                    144, 39, 2, 2, 6, packedLight, cr, cg, cb);
+        }
+    }
+
+    /** 罗德里格向量轴旋转（世界基直接运算，避免旋转矩阵手性误差）。 */
+    private static Vec3 rotateVecAxis(Vec3 v, Vec3 axis, float angRad) {
+        double c = Math.cos(angRad);
+        double s = Math.sin(angRad);
+        Vec3 k = axis.lengthSqr() > 1.0E-8D ? axis.normalize() : new Vec3(0.0D, 1.0D, 0.0D);
+        double kd = k.dot(v);
+        Vec3 kv = k.cross(v);
+        return new Vec3(
+                v.x * c + kv.x * s + k.x * kd * (1.0D - c),
+                v.y * c + kv.y * s + k.y * kd * (1.0D - c),
+                v.z * c + kv.z * s + k.z * kd * (1.0D - c));
+    }
+
+    /** 按 Minecraft 256×256 Entity Cube UV 展开规范绘制任意正交基下的实心贴图方块。 */
+    private static void emitAmalgamUvCube(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
+                                          Vec3 center, Vec3 axR, Vec3 axU, Vec3 axF,
+                                          float hx, float hy, float hz,
+                                          int u0, int v0, int pw, int ph, int pd,
+                                          int packedLight, int cr, int cg, int cb) {
+        final float tex = 256.0F;
+        // 6 个局部角点辅助缩放向量
+        Vec3 rx = axR.scale(hx);
+        Vec3 uy = axU.scale(hy);
+        Vec3 fz = axF.scale(hz);
+
+        Vec3 pMMM = center.subtract(rx).subtract(uy).subtract(fz);
+        Vec3 pPMM = center.add(rx).subtract(uy).subtract(fz);
+        Vec3 pPPM = center.add(rx).add(uy).subtract(fz);
+        Vec3 pMPM = center.subtract(rx).add(uy).subtract(fz);
+        Vec3 pMMP = center.subtract(rx).subtract(uy).add(fz);
+        Vec3 pPMP = center.add(rx).subtract(uy).add(fz);
+        Vec3 pPPP = center.add(rx).add(uy).add(fz);
+        Vec3 pMPP = center.subtract(rx).add(uy).add(fz);
+
+        // Front (+F): u0+pd, v0+pd, pw, ph
+        emitAmalgamQuad(vc, mat, norm, pMPP, pPPP, pPMP, pMMP,
+                (u0 + pd) / tex, (v0 + pd) / tex, (u0 + pd + pw) / tex, (v0 + pd + ph) / tex,
+                axF, packedLight, cr, cg, cb);
+        // Back (-F): u0+pd+pw+pd, v0+pd, pw, ph
+        emitAmalgamQuad(vc, mat, norm, pPPM, pMPM, pMMM, pPMM,
+                (u0 + pd + pw + pd) / tex, (v0 + pd) / tex, (u0 + pd + pw + pd + pw) / tex, (v0 + pd + ph) / tex,
+                axF.scale(-1.0D), packedLight, cr, cg, cb);
+        // Right (+R): u0, v0+pd, pd, ph
+        emitAmalgamQuad(vc, mat, norm, pPPP, pPPM, pPMM, pPMP,
+                u0 / tex, (v0 + pd) / tex, (u0 + pd) / tex, (v0 + pd + ph) / tex,
+                axR, packedLight, cr, cg, cb);
+        // Left (-R): u0+pd+pw, v0+pd, pd, ph
+        emitAmalgamQuad(vc, mat, norm, pMPM, pMPP, pMMP, pMMM,
+                (u0 + pd + pw) / tex, (v0 + pd) / tex, (u0 + pd + pw + pd) / tex, (v0 + pd + ph) / tex,
+                axR.scale(-1.0D), packedLight, cr, cg, cb);
+        // Top (+U): u0+pd, v0, pw, pd
+        emitAmalgamQuad(vc, mat, norm, pMPM, pPPM, pPPP, pMPP,
+                (u0 + pd) / tex, v0 / tex, (u0 + pd + pw) / tex, (v0 + pd) / tex,
+                axU, packedLight, cr, cg, cb);
+        // Bottom (-U): u0+pd+pw, v0, pw, pd
+        emitAmalgamQuad(vc, mat, norm, pMMP, pPMP, pPMM, pMMM,
+                (u0 + pd + pw) / tex, v0 / tex, (u0 + pd + pw + pw) / tex, (v0 + pd) / tex,
+                axU.scale(-1.0D), packedLight, cr, cg, cb);
+    }
+
+    private static void emitAmalgamQuad(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
+                                        Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3,
+                                        float u0, float v0, float u1, float v1,
+                                        Vec3 n, int packedLight, int r, int g, int b) {
+        float nx = (float) n.x;
+        float ny = (float) n.y;
+        float nz = (float) n.z;
+        vc.vertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).color(r, g, b, 255).uv(u0, v0)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, nx, ny, nz).endVertex();
+        vc.vertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).color(r, g, b, 255).uv(u1, v0)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, nx, ny, nz).endVertex();
+        vc.vertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).color(r, g, b, 255).uv(u1, v1)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, nx, ny, nz).endVertex();
+        vc.vertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).color(r, g, b, 255).uv(u0, v1)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLight).normal(norm, nx, ny, nz).endVertex();
     }
 
     private static void emitBillboardQuad(VertexConsumer vc, Matrix4f mat, Matrix3f norm,

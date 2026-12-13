@@ -352,6 +352,7 @@ public class ShriekAmalgamModel<T extends Mob> extends EntityModel<T> {
         this.lanternChain.setPos(0.00F, -9.50F, -5.00F); this.lanternChain.xRot = 0.000F; this.lanternChain.yRot = 0.000F; this.lanternChain.zRot = 0.000F;
         this.rightArmUpper.setPos(-6.20F, -8.50F, 0.20F); this.rightArmUpper.xRot = -0.280F; this.rightArmUpper.yRot = 0.000F; this.rightArmUpper.zRot = 0.240F;
         this.rightArmFore.setPos(-1.50F, 7.20F, -0.50F); this.rightArmFore.xRot = -0.650F; this.rightArmFore.yRot = 0.000F; this.rightArmFore.zRot = -0.080F;
+        this.rightArmFore.visible = true;
         this.shardL.setPos(13.00F, -5.00F, -1.50F); this.shardL.xRot = 0.140F; this.shardL.yRot = -0.350F; this.shardL.zRot = 0.220F;
         this.shardR.setPos(-13.00F, -4.50F, -1.50F); this.shardR.xRot = -0.140F; this.shardR.yRot = 0.350F; this.shardR.zRot = -0.220F;
 
@@ -526,30 +527,32 @@ public class ShriekAmalgamModel<T extends Mob> extends EntityModel<T> {
                 this.chestCore.z -= 1.8F * e;
                 this.soulTint = Math.max(this.soulTint, 0.45F * e);
             } else if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_CLAW_GRAB) {
-                // 伸展巨爪·钩拉横斩：0..0.25 后蓄 -> 0.25..0.56 前伸抓取 -> 0.56..0.82 猛拽横斩 -> 0.82..1.0 收臂
-                if (p < 0.25F) {
-                    float w = p / 0.25F;
-                    this.torso.yRot -= 0.42F * w;
-                    this.rightArmUpper.xRot += 0.38F * w;
-                    this.rightArmUpper.zRot += 0.35F * w;
-                } else if (p < 0.56F) {
-                    float ext = Mth.sin(((p - 0.25F) / 0.31F) * ((float) Math.PI * 0.5F));
-                    this.torso.yRot += 0.25F * ext;
-                    this.rightArmUpper.xRot -= 1.48F * ext;
-                    this.rightArmUpper.yRot -= 0.22F * ext;
-                    this.rightArmFore.xRot += 0.30F * ext;
-                    this.rightArmFore.z -= 5.6F * ext;
-                } else if (p < 0.82F) {
-                    float pull = (p - 0.56F) / 0.26F;
-                    float swing = Mth.sin(pull * (float) Math.PI);
-                    this.torso.yRot -= 0.95F * swing;
-                    this.rightArmUpper.xRot -= 1.20F * (1.0F - pull * 0.5F);
-                    this.rightArmUpper.yRot += 1.05F * swing;
-                    this.rightArmFore.z -= 5.6F * (1.0F - pull);
+                // V19.4 实心巨爪脱鞘衔接（26 ticks 三拍节奏）：0..0.12 后蓄 -> 0.12..0.88 右前臂脱鞘隐身（由 3D 实心骨铁飞爪无缝接管） -> 0.88..1.00 收臂归鞘
+                if (p < 0.12F) {
+                    float w = p / 0.12F;
+                    this.torso.yRot -= 0.34F * w;
+                    this.rightArmUpper.xRot += 0.32F * w;
+                    this.rightArmUpper.zRot += 0.28F * w;
                 } else {
-                    float rec = 1.0F - (p - 0.82F) / 0.18F;
-                    this.torso.yRot -= 0.20F * rec;
-                    this.rightArmUpper.xRot -= 0.45F * rec;
+                    if (p <= 0.88F) {
+                        this.rightArmFore.visible = false;
+                    }
+                    if (p < 0.46F) {
+                        float ext = Mth.sin(((p - 0.12F) / 0.34F) * ((float) Math.PI * 0.5F));
+                        this.torso.yRot += 0.22F * ext;
+                        this.rightArmUpper.xRot -= 1.38F * ext;
+                        this.rightArmUpper.yRot -= 0.18F * ext;
+                    } else if (p <= 0.88F) {
+                        float pull = (p - 0.46F) / 0.42F;
+                        float swing = Mth.sin(pull * (float) Math.PI);
+                        this.torso.yRot -= 0.78F * swing;
+                        this.rightArmUpper.xRot -= 1.15F * (1.0F - pull * 0.55F);
+                        this.rightArmUpper.yRot += 0.85F * swing;
+                    } else {
+                        float rec = 1.0F - (p - 0.88F) / 0.12F;
+                        this.torso.yRot -= 0.18F * rec;
+                        this.rightArmUpper.xRot -= 0.40F * rec;
+                    }
                 }
             } else if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_LANTERN_SUMMON) {
                 // 提灯唤灵：左臂高举摇铃唤魂、三断碑光环上浮旋转、主颅低吟
