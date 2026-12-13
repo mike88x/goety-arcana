@@ -54,7 +54,7 @@ public final class ShriekPhase4Handler {
             return InteractionResult.CONSUME;
         }
         Item[] organs = {ModItems.WRAITH_VOCAL_SAC.get(), ModItems.LANTERN_SOUL_RIBS.get(),
-                ModItems.STALKER_VOID_MAW.get()};
+                ModItems.STALKER_VOID_MAW.get(), ModItems.AMALGAM_HEART.get()};
         for (Item organ : organs) {
             if (!hasOrgan(server, pos, player, organ)) {
                 player.displayClientMessage(Component.translatable(
@@ -62,11 +62,10 @@ public final class ShriekPhase4Handler {
                 return InteractionResult.CONSUME;
             }
         }
-        for (Item organ : organs) {
-            takeOrgan(server, pos, player, organ);
-        }
         if (!player.isCreative()) {
-            heart.shrink(1);
+            for (Item organ : organs) {
+                takeOrgan(server, pos, player, organ);
+            }
         }
         map.put(pos.immutable(), FORGE_TICKS);
         player.displayClientMessage(Component.translatable(
@@ -76,6 +75,18 @@ public final class ShriekPhase4Handler {
         server.playSound(null, pos, ModSounds.RESONANT_SHRIEK_CAST.get(),
                 net.minecraft.sounds.SoundSource.BLOCKS, 0.8F, 0.7F);
         return InteractionResult.CONSUME;
+    }
+
+    /** 四件缝合材料任意一件均可作为祭坛入口。 */
+    public static boolean isForgeIngredient(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        Item item = stack.getItem();
+        return item == ModItems.AMALGAM_HEART.get()
+                || item == ModItems.WRAITH_VOCAL_SAC.get()
+                || item == ModItems.LANTERN_SOUL_RIBS.get()
+                || item == ModItems.STALKER_VOID_MAW.get();
     }
 
     private static boolean hasOrgan(ServerLevel server, BlockPos pos, Player player, Item item) {

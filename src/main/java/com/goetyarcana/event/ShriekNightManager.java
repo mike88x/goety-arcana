@@ -125,10 +125,10 @@ public final class ShriekNightManager {
         data.altarZ = center.getZ();
         long nowGameTime = level.getGameTime();
         data.pendingStartAt = nowGameTime + ALTAR_RITUAL_DELAY;
-        if (level.isDay()) {
-            long curDayTime = level.getDayTime();
-            long day = curDayTime / 24000L;
-            long tod = curDayTime % 24000L;
+        long curDayTime = level.getDayTime();
+        long day = curDayTime / 24000L;
+        long tod = curDayTime % 24000L;
+        if (level.isDay() || tod >= 20000L) {
             data.pendingForcedNight = true;
             data.timeWarpBeginTick = nowGameTime;
             data.timeWarpStartDayTime = curDayTime;
