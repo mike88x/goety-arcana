@@ -24,8 +24,8 @@
     },
     {
       "type": "patchouli:text",
-      "title": "Sub-Skill: Aegis & Dash (X)",
-      "text": "Pressing $(bold)X$() adapts automatically to where you stand:$(br2)$(thing)On Ground -> Soul Aegis$(): 60 soul (12s CD) instantly restores 5 hearts, grants 0.5s invulnerability, and pushes close foes 3 blocks back.$(br2)$(thing)Gliding -> Aerial Dash$(): 25 soul (2.5s CD) surges forward along your gaze with 0.4s evasion invulnerability."
+      "title": "Sub-Skill: Aegis & Dash (G)",
+      "text": "Pressing $(bold)G$() adapts automatically to where you stand:$(br2)$(thing)On Ground -> Soul Aegis$(): 60 soul (12s CD) instantly restores 5 hearts, grants 0.5s invulnerability, and pushes close foes 3 blocks back.$(br2)$(thing)Gliding -> Aerial Dash$(): 25 soul (2.5s CD) surges forward along your gaze with 0.4s evasion invulnerability."
     },
     {
       "type": "patchouli:text",

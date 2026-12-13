@@ -29,7 +29,7 @@
     {
       "type": "patchouli:text",
       "title": "Aerial Combat Quick-Ref",
-      "text": "$(bold)Core Loop:$()$(br)1. Double-jump to unfold Soul Wings, then hold $(bold)Sneak$() to hover and steady your aim.$(br)2. Release a Soul Phoenix, then snipe priority foes with Soul Arrows to call down focused swoops.$(br)3. Press $(bold)X$() to Aerial Dash through volleys or dive steeply to unleash a ground shockwave."
+      "text": "$(bold)Core Loop:$()$(br)1. Double-jump to unfold Soul Wings, then hold $(bold)Sneak$() to hover and steady your aim.$(br)2. Release a Soul Phoenix, then snipe priority foes with Soul Arrows to call down focused swoops.$(br)3. Press $(bold)G$() to Aerial Dash through volleys or dive steeply to unleash a ground shockwave."
     }
   ],
   "extra_recipe_mappings": {

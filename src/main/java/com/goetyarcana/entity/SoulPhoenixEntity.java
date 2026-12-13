@@ -135,7 +135,7 @@ public class SoulPhoenixEntity extends Projectile {
         }
     }
 
-    private static boolean isAllyOf(LivingEntity owner, LivingEntity target) {
+    public static boolean isAllyOf(LivingEntity owner, LivingEntity target) {
         if (owner == null) {
             return false;
         }

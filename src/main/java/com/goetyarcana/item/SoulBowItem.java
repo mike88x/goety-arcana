@@ -81,7 +81,7 @@ public class SoulBowItem extends BowItem {
             arrow.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, power * 3.4F, 1.0F);
             int pow = net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(
                     net.minecraft.world.item.enchantment.Enchantments.POWER_ARROWS, stack);
-            arrow.setBaseDamage(2.0D + power * 8.0D + 0.5D + 0.5D * pow);
+            arrow.setBaseDamage(2.0D + power * 8.0D + (pow > 0 ? 0.5D + 0.5D * pow : 0.0D));
             arrow.setPierceLevel((byte) 2);
             level.addFreshEntity(arrow);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),

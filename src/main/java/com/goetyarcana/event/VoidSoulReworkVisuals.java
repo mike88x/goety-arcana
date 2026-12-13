@@ -110,12 +110,12 @@ public final class VoidSoulReworkVisuals {
         soulFormRebirthSink = null;
     }
 
-    /** 客户端初始化时绑定 X 键副技发包回调（由 ModNetwork 注入）。 */
+    /** 客户端初始化时绑定 G 键副技发包回调（由 ModNetwork 注入）。 */
     public static void bindSubSkillSender(Runnable sender) {
         subSkillCastSender = sender;
     }
 
-    /** 客户端按 X 键时触发：向服务端发送副技施放请求。 */
+    /** 客户端按 G 键时触发：向服务端发送副技施放请求。 */
     public static void requestSubSkillCast() {
         Runnable sender = subSkillCastSender;
         if (sender != null) {

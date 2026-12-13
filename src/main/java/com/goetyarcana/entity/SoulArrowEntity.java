@@ -19,6 +19,8 @@ import net.minecraft.world.phys.EntityHitResult;
  */
 public class SoulArrowEntity extends Arrow {
 
+    private final java.util.Set<Integer> piercedIds = new java.util.HashSet<>();
+
     public SoulArrowEntity(EntityType<? extends SoulArrowEntity> type, Level level) {
         super(type, level);
     }
@@ -31,9 +33,16 @@ public class SoulArrowEntity extends Arrow {
 
     @Override
     protected void onHitEntity(EntityHitResult result) {
+        if (this.level().isClientSide()) {
+            return;
+        }
         Entity target = result.getEntity();
         if (!(target instanceof LivingEntity living)) {
             this.discard();
+            return;
+        }
+        Entity owner = this.getOwner();
+        if (living == owner || !this.piercedIds.add(living.getId())) {
             return;
         }
         DamageSource source = soulSource(living);
@@ -52,17 +61,19 @@ public class SoulArrowEntity extends Arrow {
 
         // 2.2 格青蓝溅射：40% 箭伤，仅伤敌对
         float splash = (float) (base * 0.4D);
-        Entity owner = this.getOwner();
         for (LivingEntity e : this.level().getEntitiesOfClass(LivingEntity.class,
                 living.getBoundingBox().inflate(2.2D),
-                e -> e != living && e.isAlive() && !(owner != null && owner.isAlliedTo(e)))) {
+                e -> e != living && e != owner && e.isAlive()
+                        && !(owner instanceof LivingEntity lo && SoulPhoenixEntity.isAllyOf(lo, e)))) {
             e.hurt(source, splash);
         }
-        com.goetyarcana.network.ModNetwork.sendVoidSoulFx(
-                (net.minecraft.server.level.ServerLevel) this.level(),
-                living.getX(), living.getY(), living.getZ(),
-                new com.goetyarcana.network.ModNetwork.VoidSoulFxPacket(5, owner != null ? owner.getId() : -1,
-                        living.getX(), living.getY(), living.getZ(), 0, 0, 0, wrath, 0.0F));
+        if (this.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            com.goetyarcana.network.ModNetwork.sendVoidSoulFx(serverLevel,
+                    living.getX(), living.getY(), living.getZ(),
+                    new com.goetyarcana.network.ModNetwork.VoidSoulFxPacket(5,
+                            owner != null ? owner.getId() : -1,
+                            living.getX(), living.getY(), living.getZ(), 0, 0, 0, wrath, 0.0F));
+        }
 
         // 周边凤凰立刻集火
         if (owner instanceof net.minecraft.world.entity.player.Player player) {

@@ -22,8 +22,8 @@
     },
     {
       "type": "patchouli:text",
-      "title": "Sub-Skill: Rift Step (X)",
-      "text": "Heavy plate need not be slow. Press $(bold)X$() while wearing the full Void set (30 soul) to tear forward along your horizontal gaze up to 8 blocks, gaining 0.35 seconds of brief evasion invulnerability at the fold.$(br2)Rift Step holds up to $(thing)2 charges$() (5 seconds per charge), letting you close gaps on teleporting foes or slip past lethal beams."
+      "title": "Sub-Skill: Rift Step (G)",
+      "text": "Heavy plate need not be slow. Press $(bold)G$() while wearing the full Void set (30 soul) to tear forward along your horizontal gaze up to 8 blocks, gaining 0.35 seconds of brief evasion invulnerability at the fold.$(br2)Rift Step holds up to $(thing)2 charges$() (5 seconds per charge), letting you close gaps on teleporting foes or slip past lethal beams."
     },
     {
       "type": "patchouli:text",
