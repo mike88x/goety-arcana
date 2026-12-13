@@ -111,12 +111,19 @@ public class SoulPhoenixEntity extends Projectile {
                 desired = this.deltaMovementOrLook();
                 speed = 0.60D;
             } else {
-                Vec3 to = target.getBoundingBox().getCenter().subtract(this.position());
+                double aimY = target.getY() + Math.max(1.0D, target.getBbHeight() * 0.65D);
+                Vec3 aim = new Vec3(target.getX(), aimY, target.getZ());
+                Vec3 to = aim.subtract(this.position());
+                if (to.y < 0.0D) {
+                    to = to.add(0.0D, target.getY() + 0.8D - this.getY(), 0.0D);
+                }
                 this.swoopTicks--;
                 if (to.length() <= 2.6D) {
                     this.lotusBlast(target);
-                    desired = this.deltaMovementOrLook();
-                    speed = 0.60D;
+                    this.setDeltaMovement(this.getDeltaMovement().add(0.0D, 0.65D, 0.0D));
+                    this.hasImpulse = true;
+                    desired = this.deltaMovementOrLook().add(0.0D, 2.5D, 0.0D);
+                    speed = 0.70D;
                 } else {
                     desired = to;
                     speed = SPEED * 1.45D;
@@ -134,12 +141,34 @@ public class SoulPhoenixEntity extends Projectile {
             }
             Vec3 center = owner != null ? owner.position().add(0.0D, 6.0D, 0.0D) : this.position();
             double angle = (this.tickCount * 0.06D) + this.getId();
-            Vec3 targetPos = center.add(Math.cos(angle) * 9.0D, 0.0D, Math.sin(angle) * 9.0D);
+            Vec3 targetPos = center.add(Math.cos(angle) * 6.0D, 0.0D, Math.sin(angle) * 6.0D);
+            int clearY = 0;
+            while (clearY < 4 && !this.level().noCollision(this,
+                    this.getBoundingBox().move(targetPos.subtract(this.position())))) {
+                targetPos = targetPos.add(0.0D, 0.8D, 0.0D);
+                clearY++;
+            }
             desired = targetPos.subtract(this.position());
             speed = 0.58D;
         }
         if (this.swoopCooldown > 0) {
             this.swoopCooldown--;
+        }
+        // 前瞻探测：遇墙先抬头，头顶被挡则侧绕
+        Vec3 fwd = desired.normalize();
+        for (double ahead : new double[]{1.5D, 3.0D}) {
+            Vec3 probe = this.position().add(fwd.scale(ahead));
+            if (!this.level().noCollision(this,
+                    this.getBoundingBox().move(probe.subtract(this.position())))) {
+                Vec3 upTest = probe.add(0.0D, 1.2D, 0.0D);
+                if (this.level().noCollision(this,
+                        this.getBoundingBox().move(upTest.subtract(this.position())))) {
+                    desired = desired.add(0.0D, 0.9D, 0.0D);
+                } else {
+                    desired = desired.add(-fwd.z * 0.9D, 0.4D, fwd.x * 0.9D);
+                }
+                break;
+            }
         }
         // 速度平滑插值，避免鬼畜瞬移/甩头
         Vec3 cur = this.getDeltaMovement();

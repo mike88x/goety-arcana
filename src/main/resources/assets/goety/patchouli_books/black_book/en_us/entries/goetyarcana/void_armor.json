@@ -5,15 +5,16 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Void Alloy is what remains when Netherite is left too long in the space between worlds: the metal keeps its weight, but stops reflecting light. Smiths of the Arcana call it \"the ingot that eats the torch\"."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "Forged onto Netherite plate it becomes armor that does not so much protect the wearer as refuse to let the Void take him. Each plate carries a rune that drinks a little of the world's light, and the set answers to soul energy rather than to an anvil: as long as there is soul to feed it, the plates knit themselves back together."
+      "text": "Void Alloy is what remains when Netherite lingers too long in the space between worlds: heavy yet unreflecting, called \"the ingot that eats the torch\". Forged into full plate, it answers not to an anvil but to soul energy, knitting itself whole whenever soul feeds it."
     },
     {
       "type": "patchouli:text",
       "text": "The marks it leaves on enemies are not wounds but promises - five of them, and the promise comes due. Heavy toughness, 80 percent knockback resistance, adaptive damage reduction up to 60 percent, and a soul buffer anchor the frontline."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Passive: Void Stride",
+      "text": "Sustained sprinting builds Void momentum every 0.5 seconds (up to 6 stacks, 72 percent bonus speed), decaying swiftly once you stop.$(br2)After 1 second of sprinting (20s cooldown), you automatically slip into $(thing)Void Phase$() for up to 5 seconds, gaining $(good)full immunity to ordinary damage$(), phasing through mobs, and shedding aggro.$(br2)$(bold)Stopping your sprint or attacking ends Void Phase immediately$() and starts the cooldown."
     },
     {
       "type": "patchouli:text",
@@ -22,8 +23,8 @@
     },
     {
       "type": "patchouli:text",
-      "title": "Sub-Skill: Rift Step (G)",
-      "text": "Heavy plate need not be slow. Press $(bold)G$() while wearing the full Void set (30 soul) to tear forward along your horizontal gaze up to 8 blocks, gaining 0.35 seconds of brief evasion invulnerability at the fold.$(br2)Rift Step holds up to $(thing)2 charges$() (5 seconds per charge), letting you close gaps on teleporting foes or slip past lethal beams."
+      "title": "Sub-Skill: Rift Step (Left Alt)",
+      "text": "Heavy plate need not be slow. Press $(bold)Left Alt$() (rebindable in Controls) while wearing the full Void set (30 soul) to tear forward along your horizontal gaze up to 8 blocks, gaining 0.35 seconds of brief evasion invulnerability at the fold.$(br2)Rift Step holds up to $(thing)2 charges$() (5 seconds per charge), letting you close gaps on teleporting foes or slip past lethal beams."
     },
     {
       "type": "patchouli:text",

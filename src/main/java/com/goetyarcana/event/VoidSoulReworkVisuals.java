@@ -14,6 +14,8 @@ public final class VoidSoulReworkVisuals {
 
     /** 俯冲蓄势心跳 默认保活时间（tick）。 */
     public static final int DEFAULT_DIVE_CHARGE_TTL_TICKS = 6;
+    /** 虚空疾行相位状态心跳 默认保活时间（tick）。 */
+    public static final int DEFAULT_VOID_PHASE_TTL_TICKS = 8;
 
     @FunctionalInterface
     public interface RiftStepSink {
@@ -57,6 +59,16 @@ public final class VoidSoulReworkVisuals {
         void accept(int playerId, double x, double y, double z);
     }
 
+    @FunctionalInterface
+    public interface VoidPhaseSink {
+        void accept(int playerId, boolean active, float speedRatio);
+    }
+
+    @FunctionalInterface
+    public interface SoulWingGuardBlockSink {
+        void accept(int playerId, double x, double y, double z);
+    }
+
     private static volatile RiftStepSink riftStepSink;
     private static volatile SoulAegisSink soulAegisSink;
     private static volatile SoulAerialDashSink soulAerialDashSink;
@@ -65,6 +77,8 @@ public final class VoidSoulReworkVisuals {
     private static volatile SoulArrowSplashSink soulArrowSplashSink;
     private static volatile PhoenixSwoopSink phoenixSwoopSink;
     private static volatile SoulFormRebirthSink soulFormRebirthSink;
+    private static volatile VoidPhaseSink voidPhaseSink;
+    private static volatile SoulWingGuardBlockSink soulWingGuardBlockSink;
 
     private static volatile Runnable subSkillCastSender;
 
@@ -99,6 +113,12 @@ public final class VoidSoulReworkVisuals {
         soulFormRebirthSink = soulFormRebirth;
     }
 
+    /** 注册 V1.1 扩展视觉回调（虚空相位遁隐与光翼冲刺免伤护膜）。 */
+    public static void bindExtendedSinks(VoidPhaseSink voidPhase, SoulWingGuardBlockSink wingGuardBlock) {
+        voidPhaseSink = voidPhase;
+        soulWingGuardBlockSink = wingGuardBlock;
+    }
+
     public static void clearClientSinks() {
         riftStepSink = null;
         soulAegisSink = null;
@@ -108,14 +128,16 @@ public final class VoidSoulReworkVisuals {
         soulArrowSplashSink = null;
         phoenixSwoopSink = null;
         soulFormRebirthSink = null;
+        voidPhaseSink = null;
+        soulWingGuardBlockSink = null;
     }
 
-    /** 客户端初始化时绑定 G 键副技发包回调（由 ModNetwork 注入）。 */
+    /** 客户端初始化时绑定 Left Alt 键副技发包回调（由 ModNetwork 注入）。 */
     public static void bindSubSkillSender(Runnable sender) {
         subSkillCastSender = sender;
     }
 
-    /** 客户端按 G 键时触发：向服务端发送副技施放请求（返回回调是否已就绪）。 */
+    /** 客户端按副技键（默认 Left Alt）时触发：向服务端发送副技施放请求（返回回调是否已就绪）。 */
     public static boolean requestSubSkillCast() {
         Runnable sender = subSkillCastSender;
         if (sender != null) {
@@ -235,6 +257,22 @@ public final class VoidSoulReworkVisuals {
     /** 触发灵魂形态「逆命涅槃」挣脱消散活命演出。 */
     public static void triggerSoulFormRebirth(int playerId, double x, double y, double z) {
         SoulFormRebirthSink sink = soulFormRebirthSink;
+        if (sink != null) {
+            sink.accept(playerId, x, y, z);
+        }
+    }
+
+    /** 同步虚空套「虚空疾行 / 虚空状态」激活心跳与当前叠速比例（0..1）。 */
+    public static void syncVoidPhase(int playerId, boolean active, float speedRatio) {
+        VoidPhaseSink sink = voidPhaseSink;
+        if (sink != null) {
+            sink.accept(playerId, active, speedRatio);
+        }
+    }
+
+    /** 触发灵魂套光翼冲刺/俯冲免疫伤害时的金青护膜格挡波纹。 */
+    public static void triggerSoulWingGuardBlock(int playerId, double x, double y, double z) {
+        SoulWingGuardBlockSink sink = soulWingGuardBlockSink;
         if (sink != null) {
             sink.accept(playerId, x, y, z);
         }

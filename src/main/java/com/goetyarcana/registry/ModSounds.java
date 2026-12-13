@@ -111,6 +111,7 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> NIGHTQUELL_WARD_USE =
             register("nightquell_ward_use");
 
+    public static final RegistryObject<SoundEvent> VOID_PHASE_SHIFT = register("void_phase_shift");
     public static final RegistryObject<SoundEvent> VOID_RIFT_STEP = register("void_rift_step");
     public static final RegistryObject<SoundEvent> SOUL_AEGIS_CAST = register("soul_aegis_cast");
     public static final RegistryObject<SoundEvent> SOUL_AERIAL_DASH = register("soul_aerial_dash");

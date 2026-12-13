@@ -410,6 +410,10 @@ public final class ModNetwork {
                                     p.a(), p.b(), p.c(), p.value());
                             case 7 -> com.goetyarcana.event.VoidSoulReworkVisuals.triggerSoulFormRebirth(
                                     p.id(), p.a(), p.b(), p.c());
+                            case 8 -> com.goetyarcana.event.VoidSoulReworkVisuals.syncVoidPhase(
+                                    p.id(), p.flag(), p.value());
+                            case 9 -> com.goetyarcana.event.VoidSoulReworkVisuals.triggerSoulWingGuardBlock(
+                                    p.id(), p.a(), p.b(), p.c());
                             default -> {
                             }
                         }

@@ -422,5 +422,16 @@
         "attenuation_distance": 40
       }
     ]
+  },
+  "void_phase_shift": {
+    "category": "player",
+    "subtitle": "subtitles.goetyarcana.void_phase_shift",
+    "sounds": [
+      {
+        "name": "goetyarcana:void_phase_shift",
+        "stream": false,
+        "attenuation_distance": 24
+      }
+    ]
   }
 }

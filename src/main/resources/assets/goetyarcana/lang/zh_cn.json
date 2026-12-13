@@ -226,5 +226,8 @@
   "subtitles.goetyarcana.soul_dive_whoosh": "灵翼破风俯冲",
   "subtitles.goetyarcana.soul_dive_impact": "苍穹坠击冲击波",
   "subtitles.goetyarcana.soul_phoenix_cry": "灵魂凤凰清鸣",
-  "message.goetyarcana.soul_form.rebirth": "逆命涅槃：灵魂重新凝聚！"
+  "message.goetyarcana.soul_form.rebirth": "逆命涅槃：灵魂重新凝聚！",
+  "subtitles.goetyarcana.void_phase_shift": "虚空相位遁入",
+  "message.goetyarcana.void_phase.enter": "虚空疾行：已遁入虚空相位（免疫伤害，停止疾跑或出手即脱离）",
+  "message.goetyarcana.void_phase.exit": "虚空相位已消散（冷却 20 秒）"
 }

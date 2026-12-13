@@ -26,7 +26,7 @@ import org.lwjgl.glfw.GLFW;
  *
  * <ul>
  *   <li>槽位 0（主技 V/R）：距快捷栏或副手槽左缘统一 {@code 6px}；</li>
- *   <li>槽位 1（副技 G）：距槽位 0 左缘统一 {@code 4px}，含充能层数与冷却读秒；</li>
+ *   <li>槽位 1（副技 Left Alt）：距槽位 0 左缘统一 {@code 4px}，含充能层数与冷却读秒；</li>
  *   <li>玩家副手持有物品时整体自动左移 {@code 29px} 避让原版副手框。</li>
  * </ul>
  */
@@ -38,7 +38,7 @@ public final class ArmorSubSkillHud implements IGuiOverlay {
             "key.goetyarcana.armor_subskill",
             KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_G,
+            GLFW.GLFW_KEY_LEFT_ALT,
             "key.categories.goetyarcana");
 
     public static final int ICON_SIZE = 16;
@@ -60,7 +60,7 @@ public final class ArmorSubSkillHud implements IGuiOverlay {
      *
      * @param screenWidth 当前窗口宽
      * @param hasOffhand  副手是否持有物品（true 时自动避让 29px）
-     * @param slotIndex   0 = 主技（V/R），1 = 副技（G）
+     * @param slotIndex   0 = 主技（V/R），1 = 副技（Left Alt）
      */
     public static int computeAnchorX(int screenWidth, boolean hasOffhand, int slotIndex) {
         int base = screenWidth / 2 - 91 - 6 - ICON_SIZE - (hasOffhand ? 29 : 0);

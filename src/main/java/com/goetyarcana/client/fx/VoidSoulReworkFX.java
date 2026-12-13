@@ -47,10 +47,14 @@ public final class VoidSoulReworkFX {
     private static final List<AerialDashFx> AERIAL_DASHES = new ArrayList<>();
     private static final List<RebirthPillarFx> REBIRTH_PILLARS = new ArrayList<>();
     private static final List<PhoenixLotusFx> PHOENIX_LOTUSES = new ArrayList<>();
+    private static final List<VoidTrailFx> VOID_TRAILS = new ArrayList<>();
     private static final Map<Integer, DiveChargeState> DIVE_CHARGES = new ConcurrentHashMap<>();
+    private static final Map<Integer, VoidPhaseState> VOID_PHASES = new ConcurrentHashMap<>();
 
     private static final SoundEvent SFX_RIFT_STEP = SoundEvent.createVariableRangeEvent(
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "void_rift_step"));
+    private static final SoundEvent SFX_VOID_PHASE = SoundEvent.createVariableRangeEvent(
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "void_phase_shift"));
     private static final SoundEvent SFX_AEGIS_CAST = SoundEvent.createVariableRangeEvent(
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "soul_aegis_cast"));
     private static final SoundEvent SFX_AERIAL_DASH = SoundEvent.createVariableRangeEvent(
@@ -91,6 +95,12 @@ public final class VoidSoulReworkFX {
                         () -> handlePhoenixSwoop(x, y, z, rad)),
                 (pid, x, y, z) -> runOnMainThread(
                         () -> handleSoulFormRebirth(x, y, z))
+        );
+        VoidSoulReworkVisuals.bindExtendedSinks(
+                (pid, active, speedRatio) -> runOnMainThread(
+                        () -> handleVoidPhase(pid, active, speedRatio)),
+                (pid, x, y, z) -> runOnMainThread(
+                        () -> handleSoulWingGuardBlock(x, y, z))
         );
     }
 
@@ -195,7 +205,7 @@ public final class VoidSoulReworkFX {
     private static void handlePhoenixSwoop(double x, double y, double z, float radius) {
         float safeRad = Mth.clamp(radius, 2.2F, 5.5F);
         synchronized (PHOENIX_LOTUSES) {
-            PHOENIX_LOTUSES.add(new PhoenixLotusFx(x, y, z, safeRad, 18));
+            PHOENIX_LOTUSES.add(new PhoenixLotusFx(x, y, z, safeRad, 22));
         }
         playLocalSound(SFX_PHOENIX_CRY, SoundEvents.BLAZE_SHOOT, x, y + 0.6D, z, 0.85F, 1.15F);
     }
@@ -205,6 +215,38 @@ public final class VoidSoulReworkFX {
             REBIRTH_PILLARS.add(new RebirthPillarFx(x, y, z, 28));
         }
         playLocalSound(SFX_PHOENIX_CRY, SoundEvents.TOTEM_USE, x, y + 1.0D, z, 1.05F, 0.98F);
+    }
+
+    private static void handleVoidPhase(int playerId, boolean active, float speedRatio) {
+        if (!active) {
+            VOID_PHASES.remove(playerId);
+            return;
+        }
+        boolean isNew = !VOID_PHASES.containsKey(playerId);
+        VOID_PHASES.put(playerId, new VoidPhaseState(
+                Mth.clamp(speedRatio, 0.25F, 1.2F),
+                VoidSoulReworkVisuals.DEFAULT_VOID_PHASE_TTL_TICKS));
+        if (isNew) {
+            ClientLevel level = Minecraft.getInstance().level;
+            Entity ent = level != null ? level.getEntity(playerId) : null;
+            if (ent != null) {
+                playLocalSound(SFX_VOID_PHASE, SoundEvents.ENDERMAN_TELEPORT,
+                        ent.getX(), ent.getY() + 0.4D, ent.getZ(), 0.78F, 0.78F);
+                synchronized (RING_BURSTS) {
+                    RING_BURSTS.add(new RingBurstFx(ent.getX(), ent.getY() + 0.10D, ent.getZ(),
+                            1.85F, 10, 0.64F, 0.26F, 1.0F, 0.82F, 12, false));
+                }
+            }
+        }
+    }
+
+    private static void handleSoulWingGuardBlock(double x, double y, double z) {
+        synchronized (RING_BURSTS) {
+            RING_BURSTS.add(new RingBurstFx(x, y + 0.90D, z, 1.65F, 8,
+                    0.96F, 0.86F, 0.48F, 0.90F, 6, false));
+        }
+        playLocalSound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundEvents.AMETHYST_BLOCK_CHIME,
+                x, y + 0.9D, z, 0.65F, 1.45F);
     }
 
     // ---------------------------------------------------------------- Tick 更新与清理
@@ -232,6 +274,9 @@ public final class VoidSoulReworkFX {
         synchronized (PHOENIX_LOTUSES) {
             tickList(PHOENIX_LOTUSES);
         }
+        synchronized (VOID_TRAILS) {
+            tickList(VOID_TRAILS);
+        }
         Iterator<Map.Entry<Integer, DiveChargeState>> it = DIVE_CHARGES.entrySet().iterator();
         while (it.hasNext()) {
             DiveChargeState st = it.next().getValue();
@@ -239,6 +284,26 @@ public final class VoidSoulReworkFX {
             st.age++;
             if (st.ttl <= 0) {
                 it.remove();
+            }
+        }
+        ClientLevel level = Minecraft.getInstance().level;
+        Iterator<Map.Entry<Integer, VoidPhaseState>> vpIt = VOID_PHASES.entrySet().iterator();
+        while (vpIt.hasNext()) {
+            Map.Entry<Integer, VoidPhaseState> entry = vpIt.next();
+            VoidPhaseState st = entry.getValue();
+            st.ttl--;
+            st.age++;
+            if (st.ttl <= 0) {
+                vpIt.remove();
+                continue;
+            }
+            if (level != null && st.age % 2 == 0) {
+                Entity ent = level.getEntity(entry.getKey());
+                if (ent != null && ent.isAlive()) {
+                    synchronized (VOID_TRAILS) {
+                        VOID_TRAILS.add(new VoidTrailFx(ent.getX(), ent.getY(), ent.getZ(), 10));
+                    }
+                }
             }
         }
     }
@@ -279,7 +344,11 @@ public final class VoidSoulReworkFX {
         synchronized (PHOENIX_LOTUSES) {
             PHOENIX_LOTUSES.clear();
         }
+        synchronized (VOID_TRAILS) {
+            VOID_TRAILS.clear();
+        }
         DIVE_CHARGES.clear();
+        VOID_PHASES.clear();
     }
 
     // ---------------------------------------------------------------- 世界空间 3D 渲染
@@ -309,6 +378,8 @@ public final class VoidSoulReworkFX {
         renderDiveCones(mc.level, poseStack, lightVc, partial);
         renderRebirthPillars(poseStack, lightVc, partial);
         renderPhoenixLotuses(poseStack, lightVc, partial);
+        renderVoidPhases(mc.level, poseStack, lightVc, partial);
+        renderVoidTrails(poseStack, lightVc, partial);
 
         poseStack.popPose();
         buffers.endBatch(ReworkRenderTypes.PURE_LIGHTNING);
@@ -475,6 +546,11 @@ public final class VoidSoulReworkFX {
             addOrientedRing(mat, vc, base.x, base.y, base.z, dir.x, dir.y, dir.z,
                     0.78F * st.intensity, 1.05F * st.intensity, 14,
                     0.38F, 0.88F, 1.0F, alpha * 0.85F);
+            // 冲刺免伤圣光护膜细环（贴于后环外缘，直观标识俯冲免疫状态）
+            addOrientedRing(mat, vc, base.x - dir.x * 0.12D, base.y - dir.y * 0.12D, base.z - dir.z * 0.12D,
+                    dir.x, dir.y, dir.z,
+                    1.08F * st.intensity, 1.22F * st.intensity, 14,
+                    1.0F, 0.86F, 0.45F, alpha * 0.62F);
         }
     }
 
@@ -545,7 +621,7 @@ public final class VoidSoulReworkFX {
                         fx.x + dx * rMid - px * halfW, fx.y + hMid, fx.z + dz * rMid - pz * halfW,
                         fx.x + dx * rTip, fx.y + hTip, fx.z + dz * rTip,
                         fx.x + dx * rMid + px * halfW, fx.y + hMid, fx.z + dz * rMid + pz * halfW,
-                        0.06F, 0.58F, 0.92F, alpha * 0.56F);
+                        0.04F, 0.52F, 0.95F, alpha * 0.64F);
             }
 
             // 3) 内层 8 瓣交错炽焰金橘莲瓣（偏转 PI/8，瓣尖更挺拔）
@@ -581,6 +657,63 @@ public final class VoidSoulReworkFX {
                         gold ? 0.14F : 0.98F,
                         alpha * 0.62F);
             }
+        }
+    }
+
+    private static void renderVoidPhases(ClientLevel level, PoseStack ps, VertexConsumer vc, float partial) {
+        if (VOID_PHASES.isEmpty()) {
+            return;
+        }
+        Matrix4f mat = ps.last().pose();
+        for (Map.Entry<Integer, VoidPhaseState> entry : VOID_PHASES.entrySet()) {
+            Entity ent = level.getEntity(entry.getKey());
+            if (ent == null || !ent.isAlive()) {
+                continue;
+            }
+            VoidPhaseState st = entry.getValue();
+            double px = Mth.lerp(partial, ent.xo, ent.getX());
+            double py = Mth.lerp(partial, ent.yo, ent.getY());
+            double pz = Mth.lerp(partial, ent.zo, ent.getZ());
+
+            float t = st.age + partial;
+            float alpha = Mth.clamp(0.42F + 0.28F * st.speedRatio, 0.35F, 0.72F);
+            // 贴地旋转双层暗紫相位星环（高度压在脚底至腰部，第一人称绝不遮挡准星）
+            addGroundRing(mat, vc, px, py + 0.08D, pz, 0.72F, 0.96F, 12,
+                    0.56F, 0.18F, 0.94F, alpha * 0.65F);
+            addGroundRing(mat, vc, px, py + 0.14D, pz, 0.38F, 0.52F, 8,
+                    0.86F, 0.66F, 1.0F, alpha * 0.75F);
+
+            // 周身低矮紫黑虚空气旋菱片（仅围绕腿腰高度 0.25..0.95）
+            for (int i = 0; i < 4; i++) {
+                double ang = t * 0.22D + (Math.PI * 0.5D * i);
+                double rad = 0.68D + 0.12D * st.speedRatio;
+                double sx = px + Math.cos(ang) * rad;
+                double sz = pz + Math.sin(ang) * rad;
+                double sy = py + 0.35D + 0.35D * Math.sin(t * 0.3D + i);
+                addVerticalDiamondSlice(mat, vc, sx, sy, sz, 0.08F, 0.22F,
+                        0.72F, 0.36F, 1.0F, alpha * 0.68F);
+            }
+        }
+    }
+
+    private static void renderVoidTrails(PoseStack ps, VertexConsumer vc, float partial) {
+        List<VoidTrailFx> snap;
+        synchronized (VOID_TRAILS) {
+            if (VOID_TRAILS.isEmpty()) {
+                return;
+            }
+            snap = new ArrayList<>(VOID_TRAILS);
+        }
+        Matrix4f mat = ps.last().pose();
+        for (VoidTrailFx fx : snap) {
+            float t = Mth.clamp((fx.age + partial) / fx.maxAge, 0.0F, 1.0F);
+            float alpha = (1.0F - t) * 0.52F;
+            float rOuter = 0.48F * (1.0F - 0.45F * t);
+            addGroundRing(mat, vc, fx.x, fx.y + 0.06D, fx.z, rOuter * 0.55F, rOuter, 8,
+                    0.52F, 0.20F, 0.90F, alpha);
+            addVerticalDiamondSlice(mat, vc, fx.x, fx.y + 0.42D, fx.z,
+                    0.10F * (1.0F - t), 0.30F * (1.0F - t),
+                    0.66F, 0.32F, 0.98F, alpha * 0.85F);
         }
     }
 
@@ -860,6 +993,28 @@ public final class VoidSoulReworkFX {
 
         DiveChargeState(float intensity, int ttl) {
             this.intensity = intensity;
+            this.ttl = ttl;
+        }
+    }
+
+    private static final class VoidTrailFx extends AgedFx {
+        final double x, y, z;
+
+        VoidTrailFx(double x, double y, double z, int maxAge) {
+            super(maxAge);
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+    }
+
+    private static final class VoidPhaseState {
+        final float speedRatio;
+        int ttl;
+        int age;
+
+        VoidPhaseState(float speedRatio, int ttl) {
+            this.speedRatio = speedRatio;
             this.ttl = ttl;
         }
     }

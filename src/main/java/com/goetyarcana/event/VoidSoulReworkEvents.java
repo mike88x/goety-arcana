@@ -40,6 +40,14 @@ public final class VoidSoulReworkEvents {
     private static final String DIVE_TICKS = "goetyarcana.dive_ticks";
     private static final String REBIRTH_KILLS = "goetyarcana.soul_form_kills";
     private static final String REBIRTH_CD = "goetyarcana.soul_rebirth_cd";
+    private static final String SPRINT_STACKS = "goetyarcana.void_sprint_stacks";
+    private static final String SPRINT_TICKS = "goetyarcana.void_sprint_ticks";
+    private static final String VOID_PHASE_UNTIL = "goetyarcana.void_phase_until";
+    private static final String VOID_PHASE_CD = "goetyarcana.void_phase_cd";
+    private static final String DASH_IMMUNE = "goetyarcana.aerial_dash_immune_until";
+    private static final String DIVE_IMMUNE = "goetyarcana.dive_immune_until";
+    private static final java.util.UUID SPRINT_UUID = java.util.UUID.fromString(
+            "5f1c2d3e-4a6b-4c8d-9e0f-1a2b3c4d5e6f");
 
     private VoidSoulReworkEvents() {
     }
@@ -61,6 +69,106 @@ public final class VoidSoulReworkEvents {
 
     public static boolean isRiftReady(ServerPlayer p) {
         return p.getPersistentData().getInt(RIFT_CHARGES) > 0;
+    }
+
+    // ------------------------------------------------------------ 虚空疾行 / 虚空状态
+
+    private static void tickVoidPhase(ServerPlayer player, long now) {
+        var data = player.getPersistentData();
+        boolean voidSet = com.goetyarcana.event.VoidArmorEvents.isFullSet(player);
+        var speed = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        int stacks = data.getInt(SPRINT_STACKS);
+        if (!voidSet) {
+            if (stacks > 0) {
+                data.putInt(SPRINT_STACKS, 0);
+                data.putInt(SPRINT_TICKS, 0);
+                if (speed != null) {
+                    speed.removeModifier(SPRINT_UUID);
+                }
+            }
+            return;
+        }
+        if (player.isSprinting()) {
+            data.putInt(SPRINT_TICKS, Math.min(200, data.getInt(SPRINT_TICKS) + 1));
+            if (now % 10L == 0L && stacks < 6) {
+                stacks++;
+                data.putInt(SPRINT_STACKS, stacks);
+                if (speed != null) {
+                    speed.removeModifier(SPRINT_UUID);
+                    speed.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                            SPRINT_UUID, "goetyarcana.void_sprint", 0.12D * stacks,
+                            net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.MULTIPLY_TOTAL));
+                }
+            }
+        } else {
+            data.putInt(SPRINT_TICKS, 0);
+            if (stacks > 0) {
+                data.putInt(SPRINT_STACKS, stacks - 1);
+                if (speed != null) {
+                    speed.removeModifier(SPRINT_UUID);
+                    if (stacks - 1 > 0) {
+                        speed.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                                SPRINT_UUID, "goetyarcana.void_sprint", 0.12D * (stacks - 1),
+                                net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.MULTIPLY_TOTAL));
+                    }
+                }
+            }
+        }
+        long phaseUntil = data.getLong(VOID_PHASE_UNTIL);
+        if (phaseUntil > now) {
+            if (now % 3L == 0L) {
+                ModNetwork.sendVoidSoulFx((ServerLevel) player.level(),
+                        player.getX(), player.getY(), player.getZ(),
+                        new ModNetwork.VoidSoulFxPacket(8, player.getId(),
+                                player.getX(), player.getY(), player.getZ(),
+                                0, 0, 0, true, 1.0F));
+            }
+            for (var mob : player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                    player.getBoundingBox().inflate(16.0D),
+                    m -> m.getTarget() == player && m.getMaxHealth() < 150.0F)) {
+                mob.setTarget(null);
+            }
+            for (var mob : player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                    player.getBoundingBox().inflate(1.6D),
+                    m -> m.isAlive() && m.getMaxHealth() < 150.0F)) {
+                Vec3 push = mob.position().subtract(player.position()).normalize().scale(0.25D);
+                mob.push(push.x, 0.1D, push.z);
+                mob.hurtMarked = true;
+            }
+            if (!player.isSprinting()) {
+                exitVoidPhase(player, now);
+            }
+            return;
+        }
+        if (phaseUntil > 0L) {
+            exitVoidPhase(player, now);
+        }
+        if (data.getInt(SPRINT_TICKS) >= 20 && now >= data.getLong(VOID_PHASE_CD)) {
+            data.putLong(VOID_PHASE_UNTIL, now + 100L);
+            data.putInt(SPRINT_TICKS, 0);
+            ((ServerLevel) player.level()).playSound(null, player.blockPosition(),
+                    com.goetyarcana.registry.ModSounds.VOID_PHASE_SHIFT.get(),
+                    SoundSource.PLAYERS, 1.0F, 1.0F);
+            ModNetwork.sendVoidSoulFx((ServerLevel) player.level(),
+                    player.getX(), player.getY(), player.getZ(),
+                    new ModNetwork.VoidSoulFxPacket(8, player.getId(),
+                            player.getX(), player.getY(), player.getZ(),
+                            0, 0, 0, true, 1.0F));
+        }
+    }
+
+    public static void exitVoidPhase(ServerPlayer player, long now) {
+        var data = player.getPersistentData();
+        if (data.getLong(VOID_PHASE_UNTIL) <= 0L) {
+            return;
+        }
+        data.putLong(VOID_PHASE_UNTIL, 0L);
+        data.putLong(VOID_PHASE_CD, now + 400L);
+        ModNetwork.sendVoidSoulFx((ServerLevel) player.level(),
+                player.getX(), player.getY(), player.getZ(),
+                new ModNetwork.VoidSoulFxPacket(8, player.getId(),
+                        player.getX(), player.getY(), player.getZ(),
+                        0, 0, 0, false, 0.0F));
     }
 
     // ------------------------------------------------------------ 裂界步
@@ -171,6 +279,7 @@ public final class VoidSoulReworkEvents {
             player.setDeltaMovement(player.getDeltaMovement().add(look.scale(0.95D)));
             player.hurtMarked = true;
             player.invulnerableTime = 28;
+            data.putLong(DASH_IMMUNE, now + 16L);
             level.playSound(null, player.blockPosition(), ModSounds.SOUL_AERIAL_DASH.get(),
                     SoundSource.PLAYERS, 1.0F, 1.0F);
             ModNetwork.sendVoidSoulFx(level, player.getX(), player.getY(), player.getZ(),
@@ -273,6 +382,7 @@ public final class VoidSoulReworkEvents {
         if (now % 20L == 0L) {
             syncHud(player);
         }
+        tickVoidPhase(player, now);
         // 裂界步充能（虚空套）
         if (voidSet) {
             if (data.getInt(RIFT_CHARGES) == 0 && data.getLong(RIFT_READY) == 0L) {
@@ -310,6 +420,7 @@ public final class VoidSoulReworkEvents {
             }
             ticks++;
             data.putInt(DIVE_TICKS, ticks);
+            data.putLong(DIVE_IMMUNE, now + 10L);
             if (ticks % 3 == 0) {
                 ModNetwork.sendVoidSoulFx(level, player.getX(), player.getY(), player.getZ(),
                         new ModNetwork.VoidSoulFxPacket(3, player.getId(),
@@ -343,6 +454,7 @@ public final class VoidSoulReworkEvents {
         float damage = (float) net.minecraft.util.Mth.clamp(8.0D + speed * 9.5D, 8.0D, 22.0D);
         float radius = (float) net.minecraft.util.Mth.clamp(4.5D + speed * 1.1D, 4.5D, 6.5D);
         player.getPersistentData().putLong(DIVE_READY, now + 60L);
+        player.getPersistentData().putLong(DIVE_IMMUNE, now + 10L);
         float dealt = 0.0F;
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
                 player.getBoundingBox().inflate(radius),
@@ -361,6 +473,43 @@ public final class VoidSoulReworkEvents {
                 new ModNetwork.VoidSoulFxPacket(4, player.getId(),
                         player.getX(), player.getY(), player.getZ(), 0, 0, 0, true, radius));
         syncHud(player);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onVoidPhaseHurt(LivingHurtEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        if (event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return;
+        }
+        long now = player.level().getGameTime();
+        var data = player.getPersistentData();
+        if (data.getLong("goetyarcana.soul_dissolve_until") > now) {
+            return;
+        }
+        if (data.getLong(VOID_PHASE_UNTIL) > now) {
+            event.setCanceled(true);
+            return;
+        }
+        if (data.getLong(DASH_IMMUNE) > now || data.getLong(DIVE_IMMUNE) > now) {
+            event.setCanceled(true);
+            ModNetwork.sendVoidSoulFx((ServerLevel) player.level(),
+                    player.getX(), player.getY(), player.getZ(),
+                    new ModNetwork.VoidSoulFxPacket(9, player.getId(),
+                            player.getX(), player.getY() + 1.0D, player.getZ(),
+                            0, 0, 0, false, 0.0F));
+        }
+    }
+
+    /** 虚空状态中主动出手立刻解除。 */
+    @SubscribeEvent
+    public static void onDealDamageBreakPhase(LivingHurtEvent event) {
+        if (event.getSource().getEntity() instanceof ServerPlayer sp
+                && !sp.level().isClientSide()
+                && sp.getPersistentData().getLong(VOID_PHASE_UNTIL) > sp.level().getGameTime()) {
+            exitVoidPhase(sp, sp.level().getGameTime());
+        }
     }
 
     // ------------------------------------------------------------ 摔落 / 撞墙
