@@ -258,7 +258,7 @@ public final class ShriekNightManager {
             return;
         }
         long expected = data.expectedDayTime + 1L;
-        if (Math.abs(actual - expected) > 20L) {
+        if (Math.abs(actual - expected) > 120L) {
             overworld.setDayTime(expected);
             syncWorldTimeNow(overworld);
             data.expectedDayTime = expected;

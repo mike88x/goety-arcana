@@ -1604,11 +1604,15 @@ public final class ShriekPhase3FX {
             emitRing(pureVc, poseStack.last().pose(), 0.35F + ease * 3.60F, 0.24F, 0.76F, 0.42F, 1.0F, alpha * 0.85F);
             poseStack.popPose();
         } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_CORE_CHARGE) {
-            // 向内收缩的双倾斜聚能环：提示玩家胸口核心正在蓄力可打断
+            // 向内收缩的双倾斜聚能环：精确锚定在拼骸胸口菱形核心，提示胸口蓄力可打断
+            Entity owner = fx.ownerEntityId >= 0 ? level.getEntity(fx.ownerEntityId) : null;
+            Vec3 center = (owner != null && owner.isAlive())
+                    ? getAmalgamChestCorePos(owner, pt, false)
+                    : new Vec3(fx.x, fx.y, fx.z);
             float shrink = 1.0F - p * 0.78F;
             float pulse = 0.55F + 0.45F * Mth.sin((fx.age + pt) * 0.85F);
             poseStack.pushPose();
-            poseStack.translate(fx.x, fx.y, fx.z);
+            poseStack.translate(center.x, center.y, center.z);
             VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees((fx.age + pt) * 14.0F));
@@ -1622,9 +1626,13 @@ public final class ShriekPhase3FX {
             poseStack.popPose();
             poseStack.popPose();
         } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_CORE_BURST) {
+            Entity owner = fx.ownerEntityId >= 0 ? level.getEntity(fx.ownerEntityId) : null;
+            Vec3 center = (owner != null && owner.isAlive())
+                    ? getAmalgamChestCorePos(owner, pt, false)
+                    : new Vec3(fx.x, fx.y, fx.z);
             float ease = 1.0F - (1.0F - p) * (1.0F - p);
             poseStack.pushPose();
-            poseStack.translate(fx.x, fx.y, fx.z);
+            poseStack.translate(center.x, center.y, center.z);
             VertexConsumer smokeVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_SOLID_BLADE);
             emitRing(smokeVc, poseStack.last().pose(), 0.55F + ease * 7.60F, 0.48F, 0.14F, 0.06F, 0.24F, alpha * 0.78F);
             VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
@@ -1640,9 +1648,9 @@ public final class ShriekPhase3FX {
                 float az = k * 0.6283185F + 0.31F;
                 float elev = ((k % 3) - 1) * 0.35F;
                 double rad = 0.60D + ease * (4.6D + (k % 2) * 1.8D);
-                double px = fx.x + Math.cos(az) * rad;
-                double py = fx.y + Math.sin(az * 2.0F) * 0.45D + elev * ease * 2.2D;
-                double pz = fx.z + Math.sin(az) * rad;
+                double px = center.x + Math.cos(az) * rad;
+                double py = center.y + Math.sin(az * 2.0F) * 0.45D + elev * ease * 2.2D;
+                double pz = center.z + Math.sin(az) * rad;
                 float boxH = 0.085F * (1.0F - p * 0.65F);
                 poseStack.pushPose();
                 poseStack.translate(px, py, pz);
@@ -1664,19 +1672,27 @@ public final class ShriekPhase3FX {
             emitRing(pureVc, poseStack.last().pose(), 0.35F + ease * 2.90F, 0.22F, 0.65F, 0.98F, 1.0F, alpha * 0.90F);
             poseStack.popPose();
         } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_CLAW_GRAB) {
-            // V19 伸展巨爪·钩拉横斩：高速前伸黑铁锁爪链 + 三叉利爪刃芒 + 末端抓扣环
+            // V19.2 伸展巨爪·钩拉横斩：粗壮弯弧 12 节暗骨爪臂 + 倒钩骨环 + 末端大号张合三指镰刀巨爪
             Entity owner = fx.ownerEntityId >= 0 ? level.getEntity(fx.ownerEntityId) : null;
             Vec3 forward = (owner != null && owner.isAlive())
-                    ? owner.getLookAngle().normalize()
+                    ? owner.getViewVector(pt)
                     : new Vec3(fx.dx, fx.dy, fx.dz);
             if (forward.lengthSqr() < 1.0E-6D) forward = new Vec3(0.0D, 0.0D, 1.0D);
             else forward = forward.normalize();
             Vec3 worldUp = Math.abs(forward.y) > 0.92D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(0.0D, 1.0D, 0.0D);
             Vec3 right = forward.cross(worldUp).normalize();
             Vec3 up = right.cross(forward).normalize();
-            Vec3 origin = (owner != null && owner.isAlive())
-                    ? owner.position().add(0.0D, 1.45D, 0.0D).add(right.scale(0.62D)).add(forward.scale(0.35D))
-                    : new Vec3(fx.x, fx.y, fx.z);
+            Vec3 origin;
+            if (owner != null && owner.isAlive()) {
+                Vec3 bodyFwd = getAmalgamBodyForward(owner, pt);
+                Vec3 bodyRight = bodyFwd.cross(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+                origin = owner.getPosition(pt)
+                        .add(bodyRight.scale(0.48D))
+                        .add(bodyFwd.scale(0.42D))
+                        .add(0.0D, 1.50D, 0.0D);
+            } else {
+                origin = new Vec3(fx.x, fx.y, fx.z);
+            }
 
             float ext;
             if (p < 0.34F) {
@@ -1688,40 +1704,93 @@ public final class ShriekPhase3FX {
                 float u = (p - 0.56F) / 0.44F;
                 ext = 1.0F - u * u;
             }
-            double reach = 0.8D + ext * 8.7D;
+            double reach = 0.85D + ext * 8.65D;
             Vec3 tip = origin.add(forward.scale(reach));
+            double lateralArc = p < 0.56F
+                    ? 0.18D * ext
+                    : -0.62D * Mth.sin(((p - 0.56F) / 0.44F) * (float) Math.PI);
 
             VertexConsumer solidVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_SOLID_BLADE);
             VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
             Matrix4f mat = poseStack.last().pose();
-            int chainAlpha = toByte(alpha * 0.94F);
-            int segs = 10;
+            int chainAlpha = toByte(alpha * 0.95F);
+            int segs = 12;
+            Vec3 prevPt = origin;
             for (int k = 0; k < segs; k++) {
-                float u0 = k / (float) segs;
                 float u1 = (k + 1) / (float) segs;
-                Vec3 p0 = origin.lerp(tip, u0);
-                Vec3 p1 = origin.lerp(tip, u1);
-                float hw = (k & 1) == 0 ? 0.075F : 0.052F;
-                emitCrossStrip(solidVc, mat, p0, p1, right, up, hw, hw, 32, 20, 48, chainAlpha);
-                emitCrossStrip(pureVc, mat, p0, p1, right, up, hw * 0.45F, hw * 0.45F, 128, 226, 255, chainAlpha);
+                float arc1 = Mth.sin(u1 * (float) Math.PI);
+                Vec3 curPt = origin.lerp(tip, u1)
+                        .add(up.scale(arc1 * 0.34D * ext))
+                        .add(right.scale(arc1 * lateralArc));
+                float hw = (k & 1) == 0 ? 0.175F : 0.125F;
+                emitCrossStrip(solidVc, mat, prevPt, curPt, right, up, hw, hw, 34, 20, 52, chainAlpha);
+                emitCrossStrip(pureVc, mat, prevPt, curPt, right, up, hw * 0.38F, hw * 0.38F, 110, 232, 255, chainAlpha);
+                if (k % 3 == 1) {
+                    Vec3 mid = prevPt.lerp(curPt, 0.5D);
+                    Vec3 segTan = curPt.subtract(prevPt);
+                    if (segTan.lengthSqr() < 1.0E-6D) segTan = forward;
+                    else segTan = segTan.normalize();
+                    Quaternionf segAlign = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
+                            (float) segTan.x, (float) segTan.y, (float) segTan.z);
+                    poseStack.pushPose();
+                    poseStack.translate(mid.x, mid.y, mid.z);
+                    poseStack.mulPose(segAlign);
+                    poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+                    emitRing(pureVc, poseStack.last().pose(), 0.21F, 0.055F,
+                            0.74F, 0.44F, 1.0F, alpha * 0.90F);
+                    poseStack.popPose();
+                }
+                prevPt = curPt;
             }
-            // 末端三叉鬼爪刃芒
+
+            Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
+                    (float) forward.x, (float) forward.y, (float) forward.z);
+            // 爪掌暗铁紫底座与掌心幽青魂核
+            poseStack.pushPose();
+            poseStack.translate(tip.x, tip.y, tip.z);
+            poseStack.mulPose(align);
+            emitSolidColorBox(solidVc, poseStack.last().pose(), 0.21F, 0.21F, 0.21F, 36, 20, 56, chainAlpha);
+            emitSolidColorBox(pureVc, poseStack.last().pose(), 0.10F, 0.10F, 0.10F, 118, 244, 255, chainAlpha);
+            poseStack.popPose();
+
+            // 末端大号张合三指弯曲镰刀骨巨爪：前伸大张 -> 抓扣猛然合拢死扣 -> 回拉紧握
+            float spread;
+            if (p < 0.34F) {
+                spread = Mth.lerp(p / 0.34F, 0.85F, 1.15F);
+            } else if (p < 0.56F) {
+                float grip = Mth.clamp((p - 0.34F) / 0.14F, 0.0F, 1.0F);
+                spread = Mth.lerp(grip, 1.15F, 0.32F);
+            } else {
+                spread = 0.38F;
+            }
             for (int c = -1; c <= 1; c++) {
-                Vec3 clawBase = tip.add(right.scale(c * 0.14D));
-                Vec3 clawEnd = clawBase.add(forward.scale(0.55D * ext)).add(right.scale(c * 0.24D)).add(up.scale(-0.08D));
-                emitCrossStrip(pureVc, mat, clawBase, clawEnd, right, up, 0.055F, 0.012F,
+                double latOff = c * 0.22D * spread;
+                double vertOff = (c == 0 ? 0.16D : -0.10D) * spread;
+                Vec3 clawBase = tip.add(right.scale(c * 0.15D)).add(up.scale(c == 0 ? 0.08D : -0.05D));
+                Vec3 clawJoint = clawBase.add(forward.scale(0.58D))
+                        .add(right.scale(latOff))
+                        .add(up.scale(vertOff));
+                Vec3 clawTip = clawJoint.add(forward.scale(0.62D))
+                        .add(right.scale(-c * 0.12D * (1.25F - spread * 0.45F)))
+                        .add(up.scale(c == 0 ? -0.22D : 0.10D));
+                // 近节粗骨刃 + 远节内勾镰刀尖
+                emitCrossStrip(solidVc, mat, clawBase, clawJoint, right, up, 0.088F, 0.058F, 28, 18, 46, chainAlpha);
+                emitCrossStrip(pureVc, mat, clawBase, clawJoint, right, up, 0.048F, 0.030F,
                         c == 0 ? 110 : 204, c == 0 ? 248 : 108, 255, chainAlpha);
+                emitCrossStrip(solidVc, mat, clawJoint, clawTip, right, up, 0.058F, 0.024F, 28, 18, 46, chainAlpha);
+                emitCrossStrip(pureVc, mat, clawJoint, clawTip, right, up, 0.030F, 0.012F,
+                        c == 0 ? 140 : 216, c == 0 ? 252 : 124, 255, chainAlpha);
             }
             if (p >= 0.26F && p <= 0.68F) {
                 float gp = (p - 0.26F) / 0.42F;
-                Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
-                        (float) forward.x, (float) forward.y, (float) forward.z);
                 poseStack.pushPose();
                 poseStack.translate(tip.x, tip.y, tip.z);
                 poseStack.mulPose(align);
                 poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
-                emitRing(pureVc, poseStack.last().pose(), 0.25F + gp * 1.45F, 0.12F,
+                emitRing(pureVc, poseStack.last().pose(), 0.34F + gp * 1.55F, 0.14F,
                         0.82F, 0.42F, 1.0F, (1.0F - gp) * 0.95F);
+                emitRing(pureVc, poseStack.last().pose(), 0.22F + gp * 1.05F, 0.10F,
+                        0.42F, 0.95F, 1.0F, (1.0F - gp) * 0.88F);
                 poseStack.popPose();
             }
         } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_LANTERN_SUMMON) {
@@ -1755,25 +1824,27 @@ public final class ShriekPhase3FX {
                 emitCrossStrip(pureVc, mat, base, top, s1, s2, 0.11F, 0.03F, 92, 240, 255, colAlpha);
             }
         } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_CORE_LASER) {
-            // V19 33% 胸口持续扫射激光：0..0.25 聚能细预警瞄准线 -> 0.25..1.00 双层魂能激光束 + 能量环 + 命中灼烧
+            // V19.2 33% 胸口持续扫射激光：严格锚定拼骸胸核正中零间隙发射（0..0.25 双层聚能预警瞄准线 -> 0.25..1.00 双层魂能激光束）
             Entity owner = fx.ownerEntityId >= 0 ? level.getEntity(fx.ownerEntityId) : null;
             if (owner == null || !owner.isAlive()) {
                 return;
             }
-            Vec3 origin = owner.position().add(0.0D, 1.45D, 0.0D);
-            Vec3 forward = owner.getLookAngle().normalize();
-            if (forward.lengthSqr() < 1.0E-6D) forward = new Vec3(0.0D, 0.0D, 1.0D);
+            Vec3 origin = getAmalgamChestCorePos(owner, pt, true);
+            Vec3 forward = owner.getViewVector(pt);
+            if (forward.lengthSqr() < 1.0E-6D) forward = getAmalgamBodyForward(owner, pt);
             else forward = forward.normalize();
             Vec3 worldUp = Math.abs(forward.y) > 0.92D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(0.0D, 1.0D, 0.0D);
             Vec3 right = forward.cross(worldUp).normalize();
             Vec3 up = right.cross(forward).normalize();
 
-            Vec3 beamStart = origin.add(forward.scale(0.45D));
+            Vec3 beamStart = origin;
             Vec3 maxEnd = beamStart.add(forward.scale(22.0D));
             HitResult hit = level.clip(new ClipContext(beamStart, maxEnd,
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, owner));
             Vec3 beamEnd = (hit != null && hit.getType() != HitResult.Type.MISS) ? hit.getLocation() : maxEnd;
 
+            Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
+                    (float) forward.x, (float) forward.y, (float) forward.z);
             VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
             if (p < 0.25F) {
                 float cp = p / 0.25F;
@@ -1785,9 +1856,33 @@ public final class ShriekPhase3FX {
                 poseStack.mulPose(Axis.XP.rotationDegrees(60.0F));
                 emitRing(pureVc, poseStack.last().pose(), 0.30F + (1.0F - cp) * 1.50F, 0.14F, 0.96F, 0.44F, 1.0F, pulse * 0.92F);
                 poseStack.popPose();
+                poseStack.pushPose();
+                poseStack.mulPose(Axis.YP.rotationDegrees(-(fx.age + pt) * 20.0F));
+                poseStack.mulPose(Axis.ZP.rotationDegrees(54.0F));
+                emitRing(pureVc, poseStack.last().pose(), 0.24F + (1.0F - cp) * 1.10F, 0.11F, 0.46F, 0.96F, 1.0F, pulse * 0.86F);
                 poseStack.popPose();
-                emitCrossStrip(pureVc, poseStack.last().pose(), beamStart, beamEnd, right, up,
-                        0.032F, 0.022F, 240, 120, 255, toByte(0.45F + 0.45F * pulse));
+                poseStack.pushPose();
+                poseStack.mulPose(align);
+                poseStack.mulPose(Axis.ZP.rotationDegrees(45.0F));
+                emitSolidColorBox(pureVc, poseStack.last().pose(), 0.14F, 0.14F, 0.14F, 198, 252, 255, toByte(0.95F));
+                poseStack.popPose();
+                poseStack.popPose();
+
+                Matrix4f mat = poseStack.last().pose();
+                emitCrossStrip(pureVc, mat, beamStart, beamEnd, right, up,
+                        0.046F, 0.030F, 232, 108, 255, toByte(0.45F + 0.45F * pulse));
+                emitCrossStrip(pureVc, mat, beamStart, beamEnd, right, up,
+                        0.018F, 0.012F, 215, 250, 255, toByte(0.85F));
+                for (int k = 0; k < 3; k++) {
+                    float tSight = ((k / 3.0F) + (fx.age + pt) * 0.07F) % 1.0F;
+                    Vec3 rp = beamStart.lerp(beamEnd, tSight);
+                    poseStack.pushPose();
+                    poseStack.translate(rp.x, rp.y, rp.z);
+                    poseStack.mulPose(align);
+                    poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+                    emitRing(pureVc, poseStack.last().pose(), 0.24F, 0.055F, 0.88F, 0.50F, 1.0F, 0.80F * pulse);
+                    poseStack.popPose();
+                }
             } else {
                 float tailFade = p > 0.90F ? (1.0F - (p - 0.90F) / 0.10F) : 1.0F;
                 float beamScale = tailFade * (0.92F + 0.08F * Mth.sin((fx.age + pt) * 1.8F));
@@ -1798,8 +1893,6 @@ public final class ShriekPhase3FX {
                 emitCrossStrip(pureVc, mat, beamStart, beamEnd, right, up,
                         0.14F * beamScale, 0.12F * beamScale, 168, 250, 255, toByte(0.96F * tailFade));
 
-                Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
-                        (float) forward.x, (float) forward.y, (float) forward.z);
                 for (int k = 0; k < 5; k++) {
                     float tRing = ((k / 5.0F) + (fx.age + pt) * 0.06F) % 1.0F;
                     Vec3 rp = beamStart.lerp(beamEnd, tRing);
@@ -1957,6 +2050,22 @@ public final class ShriekPhase3FX {
         double waveAmp = (p < 0.34F ? 0.065D : 0.045D) * t * Math.sin(t * Math.PI);
         double wave = Math.sin(t * Math.PI * 2.5D - p * 18.0D) * waveAmp;
         return bez.add(right.scale(wave * dirSign)).add(up.scale(wave * 0.35D));
+    }
+
+    private static Vec3 getAmalgamBodyForward(Entity owner, float pt) {
+        float bodyYawDeg = owner instanceof LivingEntity living
+                ? Mth.rotLerp(pt, living.yBodyRotO, living.yBodyRot)
+                : owner.getViewYRot(pt);
+        float rad = bodyYawDeg * ((float) Math.PI / 180.0F);
+        return new Vec3(-Mth.sin(rad), 0.0D, Mth.cos(rad));
+    }
+
+    private static Vec3 getAmalgamChestCorePos(Entity owner, float pt, boolean laserOpen) {
+        Vec3 base = owner.getPosition(pt);
+        Vec3 bodyFwd = getAmalgamBodyForward(owner, pt);
+        double fwdOff = laserOpen ? 0.30D : 0.24D;
+        double yOff = laserOpen ? 1.52D : 1.48D;
+        return base.add(bodyFwd.x * fwdOff, yOff, bodyFwd.z * fwdOff);
     }
 
     private static void emitCrossStrip(VertexConsumer vc, Matrix4f mat, Vec3 a, Vec3 b,

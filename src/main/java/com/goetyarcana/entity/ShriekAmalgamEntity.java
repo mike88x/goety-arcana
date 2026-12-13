@@ -554,6 +554,11 @@ public class ShriekAmalgamEntity extends Monster {
             this.laserDir = this.laserDir.add(want.subtract(this.laserDir).scale(0.06D)).normalize();
         }
         Vec3 eye = this.getEyePosition();
+        Vec3 lookAt = eye.add(this.laserDir.scale(10.0D));
+        this.getLookControl().setLookAt(lookAt.x, lookAt.y, lookAt.z, 40.0F, 40.0F);
+        if (this.laserSweepTicks % 10 == 0) {
+            this.banner(true, true);
+        }
         Vec3 end = eye.add(this.laserDir.scale(24.0D));
         HitResult hit = server.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE, this));
@@ -740,6 +745,16 @@ public class ShriekAmalgamEntity extends Monster {
             this.setTarget(le);
         }
         boolean hurt = super.hurt(source, amount);
+        // 易伤/溢出兜底：super.hurt 之后若击穿锁血线，强锁并进入 140t 护盾
+        if (hurt && this.isAlive() && this.level() instanceof ServerLevel lockLevel) {
+            if (!this.locked66 && this.getHealth() <= LOCK_66) {
+                this.setHealth(LOCK_66);
+                this.triggerPhaseLock(lockLevel, false);
+            } else if (this.locked66 && !this.locked33 && this.getHealth() <= LOCK_33) {
+                this.setHealth(LOCK_33);
+                this.triggerPhaseLock(lockLevel, true);
+            }
+        }
         if (hurt && (this.coreCharging || this.laserCharging)) {
             boolean bolt = source.getDirectEntity() instanceof ShriekmawBoltEntity;
             if (bolt || amount >= 20.0F) {
@@ -755,6 +770,9 @@ public class ShriekAmalgamEntity extends Monster {
     }
 
     public void onCannonHit() {
+        if (this.invulnTicks > 0) {
+            return;
+        }
         if ((this.coreCharging || this.laserCharging || this.laserSweepTicks > 0)
                 && this.level() instanceof ServerLevel server) {
             this.stagger(server);
