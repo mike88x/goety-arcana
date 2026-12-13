@@ -46,6 +46,7 @@ public final class ShriekPhase4FX {
     private static final List<ResonantWaveFx> WAVE_FX = new ArrayList<>();
     private static final List<EchoChainFx> CHAIN_FX = new ArrayList<>();
     private static final Map<Integer, EchoMarkState> ECHO_MARKS = new ConcurrentHashMap<>();
+    private static final Map<Integer, ResonantBeamState> ACTIVE_BEAMS = new ConcurrentHashMap<>();
 
     static {
         // 所有回调统一丢回客户端渲染主线程，杜绝单机整合服线程并发崩溃
@@ -56,6 +57,10 @@ public final class ShriekPhase4FX {
                 (eid, dur) -> runOnClientThread(() -> handleEchoMark(eid, dur)),
                 (sx, sy, sz, tx, ty, tz, det) -> runOnClientThread(
                         () -> handleEchoChain(sx, sy, sz, tx, ty, tz, det))
+        );
+        ShriekPhase4Visuals.bindBeamSink(
+                (cid, ox, oy, oz, ex, ey, ez, night, ttl) -> runOnClientThread(
+                        () -> handleResonantBeam(cid, ox, oy, oz, ex, ey, ez, night, ttl))
         );
     }
 
@@ -128,6 +133,31 @@ public final class ShriekPhase4FX {
         }
     }
 
+    private static void handleResonantBeam(int casterId, double ox, double oy, double oz,
+                                           double ex, double ey, double ez,
+                                           boolean shriekNight, int ttlTicks) {
+        if (ttlTicks <= 0) {
+            ResonantBeamState st = ACTIVE_BEAMS.get(casterId);
+            if (st != null) {
+                st.ttl = 0;
+            }
+            return;
+        }
+        int clampedTtl = Math.min(20, Math.max(2, ttlTicks));
+        ResonantBeamState existing = ACTIVE_BEAMS.get(casterId);
+        if (existing == null) {
+            ResonantBeamState created = new ResonantBeamState(ox, oy, oz, ex, ey, ez, shriekNight, clampedTtl);
+            ACTIVE_BEAMS.put(casterId, created);
+            ClientLevel level = Minecraft.getInstance().level;
+            if (level != null) {
+                level.playLocalSound(ox, oy, oz, ModSounds.RESONANT_SHRIEK_BEAM.get(),
+                        SoundSource.PLAYERS, 0.72F, shriekNight ? 1.08F : 1.0F, false);
+            }
+        } else {
+            existing.refresh(ox, oy, oz, ex, ey, ez, shriekNight, clampedTtl);
+        }
+    }
+
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
@@ -181,6 +211,31 @@ public final class ShriekPhase4FX {
                 mit.remove();
             }
         }
+        Iterator<Map.Entry<Integer, ResonantBeamState>> bit = ACTIVE_BEAMS.entrySet().iterator();
+        while (bit.hasNext()) {
+            Map.Entry<Integer, ResonantBeamState> entry = bit.next();
+            ResonantBeamState st = entry.getValue();
+            st.age++;
+            st.prevOx = st.ox;
+            st.prevOy = st.oy;
+            st.prevOz = st.oz;
+            st.prevEx = st.ex;
+            st.prevEy = st.ey;
+            st.prevEz = st.ez;
+            if (st.ttl > 0) {
+                st.ttl--;
+                if (st.age > 0 && st.age % 8 == 0) {
+                    level.playLocalSound(st.ox, st.oy, st.oz, ModSounds.RESONANT_SHRIEK_BEAM.get(),
+                            SoundSource.PLAYERS, 0.56F, st.shriekNight ? 1.06F : 0.98F, false);
+                }
+            } else {
+                st.fadeOut++;
+            }
+            Entity caster = level.getEntity(entry.getKey());
+            if (st.fadeOut >= 4 || caster == null || !caster.isAlive()) {
+                bit.remove();
+            }
+        }
     }
 
     @SubscribeEvent
@@ -195,6 +250,7 @@ public final class ShriekPhase4FX {
             CHAIN_FX.clear();
         }
         ECHO_MARKS.clear();
+        ACTIVE_BEAMS.clear();
     }
 
     @SubscribeEvent
@@ -219,7 +275,8 @@ public final class ShriekPhase4FX {
         synchronized (CHAIN_FX) {
             chainSnap = CHAIN_FX.isEmpty() ? List.of() : new ArrayList<>(CHAIN_FX);
         }
-        if (forgeSnap.isEmpty() && waveSnap.isEmpty() && chainSnap.isEmpty() && ECHO_MARKS.isEmpty()) {
+        if (forgeSnap.isEmpty() && waveSnap.isEmpty() && chainSnap.isEmpty()
+                && ECHO_MARKS.isEmpty() && ACTIVE_BEAMS.isEmpty()) {
             return;
         }
 
@@ -241,6 +298,7 @@ public final class ShriekPhase4FX {
             renderEchoChain(fx, pt, poseStack, buffers);
         }
         renderEchoMarks(level, pt, poseStack, buffers);
+        renderResonantBeams(mc, level, pt, poseStack, buffers);
 
         poseStack.popPose();
         buffers.endBatch(Phase4RenderType.PURE_COLOR_SOLID_BLADE);
@@ -524,6 +582,155 @@ public final class ShriekPhase4FX {
     }
 
     // -----------------------------------------------------------------------
+    // 5. 死灵法杖强化：持续引导「蚀鸣死光」六层特效
+    // -----------------------------------------------------------------------
+
+    private static void renderResonantBeams(Minecraft mc, ClientLevel level, float pt,
+                                            PoseStack poseStack, MultiBufferSource.BufferSource buffers) {
+        if (ACTIVE_BEAMS.isEmpty()) {
+            return;
+        }
+        VertexConsumer solidVc = buffers.getBuffer(Phase4RenderType.PURE_COLOR_SOLID_BLADE);
+        VertexConsumer pureVc = buffers.getBuffer(Phase4RenderType.PURE_COLOR_LIGHTNING);
+        boolean isFirstPerson = mc.options.getCameraType().isFirstPerson();
+
+        for (Map.Entry<Integer, ResonantBeamState> entry : ACTIVE_BEAMS.entrySet()) {
+            ResonantBeamState st = entry.getValue();
+            Entity caster = level.getEntity(entry.getKey());
+            if (caster == null || !caster.isAlive()) {
+                continue;
+            }
+            float t = st.age + pt;
+            float fadeIn = Mth.clamp(t / 3.0F, 0.0F, 1.0F);
+            float fadeOut = st.fadeOut > 0 ? Mth.clamp(1.0F - (st.fadeOut + pt) / 4.0F, 0.0F, 1.0F) : 1.0F;
+            float alpha = fadeIn * fadeOut;
+            if (alpha <= 0.02F) {
+                continue;
+            }
+
+            // 起点：优先按施法者当前眼位+持杖侧偏置平滑定位，第一人称防糊脸
+            Vec3 eye = caster.getEyePosition(pt);
+            Vec3 look = caster.getViewVector(pt).normalize();
+            Vec3 worldUp = Math.abs(look.y) > 0.92D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(0.0D, 1.0D, 0.0D);
+            Vec3 lookRight = look.cross(worldUp).normalize();
+            Vec3 lookUp = lookRight.cross(look).normalize();
+            boolean selfFp = isFirstPerson && caster == mc.player;
+            Vec3 start = selfFp
+                    ? eye.add(look.scale(0.55D)).add(lookRight.scale(0.28D)).add(lookUp.scale(-0.22D))
+                    : eye.add(look.scale(0.50D)).add(lookRight.scale(0.24D)).add(lookUp.scale(-0.26D));
+
+            Vec3 end = new Vec3(
+                    Mth.lerp(pt, st.prevEx, st.ex),
+                    Mth.lerp(pt, st.prevEy, st.ey),
+                    Mth.lerp(pt, st.prevEz, st.ez)
+            );
+            Vec3 delta = end.subtract(start);
+            double dist = delta.length();
+            if (dist < 0.35D) {
+                continue;
+            }
+            Vec3 dir = delta.scale(1.0D / dist);
+            Vec3 beamUpRef = Math.abs(dir.y) > 0.92D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(0.0D, 1.0D, 0.0D);
+            Vec3 right = dir.cross(beamUpRef).normalize();
+            Vec3 up = right.cross(dir).normalize();
+            Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
+                    (float) dir.x, (float) dir.y, (float) dir.z);
+
+            float pulse = 0.86F + 0.14F * Mth.sin(t * 1.65F);
+            float shrink = fadeOut;
+
+            // 层 1 & 层 2：幽青外雾柱 + 高频脉动极亮幽青白细芯
+            Matrix4f mat = poseStack.last().pose();
+            emitCrossStrip(solidVc, mat, start, end, right, up,
+                    0.20F * shrink, 0.28F * shrink, 24, 134, 174, toByte(0.32F * alpha));
+            emitCrossStrip(pureVc, mat, start, end, right, up,
+                    0.075F * pulse * shrink, 0.095F * pulse * shrink, 182, 252, 255, toByte(0.95F * alpha));
+
+            // 层 3：杖尖双层反向旋转八角聚焦环
+            poseStack.pushPose();
+            poseStack.translate(start.x, start.y, start.z);
+            poseStack.mulPose(align);
+            poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+            poseStack.mulPose(Axis.YP.rotationDegrees(t * 16.0F));
+            emitOctagonRing(pureVc, poseStack.last().pose(), 0.30F * shrink, 0.07F,
+                    0.34F, 0.94F, 1.0F, 0.90F * alpha);
+            poseStack.mulPose(Axis.YP.rotationDegrees(-t * 32.0F));
+            emitOctagonRing(pureVc, poseStack.last().pose(), 0.21F * shrink, 0.055F,
+                    0.82F, 0.44F, 1.0F, 0.85F * alpha);
+            poseStack.popPose();
+
+            // 层 4：双螺旋高速缠绕流光带（幽青 + 暗紫，180 度相位差）
+            int helixSegs = Mth.clamp((int) Math.ceil(dist * 2.4D), 8, 44);
+            double swirlRad = (st.shriekNight ? 0.27D : 0.22D) * shrink;
+            for (int arm = 0; arm < 2; arm++) {
+                double phase = arm * Math.PI - t * 0.58D;
+                int cr = arm == 0 ? 82 : 196;
+                int cg = arm == 0 ? 236 : 108;
+                int cb = arm == 0 ? 255 : 255;
+                int hAlpha = toByte((arm == 0 ? 0.86F : 0.78F) * alpha);
+                Vec3 prevPt = start;
+                for (int k = 1; k <= helixSegs; k++) {
+                    double u = k / (double) helixSegs;
+                    double dAlong = u * dist;
+                    double theta = phase + dAlong * 1.45D;
+                    double envRad = swirlRad * Math.sin(Math.min(1.0D, u * 4.0D) * Math.PI * 0.5D);
+                    Vec3 curPt = start.add(dir.scale(dAlong))
+                            .add(right.scale(Math.cos(theta) * envRad))
+                            .add(up.scale(Math.sin(theta) * envRad));
+                    if (k > 1) {
+                        emitCrossStrip(pureVc, mat, prevPt, curPt, right, up,
+                                0.036F * shrink, 0.036F * shrink, cr, cg, cb, hAlpha);
+                    }
+                    prevPt = curPt;
+                }
+            }
+
+            // 层 5：沿光束每 2.6 格高速前冲的八角回声套环（尖啸之夜追加暗金内环）
+            double ringSpacing = 2.6D;
+            double scroll = (t * 0.55D) % ringSpacing;
+            for (double d = 0.6D + scroll; d < dist - 0.35D; d += ringSpacing) {
+                Vec3 rc = start.add(dir.scale(d));
+                float uDist = (float) (d / dist);
+                float rScale = (0.30F + 0.14F * Mth.sin(uDist * 8.0F - t * 0.6F)) * shrink;
+                poseStack.pushPose();
+                poseStack.translate(rc.x, rc.y, rc.z);
+                poseStack.mulPose(align);
+                poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+                emitOctagonRing(pureVc, poseStack.last().pose(), rScale, 0.065F,
+                        0.36F, 0.94F, 1.0F, 0.84F * alpha);
+                if (st.shriekNight) {
+                    emitOctagonRing(pureVc, poseStack.last().pose(), rScale * 0.72F, 0.045F,
+                            0.96F, 0.84F, 0.46F, 0.72F * alpha);
+                }
+                poseStack.popPose();
+            }
+
+            // 层 6：命中墙体/目标末端的蚀鸣爆裂星芒 + 旋转菱晶
+            poseStack.pushPose();
+            poseStack.translate(end.x, end.y, end.z);
+            float burst = (0.48F + 0.16F * Mth.sin(t * 1.4F)) * shrink;
+            poseStack.pushPose();
+            poseStack.mulPose(Axis.YP.rotationDegrees(t * 20.0F));
+            emitOctagonRing(pureVc, poseStack.last().pose(), burst, 0.10F,
+                    0.34F, 0.95F, 1.0F, 0.92F * alpha);
+            poseStack.mulPose(Axis.XP.rotationDegrees(58.0F));
+            emitOctagonRing(pureVc, poseStack.last().pose(), burst * 0.85F, 0.085F,
+                    0.82F, 0.44F, 1.0F, 0.86F * alpha);
+            poseStack.mulPose(Axis.ZP.rotationDegrees(62.0F));
+            emitOctagonRing(pureVc, poseStack.last().pose(), burst * 0.72F, 0.07F,
+                    0.98F, 0.86F, 0.48F, (st.shriekNight ? 0.82F : 0.54F) * alpha);
+            poseStack.popPose();
+
+            poseStack.mulPose(Axis.YP.rotationDegrees(-t * 18.0F));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(45.0F));
+            emitSolidColorBox(pureVc, poseStack.last().pose(),
+                    0.13F * shrink, 0.13F * shrink, 0.13F * shrink,
+                    196, 254, 255, toByte(0.95F * alpha));
+            poseStack.popPose();
+        }
+    }
+
+    // -----------------------------------------------------------------------
     // 原生几何绘制工具
     // -----------------------------------------------------------------------
 
@@ -678,6 +885,40 @@ public final class ShriekPhase4FX {
 
         EchoMarkState(int maxAge) {
             this.maxAge = maxAge;
+        }
+    }
+
+    private static final class ResonantBeamState {
+        double prevOx, prevOy, prevOz, prevEx, prevEy, prevEz;
+        double ox, oy, oz, ex, ey, ez;
+        boolean shriekNight;
+        int ttl;
+        int age;
+        int fadeOut;
+
+        ResonantBeamState(double ox, double oy, double oz, double ex, double ey, double ez,
+                          boolean shriekNight, int ttl) {
+            this.prevOx = this.ox = ox;
+            this.prevOy = this.oy = oy;
+            this.prevOz = this.oz = oz;
+            this.prevEx = this.ex = ex;
+            this.prevEy = this.ey = ey;
+            this.prevEz = this.ez = ez;
+            this.shriekNight = shriekNight;
+            this.ttl = ttl;
+        }
+
+        void refresh(double ox, double oy, double oz, double ex, double ey, double ez,
+                     boolean shriekNight, int ttl) {
+            this.ox = ox;
+            this.oy = oy;
+            this.oz = oz;
+            this.ex = ex;
+            this.ey = ey;
+            this.ez = ez;
+            this.shriekNight = shriekNight;
+            this.ttl = ttl;
+            this.fadeOut = 0;
         }
     }
 

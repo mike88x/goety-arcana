@@ -344,5 +344,11 @@
     "sounds": [
       "goetyarcana:resonant_shriek_chain"
     ]
+  },
+  "resonant_shriek_beam": {
+    "subtitle": "subtitles.goetyarcana.resonant_shriek_beam",
+    "sounds": [
+      "goetyarcana:resonant_shriek_beam"
+    ]
   }
 }

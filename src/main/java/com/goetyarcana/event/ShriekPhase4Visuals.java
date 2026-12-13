@@ -14,6 +14,9 @@ public final class ShriekPhase4Visuals {
     /** 蚀鸣共振聚晶「蚀鸣印记」默认持续时长（100 ticks = 5 秒）。 */
     public static final int DEFAULT_ECHO_MARK_TICKS = 100;
 
+    /** 死灵法杖强化「持续蚀鸣死光」默认心跳保活时间（6 ticks）。 */
+    public static final int DEFAULT_BEAM_TTL_TICKS = 6;
+
     @FunctionalInterface
     public interface MoonForgeSink {
         void accept(double x, double y, double z, int durationTicks);
@@ -36,10 +39,17 @@ public final class ShriekPhase4Visuals {
                     double tx, double ty, double tz, boolean detonation);
     }
 
+    @FunctionalInterface
+    public interface ResonantBeamSink {
+        void accept(int casterId, double ox, double oy, double oz,
+                    double ex, double ey, double ez, boolean shriekNight, int ttlTicks);
+    }
+
     private static volatile MoonForgeSink moonForgeSink;
     private static volatile ResonantWaveSink resonantWaveSink;
     private static volatile EchoMarkSink echoMarkSink;
     private static volatile EchoChainSink echoChainSink;
+    private static volatile ResonantBeamSink resonantBeamSink;
 
     private ShriekPhase4Visuals() {
     }
@@ -54,11 +64,16 @@ public final class ShriekPhase4Visuals {
         echoChainSink = echoChain;
     }
 
+    public static void bindBeamSink(ResonantBeamSink beamSink) {
+        resonantBeamSink = beamSink;
+    }
+
     public static void clearClientSinks() {
         moonForgeSink = null;
         resonantWaveSink = null;
         echoMarkSink = null;
         echoChainSink = null;
+        resonantBeamSink = null;
     }
 
     /** 触发悲鸣石碑「尖啸祭坛 · 月下缝合」3D 光柱、魂锁丝线与半空重铸演出。 */
@@ -93,6 +108,16 @@ public final class ShriekPhase4Visuals {
         EchoChainSink sink = echoChainSink;
         if (sink != null) {
             sink.accept(sx, sy, sz, tx, ty, tz, detonation);
+        }
+    }
+
+    /** 刷新死灵法杖强化「持续蚀鸣死光」的心跳位置（ttlTicks <= 0 表示主动提前收束）。 */
+    public static void syncResonantBeam(int casterId, double ox, double oy, double oz,
+                                        double ex, double ey, double ez,
+                                        boolean shriekNight, int ttlTicks) {
+        ResonantBeamSink sink = resonantBeamSink;
+        if (sink != null) {
+            sink.accept(casterId, ox, oy, oz, ex, ey, ez, shriekNight, ttlTicks);
         }
     }
 }

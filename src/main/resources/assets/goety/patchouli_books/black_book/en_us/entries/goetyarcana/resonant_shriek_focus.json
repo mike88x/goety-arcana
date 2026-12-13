@@ -13,8 +13,8 @@
     },
     {
       "type": "patchouli:text",
-      "title": "Echo Detonation",
-      "text": "The second strike is the lethal one: re-hitting a marked foe—or slaying it before the mark fades—triggers an $(bold)Echo Detonation$(), arcing sonic lightning to nearby enemies within six blocks.$(br2)During an active $(l:goety:goetyarcana/shriek_night)Shriek Night$(), Soul cost is halved; a $(l:crafts/staff/necro_staff)Necro Staff$() or Necro Robes extend both pierce range and chain count."
+      "title": "Necro Staff: Sustained Beam",
+      "text": "Through an ordinary wand, it fires an instant wall-piercing sonic cone and detonates $(bold)Echo Detonation$(). Channeling it through a $(l:crafts/staff/necro_staff)Necro Staff$() transforms the spell entirely—hold right-click to project a sustained $(bold)Resonant Death Beam$() for up to $(bold)6 seconds$()!$(br2)Though solid blocks halt the beam in an impact flare, it pierces every foe in line, continually branding $(bold)Echomark$() and triggering automatic chaining echo arcs every second of resonance. During a $(l:goety:goetyarcana/shriek_night)Shriek Night$(), Soul cost is halved and range expands further."
     }
   ],
   "extra_recipe_mappings": {

@@ -13,8 +13,8 @@
     },
     {
       "type": "patchouli:text",
-      "title": "二次回声与黑夜增幅",
-      "text": "真正的杀机在第二声：再次用声波抽中带印记的目标，或在五秒内将它斩杀，便会直接炸开$(bold)回声连锁震荡$()，把亮青电弧弹向周遭六格内的敌人。$(br2)在$(l:goety:goetyarcana/shriek_night)尖啸之夜$()中灵魂消耗减半；以$(l:crafts/staff/necro_staff)死灵魔杖$()或死灵长袍催动，穿透距离与连锁上限还将更进一步。"
+      "title": "死灵法杖 · 持续蚀鸣死光",
+      "text": "以普通魔杖施放时可瞬间打穿墙体并引爆$(bold)回声连锁震荡$()；若改用$(l:crafts/staff/necro_staff)死灵魔杖$()催动，聚晶将发生质变——长按右键即可倾泻最长 $(bold)6 秒$() 的$(bold)持续蚀鸣死光$()！$(br2)死光虽会被实心石壁阻挡并在撞击处炸开星芒，但能贯穿沿途群敌并持续烙下$(bold)蚀鸣印记$()，每当照射累计共鸣，便自动在敌群间劈出二次回声电弧。在$(l:goety:goetyarcana/shriek_night)尖啸之夜$()中灵魂消耗减半且射程更远。"
     }
   ],
   "extra_recipe_mappings": {
