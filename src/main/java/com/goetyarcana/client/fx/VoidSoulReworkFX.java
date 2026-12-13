@@ -52,6 +52,7 @@ public final class VoidSoulReworkFX {
     private static final List<VoidTrailFx> VOID_TRAILS = new ArrayList<>();
     private static final Map<Integer, DiveChargeState> DIVE_CHARGES = new ConcurrentHashMap<>();
     private static final Map<Integer, VoidPhaseState> VOID_PHASES = new ConcurrentHashMap<>();
+    private static final Map<Integer, AerialDashState> AERIAL_DASH_STATES = new ConcurrentHashMap<>();
 
     private static final SoundEvent SFX_RIFT_STEP = SoundEvent.createVariableRangeEvent(
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "void_rift_step"));
@@ -92,6 +93,27 @@ public final class VoidSoulReworkFX {
     public static int getVoidPhaseAge(int playerId) {
         VoidPhaseState st = VOID_PHASES.get(playerId);
         return st != null ? st.age : 0;
+    }
+
+    public static boolean isSoulDiving(int playerId) {
+        return DIVE_CHARGES.containsKey(playerId);
+    }
+
+    public static float getSoulDiveIntensity(int playerId) {
+        DiveChargeState st = DIVE_CHARGES.get(playerId);
+        return st != null ? st.intensity : 0.0F;
+    }
+
+    public static boolean isSoulAerialDashing(int playerId) {
+        return AERIAL_DASH_STATES.containsKey(playerId);
+    }
+
+    public static float getSoulAerialDashProgress(int playerId) {
+        AerialDashState st = AERIAL_DASH_STATES.get(playerId);
+        if (st == null || st.maxAge <= 0) {
+            return -1.0F;
+        }
+        return Mth.clamp(st.age / (float) st.maxAge, 0.0F, 1.0F);
     }
 
     private static void bindSinks() {
@@ -177,6 +199,9 @@ public final class VoidSoulReworkFX {
         }
         synchronized (AERIAL_DASHES) {
             AERIAL_DASHES.add(new AerialDashFx(playerId, x, y, z, dir.x, dir.y, dir.z, 14));
+        }
+        if (playerId >= 0) {
+            AERIAL_DASH_STATES.put(playerId, new AerialDashState(16));
         }
         playLocalSound(SFX_AERIAL_DASH, SoundEvents.PHANTOM_FLAP, x, y, z, 0.90F, 1.24F);
     }
@@ -302,6 +327,14 @@ public final class VoidSoulReworkFX {
                 it.remove();
             }
         }
+        Iterator<Map.Entry<Integer, AerialDashState>> dashIt = AERIAL_DASH_STATES.entrySet().iterator();
+        while (dashIt.hasNext()) {
+            AerialDashState st = dashIt.next().getValue();
+            st.age++;
+            if (st.age >= st.maxAge) {
+                dashIt.remove();
+            }
+        }
         ClientLevel level = Minecraft.getInstance().level;
         Iterator<Map.Entry<Integer, VoidPhaseState>> vpIt = VOID_PHASES.entrySet().iterator();
         while (vpIt.hasNext()) {
@@ -365,6 +398,7 @@ public final class VoidSoulReworkFX {
         }
         DIVE_CHARGES.clear();
         VOID_PHASES.clear();
+        AERIAL_DASH_STATES.clear();
     }
 
     // ---------------------------------------------------------------- 世界空间 3D 渲染
@@ -520,25 +554,92 @@ public final class VoidSoulReworkFX {
             }
             snap = new ArrayList<>(AERIAL_DASHES);
         }
-        ClientLevel level = mc.level;
         for (AerialDashFx fx : snap) {
             float t = Mth.clamp((fx.age + partial) / fx.maxAge, 0.0F, 1.0F);
-            float ease = 1.0F - (1.0F - t) * (1.0F - t);
-            float domeFade = Mth.clamp(Mth.sin(t * (float) Math.PI) * 1.35F, 0.0F, 1.0F);
-            Entity owner = (level != null && fx.playerId >= 0) ? level.getEntity(fx.playerId) : null;
-            double cx = fx.x;
-            double cy = fx.y + 0.95D;
-            double cz = fx.z;
-            if (owner != null && owner.isAlive()) {
-                cx = Mth.lerp(partial, owner.xo, owner.getX());
-                cy = Mth.lerp(partial, owner.yo, owner.getY()) + owner.getBbHeight() * 0.55D;
-                cz = Mth.lerp(partial, owner.zo, owner.getZ());
-            }
-            boolean firstPersonSelf = (owner != null && owner == mc.player
-                    && mc.options.getCameraType().isFirstPerson());
+            float ease = easeOut(t);
+            float alpha = (1.0F - t) * (1.0F - 0.25F * t);
             Vec3 dir = new Vec3(fx.dx, fx.dy, fx.dz);
-            renderSonicRamDome(ps, solidVc, lightVc, cx, cy, cz, dir,
-                    domeFade, ease, fx.age + partial, firstPersonSelf, 1.0F);
+            if (dir.lengthSqr() < 1.0E-6D) {
+                dir = new Vec3(0.0D, 0.0D, 1.0D);
+            } else {
+                dir = dir.normalize();
+            }
+            boolean firstPersonSelf = (mc.player != null && fx.playerId == mc.player.getId()
+                    && mc.options.getCameraType().isFirstPerson());
+            float fpMul = firstPersonSelf ? 0.52F : 1.0F;
+
+            // 1) 起点双层定向扩散风切环：外层灵青快扩风环 + 内层锐利圣金免疫护环
+            double ox = fx.x;
+            double oy = fx.y + 0.95D;
+            double oz = fx.z;
+            float outerR = 0.45F + 2.15F * ease;
+            float innerR = 0.30F + 1.45F * ease;
+            Matrix4f worldMat = ps.last().pose();
+            addOrientedRing(worldMat, lightVc, ox, oy, oz, dir.x, dir.y, dir.z,
+                    Math.max(0.1F, outerR - 0.24F), outerR, 18,
+                    0.34F, 0.92F, 1.0F, alpha * 0.85F * fpMul);
+            addOrientedRing(worldMat, lightVc, ox + dir.x * 0.22D, oy + dir.y * 0.22D, oz + dir.z * 0.22D,
+                    dir.x, dir.y, dir.z,
+                    Math.max(0.08F, innerR - 0.16F), innerR, 16,
+                    1.0F, 0.86F, 0.38F, alpha * 0.82F * fpMul);
+
+            // 2) 对准冲刺方向绘制左右对称 V 字双翼风刃切带 + 10 枚螺旋飞散飞羽菱片
+            Quaternionf align = new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
+                    (float) dir.x, (float) dir.y, (float) dir.z);
+            ps.pushPose();
+            double anchorFwd = firstPersonSelf ? (1.15D + ease * 1.40D) : (0.35D + ease * 1.65D);
+            ps.translate(ox + dir.x * anchorFwd, oy + dir.y * anchorFwd, oz + dir.z * anchorFwd);
+            ps.mulPose(align);
+            Matrix4f mat = ps.last().pose();
+
+            // 2 对左右对称后掠 V 字双翼风刃（上下主副翼面，冰青底刃 + 圣金亮芯）
+            int bladeAlpha = toByte(alpha * 0.68F * fpMul);
+            int coreAlpha = toByte(alpha * 0.78F * fpMul);
+            for (int side = -1; side <= 1; side += 2) {
+                for (int pair = 0; pair < 2; pair++) {
+                    float yOff = pair == 0 ? 0.22F : -0.20F;
+                    float wingSpan = (pair == 0 ? 1.55F : 1.25F) * (0.65F + 0.35F * ease);
+                    float tailZ = -(1.45F + 0.90F * ease);
+                    float noseZ = 0.45F;
+
+                    // 冰青宽刃
+                    float bx0 = side * 0.28F, by0 = yOff;
+                    float bx1 = side * wingSpan, by1 = yOff + (pair == 0 ? 0.38F : -0.30F);
+                    float w0 = 0.07F, w1 = 0.16F;
+                    solidVc.vertex(mat, bx0, by0 - w0, noseZ).color(72, 226, 255, bladeAlpha).endVertex();
+                    solidVc.vertex(mat, bx0, by0 + w0, noseZ).color(72, 226, 255, bladeAlpha).endVertex();
+                    solidVc.vertex(mat, bx1, by1 + w1, tailZ).color(24, 155, 225, 0).endVertex();
+                    solidVc.vertex(mat, bx1, by1 - w1, tailZ).color(24, 155, 225, 0).endVertex();
+
+                    // 圣金中脊亮线
+                    float cw0 = 0.028F, cw1 = 0.065F;
+                    lightVc.vertex(mat, bx0, by0 - cw0, noseZ).color(255, 224, 118, coreAlpha).endVertex();
+                    lightVc.vertex(mat, bx0, by0 + cw0, noseZ).color(255, 224, 118, coreAlpha).endVertex();
+                    lightVc.vertex(mat, bx1, by1 + cw1, tailZ * 0.88F).color(255, 198, 72, 0).endVertex();
+                    lightVc.vertex(mat, bx1, by1 - cw1, tailZ * 0.88F).color(255, 198, 72, 0).endVertex();
+                }
+            }
+
+            // 10 枚沿冲刺航迹螺旋飞散的轻盈青金飞羽菱片
+            int featherAlpha = toByte(alpha * 0.86F * fpMul);
+            for (int i = 0; i < 10; i++) {
+                float ang = i * 0.6283185F + t * 2.4F;
+                float r = 0.45F + (i % 3) * 0.32F + ease * 0.65F;
+                float fxPos = Mth.cos(ang) * r;
+                float fyPos = Mth.sin(ang) * r;
+                float fzPos = 0.40F - ease * 2.10F - (i % 4) * 0.28F;
+                boolean gold = (i % 3 == 0);
+                int fr = gold ? 255 : 92;
+                int fg = gold ? 222 : 238;
+                int fb = gold ? 105 : 255;
+                float fw = 0.048F * (1.0F - 0.35F * t);
+                float fl = 0.16F * (1.0F - 0.25F * t);
+                lightVc.vertex(mat, fxPos, fyPos, fzPos + fl).color(fr, fg, fb, featherAlpha).endVertex();
+                lightVc.vertex(mat, fxPos + fw, fyPos + fw * 0.5F, fzPos).color(fr, fg, fb, featherAlpha).endVertex();
+                lightVc.vertex(mat, fxPos, fyPos, fzPos - fl).color(fr, fg, fb, 0).endVertex();
+                lightVc.vertex(mat, fxPos - fw, fyPos - fw * 0.5F, fzPos).color(fr, fg, fb, featherAlpha).endVertex();
+            }
+            ps.popPose();
         }
     }
 
@@ -726,6 +827,50 @@ public final class VoidSoulReworkFX {
             solidVc.vertex(domeMat, sx + sw, sy, sz + sl).color(sr, sg, sb, sparkAlpha).endVertex();
             solidVc.vertex(domeMat, sx + sw * 0.4F, sy, sz - sl).color(sr, sg, sb, 0).endVertex();
             solidVc.vertex(domeMat, sx - sw * 0.4F, sy, sz - sl).color(sr, sg, sb, 0).endVertex();
+        }
+
+        // 5) 俯冲专属 · 左右双翼翼尖流光羽轨（灵魂青宽带 + 圣金亮芯，拉出“陨星翼冲”独有剪影）
+        float wingTrailMul = firstPersonSelf ? 0.36F : 0.72F;
+        int wBaseA = toByte(domeFade * wingTrailMul);
+        int wCoreA = toByte(domeFade * (wingTrailMul + 0.14F));
+        float wingX = maxRad * 0.96F;
+        float wingY = 0.08F * scale;
+        float zFront = noseZ - domeLen * 0.42F;
+        float zTail = zFront - 2.40F * scale;
+        for (int side = -1; side <= 1; side += 2) {
+            float wx = side * wingX;
+            float wxOut = side * (wingX + 0.34F * scale);
+            // 灵青宽带
+            solidVc.vertex(domeMat, wx, wingY - 0.10F, zFront).color(56, 218, 255, wBaseA).endVertex();
+            solidVc.vertex(domeMat, wx, wingY + 0.10F, zFront).color(56, 218, 255, wBaseA).endVertex();
+            solidVc.vertex(domeMat, wxOut, wingY + 0.22F, zTail).color(18, 128, 210, 0).endVertex();
+            solidVc.vertex(domeMat, wxOut, wingY + 0.02F, zTail).color(18, 128, 210, 0).endVertex();
+            // 圣金亮芯
+            lightVc.vertex(domeMat, wx, wingY - 0.04F, zFront).color(255, 220, 108, wCoreA).endVertex();
+            lightVc.vertex(domeMat, wx, wingY + 0.04F, zFront).color(255, 220, 108, wCoreA).endVertex();
+            lightVc.vertex(domeMat, wxOut, wingY + 0.14F, zTail * 0.92F).color(255, 188, 64, 0).endVertex();
+            lightVc.vertex(domeMat, wxOut, wingY + 0.08F, zTail * 0.92F).color(255, 188, 64, 0).endVertex();
+        }
+
+        // 6) 俯冲专属 · 8 枚立体青金飞羽菱片绕罩裙向后飘飞
+        int featherA = toByte(domeFade * (firstPersonSelf ? 0.45F : 0.85F));
+        for (int k = 0; k < 8; k++) {
+            float az = k * 0.7853982F + timePhase * 0.18F;
+            float rad = maxRad * (0.94F + (k % 2) * 0.18F);
+            float fx = Mth.cos(az) * rad;
+            float fy = Mth.sin(az) * rad;
+            float cycle = (k * 0.21F + timePhase * 0.15F) % 1.0F;
+            float fz = noseZ - domeLen * (0.45F + cycle * 1.45F);
+            boolean gold = (k & 1) == 1;
+            int fr = gold ? 255 : 90;
+            int fg = gold ? 222 : 238;
+            int fb = gold ? 105 : 255;
+            float fw = 0.055F * scale;
+            float fl = 0.20F * scale;
+            lightVc.vertex(domeMat, fx, fy, fz + fl).color(fr, fg, fb, featherA).endVertex();
+            lightVc.vertex(domeMat, fx + fw, fy + fw * 0.4F, fz).color(fr, fg, fb, featherA).endVertex();
+            lightVc.vertex(domeMat, fx, fy, fz - fl).color(fr, fg, fb, 0).endVertex();
+            lightVc.vertex(domeMat, fx - fw, fy - fw * 0.4F, fz).color(fr, fg, fb, featherA).endVertex();
         }
         ps.popPose();
     }
@@ -1198,6 +1343,15 @@ public final class VoidSoulReworkFX {
         VoidPhaseState(float speedRatio, int ttl) {
             this.speedRatio = speedRatio;
             this.ttl = ttl;
+        }
+    }
+
+    private static final class AerialDashState {
+        final int maxAge;
+        int age;
+
+        AerialDashState(int maxAge) {
+            this.maxAge = maxAge;
         }
     }
 
