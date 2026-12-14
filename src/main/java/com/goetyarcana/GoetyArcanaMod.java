@@ -62,14 +62,6 @@ public class GoetyArcanaMod {
                 event.put(com.goetyarcana.registry.ModEntities.SHRIEK_AMALGAM.get(),
                         com.goetyarcana.entity.ShriekAmalgamEntity.createAttributes().build()));
         // 生物实体必须在这里登记属性表，否则构造时 AttributeSupplier 为 null 直接崩
-        modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) -> {
-            event.put(com.goetyarcana.registry.ModEntities.FALLING_ICICLE.get(),
-                    net.minecraft.world.entity.monster.Monster.createMonsterAttributes().build());
-            event.put(com.goetyarcana.registry.ModEntities.GLACIER_SPIKE.get(),
-                    net.minecraft.world.entity.monster.Monster.createMonsterAttributes().build());
-            event.put(com.goetyarcana.registry.ModEntities.ICE_BARRIER_PILLAR.get(),
-                    net.minecraft.world.entity.monster.Monster.createMonsterAttributes().build());
-        });
         modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
                 event.put(com.goetyarcana.registry.ModEntities.RIMECASTER_LICH.get(),
                         com.goetyarcana.entity.RimecasterLichEntity.createAttributes().build()));

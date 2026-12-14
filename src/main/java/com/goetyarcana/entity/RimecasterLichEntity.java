@@ -29,14 +29,14 @@ import net.minecraft.world.phys.Vec3;
 public class RimecasterLichEntity extends Monster {
 
     public static final int ACTION_IDLE = 0;
-    public static final int ACTION_INTRO = 1;
-    public static final int ACTION_CAST_ICICLE = 2;
-    public static final int ACTION_CAST_ICE_WALL = 3;
-    public static final int ACTION_CAST_FROST_ORB = 4;
-    public static final int ACTION_CAST_GLACIER_SPIKE = 5;
-    public static final int ACTION_CAST_SUMMON = 6;
-    public static final int ACTION_SHIELD_STAGGER = 7;
-    public static final int ACTION_DYING = 8;
+    public static final int ACTION_INTRO = FrostEliteVisuals.ACTION_INTRO;
+    public static final int ACTION_CAST_ICICLE = FrostEliteVisuals.ACTION_CAST_ICICLE;
+    public static final int ACTION_CAST_ICE_WALL = FrostEliteVisuals.ACTION_CAST_ICE_WALL;
+    public static final int ACTION_CAST_FROST_ORB = FrostEliteVisuals.ACTION_CAST_FROST_ORB;
+    public static final int ACTION_CAST_GLACIER_SPIKE = FrostEliteVisuals.ACTION_CAST_GLACIER_SPIKE;
+    public static final int ACTION_CAST_SUMMON = FrostEliteVisuals.ACTION_CAST_SUMMON;
+    public static final int ACTION_SHIELD_STAGGER = FrostEliteVisuals.ACTION_SHIELD_STAGGER;
+    public static final int ACTION_DYING = FrostEliteVisuals.ACTION_DYING;
 
     private int actionId = ACTION_INTRO;
     private int actionTick = 0;
@@ -47,13 +47,13 @@ public class RimecasterLichEntity extends Monster {
     private int deathTicks = 0;
     private boolean dying = false;
     private int skillCooldown = 40;
+    private long shieldReforgeAt = 0L;
     private int icicleTick = 0;
 
     public RimecasterLichEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
         this.xpReward = 120;
         this.setPersistenceRequired();
-        this.setNoAi(true);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -133,8 +133,9 @@ public class RimecasterLichEntity extends Monster {
         if (this.actionId == ACTION_SHIELD_STAGGER) {
             this.setDeltaMovement(Vec3.ZERO);
             if (this.actionTick >= this.actionDuration) {
-                this.shieldActive = true;
-                this.shieldHp = this.phase2 ? 60.0F : 80.0F;
+                this.shieldActive = false;
+                this.shieldHp = 0.0F;
+                this.shieldReforgeAt = server.getGameTime() + 600L;
                 this.setAction(ACTION_IDLE, 0);
             }
             this.syncVisual(server);
@@ -157,7 +158,16 @@ public class RimecasterLichEntity extends Monster {
             return;
         }
         this.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        this.getNavigation().moveTo(target, 1.0D);
         this.faceTarget(target);
+        if (!this.shieldActive && this.shieldReforgeAt > 0L
+                && server.getGameTime() >= this.shieldReforgeAt) {
+            this.shieldActive = true;
+            this.shieldHp = this.phase2 ? 60.0F : 100.0F;
+            this.shieldReforgeAt = 0L;
+            server.playSound(null, this.blockPosition(),
+                    ModSounds.FROST_RIMECASTER_SHIELD_DEFLECT.get(), SoundSource.HOSTILE, 0.8F, 0.6F);
+        }
         if (--this.skillCooldown > 0) {
             this.syncVisual(server);
             return;
@@ -241,7 +251,7 @@ public class RimecasterLichEntity extends Monster {
                 }
                 flat = flat.normalize().scale(1.4D);
                 for (int i = 0; i < 6; i++) {
-                    Vec3 p = target.position().subtract(flat.scale(i));
+                    Vec3 p = target.position().add(flat.scale(1.4D * (i + 1)));
                     GlacierSpikeEntity spike = new GlacierSpikeEntity(server, p.x, p.y, p.z, this, 60);
                     server.addFreshEntity(spike);
                     FrostEliteVisuals.onGlacierSpikeErupt(p.x, p.y, p.z);
@@ -309,13 +319,14 @@ public class RimecasterLichEntity extends Monster {
                     server.playSound(null, this.blockPosition(),
                             ModSounds.FROST_RIMECASTER_SHIELD_BREAK.get(), SoundSource.HOSTILE, 1.2F, 1.0F);
                 } else {
-                    FrostEliteVisuals.onShieldDeflect(this.getId(), this.getX(), this.getY() + 1.2D, this.getZ());
+                    this.syncVisual(server);
                 }
             }
             if (!this.phase2 && this.getHealth() < this.getMaxHealth() * 0.5F) {
                 this.phase2 = true;
                 this.shieldActive = true;
                 this.shieldHp = 60.0F;
+                this.shieldReforgeAt = 0L;
             }
             return false;
         }
@@ -328,6 +339,14 @@ public class RimecasterLichEntity extends Monster {
         }
         if (source.getDirectEntity() instanceof Snowball) {
             return true;
+        }
+        if (source.getEntity() instanceof LivingEntity le) {
+            var weapon = le.getMainHandItem();
+            if (weapon.is(com.goetyarcana.registry.ModItems.RIMECASTER_STAFF.get())
+                    || net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(
+                            com.goetyarcana.registry.ModEnchantments.FROSTBRAND.get(), weapon) > 0) {
+                return true;
+            }
         }
         String id = source.getMsgId().toLowerCase();
         return id.contains("frost") || id.contains("ice") || id.contains("cold")
@@ -360,6 +379,7 @@ public class RimecasterLichEntity extends Monster {
         tag.putBoolean("shieldActive", this.shieldActive);
         tag.putBoolean("phase2", this.phase2);
         tag.putBoolean("dying", this.dying);
+        tag.putLong("shieldReforgeAt", this.shieldReforgeAt);
         tag.putInt("deathTicks", this.deathTicks);
         tag.putInt("actionId", this.actionId);
         tag.putInt("actionTick", this.actionTick);
@@ -373,6 +393,7 @@ public class RimecasterLichEntity extends Monster {
         this.shieldActive = tag.getBoolean("shieldActive");
         this.phase2 = tag.getBoolean("phase2");
         this.dying = tag.getBoolean("dying");
+        this.shieldReforgeAt = tag.getLong("shieldReforgeAt");
         this.deathTicks = tag.getInt("deathTicks");
         this.actionId = tag.getInt("actionId");
         this.actionTick = tag.getInt("actionTick");
