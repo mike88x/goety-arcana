@@ -167,6 +167,10 @@ public final class DevCommands {
                                     level.addFreshEntity(lich);
                                     return msg(src, "rimecaster spawned");
                                 }))
+                        .then(Commands.literal("locate_cold")
+                                .then(Commands.argument("radius", IntegerArgumentType.integer(1000, 40000))
+                                        .executes(ctx -> locateCold(ctx.getSource(),
+                                                IntegerArgumentType.getInteger(ctx, "radius")))))
                         .then(Commands.literal("charge_cycle")
                                 .executes(ctx -> chargeCycle(ctx.getSource())))
                         .then(Commands.literal("charge")
@@ -559,6 +563,39 @@ public final class DevCommands {
         }
         target.addEffect(new MobEffectInstance(effect, 600, 0, false, true, true));
         return msg(source, "applied " + kind);
+    }
+
+    private static int locateCold(CommandSourceStack source, int radius) {
+        var player = source.getPlayer();
+        if (player == null) {
+            return fail(source, "需要玩家执行");
+        }
+        var level = source.getServer().overworld();
+        var origin = player.blockPosition();
+        int step = 256;
+        java.util.List<int[]> cells = new java.util.ArrayList<>();
+        for (int dx = -radius; dx <= radius; dx += step) {
+            for (int dz = -radius; dz <= radius; dz += step) {
+                if (dx * dx + dz * dz <= radius * radius) {
+                    cells.add(new int[]{dx, dz});
+                }
+            }
+        }
+        cells.sort(java.util.Comparator.comparingInt(c -> c[0] * c[0] + c[1] * c[1]));
+        for (int[] c : cells) {
+            net.minecraft.core.BlockPos pos = origin.offset(c[0], 0, c[1]);
+            var biome = level.getBiomeManager().getBiome(pos);
+            if (biome.value().getBaseTemperature() < 0.15F && biome.value().hasPrecipitation()) {
+                int y = level.getHeight(
+                        net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                        pos.getX(), pos.getZ());
+                int dist = (int) Math.sqrt(c[0] * c[0] + c[1] * c[1]);
+                String id = biome.unwrapKey().map(k -> k.location().toString()).orElse("?");
+                return msg(source, "cold biome " + id + " at " + pos.getX() + ", " + y + ", " + pos.getZ()
+                        + " (dist " + dist + ")");
+            }
+        }
+        return fail(source, "no cold biome within " + radius + " blocks");
     }
 
     private static int chargeCycle(CommandSourceStack source) {
