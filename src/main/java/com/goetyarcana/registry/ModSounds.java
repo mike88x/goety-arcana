@@ -111,6 +111,11 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> NIGHTQUELL_WARD_USE =
             register("nightquell_ward_use");
 
+    public static final RegistryObject<SoundEvent> FROST_RIMEFALL_CAST = register("frost.rimefall_cast");
+    public static final RegistryObject<SoundEvent> FROST_SHATTER_BURST = register("frost.shatter_burst");
+    public static final RegistryObject<SoundEvent> FROST_PERMAFROST_DOMAIN_OPEN = register("frost.permafrost_domain_open");
+    public static final RegistryObject<SoundEvent> FROST_PERMAFROST_DOMAIN_LOOP = register("frost.permafrost_domain_loop");
+    public static final RegistryObject<SoundEvent> FROST_EVERWINTER_WARD_BREAK = register("frost.everwinter_ward_break");
     public static final RegistryObject<SoundEvent> FROST_BLIZZARD_WIND_LOOP = register("frost.blizzard_wind_loop");
     public static final RegistryObject<SoundEvent> FROST_RIME_CALLER_ACTIVATE = register("frost.rime_caller_activate");
     public static final RegistryObject<SoundEvent> FROST_RIMECASTER_INTRO = register("frost.rimecaster_intro");

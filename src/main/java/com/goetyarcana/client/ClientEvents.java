@@ -81,6 +81,8 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void registerLayerDefinitions(
             net.minecraftforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(com.goetyarcana.client.model.RimecasterStaffModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.RimecasterStaffModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.RimecasterLichModel.LAYER_LOCATION,
                 com.goetyarcana.client.model.RimecasterLichModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.FallingIcicleModel.LAYER_LOCATION,

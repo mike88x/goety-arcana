@@ -43,6 +43,18 @@ public final class ModItems {
     public static final RegistryObject<Item> SOUL_BURST_FOCUS =
             ITEMS.register("soul_burst_focus", SoulBurstFocus::new);
 
+    public static final RegistryObject<Item> RIMECASTER_CORE =
+            ITEMS.register("rimecaster_core", () -> new Item(new Item.Properties().rarity(Rarity.RARE)));
+
+    public static final RegistryObject<Item> RIMEFALL_FOCUS =
+            ITEMS.register("rimefall_focus", com.goetyarcana.item.RimefallFocus::new);
+
+    public static final RegistryObject<Item> RIMECASTER_STAFF =
+            ITEMS.register("rimecaster_staff", com.goetyarcana.item.RimecasterStaffItem::new);
+
+    public static final RegistryObject<Item> EVERWINTER_PENDANT =
+            ITEMS.register("everwinter_pendant", com.goetyarcana.item.EverwinterPendantItem::new);
+
     /** 凛冬唤雪晶 */
     public static final RegistryObject<Item> RIME_CALLER =
             ITEMS.register("rime_caller", com.goetyarcana.item.RimeCallerItem::new);

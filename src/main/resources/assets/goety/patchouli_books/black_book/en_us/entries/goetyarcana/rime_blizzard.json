@@ -1,0 +1,65 @@
+{
+  "name": "Blizzard & Rimecaster Lore",
+  "icon": "goetyarcana:rimecaster_core",
+  "category": "goety:goetyarcana",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Freezing Tempest: Blizzard",
+      "text": "Cold biomes such as snowy plains, ice spikes, frozen peaks, and snowy taigas may periodically fall under a fierce $(bold)Blizzard$().$(br2)• $(bold)Cold-Biome Scoped$(): Swirling snow and icy fog only manifest inside cold biomes, clearing the moment you step out.$(br)• $(bold)Storm Lock$(): As long as a $(thing)Rimecaster Lich$() lives nearby, its magic locks the blizzard in place until defeated."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goetyarcana:rime_caller",
+      "title": "Rime-Caller Crystal",
+      "text": "Rather than waiting on nature, right-click a $(item)Rime-Caller Crystal$() inside any cold biome.$(br2)Shattering its core sends a freezing pillar skyward, forcefully calling down a raging blizzard and risking an encounter with the $(thing)Rimecaster Lich$()."
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goetyarcana:rimecaster_lich",
+      "scale": 0.72,
+      "offset": 0.1,
+      "name": "Rimecaster Lich",
+      "text": "A ruthless undead frost archmage shrouded beneath a heavy hood, emerging and shattering amidst blizzard gusts."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Glacial Ward & Tactics",
+      "text": "• $(bold)Absolute Ward$(): Surrounded by six orbiting ice plates, the Lich negates all non-frost damage while shielded.$(br)• $(bold)All-Ice Shatter$(): Any $(bold)cold or ice source$() damages the ward—Goety frost spells, snowballs, freezing effects, $(item)Frostbrand$(), or shattering landed $(thing)Falling Icicles$() back at it.$(br)• $(bold)No Easy Kiting$(): Retreating too far causes the Lich to raise temporary $(thing)Glacial Barrier Pillars$() around your escape route while raining icicles."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goetyarcana:rimecaster_core",
+      "title": "Rimecaster Core",
+      "text": "Claimed from the shattered remains of a $(thing)Rimecaster Lich$(), the $(item)Rimecaster Core$() condenses pure glacial arcana.$(br2)It serves as the keystone reagent for Goety Arcana's entire Frost school arsenal."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goetyarcana:rimefall_focus",
+      "title": "Rimefall Focus (Frost)",
+      "text": "A cold-iron hexagonal focus. Casting calls a volley of $(thing)Falling Icicles$() above the target area, followed by erupting $(thing)Glacier Spikes$().$(br2)Targets already frozen or slowed suffer a violent $(bold)Shatter Burst$() that scatters crystalline shards."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goetyarcana:rimecaster_staff",
+      "title": "Rimecaster Glacial Staff",
+      "text": "Reforged in the likeness of the Lich's own staff.$(br2)• Empowers all $(bold)Frost School$() foci and reduces Soul cost in cold biomes or blizzards.$(br)• $(bold)Permafrost Infusion$(): Even Void or Necromancy spells cast through this staff carry frost splash, allowing every school to chip ice wards."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Domain: Permafrost",
+      "text": "Press $(bold)Sneak + Right-Click$() with the staff to slam open a $(thing)Permafrost Domain$().$(br2)• $(bold)Temporary Cold Realm$(): Conjures a 13-block local blizzard domain for 14 seconds even in deserts or plains, without permanently altering terrain or saved biomes.$(br)• $(bold)Home-Field Crush$(): Enemies inside suffer continuous chill, slow, and frostbite while you enjoy full cold-biome staff bonuses."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goetyarcana:everwinter_pendant",
+      "title": "Everwinter Heart Pendant",
+      "text": "Equipped in your Curios necklace slot.$(br2)Grants immunity to powder snow and blizzard slowdowns, reduces frost damage by 30 percent, and weaves a protective frost ward every 18 seconds that freezes nearby attackers when broken."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Three Winter Enchantments",
+      "text": "• $(bold)Frostbrand (Weapons)$(): Adds cold damage and freeze buildup to weapon hits, breaking glacial wards cleanly.$(br)• $(bold)Shatterstrike (Weapons/Staves)$(): Deals heavy bonus damage to slowed, frozen, or shielded targets with crystalline bursts.$(br)• $(bold)Snowstrider (Boots)$(): Walk over powder snow effortlessly and gain swift footing in snow, blizzards, and Permafrost Domains."
+    }
+  ]
+}

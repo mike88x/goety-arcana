@@ -335,6 +335,13 @@ public class RimecasterLichEntity extends Monster {
     }
 
     @Override
+    protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
+        super.dropCustomDeathLoot(source, looting, recentlyHit);
+        this.spawnAtLocation(new ItemStack(com.goetyarcana.registry.ModItems.RIMECASTER_CORE.get(),
+                1 + this.random.nextInt(2)));
+    }
+
+    @Override
     public void die(DamageSource source) {
         if (this.dying) {
             return;

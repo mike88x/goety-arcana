@@ -543,5 +543,50 @@
         "stream": false
       }
     ]
+  },
+  "frost.rimefall_cast": {
+    "subtitle": "subtitles.goetyarcana.frost.rimefall_cast",
+    "sounds": [
+      {
+        "name": "goetyarcana:frost/rimefall_cast",
+        "stream": false
+      }
+    ]
+  },
+  "frost.shatter_burst": {
+    "subtitle": "subtitles.goetyarcana.frost.shatter_burst",
+    "sounds": [
+      {
+        "name": "goetyarcana:frost/shatter_burst",
+        "stream": false
+      }
+    ]
+  },
+  "frost.permafrost_domain_open": {
+    "subtitle": "subtitles.goetyarcana.frost.permafrost_domain_open",
+    "sounds": [
+      {
+        "name": "goetyarcana:frost/permafrost_domain_open",
+        "stream": false
+      }
+    ]
+  },
+  "frost.permafrost_domain_loop": {
+    "subtitle": "subtitles.goetyarcana.frost.permafrost_domain_loop",
+    "sounds": [
+      {
+        "name": "goetyarcana:frost/permafrost_domain_loop",
+        "stream": false
+      }
+    ]
+  },
+  "frost.everwinter_ward_break": {
+    "subtitle": "subtitles.goetyarcana.frost.everwinter_ward_break",
+    "sounds": [
+      {
+        "name": "goetyarcana:frost/everwinter_ward_break",
+        "stream": false
+      }
+    ]
   }
 }

@@ -56,6 +56,8 @@ public class GoetyArcanaMod {
                         net.minecraft.world.entity.SpawnPlacements.Type.ON_GROUND,
                         net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                         com.goetyarcana.entity.VoidCreeper::checkSpawnRules)));
+        com.goetyarcana.registry.ModEnchantments.ENCHANTMENTS.register(modBus);
+
         modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
                 event.put(com.goetyarcana.registry.ModEntities.RIMECASTER_LICH.get(),
                         com.goetyarcana.entity.RimecasterLichEntity.createAttributes().build()));
