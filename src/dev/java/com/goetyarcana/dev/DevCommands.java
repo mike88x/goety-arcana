@@ -144,6 +144,29 @@ public final class DevCommands {
                                 .then(Commands.argument("kind", com.mojang.brigadier.arguments.StringArgumentType.word())
                                         .executes(ctx -> shriekEffect(ctx.getSource(),
                                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "kind")))))
+                        .then(Commands.literal("frost_blizzard")
+                                .executes(ctx -> {
+                                    var level = ctx.getSource().getServer().overworld();
+                                    if (com.goetyarcana.event.BlizzardSavedData.isActive(level)) {
+                                        com.goetyarcana.event.BlizzardSavedData.stop(level);
+                                        return msg(ctx.getSource(), "blizzard=off");
+                                    }
+                                    com.goetyarcana.event.BlizzardSavedData.start(level, 6000);
+                                    return msg(ctx.getSource(), "blizzard=on");
+                                }))
+                        .then(Commands.literal("frost_lich")
+                                .executes(ctx -> {
+                                    var src = ctx.getSource();
+                                    var player = src.getPlayer();
+                                    if (player == null) return fail(src, "需要玩家执行");
+                                    var level = (net.minecraft.server.level.ServerLevel) player.level();
+                                    var pos = player.blockPosition().relative(player.getDirection(), 8);
+                                    var lich = com.goetyarcana.registry.ModEntities.RIMECASTER_LICH.get().create(level);
+                                    if (lich == null) return fail(src, "create failed");
+                                    lich.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
+                                    level.addFreshEntity(lich);
+                                    return msg(src, "rimecaster spawned");
+                                }))
                         .then(Commands.literal("charge_cycle")
                                 .executes(ctx -> chargeCycle(ctx.getSource())))
                         .then(Commands.literal("charge")

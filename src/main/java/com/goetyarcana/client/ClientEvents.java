@@ -40,6 +40,16 @@ public final class ClientEvents {
                 net.minecraft.client.renderer.entity.NoopRenderer::new);
         event.registerEntityRenderer(ModEntities.SHRIEKMAW_BOLT.get(),
                 com.goetyarcana.client.renderer.ShriekmawBoltRenderer::new);
+        event.registerEntityRenderer(ModEntities.RIMECASTER_LICH.get(),
+                com.goetyarcana.client.renderer.RimecasterLichRenderer::new);
+        event.registerEntityRenderer(ModEntities.FALLING_ICICLE.get(),
+                com.goetyarcana.client.renderer.FallingIcicleRenderer::new);
+        event.registerEntityRenderer(ModEntities.GLACIER_SPIKE.get(),
+                com.goetyarcana.client.renderer.GlacierSpikeRenderer::new);
+        event.registerEntityRenderer(ModEntities.ICE_BARRIER_PILLAR.get(),
+                com.goetyarcana.client.renderer.IceBarrierPillarRenderer::new);
+        event.registerEntityRenderer(ModEntities.FROST_ORB.get(),
+                com.goetyarcana.client.renderer.FrostOrbRenderer::new);
         event.registerEntityRenderer(ModEntities.SHRIEK_AMALGAM.get(),
                 com.goetyarcana.client.renderer.ShriekAmalgamRenderer::new);
         event.registerEntityRenderer(ModEntities.SHRIEK_WRAITH.get(),
@@ -71,6 +81,14 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void registerLayerDefinitions(
             net.minecraftforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(com.goetyarcana.client.model.RimecasterLichModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.RimecasterLichModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.FallingIcicleModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.FallingIcicleModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.GlacierSpikeModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.GlacierSpikeModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.IceBarrierPillarModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.IceBarrierPillarModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.ShriekAmalgamModel.LAYER_LOCATION,
                 com.goetyarcana.client.model.ShriekAmalgamModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.ShriekmawModel.LAYER_LOCATION,

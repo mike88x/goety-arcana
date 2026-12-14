@@ -31,6 +31,10 @@ public final class ModDamageTypes {
             Registries.DAMAGE_TYPE,
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "execution"));
 
+    public static final ResourceKey<DamageType> FROST_SPLASH = ResourceKey.create(
+            net.minecraft.core.registries.Registries.DAMAGE_TYPE,
+            new net.minecraft.resources.ResourceLocation("goetyarcana", "frost_splash"));
+
     public static final ResourceKey<DamageType> SOUL = ResourceKey.create(
             Registries.DAMAGE_TYPE,
             new net.minecraft.resources.ResourceLocation(GoetyArcanaMod.MOD_ID, "soul"));

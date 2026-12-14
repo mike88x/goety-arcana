@@ -453,5 +453,95 @@
         "attenuation_distance": 40
       }
     ]
+  },
+  "frost.blizzard_wind_loop": {
+    "subtitle": "subtitles.goetyarcana.frost.blizzard_wind_loop",
+    "sounds": [
+      {
+        "name": "goetyarcana:frost/blizzard_wind_loop",
+        "stream": false
+      }
+    ]
+  },
+  "frost.rime_caller_activate": {
+    "subtitle": "subtitles.goetyarcana.frost.rime_caller_activate",
+    "sounds": [
+      {
+        "name": "goetyarcana:frost/rime_caller_activate",
+        "stream": false
+      }
+    ]
+  },
+  "frost.rimecaster_intro": {
+    "subtitle": "subtitles.goetyarcana.frost.rimecaster_intro",
+    "sounds": [
+      {
+        "name": "goetyarcana:frost/rimecaster_intro",
+        "stream": false
+      }
+    ]
+  },
+  "frost.rimecaster_shield_deflect": {
+    "subtitle": "subtitles.goetyarcana.frost.rimecaster_shield_deflect",
+    "sounds": [
+      {
+        "name": "goetyarcana:frost/rimecaster_shield_deflect",
+        "stream": false
+      }
+    ]
+  },
+  "frost.rimecaster_shield_break": {
+    "subtitle": "subtitles.goetyarcana.frost.rimecaster_shield_break",
+    "sounds": [
+      {
+        "name": "goetyarcana:frost/rimecaster_shield_break",
+        "stream": false
+      }
+    ]
+  },
+  "frost.rimecaster_icicle_cast": {
+    "subtitle": "subtitles.goetyarcana.frost.rimecaster_icicle_cast",
+    "sounds": [
+      {
+        "name": "goetyarcana:frost/rimecaster_icicle_cast",
+        "stream": false
+      }
+    ]
+  },
+  "frost.rimecaster_ice_wall": {
+    "subtitle": "subtitles.goetyarcana.frost.rimecaster_ice_wall",
+    "sounds": [
+      {
+        "name": "goetyarcana:frost/rimecaster_ice_wall",
+        "stream": false
+      }
+    ]
+  },
+  "frost.rimecaster_spike": {
+    "subtitle": "subtitles.goetyarcana.frost.rimecaster_spike",
+    "sounds": [
+      {
+        "name": "goetyarcana:frost/rimecaster_spike",
+        "stream": false
+      }
+    ]
+  },
+  "frost.rimecaster_orb": {
+    "subtitle": "subtitles.goetyarcana.frost.rimecaster_orb",
+    "sounds": [
+      {
+        "name": "goetyarcana:frost/rimecaster_orb",
+        "stream": false
+      }
+    ]
+  },
+  "frost.rimecaster_death": {
+    "subtitle": "subtitles.goetyarcana.frost.rimecaster_death",
+    "sounds": [
+      {
+        "name": "goetyarcana:frost/rimecaster_death",
+        "stream": false
+      }
+    ]
   }
 }

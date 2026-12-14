@@ -57,24 +57,45 @@ public class GoetyArcanaMod {
                         net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                         com.goetyarcana.entity.VoidCreeper::checkSpawnRules)));
         modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
+                event.put(com.goetyarcana.registry.ModEntities.RIMECASTER_LICH.get(),
+                        com.goetyarcana.entity.RimecasterLichEntity.createAttributes().build()));
+        modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
                 event.put(com.goetyarcana.registry.ModEntities.SHRIEK_AMALGAM.get(),
                         com.goetyarcana.entity.ShriekAmalgamEntity.createAttributes().build()));
         // 生物实体必须在这里登记属性表，否则构造时 AttributeSupplier 为 null 直接崩
         modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
+                event.put(com.goetyarcana.registry.ModEntities.RIMECASTER_LICH.get(),
+                        com.goetyarcana.entity.RimecasterLichEntity.createAttributes().build()));
+        modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
                 event.put(com.goetyarcana.registry.ModEntities.SHRIEK_WRAITH.get(),
                         com.goetyarcana.entity.ShriekWraithEntity.createAttributes().build()));
+        modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
+                event.put(com.goetyarcana.registry.ModEntities.RIMECASTER_LICH.get(),
+                        com.goetyarcana.entity.RimecasterLichEntity.createAttributes().build()));
         modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
                 event.put(com.goetyarcana.registry.ModEntities.SHRIEK_LANTERNBEARER.get(),
                         com.goetyarcana.entity.ShriekLanternbearerEntity.createAttributes().build()));
         modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
+                event.put(com.goetyarcana.registry.ModEntities.RIMECASTER_LICH.get(),
+                        com.goetyarcana.entity.RimecasterLichEntity.createAttributes().build()));
+        modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
                 event.put(com.goetyarcana.registry.ModEntities.RIFT_STALKER.get(),
                         com.goetyarcana.entity.RiftStalkerEntity.createAttributes().build()));
+        modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
+                event.put(com.goetyarcana.registry.ModEntities.RIMECASTER_LICH.get(),
+                        com.goetyarcana.entity.RimecasterLichEntity.createAttributes().build()));
         modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
                 event.put(ModEntities.VOID_CREEPER_SERVANT.get(),
                         com.goetyarcana.entity.VoidCreeperServant.createAttributes().build()));
         modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
+                event.put(com.goetyarcana.registry.ModEntities.RIMECASTER_LICH.get(),
+                        com.goetyarcana.entity.RimecasterLichEntity.createAttributes().build()));
+        modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
                 event.put(ModEntities.ENCHANTED_VOID_CREEPER_SERVANT.get(),
                         com.goetyarcana.entity.EnchantedVoidCreeperServant.createAttributes().build()));
+        modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
+                event.put(com.goetyarcana.registry.ModEntities.RIMECASTER_LICH.get(),
+                        com.goetyarcana.entity.RimecasterLichEntity.createAttributes().build()));
         modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
                 event.put(ModEntities.VOID_CREEPER.get(),
                         com.goetyarcana.entity.VoidCreeper.createAttributes().build()));

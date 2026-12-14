@@ -43,6 +43,10 @@ public final class ModItems {
     public static final RegistryObject<Item> SOUL_BURST_FOCUS =
             ITEMS.register("soul_burst_focus", SoulBurstFocus::new);
 
+    /** 凛冬唤雪晶 */
+    public static final RegistryObject<Item> RIME_CALLER =
+            ITEMS.register("rime_caller", com.goetyarcana.item.RimeCallerItem::new);
+
     /** 静谧镇夜瓶 */
     public static final RegistryObject<Item> NIGHTQUELL_WARD =
             ITEMS.register("nightquell_ward", com.goetyarcana.item.NightquellWardItem::new);

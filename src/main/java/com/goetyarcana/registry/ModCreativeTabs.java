@@ -37,6 +37,7 @@ public final class ModCreativeTabs {
         output.accept(ModItems.SHRIEKMAW.get());
         output.accept(ModItems.RESONANT_SHRIEK_FOCUS.get());
         output.accept(ModItems.NIGHTQUELL_WARD.get());
+        output.accept(ModItems.RIME_CALLER.get());
         output.accept(ModItems.AMALGAM_HEART.get());
         output.accept(ModItems.WRAITH_VOCAL_SAC.get());
         output.accept(ModItems.LANTERN_SOUL_RIBS.get());

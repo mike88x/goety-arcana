@@ -1,0 +1,374 @@
+package com.goetyarcana.entity;
+
+import com.goetyarcana.event.FrostEliteVisuals;
+import com.goetyarcana.registry.ModItems;
+import com.goetyarcana.registry.ModSounds;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Snowball;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** 寒冷群系精英：凛冬霜巫（Rimecaster Lich）。 */
+public class RimecasterLichEntity extends Monster {
+
+    public static final int ACTION_IDLE = 0;
+    public static final int ACTION_INTRO = 1;
+    public static final int ACTION_CAST_ICICLE = 2;
+    public static final int ACTION_CAST_ICE_WALL = 3;
+    public static final int ACTION_CAST_FROST_ORB = 4;
+    public static final int ACTION_CAST_GLACIER_SPIKE = 5;
+    public static final int ACTION_CAST_SUMMON = 6;
+    public static final int ACTION_SHIELD_STAGGER = 7;
+    public static final int ACTION_DYING = 8;
+
+    private int actionId = ACTION_INTRO;
+    private int actionTick = 0;
+    private int actionDuration = 60;
+    private float shieldHp = 100.0F;
+    private boolean phase2 = false;
+    private boolean shieldActive = true;
+    private int deathTicks = 0;
+    private boolean dying = false;
+    private int skillCooldown = 40;
+    private int icicleTick = 0;
+
+    public RimecasterLichEntity(EntityType<? extends Monster> type, Level level) {
+        super(type, level);
+        this.xpReward = 120;
+        this.setPersistenceRequired();
+        this.setNoAi(true);
+    }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return Monster.createMonsterAttributes()
+                .add(Attributes.MAX_HEALTH, 240.0D)
+                .add(Attributes.ARMOR, 8.0D)
+                .add(Attributes.MOVEMENT_SPEED, 0.24D)
+                .add(Attributes.FOLLOW_RANGE, 48.0D)
+                .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D);
+    }
+
+    public int getActionId() {
+        return this.actionId;
+    }
+
+    public int getActionTick() {
+        return this.actionTick;
+    }
+
+    public int getActionDuration() {
+        return this.actionDuration;
+    }
+
+    public float getShieldHp() {
+        return this.shieldHp;
+    }
+
+    public boolean isPhase2() {
+        return this.phase2;
+    }
+
+    public boolean hasShield() {
+        return this.shieldActive;
+    }
+
+    public void setAction(int id, int duration) {
+        this.actionId = id;
+        this.actionTick = 0;
+        this.actionDuration = duration;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!(this.level() instanceof ServerLevel server)) {
+            return;
+        }
+        if (this.dying) {
+            this.deathTicks++;
+            this.setDeltaMovement(Vec3.ZERO);
+            if (this.deathTicks == 1) {
+                FrostEliteVisuals.onDeathShatter(this.getId(), this.getX(), this.getY(), this.getZ());
+                server.playSound(null, this.blockPosition(), ModSounds.FROST_RIMECASTER_DEATH.get(),
+                        SoundSource.HOSTILE, 1.2F, 1.0F);
+            }
+            if (this.deathTicks >= 60) {
+                this.discard();
+            }
+            return;
+        }
+        this.actionTick++;
+        if (this.actionId == ACTION_INTRO) {
+            this.setDeltaMovement(Vec3.ZERO);
+            if (this.actionTick == 1) {
+                FrostEliteVisuals.onIntroBurst(this.getId(), this.getX(), this.getY(), this.getZ());
+                server.playSound(null, this.blockPosition(), ModSounds.FROST_RIMECASTER_INTRO.get(),
+                        SoundSource.HOSTILE, 1.2F, 1.0F);
+            }
+            if (this.actionTick >= this.actionDuration) {
+                this.setAction(ACTION_IDLE, 0);
+                this.shieldActive = true;
+                this.shieldHp = 100.0F;
+            }
+            this.syncVisual(server);
+            return;
+        }
+        if (this.actionId == ACTION_SHIELD_STAGGER) {
+            this.setDeltaMovement(Vec3.ZERO);
+            if (this.actionTick >= this.actionDuration) {
+                this.shieldActive = true;
+                this.shieldHp = this.phase2 ? 60.0F : 80.0F;
+                this.setAction(ACTION_IDLE, 0);
+            }
+            this.syncVisual(server);
+            return;
+        }
+        if (this.actionId == ACTION_CAST_ICICLE || this.actionId == ACTION_CAST_ICE_WALL
+                || this.actionId == ACTION_CAST_GLACIER_SPIKE || this.actionId == ACTION_CAST_SUMMON) {
+            if (this.actionTick >= this.actionDuration) {
+                this.execAction(server);
+                this.setAction(ACTION_IDLE, 0);
+                this.skillCooldown = 40;
+            }
+            this.syncVisual(server);
+            return;
+        }
+        // idle：转向最近玩家 + 选技能
+        Player target = server.getNearestPlayer(this, 48.0D);
+        if (target == null || target.isCreative() || target.isSpectator()) {
+            this.syncVisual(server);
+            return;
+        }
+        this.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        this.faceTarget(target);
+        if (--this.skillCooldown > 0) {
+            this.syncVisual(server);
+            return;
+        }
+        double dist = this.distanceTo(target);
+        if (dist > 15.0D) {
+            this.setAction(ACTION_CAST_ICE_WALL, 20);
+        } else if (this.getHealth() < this.getMaxHealth() * 0.8F && this.countMinions(server) < 3) {
+            this.setAction(ACTION_CAST_SUMMON, 24);
+        } else if (this.random.nextBoolean()) {
+            this.setAction(ACTION_CAST_ICICLE, 24);
+        } else {
+            this.setAction(ACTION_CAST_GLACIER_SPIKE, 22);
+        }
+        this.syncVisual(server);
+    }
+
+    private void faceTarget(LivingEntity target) {
+        double dx = target.getX() - this.getX();
+        double dz = target.getZ() - this.getZ();
+        float yaw = (float) (Math.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
+        this.setYRot(yaw);
+        this.yBodyRot = yaw;
+        this.yHeadRot = yaw;
+    }
+
+    private int countMinions(ServerLevel server) {
+        return server.getEntitiesOfClass(Monster.class, this.getBoundingBox().inflate(20.0D),
+                m -> m != this).size();
+    }
+
+    private void execAction(ServerLevel server) {
+        Player target = server.getNearestPlayer(this, 32.0D);
+        if (target == null) {
+            return;
+        }
+        switch (this.actionId) {
+            case ACTION_CAST_ICICLE -> {
+                server.playSound(null, this.blockPosition(),
+                        ModSounds.FROST_RIMECASTER_ICICLE_CAST.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
+                int count = 2 + this.random.nextInt(3);
+                for (int i = 0; i < count; i++) {
+                    double ox = target.getX() + (this.random.nextDouble() - 0.5D) * 4.0D;
+                    double oz = target.getZ() + (this.random.nextDouble() - 0.5D) * 4.0D;
+                    int groundY = server.getHeight(
+                            net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                            (int) ox, (int) oz);
+                    FallingIcicleEntity icicle = new FallingIcicleEntity(server,
+                            ox, this.getY() + 14.0D, oz, this);
+                    icicle.setTargetY(groundY);
+                    server.addFreshEntity(icicle);
+                    FrostEliteVisuals.onIcicleTelegraph(ox, groundY, oz, 1.4F, 18);
+                }
+            }
+            case ACTION_CAST_ICE_WALL -> {
+                server.playSound(null, this.blockPosition(),
+                        ModSounds.FROST_RIMECASTER_ICE_WALL.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
+                Vec3 dir = target.position().subtract(this.position());
+                Vec3 flat = new Vec3(dir.x, 0.0D, dir.z);
+                if (flat.lengthSqr() < 1.0E-4D) {
+                    flat = new Vec3(1.0D, 0.0D, 0.0D);
+                }
+                flat = flat.normalize();
+                Vec3 perp = new Vec3(-flat.z, 0.0D, flat.x);
+                Vec3 center = target.position().add(flat.scale(3.0D));
+                float yaw = (float) (Math.atan2(flat.x, flat.z) * (180.0D / Math.PI));
+                for (int i = -2; i <= 2; i++) {
+                    Vec3 p = center.add(perp.scale(i * 1.2D));
+                    IceBarrierPillarEntity pillar = new IceBarrierPillarEntity(server, p.x, p.y, p.z, this);
+                    server.addFreshEntity(pillar);
+                    FrostEliteVisuals.onIceWallRise(p.x, p.y, p.z, yaw, 120);
+                }
+            }
+            case ACTION_CAST_GLACIER_SPIKE -> {
+                server.playSound(null, this.blockPosition(),
+                        ModSounds.FROST_RIMECASTER_SPIKE.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
+                Vec3 dir = target.position().subtract(this.position());
+                Vec3 flat = new Vec3(dir.x, 0.0D, dir.z);
+                if (flat.lengthSqr() < 1.0E-4D) {
+                    flat = new Vec3(1.0D, 0.0D, 0.0D);
+                }
+                flat = flat.normalize().scale(1.4D);
+                for (int i = 0; i < 6; i++) {
+                    Vec3 p = target.position().subtract(flat.scale(i));
+                    GlacierSpikeEntity spike = new GlacierSpikeEntity(server, p.x, p.y, p.z, this, 60);
+                    server.addFreshEntity(spike);
+                    FrostEliteVisuals.onGlacierSpikeErupt(p.x, p.y, p.z);
+                }
+            }
+            case ACTION_CAST_SUMMON -> {
+                FrostEliteVisuals.onSummonCircle(this.getX(), this.getY(), this.getZ(), 4.0F, 40);
+                int n = 2 + this.random.nextInt(2);
+                for (int i = 0; i < n; i++) {
+                    Vec3 p = this.position().add((this.random.nextDouble() - 0.5D) * 6.0D, 0.0D,
+                            (this.random.nextDouble() - 0.5D) * 6.0D);
+                    var type = this.random.nextBoolean()
+                            ? net.minecraft.world.entity.EntityType.STRAY
+                            : net.minecraft.world.entity.EntityType.STRAY;
+                    var mob = type.create(server);
+                    if (mob != null) {
+                        mob.moveTo(p.x, p.y, p.z, this.random.nextFloat() * 360.0F, 0.0F);
+                        server.addFreshEntity(mob);
+                    }
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private void syncVisual(ServerLevel server) {
+        FrostEliteVisuals.syncLichState(this.getId(), this.actionId, this.actionTick,
+                Math.max(1, this.actionDuration), this.getHealth() / this.getMaxHealth(),
+                Math.max(0.0F, this.shieldHp / 100.0F), this.shieldActive, this.phase2,
+                40);
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (this.level().isClientSide()) {
+            return false;
+        }
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return super.hurt(source, amount);
+        }
+        if (this.actionId == ACTION_INTRO || this.dying) {
+            return false;
+        }
+        if (this.actionId == ACTION_SHIELD_STAGGER) {
+            return super.hurt(source, amount);
+        }
+        if (this.shieldActive) {
+            if (!this.isIceRelatedDamage(source)) {
+                FrostEliteVisuals.onShieldDeflect(this.getId(), this.getX(), this.getY() + 1.2D, this.getZ());
+                if (this.level() instanceof ServerLevel server) {
+                    server.playSound(null, this.blockPosition(),
+                            ModSounds.FROST_RIMECASTER_SHIELD_DEFLECT.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
+                }
+                return false;
+            }
+            float dmg = source.getDirectEntity() instanceof Snowball ? 12.0F : amount;
+            this.shieldHp -= dmg;
+            if (this.level() instanceof ServerLevel server) {
+                if (this.shieldHp <= 0.0F) {
+                    this.shieldHp = 0.0F;
+                    this.shieldActive = false;
+                    this.setAction(ACTION_SHIELD_STAGGER, 40);
+                    FrostEliteVisuals.onShieldBreak(this.getId(), this.getX(), this.getY() + 1.2D, this.getZ());
+                    server.playSound(null, this.blockPosition(),
+                            ModSounds.FROST_RIMECASTER_SHIELD_BREAK.get(), SoundSource.HOSTILE, 1.2F, 1.0F);
+                } else {
+                    FrostEliteVisuals.onShieldDeflect(this.getId(), this.getX(), this.getY() + 1.2D, this.getZ());
+                }
+            }
+            if (!this.phase2 && this.getHealth() < this.getMaxHealth() * 0.5F) {
+                this.phase2 = true;
+                this.shieldActive = true;
+                this.shieldHp = 60.0F;
+            }
+            return false;
+        }
+        return super.hurt(source, amount);
+    }
+
+    private boolean isIceRelatedDamage(DamageSource source) {
+        if (source.is(DamageTypeTags.IS_FREEZING)) {
+            return true;
+        }
+        if (source.getDirectEntity() instanceof Snowball) {
+            return true;
+        }
+        String id = source.getMsgId().toLowerCase();
+        return id.contains("frost") || id.contains("ice") || id.contains("cold")
+                || id.contains("snow") || id.contains("freez");
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        if (this.dying) {
+            return;
+        }
+        this.dying = true;
+        this.deathTicks = 0;
+        this.setAction(ACTION_DYING, 60);
+        this.setHealth(0.0F);
+        this.setDeltaMovement(Vec3.ZERO);
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putFloat("shieldHp", this.shieldHp);
+        tag.putBoolean("shieldActive", this.shieldActive);
+        tag.putBoolean("phase2", this.phase2);
+        tag.putBoolean("dying", this.dying);
+        tag.putInt("deathTicks", this.deathTicks);
+        tag.putInt("actionId", this.actionId);
+        tag.putInt("actionTick", this.actionTick);
+        tag.putInt("actionDuration", this.actionDuration);
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        this.shieldHp = tag.getFloat("shieldHp");
+        this.shieldActive = tag.getBoolean("shieldActive");
+        this.phase2 = tag.getBoolean("phase2");
+        this.dying = tag.getBoolean("dying");
+        this.deathTicks = tag.getInt("deathTicks");
+        this.actionId = tag.getInt("actionId");
+        this.actionTick = tag.getInt("actionTick");
+        this.actionDuration = Math.max(1, tag.getInt("actionDuration"));
+    }
+}

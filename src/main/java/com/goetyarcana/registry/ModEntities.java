@@ -23,6 +23,36 @@ public final class ModEntities {
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, GoetyArcanaMod.MOD_ID);
 
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.RimecasterLichEntity>> RIMECASTER_LICH =
+            ENTITY_TYPES.register("rimecaster_lich", () -> EntityType.Builder
+                    .<com.goetyarcana.entity.RimecasterLichEntity>of(
+                            com.goetyarcana.entity.RimecasterLichEntity::new, MobCategory.MONSTER)
+                    .sized(0.8F, 2.4F).clientTrackingRange(16).build(GoetyArcanaMod.MOD_ID + ":rimecaster_lich"));
+
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.FallingIcicleEntity>> FALLING_ICICLE =
+            ENTITY_TYPES.register("falling_icicle", () -> EntityType.Builder
+                    .<com.goetyarcana.entity.FallingIcicleEntity>of(
+                            com.goetyarcana.entity.FallingIcicleEntity::new, MobCategory.MISC)
+                    .sized(0.7F, 1.6F).clientTrackingRange(8).build(GoetyArcanaMod.MOD_ID + ":falling_icicle"));
+
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.GlacierSpikeEntity>> GLACIER_SPIKE =
+            ENTITY_TYPES.register("glacier_spike", () -> EntityType.Builder
+                    .<com.goetyarcana.entity.GlacierSpikeEntity>of(
+                            com.goetyarcana.entity.GlacierSpikeEntity::new, MobCategory.MISC)
+                    .sized(0.8F, 1.8F).clientTrackingRange(8).build(GoetyArcanaMod.MOD_ID + ":glacier_spike"));
+
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.IceBarrierPillarEntity>> ICE_BARRIER_PILLAR =
+            ENTITY_TYPES.register("ice_barrier_pillar", () -> EntityType.Builder
+                    .<com.goetyarcana.entity.IceBarrierPillarEntity>of(
+                            com.goetyarcana.entity.IceBarrierPillarEntity::new, MobCategory.MISC)
+                    .sized(1.15F, 2.8F).clientTrackingRange(8).build(GoetyArcanaMod.MOD_ID + ":ice_barrier_pillar"));
+
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.FrostOrbEntity>> FROST_ORB =
+            ENTITY_TYPES.register("frost_orb", () -> EntityType.Builder
+                    .<com.goetyarcana.entity.FrostOrbEntity>of(
+                            com.goetyarcana.entity.FrostOrbEntity::new, MobCategory.MISC)
+                    .sized(0.5F, 0.5F).clientTrackingRange(8).updateInterval(1).build(GoetyArcanaMod.MOD_ID + ":frost_orb"));
+
     /** 骸骨臂炮弹。 */
     public static final RegistryObject<EntityType<com.goetyarcana.entity.ShriekmawBoltEntity>> SHRIEKMAW_BOLT =
             ENTITY_TYPES.register("shriekmaw_bolt", () -> EntityType.Builder

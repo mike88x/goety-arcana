@@ -111,6 +111,17 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> NIGHTQUELL_WARD_USE =
             register("nightquell_ward_use");
 
+    public static final RegistryObject<SoundEvent> FROST_BLIZZARD_WIND_LOOP = register("frost.blizzard_wind_loop");
+    public static final RegistryObject<SoundEvent> FROST_RIME_CALLER_ACTIVATE = register("frost.rime_caller_activate");
+    public static final RegistryObject<SoundEvent> FROST_RIMECASTER_INTRO = register("frost.rimecaster_intro");
+    public static final RegistryObject<SoundEvent> FROST_RIMECASTER_SHIELD_DEFLECT = register("frost.rimecaster_shield_deflect");
+    public static final RegistryObject<SoundEvent> FROST_RIMECASTER_SHIELD_BREAK = register("frost.rimecaster_shield_break");
+    public static final RegistryObject<SoundEvent> FROST_RIMECASTER_ICICLE_CAST = register("frost.rimecaster_icicle_cast");
+    public static final RegistryObject<SoundEvent> FROST_RIMECASTER_ICE_WALL = register("frost.rimecaster_ice_wall");
+    public static final RegistryObject<SoundEvent> FROST_RIMECASTER_SPIKE = register("frost.rimecaster_spike");
+    public static final RegistryObject<SoundEvent> FROST_RIMECASTER_ORB = register("frost.rimecaster_orb");
+    public static final RegistryObject<SoundEvent> FROST_RIMECASTER_DEATH = register("frost.rimecaster_death");
+
     public static final RegistryObject<SoundEvent> VOID_PHASE_SHIFT = register("void_phase_shift");
     public static final RegistryObject<SoundEvent> VOID_RIFT_STEP = register("void_rift_step");
     public static final RegistryObject<SoundEvent> SOUL_AEGIS_CAST = register("soul_aegis_cast");
