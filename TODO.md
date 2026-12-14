@@ -80,7 +80,7 @@
 - 注意 C1/C2/C3 档蓄力姿态与 `VoidScytheBalance` 的数值不要一起改。
 
 ### 7.5.5 调整虚空镰刀与虚空弩耐久度
-- 现状：镰刀 2031？/ 弩耐久沿用原版弩，具体见 `ModItems` 与 `VoidScytheBalance`；
+- 现状：虚空镰刀耐久见 `VoidScytheBalance.DURABILITY`，虚空弩 465（`VoidCrossbowItem`）；
 - 目标：给两把主力武器定一个合理耐久档（兼顾与灵魂套/虚空套获取难度），并在黑书/工具提示写明；
 - 改动涉及物品属性与配方，注意存档兼容（耐久用满的旧物品不崩）。
 
