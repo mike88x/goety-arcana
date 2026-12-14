@@ -4,6 +4,7 @@ import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
@@ -12,7 +13,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 
 /**
- * 「凛冬冰刺（Glacier Spike）」原生 3D 突刺模型（32x32）。
+ * 「凛冬冰刺（Glacier Spike）」原生 3D 突刺簇模型（32x32）。
+ * <p>粗壮主刺配三向斜插副刺簇，配合 1.75 倍高度缩放直达 ~2.5 格凛冽突刺体量。</p>
  */
 public class GlacierSpikeModel<T extends Entity> extends HierarchicalModel<T> {
 
@@ -36,17 +38,24 @@ public class GlacierSpikeModel<T extends Entity> extends HierarchicalModel<T> {
                         .texOffs(0, 0).addBox(-3.5F, -4.0F, -3.5F, 7.0F, 4.0F, 7.0F),
                 PartPose.ZERO);
 
+        // 主刺通过 CubeDeformation 拉升至 20.0F 高（保持 4x14x4 贴图区间不变）
         group.addOrReplaceChild("main_spike",
-                CubeListBuilder.create().texOffs(0, 12).addBox(-2.0F, -16.0F, -2.0F, 4.0F, 14.0F, 4.0F),
-                PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, 0.14F, 0.0F, 0.08F));
+                CubeListBuilder.create().texOffs(0, 12).addBox(-2.0F, -17.0F, -2.0F, 4.0F, 14.0F, 4.0F,
+                        new CubeDeformation(0.0F, 3.0F, 0.0F)),
+                PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, 0.10F, 0.0F, 0.06F));
 
+        CubeDeformation subStretch = new CubeDeformation(0.2F, 1.5F, 0.2F);
         group.addOrReplaceChild("sub_spike_a",
-                CubeListBuilder.create().texOffs(16, 12).addBox(-1.0F, -9.0F, -1.0F, 2.0F, 8.0F, 2.0F),
-                PartPose.offsetAndRotation(2.2F, 0.0F, 1.5F, -0.28F, 0.3F, 0.32F));
+                CubeListBuilder.create().texOffs(16, 12).addBox(-1.0F, -9.5F, -1.0F, 2.0F, 8.0F, 2.0F, subStretch),
+                PartPose.offsetAndRotation(2.4F, 0.0F, 1.6F, -0.32F, 0.35F, 0.36F));
 
         group.addOrReplaceChild("sub_spike_b",
-                CubeListBuilder.create().texOffs(16, 12).addBox(-1.0F, -9.0F, -1.0F, 2.0F, 8.0F, 2.0F),
-                PartPose.offsetAndRotation(-2.2F, 0.0F, -1.5F, 0.22F, -0.4F, -0.35F));
+                CubeListBuilder.create().texOffs(16, 12).addBox(-1.0F, -9.5F, -1.0F, 2.0F, 8.0F, 2.0F, subStretch),
+                PartPose.offsetAndRotation(-2.4F, 0.0F, -1.6F, 0.26F, -0.45F, -0.38F));
+
+        group.addOrReplaceChild("sub_spike_c",
+                CubeListBuilder.create().texOffs(16, 12).addBox(-1.0F, -9.0F, -1.0F, 2.0F, 8.0F, 2.0F, subStretch),
+                PartPose.offsetAndRotation(-0.8F, 0.0F, 2.5F, 0.38F, 1.15F, -0.18F));
 
         return LayerDefinition.create(mesh, 32, 32);
     }

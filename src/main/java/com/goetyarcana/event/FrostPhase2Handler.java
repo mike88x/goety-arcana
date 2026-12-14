@@ -156,6 +156,14 @@ public final class FrostPhase2Handler {
         }
         Player player = event.player;
         var boots = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET);
+        boolean snowImmune = EnchantmentHelper.getItemEnchantmentLevel(
+                ModEnchantments.SNOWSTRIDER.get(), boots) > 0
+                || player.getInventory().contains(new ItemStack(ModItems.EVERWINTER_PENDANT.get()));
+        if (snowImmune && player.isInPowderSnow) {
+            var mv = player.getDeltaMovement();
+            player.setDeltaMovement(mv.x, Math.max(mv.y, 0.16D), mv.z);
+            player.fallDistance = 0.0F;
+        }
         int lvl = EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.SNOWSTRIDER.get(), boots);
         if (lvl <= 0) {
             return;

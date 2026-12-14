@@ -22,8 +22,8 @@ import java.util.List;
  * 「凛冬霜巫（Rimecaster Lich）」专属寒铁冰晶顶部动态血条 HUD + 暴风雪边缘冻雾提示。
  * <ul>
  *   <li>进场过场（36 ticks）：称号浮现 → 血条从中央结冰铺开 → 冰盾蓝壳咔嚓扣合锁血；</li>
- *   <li>冰盾存续态：主血条呈冻结暗蓝锁死态，覆半透明冰盾条；受非寒冰击打时边框爆闪微震；</li>
- *   <li>破盾瞬间：触发 24 枚 HUD 碎冰片从血条炸裂下坠动画，主血条解冻高光；</li>
+ *   <li>冰盾存续态：主血条呈冻结暗蓝锁死态，覆从左到右缩减的半透明冰盾条；受非寒冰击打时边框爆闪微震；</li>
+ *   <li>破盾瞬间：触发 32 枚双色 HUD 碎冰片从血条炸裂下坠动画，主血条解冻高光；</li>
  *   <li>死亡过场：血条闪烁过载青芒后平缓退场。</li>
  * </ul>
  */
@@ -36,13 +36,15 @@ public final class FrostBossBannerHud implements IGuiOverlay {
         float x, y, vx, vy;
         int age = 0;
         final int life;
+        final int rgb;
 
-        HudShard(float x, float y, float vx, float vy, int life) {
+        HudShard(float x, float y, float vx, float vy, int life, int rgb) {
             this.x = x;
             this.y = y;
             this.vx = vx;
             this.vy = vy;
             this.life = life;
+            this.rgb = rgb;
         }
     }
 
@@ -170,14 +172,16 @@ public final class FrostBossBannerHud implements IGuiOverlay {
     private static void spawnHudBreakShards() {
         synchronized (HUD_SHARDS) {
             HUD_SHARDS.clear();
-            for (int i = 0; i < 24; i++) {
-                float u = (i / 23.0F) - 0.5F;
+            for (int i = 0; i < 32; i++) {
+                float u = (i / 31.0F) - 0.5F;
+                int rgb = (i % 2 == 0) ? 0xB8F6FF : 0xF2FFFF;
                 HUD_SHARDS.add(new HudShard(
-                        u * 188.0F,
+                        u * 196.0F,
                         0.0F,
-                        u * 4.5F + ((i % 3) - 1) * 0.8F,
-                        -1.5F - (i % 4) * 0.7F,
-                        20 + (i % 7)
+                        u * 4.8F + ((i % 3) - 1) * 0.85F,
+                        -1.6F - (i % 5) * 0.65F,
+                        22 + (i % 8),
+                        rgb
                 ));
             }
         }
@@ -193,13 +197,13 @@ public final class FrostBossBannerHud implements IGuiOverlay {
         // 1. 暴风雪极轻薄边角冻雾（不影响正中视野）
         float bliz = BlizzardWeatherFX.getBlizzardAlpha();
         if (bliz > 0.04F) {
-            int frostA = (int) (Mth.clamp(bliz * 44.0F, 0.0F, 44.0F));
+            int frostA = (int) (Mth.clamp(bliz * 52.0F, 0.0F, 52.0F));
             int col = (frostA << 24) | 0xBCEEFF;
-            graphics.fillGradient(0, 0, screenWidth, 26, col, 0x00BCEEFF);
-            graphics.fillGradient(0, screenHeight - 26, screenWidth, screenHeight, 0x00BCEEFF, col);
+            graphics.fillGradient(0, 0, screenWidth, 30, col, 0x00BCEEFF);
+            graphics.fillGradient(0, screenHeight - 30, screenWidth, screenHeight, 0x00BCEEFF, col);
         }
 
-        // 2. 凛冬霜巫专属动态进场血条
+        // 2. 凛冬霜巫专属动态进场血条（Y=58 下移避让 Jade/WAILA 顶部居中提示窗）
         if (ttlTicks <= 0 || trackedEntityId < 0) {
             return;
         }
@@ -213,7 +217,7 @@ public final class FrostBossBannerHud implements IGuiOverlay {
         int barH = 9;
         int cx = screenWidth / 2;
         int shakeX = deflectShakeTicks > 0 ? ((deflectShakeTicks % 2 == 0) ? 2 : -2) : 0;
-        int baseY = 18;
+        int baseY = 58;
         int left = cx - curW / 2 + shakeX;
         int right = left + curW;
 
@@ -263,15 +267,16 @@ public final class FrostBossBannerHud implements IGuiOverlay {
             graphics.fill(mx, baseY, mx + 1, baseY + barH, aMask | 0x10223A);
         }
 
-        // 冰盾半透明锁血外壳覆盖层（进场时从两侧向中间合拢）
+        // 冰盾半透明锁血外壳覆盖层（从左到右真实缩减 + 右侧冰白切口高光）
         if (shieldActive && shieldRatio > 0.001F) {
-            int sw = (int) (curW * shieldRatio * easeOutCubic(shieldClampT));
-            int sLeft = cx - sw / 2 + shakeX;
-            int sRight = sLeft + sw;
-            int sAlpha = deflectShakeTicks > 0 ? 0xCC : 0x7A;
+            int sw = Math.max(2, (int) (curW * shieldRatio * easeOutCubic(shieldClampT)));
+            int sLeft = left;
+            int sRight = Math.min(right, sLeft + sw);
+            int sAlpha = deflectShakeTicks > 0 ? 0xCC : 0x86;
             graphics.fill(sLeft, baseY - 1, sRight, baseY + barH + 1, (sAlpha << 24) | 0x70E8FF);
             graphics.fill(sLeft, baseY - 1, sRight, baseY, aMask | 0xE6FFFF);
             graphics.fill(sLeft, baseY + barH, sRight, baseY + barH + 1, aMask | 0xA8F2FF);
+            graphics.fill(Math.max(sLeft, sRight - 2), baseY - 1, sRight, baseY + barH + 1, aMask | 0xFFFFFF);
 
             if (!introPlaying) {
                 Component shieldHint = Component.translatable("hud.goetyarcana.rimecaster_lich.shield");
@@ -283,14 +288,14 @@ public final class FrostBossBannerHud implements IGuiOverlay {
             graphics.fill(left - 2, baseY - 2, right + 2, baseY + barH + 2, (fAlpha << 24) | 0xE8FFFF);
         }
 
-        // 破盾炸裂 2D 冰晶碎片动画
+        // 破盾炸裂 2D 冰晶碎片动画（青白双色）
         synchronized (HUD_SHARDS) {
             for (HudShard s : HUD_SHARDS) {
                 float p = 1.0F - (s.age / (float) s.life);
                 int sa = ((int) (p * 255.0F)) << 24;
                 int sx = (int) (cx + s.x);
                 int sy = (int) (baseY + barH * 0.5F + s.y);
-                graphics.fill(sx - 1, sy - 1, sx + 2, sy + 2, sa | 0xB8F6FF);
+                graphics.fill(sx - 1, sy - 1, sx + 2, sy + 2, sa | s.rgb);
             }
         }
     }

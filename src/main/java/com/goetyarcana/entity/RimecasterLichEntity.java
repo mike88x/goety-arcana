@@ -103,8 +103,15 @@ public class RimecasterLichEntity extends Monster {
         }
         if (this.dying) {
             this.deathTicks++;
+            this.actionTick++;
             this.setDeltaMovement(Vec3.ZERO);
+            this.syncVisual(server);
             if (this.deathTicks == 1) {
+                for (var stray : server.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                        this.getBoundingBox().inflate(40.0D),
+                        m -> m.getPersistentData().getBoolean("goetyarcana.rime_summon"))) {
+                    stray.discard();
+                }
                 FrostEliteVisuals.onDeathShatter(this.getId(), this.getX(), this.getY(), this.getZ());
                 server.playSound(null, this.blockPosition(), ModSounds.FROST_RIMECASTER_DEATH.get(),
                         SoundSource.HOSTILE, 1.2F, 1.0F);
@@ -251,7 +258,7 @@ public class RimecasterLichEntity extends Monster {
                 }
                 flat = flat.normalize().scale(1.4D);
                 for (int i = 0; i < 6; i++) {
-                    Vec3 p = target.position().add(flat.scale(1.4D * (i + 1)));
+                    Vec3 p = target.position().subtract(flat.scale(1.4D * (5 - i)));
                     GlacierSpikeEntity spike = new GlacierSpikeEntity(server, p.x, p.y, p.z, this, 60);
                     server.addFreshEntity(spike);
                     FrostEliteVisuals.onGlacierSpikeErupt(p.x, p.y, p.z);
@@ -269,6 +276,7 @@ public class RimecasterLichEntity extends Monster {
                     var mob = type.create(server);
                     if (mob != null) {
                         mob.moveTo(p.x, p.y, p.z, this.random.nextFloat() * 360.0F, 0.0F);
+                        mob.getPersistentData().putBoolean("goetyarcana.rime_summon", true);
                         server.addFreshEntity(mob);
                     }
                 }
@@ -297,7 +305,11 @@ public class RimecasterLichEntity extends Monster {
             return false;
         }
         if (this.actionId == ACTION_SHIELD_STAGGER) {
-            return super.hurt(source, amount);
+            boolean hurt = super.hurt(source, amount);
+            if (hurt) {
+                this.checkPhase2();
+            }
+            return hurt;
         }
         if (this.shieldActive) {
             if (!this.isIceRelatedDamage(source)) {
@@ -322,15 +334,23 @@ public class RimecasterLichEntity extends Monster {
                     this.syncVisual(server);
                 }
             }
-            if (!this.phase2 && this.getHealth() < this.getMaxHealth() * 0.5F) {
-                this.phase2 = true;
-                this.shieldActive = true;
-                this.shieldHp = 60.0F;
-                this.shieldReforgeAt = 0L;
-            }
             return false;
         }
-        return super.hurt(source, amount);
+        boolean hurt = super.hurt(source, amount);
+        if (hurt) {
+            this.checkPhase2();
+        }
+        return hurt;
+    }
+
+    /** 半血二阶段：只触发一次，重凝 60 盾（无盾/有盾都检查）。 */
+    private void checkPhase2() {
+        if (!this.phase2 && this.getHealth() < this.getMaxHealth() * 0.5F) {
+            this.phase2 = true;
+            this.shieldActive = true;
+            this.shieldHp = 60.0F;
+            this.shieldReforgeAt = 0L;
+        }
     }
 
     private boolean isIceRelatedDamage(DamageSource source) {

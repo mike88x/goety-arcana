@@ -53,6 +53,23 @@ public final class BlizzardHandler {
         float intensity = locked ? 1.0F : 0.6F;
         FrostEliteVisuals.syncBlizzardState(true, intensity, locked);
 
+        // blizzard slow：寒冷群系露天 + 暴风雪 → 缓慢 I（踏雪疾行/霜心坠免疫）
+        for (ServerPlayer p : level.players()) {
+            var boots = p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET);
+            boolean immune = p.getInventory().contains(
+                    new net.minecraft.world.item.ItemStack(com.goetyarcana.registry.ModItems.EVERWINTER_PENDANT.get()))
+                    || net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(
+                            com.goetyarcana.registry.ModEnchantments.SNOWSTRIDER.get(), boots) > 0;
+            if (immune) {
+                continue;
+            }
+            BlockPos bp = p.blockPosition();
+            if (level.getBiome(bp).value().coldEnoughToSnow(bp) && level.canSeeSky(bp)) {
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                        net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 30, 0, false, true, true));
+            }
+        }
+
         // 自然生成：寒冷群系 + 暴风雪 + 周围无存活霜巫
         if (server.getTickCount() % 200 != 0) {
             return;

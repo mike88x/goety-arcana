@@ -23,7 +23,7 @@ import org.joml.Matrix4f;
  * <ul>
  *   <li>挂载 {@link EyesLayer} 全亮发光眼眸、冰冠、胸前符石、袖口符文与法杖冰核；</li>
  *   <li>开场前 20 ticks 自动使用 {@code entityTranslucent} 平滑浮现；</li>
- *   <li>冰盾存续期直接渲染 6 面环绕公转半透明寒冰盾板，受非寒冰击打时白青爆闪；</li>
+ *   <li>冰盾存续期在腰腹高度环绕错落倾斜的镂空六角晶盾，受非寒冰击打时外扩白闪，绝不遮挡面部；</li>
  *   <li>死亡过载期禁止原版倒地侧翻，48 ticks 后隐藏本体由 {@code FrostEliteFX} 接管崩碎消散。</li>
  * </ul>
  */
@@ -33,8 +33,8 @@ public class RimecasterLichRenderer<T extends Mob> extends MobRenderer<T, Rimeca
             new ResourceLocation("goetyarcana", "textures/entity/rimecaster_lich.png");
     private static final RenderType GLOW = RenderType.eyes(
             new ResourceLocation("goetyarcana", "textures/entity/rimecaster_lich_glow.png"));
-    private static final ResourceLocation WHITE_TEX =
-            new ResourceLocation("minecraft", "textures/misc/white.png");
+    private static final ResourceLocation SHIELD_TEX =
+            new ResourceLocation("goetyarcana", "textures/entity/rimecaster_shield.png");
 
     public RimecasterLichRenderer(EntityRendererProvider.Context ctx) {
         super(ctx, new RimecasterLichModel<>(ctx.bakeLayer(RimecasterLichModel.LAYER_LOCATION)), 0.72F);
@@ -77,7 +77,7 @@ public class RimecasterLichRenderer<T extends Mob> extends MobRenderer<T, Rimeca
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
         poseStack.popPose();
 
-        // 冰盾存续期：环绕巫妖躯体的 6 面六角冰晶盾板 + 极寒护壳
+        // 冰盾存续期：腰腹高度环绕错落倾斜的镂空菱形冰晶符文盾
         if (st != null && st.shieldActive && st.shieldRatio > 0.001F && st.actionId != FrostEliteVisuals.ACTION_DYING) {
             renderOrbitingIceShield(entity, st, partialTick, poseStack, buffer);
         }
@@ -85,42 +85,48 @@ public class RimecasterLichRenderer<T extends Mob> extends MobRenderer<T, Rimeca
 
     private void renderOrbitingIceShield(T entity, FrostEliteFX.LichClientState st, float partialTick,
                                          PoseStack poseStack, MultiBufferSource buffer) {
-        VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
+        VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentEmissive(SHIELD_TEX));
         float time = entity.tickCount + partialTick;
         boolean deflectFlash = st.lastShieldHitTicks > 0;
-        int baseAlpha = deflectFlash ? 165 : (int) (78 + 42 * st.shieldRatio);
-        int r = deflectFlash ? 235 : 96;
-        int g = deflectFlash ? 252 : 226;
+        int alpha = deflectFlash ? 245 : (int) (185 + 50 * st.shieldRatio);
+        int r = deflectFlash ? 255 : 175;
+        int g = deflectFlash ? 255 : 242;
         int b = 255;
 
-        int plates = Math.max(2, (int) Math.ceil(st.shieldRatio * 6.0F));
+        int plates = Math.max(1, (int) Math.ceil(st.shieldRatio * 6.0F));
+        double orbitRadius = 1.18D + (deflectFlash ? 0.14D : 0.0D);
+
         poseStack.pushPose();
-        poseStack.translate(0.0D, 1.25D, 0.0D);
-        poseStack.mulPose(Axis.YP.rotation(time * 0.045F));
+        poseStack.translate(0.0D, 0.88D, 0.0D);
+        poseStack.mulPose(Axis.YP.rotation(time * 0.055F));
 
         for (int i = 0; i < plates; i++) {
             float ang = i * Mth.TWO_PI / 6.0F;
+            float tiltX = (i % 2 == 0) ? 0.22F : -0.22F;
+            double yStagger = ((i % 2 == 0) ? 0.08D : -0.08D) + Mth.sin(time * 0.13F + i * 1.1F) * 0.06D;
+
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotation(ang));
-            poseStack.translate(0.0D, Mth.sin(time * 0.12F + i) * 0.08D, 1.32D);
+            poseStack.translate(0.0D, yStagger, orbitRadius);
+            poseStack.mulPose(Axis.XP.rotation(tiltX));
 
             PoseStack.Pose last = poseStack.last();
             Matrix4f m4 = last.pose();
             Matrix3f m3 = last.normal();
             int light = 0x00F000F0;
-            float hw = 0.42F;
-            float hh = 0.68F;
+            float hw = 0.34F;
+            float hh = 0.44F;
 
-            // 正反两面均绘制防单面剔除
-            vc.vertex(m4, -hw, -hh, 0.0F).color(r, g, b, baseAlpha).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, 1).endVertex();
-            vc.vertex(m4, hw, -hh, 0.0F).color(r, g, b, baseAlpha).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, 1).endVertex();
-            vc.vertex(m4, hw * 0.72F, hh, 0.0F).color(220, 252, 255, Math.min(255, baseAlpha + 35)).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, 1).endVertex();
-            vc.vertex(m4, -hw * 0.72F, hh, 0.0F).color(220, 252, 255, Math.min(255, baseAlpha + 35)).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, 1).endVertex();
+            // 正反双面绘制，采用镂空晶盾贴图（无遮脸毛玻璃块）
+            vc.vertex(m4, -hw, -hh, 0.0F).color(r, g, b, alpha).uv(0.0F, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, 1).endVertex();
+            vc.vertex(m4, hw, -hh, 0.0F).color(r, g, b, alpha).uv(1.0F, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, 1).endVertex();
+            vc.vertex(m4, hw, hh, 0.0F).color(r, g, b, alpha).uv(1.0F, 0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, 1).endVertex();
+            vc.vertex(m4, -hw, hh, 0.0F).color(r, g, b, alpha).uv(0.0F, 0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, 1).endVertex();
 
-            vc.vertex(m4, -hw * 0.72F, hh, -0.01F).color(220, 252, 255, baseAlpha).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, -1).endVertex();
-            vc.vertex(m4, hw * 0.72F, hh, -0.01F).color(220, 252, 255, baseAlpha).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, -1).endVertex();
-            vc.vertex(m4, hw, -hh, -0.01F).color(r, g, b, baseAlpha).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, -1).endVertex();
-            vc.vertex(m4, -hw, -hh, -0.01F).color(r, g, b, baseAlpha).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, -1).endVertex();
+            vc.vertex(m4, -hw, hh, -0.01F).color(r, g, b, alpha).uv(0.0F, 0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, -1).endVertex();
+            vc.vertex(m4, hw, hh, -0.01F).color(r, g, b, alpha).uv(1.0F, 0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, -1).endVertex();
+            vc.vertex(m4, hw, -hh, -0.01F).color(r, g, b, alpha).uv(1.0F, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, -1).endVertex();
+            vc.vertex(m4, -hw, -hh, -0.01F).color(r, g, b, alpha).uv(0.0F, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, -1).endVertex();
 
             poseStack.popPose();
         }

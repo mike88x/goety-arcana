@@ -190,17 +190,20 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
                           float ageInTicks, float netHeadYaw, float headPitch) {
         this.root().getAllParts().forEach(ModelPart::resetPose);
 
-        // 基础冷酷悬空呼吸
+        // 基础冷酷悬空呼吸 + 移动前倾飘逸（彻底告别弯腿大跨步）
         float hover = Mth.sin(ageInTicks * 0.08F) * 1.15F;
-        this.bodyPivot.y = -2.0F + hover;
+        float moveTilt = Math.min(0.18F, limbSwingAmount * 0.24F);
+        this.bodyPivot.y = -4.2F + hover;
+        this.bodyPivot.xRot = moveTilt;
         this.headPivot.yRot = Mth.clamp(netHeadYaw, -35.0F, 35.0F) * Mth.DEG_TO_RAD * 0.55F;
-        this.headPivot.xRot = Mth.clamp(headPitch, -25.0F, 25.0F) * Mth.DEG_TO_RAD * 0.45F;
+        this.headPivot.xRot = Mth.clamp(headPitch, -25.0F, 25.0F) * Mth.DEG_TO_RAD * 0.45F - moveTilt * 0.45F;
 
-        // 袍摆与披风极寒疾风微颤
-        float wind = 0.14F + 0.08F * Mth.sin(ageInTicks * 0.14F);
-        this.cape.xRot = wind + Math.min(0.30F, limbSwingAmount * 0.35F);
-        this.robeBack.xRot = wind * 0.85F;
-        this.robeFront.xRot = -0.06F - 0.04F * Mth.sin(ageInTicks * 0.11F);
+        // 袍摆与披风极寒疾风后飘
+        float wind = 0.16F + 0.08F * Mth.sin(ageInTicks * 0.14F);
+        float moveSweep = Math.min(0.36F, limbSwingAmount * 0.42F);
+        this.cape.xRot = wind + moveSweep;
+        this.robeBack.xRot = wind * 0.90F + moveSweep * 0.85F;
+        this.robeFront.xRot = -0.06F - 0.04F * Mth.sin(ageInTicks * 0.11F) + moveSweep * 0.45F;
         this.robeLeft.zRot = -0.08F - 0.04F * Mth.cos(ageInTicks * 0.12F);
         this.robeRight.zRot = 0.08F + 0.04F * Mth.cos(ageInTicks * 0.12F);
 
@@ -271,25 +274,35 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
                 this.prismRing.zRot = ageInTicks * 0.09F;
             }
             case FrostEliteVisuals.ACTION_SHIELD_STAGGER -> {
-                // 破盾硬直：短暂后仰震颤但不失巫妖尊严
-                float shake = Mth.sin(ageInTicks * 1.4F) * 0.05F * (1.0F - p);
-                this.bodyPivot.xRot = -0.20F * (1.0F - p);
-                this.bodyPivot.zRot = shake;
-                this.headPivot.xRot = 0.26F * (1.0F - p);
-                this.rightArm.xRot = -0.15F;
-                this.leftArm.xRot = -0.15F;
+                // 破盾大硬直易伤期：明显低头垂杖、双臂卸力、背后棱晶停旋外垂震颤
+                float fade = 1.0F - p * 0.65F;
+                float tremor = Mth.sin(ageInTicks * 1.8F) * 0.06F * (1.0F - p);
+                this.bodyPivot.y = -2.8F + hover * 0.4F;
+                this.bodyPivot.xRot = 0.22F * fade;
+                this.bodyPivot.zRot = tremor;
+                this.headPivot.xRot = 0.42F * fade;
+                this.rightArm.xRot = 0.28F * fade;
+                this.rightArm.zRot = 0.16F;
+                this.leftArm.xRot = 0.12F * fade;
+                this.leftArm.zRot = -0.18F;
+                this.prismRing.zRot = tremor * 0.8F;
+                for (int i = 0; i < 6; i++) {
+                    this.prisms[i].xRot = 0.28F * fade + tremor * ((i % 2 == 0) ? 1.0F : -1.0F);
+                }
             }
             case FrostEliteVisuals.ACTION_DYING -> {
-                // 专属过载死前演出：拔高微颤、仰首失控
-                float shake = Mth.sin(ageInTicks * 2.2F) * 0.09F * p;
-                this.bodyPivot.y = -2.0F - p * 8.0F;
-                this.bodyPivot.x = shake * 6.0F;
-                this.headPivot.xRot = -0.42F * p;
-                this.rightArm.xRot = -1.85F * p;
-                this.rightArm.zRot = 0.45F * p;
-                this.leftArm.xRot = -1.85F * p;
-                this.leftArm.zRot = -0.45F * p;
-                this.prismRing.zRot = ageInTicks * 0.18F;
+                // 专属过载死前演出：持续拔高悬空 + 高频剧颤 + 仰首双臂大张 + 背后棱晶疾旋
+                float tremorX = Mth.sin(ageInTicks * 2.6F) * 0.11F * p;
+                float tremorZ = Mth.cos(ageInTicks * 3.1F) * 0.09F * p;
+                this.bodyPivot.y = -4.2F - p * 10.5F;
+                this.bodyPivot.x = tremorX * 6.5F;
+                this.bodyPivot.zRot = tremorZ;
+                this.headPivot.xRot = -0.48F * p;
+                this.rightArm.xRot = -2.05F * p;
+                this.rightArm.zRot = 0.62F * p;
+                this.leftArm.xRot = -2.05F * p;
+                this.leftArm.zRot = -0.62F * p;
+                this.prismRing.zRot = ageInTicks * 0.24F;
             }
             default -> {
             }
