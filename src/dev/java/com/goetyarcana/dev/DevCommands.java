@@ -171,6 +171,14 @@ public final class DevCommands {
                                 .then(Commands.argument("radius", IntegerArgumentType.integer(1000, 40000))
                                         .executes(ctx -> locateCold(ctx.getSource(),
                                                 IntegerArgumentType.getInteger(ctx, "radius")))))
+                        .then(Commands.literal("locate_biome")
+                                .then(Commands.argument("biome", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                        .executes(ctx -> locateBiome(ctx.getSource(),
+                                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "biome"), 20000))
+                                        .then(Commands.argument("radius", IntegerArgumentType.integer(1000, 40000))
+                                                .executes(ctx -> locateBiome(ctx.getSource(),
+                                                        com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "biome"),
+                                                        IntegerArgumentType.getInteger(ctx, "radius"))))))
                         .then(Commands.literal("charge_cycle")
                                 .executes(ctx -> chargeCycle(ctx.getSource())))
                         .then(Commands.literal("charge")
@@ -563,6 +571,40 @@ public final class DevCommands {
         }
         target.addEffect(new MobEffectInstance(effect, 600, 0, false, true, true));
         return msg(source, "applied " + kind);
+    }
+
+    private static int locateBiome(CommandSourceStack source, String biomeId, int radius) {
+        var player = source.getPlayer();
+        if (player == null) {
+            return fail(source, "需要玩家执行");
+        }
+        var level = source.getServer().overworld();
+        var origin = player.blockPosition();
+        String key = biomeId.contains(":") ? biomeId : "minecraft:" + biomeId;
+        int step = 256;
+        java.util.List<int[]> cells = new java.util.ArrayList<>();
+        for (int dx = -radius; dx <= radius; dx += step) {
+            for (int dz = -radius; dz <= radius; dz += step) {
+                if (dx * dx + dz * dz <= radius * radius) {
+                    cells.add(new int[]{dx, dz});
+                }
+            }
+        }
+        cells.sort(java.util.Comparator.comparingInt(c -> c[0] * c[0] + c[1] * c[1]));
+        for (int[] c : cells) {
+            net.minecraft.core.BlockPos pos = origin.offset(c[0], 0, c[1]);
+            var held = level.getBiomeManager().getBiome(pos);
+            String id = held.unwrapKey().map(k -> k.location().toString()).orElse("?");
+            if (id.equals(key)) {
+                int y = level.getHeight(
+                        net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                        pos.getX(), pos.getZ());
+                int dist = (int) Math.sqrt(c[0] * c[0] + c[1] * c[1]);
+                return msg(source, id + " at " + pos.getX() + ", " + y + ", " + pos.getZ()
+                        + " (dist " + dist + ")");
+            }
+        }
+        return fail(source, "biome " + key + " not found within " + radius + " blocks (grid step 256)");
     }
 
     private static int locateCold(CommandSourceStack source, int radius) {
