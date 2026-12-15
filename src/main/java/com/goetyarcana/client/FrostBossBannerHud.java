@@ -80,32 +80,38 @@ public final class FrostBossBannerHud implements IGuiOverlay {
             return;
         }
         boolean switched = (entityId != trackedEntityId);
-        float clampedHp = Mth.clamp(hp, 0.0F, 1.0F);
-        float clampedShield = hasShield ? Mth.clamp(shield, 0.0F, 1.0F) : 0.0F;
+        // 若当前实体已进入死亡退场，则忽略非死亡态延迟包，防止死后误刷二阶段盾诈尸
+        if (!switched && dyingState && !isDying) {
+            ttlTicks = Math.min(ttlTicks, ttl);
+            return;
+        }
+        float clampedHp = isDying ? 0.0F : Mth.clamp(hp, 0.0F, 1.0F);
+        boolean effectiveShield = hasShield && !isDying;
+        float clampedShield = effectiveShield ? Mth.clamp(shield, 0.0F, 1.0F) : 0.0F;
 
         if (switched) {
             trackedEntityId = entityId;
             trailHpRatio = clampedHp;
-            prevShieldActive = hasShield;
-            introPlaying = true;
+            prevShieldActive = effectiveShield;
+            introPlaying = !isDying;
             introAge = 0;
             deflectShakeTicks = 0;
             shatterFlashTicks = 0;
-        } else if (prevShieldActive && !hasShield && !isDying) {
+        } else if (prevShieldActive && !effectiveShield && !isDying) {
             shatterFlashTicks = 18;
             spawnHudBreakShards();
         }
-        prevShieldActive = hasShield;
+        prevShieldActive = effectiveShield;
         hpRatio = clampedHp;
         if (clampedHp > trailHpRatio) {
             trailHpRatio = clampedHp;
         }
         shieldRatio = clampedShield;
-        shieldActive = hasShield;
+        shieldActive = effectiveShield;
         dyingState = isDying;
         ttlTicks = Math.min(200, ttl);
 
-        if (showIntro && !introPlaying) {
+        if (showIntro && !introPlaying && !isDying) {
             introPlaying = true;
             introAge = 0;
         }
@@ -203,7 +209,7 @@ public final class FrostBossBannerHud implements IGuiOverlay {
             graphics.fillGradient(0, screenHeight - 30, screenWidth, screenHeight, 0x00BCEEFF, col);
         }
 
-        // 2. 凛冬霜巫专属动态进场血条（Y=58 下移避让 Jade/WAILA 顶部居中提示窗）
+        // 2. 凛冬霜巫专属动态进场血条（Y=88 彻底避让 6 行 Boss 版 Jade/WAILA 浮窗）
         if (ttlTicks <= 0 || trackedEntityId < 0) {
             return;
         }
@@ -217,7 +223,7 @@ public final class FrostBossBannerHud implements IGuiOverlay {
         int barH = 9;
         int cx = screenWidth / 2;
         int shakeX = deflectShakeTicks > 0 ? ((deflectShakeTicks % 2 == 0) ? 2 : -2) : 0;
-        int baseY = 58;
+        int baseY = 88;
         int left = cx - curW / 2 + shakeX;
         int right = left + curW;
 

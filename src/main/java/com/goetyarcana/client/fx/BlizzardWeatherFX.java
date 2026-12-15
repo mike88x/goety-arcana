@@ -52,6 +52,8 @@ public final class BlizzardWeatherFX {
 
     private static float blizzardAlpha = 0.0F;
     private static float prevAlpha = 0.0F;
+    private static float domainBoost = 0.0F;
+    private static int domainBoostHoldTicks = 0;
     private static long clientAge = 0L;
     private static int windSoundCooldown = 0;
 
@@ -67,6 +69,12 @@ public final class BlizzardWeatherFX {
     }
 
     private BlizzardWeatherFX() {
+    }
+
+    /** 供「永冬寒域」等局域结界触发本地暴风雪冷雾与斜风雪幕联动。 */
+    public static void pulseLocalDomainBlizzard(float intensity) {
+        domainBoost = Math.max(domainBoost, Mth.clamp(intensity, 0.0F, 1.0F));
+        domainBoostHoldTicks = 4;
     }
 
     public static float getBlizzardAlpha() {
@@ -91,6 +99,8 @@ public final class BlizzardWeatherFX {
             serverBossLocked = false;
             blizzardAlpha = 0.0F;
             prevAlpha = 0.0F;
+            domainBoost = 0.0F;
+            domainBoostHoldTicks = 0;
             windSoundCooldown = 0;
             return;
         }
@@ -101,14 +111,23 @@ public final class BlizzardWeatherFX {
         clientAge++;
         prevAlpha = blizzardAlpha;
 
+        if (domainBoostHoldTicks > 0) {
+            domainBoostHoldTicks--;
+            if (domainBoostHoldTicks <= 0) {
+                domainBoost = 0.0F;
+            }
+        }
+
         boolean inColdBiome = isColdBiomeAt(level, player.blockPosition());
         boolean effectiveActive = (serverBlizzardActive && inColdBiome) || (serverBossLocked && inColdBiome);
-        float target = effectiveActive ? Math.max(0.72F, serverIntensity) : 0.0F;
+        float biomeTarget = effectiveActive ? Math.max(0.72F, serverIntensity) : 0.0F;
 
-        // 稍微抑制极深地下未见天的风雪压迫
+        // 稍微抑制极深地下未见天的群系风雪压迫
         if (effectiveActive && !level.canSeeSky(player.blockPosition()) && player.getY() < level.getSeaLevel() - 10) {
-            target *= 0.25F;
+            biomeTarget *= 0.25F;
         }
+
+        float target = Math.max(biomeTarget, domainBoost);
 
         float step = 1.0F / 30.0F;
         if (blizzardAlpha < target) {
@@ -166,7 +185,7 @@ public final class BlizzardWeatherFX {
             return;
         }
         float nearDist = Mth.lerp(a, event.getNearPlaneDistance(), serverBossLocked ? 1.5F : 2.5F);
-        float farTarget = serverBossLocked ? 19.0F : 25.0F;
+        float farTarget = serverBossLocked ? 18.0F : (domainBoost > 0.25F ? 22.0F : 24.0F);
         float farDist = Math.min(event.getFarPlaneDistance(), Mth.lerp(a, event.getFarPlaneDistance(), farTarget));
         if (farDist < event.getFarPlaneDistance()) {
             event.setNearPlaneDistance(nearDist);
@@ -199,15 +218,15 @@ public final class BlizzardWeatherFX {
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         float time = clientAge + pt;
 
-        // 1. AFTER_SKY：阴沉暴雪云穹（直接压暗遮蔽晴空太阳与夕阳橙霞）
+        // 1. AFTER_SKY：阴沉暴雪云穹（双面遮蔽晴空太阳与月亮）
         if (stage == RenderLevelStageEvent.Stage.AFTER_SKY) {
             float sun = Mth.clamp(level.getTimeOfDay(pt), 0.0F, 1.0F);
             float dayFactor = Mth.clamp(Mth.cos(sun * Mth.TWO_PI) * 0.5F + 0.5F, 0.0F, 1.0F);
-            int skyR = (int) (Mth.lerp(dayFactor, 20.0F, 138.0F));
-            int skyG = (int) (Mth.lerp(dayFactor, 36.0F, 168.0F));
-            int skyB = (int) (Mth.lerp(dayFactor, 64.0F, 204.0F));
-            int topAlpha = (int) Mth.clamp(alpha * 235.0F, 0.0F, 240.0F);
-            int midAlpha = (int) (topAlpha * 0.88F);
+            int skyR = (int) (Mth.lerp(dayFactor, 18.0F, 134.0F));
+            int skyG = (int) (Mth.lerp(dayFactor, 34.0F, 164.0F));
+            int skyB = (int) (Mth.lerp(dayFactor, 60.0F, 200.0F));
+            int topAlpha = (int) Mth.clamp(alpha * 248.0F, 0.0F, 250.0F);
+            int midAlpha = (int) (topAlpha * 0.93F);
 
             RenderType skyType = RenderType.entityTranslucentEmissive(WHITE_TEX);
             VertexConsumer skyVc = buffers.getBuffer(skyType);
@@ -222,16 +241,16 @@ public final class BlizzardWeatherFX {
         RenderType snowType = RenderType.entityTranslucentEmissive(BLIZZARD_SNOW_TEX);
         VertexConsumer snowVc = buffers.getBuffer(snowType);
         pose.pushPose();
-        renderSnowCurtainLayer(pose, snowVc, 4.4F, 10.0F, 2.6F, 1.5F, time * 0.055F, time * 0.018F,
-                (int) (alpha * 155.0F), 2.5F, 2.0F);
-        renderSnowCurtainLayer(pose, snowVc, 8.2F, 14.0F, 4.2F, 2.4F, time * 0.042F + 0.35F, time * 0.013F,
-                (int) (alpha * 185.0F), 4.0F, 2.5F);
-        renderSnowCurtainLayer(pose, snowVc, 13.0F, 18.0F, 5.5F, 3.2F, time * 0.030F + 0.70F, time * 0.009F,
-                (int) (alpha * 150.0F), 6.0F, 3.0F);
+        renderSnowCurtainLayer(pose, snowVc, 4.6F, 10.0F, 2.6F, 1.5F, time * 0.055F, time * 0.018F,
+                (int) (alpha * 160.0F), 2.5F, 2.0F);
+        renderSnowCurtainLayer(pose, snowVc, 8.4F, 14.0F, 4.2F, 2.4F, time * 0.042F + 0.35F, time * 0.013F,
+                (int) (alpha * 190.0F), 4.0F, 2.5F);
+        renderSnowCurtainLayer(pose, snowVc, 13.2F, 18.0F, 5.5F, 3.2F, time * 0.030F + 0.70F, time * 0.009F,
+                (int) (alpha * 155.0F), 6.0F, 3.0F);
         pose.popPose();
         buffers.endBatch(snowType);
 
-        // 3. 狂风斜掠细丝带（距摄像机 < 4.2 格严格剔除，绝不糊脸）
+        // 3. 狂风斜掠细丝带（距摄像机 < 4.4 格严格剔除，绝不糊脸）
         RenderType streakType = RenderType.entityTranslucentEmissive(WHITE_TEX);
         VertexConsumer vc = buffers.getBuffer(streakType);
         pose.pushPose();
@@ -251,7 +270,7 @@ public final class BlizzardWeatherFX {
             double dxCam = sx - cam.x;
             double dyCam = sy - cam.y;
             double dzCam = sz - cam.z;
-            if (dxCam * dxCam + dyCam * dyCam + dzCam * dzCam < 17.64D) {
+            if (dxCam * dxCam + dyCam * dyCam + dzCam * dzCam < 19.36D) {
                 continue;
             }
 
@@ -293,17 +312,27 @@ public final class BlizzardWeatherFX {
             float c0 = Mth.cos(a0), s0 = Mth.sin(a0);
             float c1 = Mth.cos(a1), s1 = Mth.sin(a1);
 
-            // 上半穹顶（封死太阳/夕阳）
+            // 上半穹顶正反双面绘制，彻底封死太阳与月亮
             vc.vertex(m4, 0.0F, yTop, 0.0F).color(r, g, b, topA).uv(0.5F, 0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
             vc.vertex(m4, c1 * rMid, yMid, s1 * rMid).color(r, g, b, midA).uv(1.0F, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
             vc.vertex(m4, c0 * rMid, yMid, s0 * rMid).color(r, g, b, midA).uv(0.0F, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
             vc.vertex(m4, 0.0F, yTop, 0.0F).color(r, g, b, topA).uv(0.5F, 0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
 
-            // 下半裙边（自然渐隐衔接雾效）
+            vc.vertex(m4, 0.0F, yTop, 0.0F).color(r, g, b, topA).uv(0.5F, 0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            vc.vertex(m4, c0 * rMid, yMid, s0 * rMid).color(r, g, b, midA).uv(0.0F, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            vc.vertex(m4, c1 * rMid, yMid, s1 * rMid).color(r, g, b, midA).uv(1.0F, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            vc.vertex(m4, 0.0F, yTop, 0.0F).color(r, g, b, topA).uv(0.5F, 0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+
+            // 下半裙边正反双面绘制（自然渐隐衔接冷雾）
             vc.vertex(m4, c0 * rMid, yMid, s0 * rMid).color(r, g, b, midA).uv(0.0F, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
             vc.vertex(m4, c1 * rMid, yMid, s1 * rMid).color(r, g, b, midA).uv(1.0F, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
             vc.vertex(m4, c1 * radius, yBot, s1 * radius).color(r, g, b, 0).uv(1.0F, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
             vc.vertex(m4, c0 * radius, yBot, s0 * radius).color(r, g, b, 0).uv(0.0F, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
+
+            vc.vertex(m4, c1 * rMid, yMid, s1 * rMid).color(r, g, b, midA).uv(1.0F, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            vc.vertex(m4, c0 * rMid, yMid, s0 * rMid).color(r, g, b, midA).uv(0.0F, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            vc.vertex(m4, c0 * radius, yBot, s0 * radius).color(r, g, b, 0).uv(0.0F, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            vc.vertex(m4, c1 * radius, yBot, s1 * radius).color(r, g, b, 0).uv(1.0F, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
         }
     }
 
@@ -335,11 +364,16 @@ public final class BlizzardWeatherFX {
             float vTop = -vScroll;
             float vBot = vTile - vScroll;
 
-            // 内侧面朝向摄像机，同时保留顶底柔和衰减不突兀切断
+            // 正反双面绕序绘制，杜绝圆柱内壁被背面剔除
             vc.vertex(m4, x0 + slantX, halfHeight, z0 + slantZ).color(220, 245, 255, edgeAlpha).uv(u0, vTop).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, -Mth.cos(a0), 0, -Mth.sin(a0)).endVertex();
             vc.vertex(m4, x1 + slantX, halfHeight, z1 + slantZ).color(220, 245, 255, edgeAlpha).uv(u1, vTop).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, -Mth.cos(a1), 0, -Mth.sin(a1)).endVertex();
             vc.vertex(m4, x1 - slantX, -halfHeight, z1 - slantZ).color(210, 240, 255, alpha).uv(u1, vBot).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, -Mth.cos(a1), 0, -Mth.sin(a1)).endVertex();
             vc.vertex(m4, x0 - slantX, -halfHeight, z0 - slantZ).color(210, 240, 255, alpha).uv(u0, vBot).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, -Mth.cos(a0), 0, -Mth.sin(a0)).endVertex();
+
+            vc.vertex(m4, x1 + slantX, halfHeight, z1 + slantZ).color(220, 245, 255, edgeAlpha).uv(u1, vTop).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, Mth.cos(a1), 0, Mth.sin(a1)).endVertex();
+            vc.vertex(m4, x0 + slantX, halfHeight, z0 + slantZ).color(220, 245, 255, edgeAlpha).uv(u0, vTop).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, Mth.cos(a0), 0, Mth.sin(a0)).endVertex();
+            vc.vertex(m4, x0 - slantX, -halfHeight, z0 - slantZ).color(210, 240, 255, alpha).uv(u0, vBot).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, Mth.cos(a0), 0, Mth.sin(a0)).endVertex();
+            vc.vertex(m4, x1 - slantX, -halfHeight, z1 - slantZ).color(210, 240, 255, alpha).uv(u1, vBot).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, Mth.cos(a1), 0, Mth.sin(a1)).endVertex();
         }
     }
 

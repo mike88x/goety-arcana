@@ -378,8 +378,9 @@ public final class FrostEliteFX {
                     case DEATH_OVERLOAD -> renderDeathOverload(pose, vc, rx, ry, rz, p, spinTime);
                     case LOOT_BEACON -> {
                         float fade = p < 0.15F ? (p / 0.15F) : (1.0F - (p - 0.15F) / 0.85F);
-                        renderHelicalPillar(pose, vc, rx, ry, rz, fx.radius, 9.5F, 0.5F, 150, 244, 255, (int) (fade * 140.0F));
-                        renderRing(pose, vc, rx, ry + 0.04D, rz, 0.72F + 0.14F * Mth.sin(spinTime * 4.0F), 0.12F, fade * 0.85F, 220, 254, 255);
+                        renderHelicalPillar(pose, vc, rx, ry, rz, fx.radius, 9.5F, spinTime * 0.65F, 150, 244, 255, (int) (fade * 145.0F));
+                        renderRing(pose, vc, rx, ry + 0.08D, rz, 0.72F + 0.14F * Mth.sin(spinTime * 4.0F), 0.12F, fade * 0.85F, 220, 254, 255);
+                        renderStarCross3D(pose, vc, rx, ry + 0.65D, rz, 0.56F + 0.08F * Mth.sin(spinTime * 5.0F), spinTime * 1.8F, fade);
                     }
                 }
             }
@@ -387,10 +388,16 @@ public final class FrostEliteFX {
 
         synchronized (SHARDS) {
             for (IceShard s : SHARDS) {
+                double dx = s.x - cam.x;
+                double dy = s.y - cam.y;
+                double dz = s.z - cam.z;
+                if (dx * dx + dy * dy + dz * dz < 3.24D) {
+                    continue;
+                }
                 float p = Mth.clamp((s.age + pt) / s.maxAge, 0.0F, 1.0F);
                 int a = (int) ((1.0F - p) * 240.0F);
                 pose.pushPose();
-                pose.translate(s.x - cam.x, s.y - cam.y, s.z - cam.z);
+                pose.translate(dx, dy, dz);
                 pose.mulPose(Axis.YP.rotation(s.rot + pt * s.rotSpd));
                 pose.mulPose(Axis.XP.rotation(s.rot * 0.7F));
                 drawDiamondShard(pose, vc, s.size, s.r, s.g, s.b, a);
@@ -442,7 +449,7 @@ public final class FrostEliteFX {
             return;
         }
         int segs = 16;
-        int stacks = 4;
+        int stacks = 8;
         PoseStack.Pose last = pose.last();
         Matrix4f m4 = last.pose();
         Matrix3f m3 = last.normal();
@@ -455,9 +462,11 @@ public final class FrostEliteFX {
             float y1 = (float) ry + t1 * height;
             float rad0 = baseR * (1.0F + t0 * 0.28F);
             float rad1 = baseR * (1.0F + t1 * 0.28F);
-            // 底部柔和、中下偏实、向上平滑衰减到 0
-            int a0 = (int) (peakAlpha * (1.0F - t0) * (1.0F - t0));
-            int a1 = (int) (peakAlpha * (1.0F - t1) * (1.0F - t1));
+            // 底部 0.14 区间柔滑渐入，中段过渡细腻无接缝，顶部平滑归零
+            float bf0 = Mth.clamp(t0 / 0.14F, 0.0F, 1.0F);
+            float bf1 = Mth.clamp(t1 / 0.14F, 0.0F, 1.0F);
+            int a0 = (int) (peakAlpha * bf0 * (1.0F - t0) * (1.0F - t0));
+            int a1 = (int) (peakAlpha * bf1 * (1.0F - t1) * (1.0F - t1));
             float twist0 = phase * 3.4F + t0 * 1.4F;
             float twist1 = phase * 3.4F + t1 * 1.4F;
 
@@ -473,12 +482,69 @@ public final class FrostEliteFX {
                 float x11 = (float) rx + Mth.cos(ang1 + twist1) * rad1;
                 float z11 = (float) rz + Mth.sin(ang1 + twist1) * rad1;
 
+                // 正反双面绕序绘制，内外视角均清晰
                 vc.vertex(m4, x00, y0, z00).color(r, g, b, a0).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
                 vc.vertex(m4, x10, y0, z10).color(r, g, b, a0).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
                 vc.vertex(m4, x11, y1, z11).color(220, 252, 255, a1).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
                 vc.vertex(m4, x01, y1, z01).color(220, 252, 255, a1).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+
+                vc.vertex(m4, x10, y0, z10).color(r, g, b, a0).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
+                vc.vertex(m4, x00, y0, z00).color(r, g, b, a0).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
+                vc.vertex(m4, x01, y1, z01).color(220, 252, 255, a1).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
+                vc.vertex(m4, x11, y1, z11).color(220, 252, 255, a1).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
             }
         }
+    }
+
+    private static void renderStarCross3D(PoseStack pose, VertexConsumer vc,
+                                          double rx, double ry, double rz,
+                                          float scale, float rotY, float alphaF) {
+        int a = (int) (Mth.clamp(alphaF, 0.0F, 1.0F) * 235.0F);
+        if (a <= 2) {
+            return;
+        }
+        pose.pushPose();
+        pose.translate(rx, ry, rz);
+        pose.mulPose(Axis.YP.rotation(rotY));
+        PoseStack.Pose last = pose.last();
+        Matrix4f m4 = last.pose();
+        Matrix3f m3 = last.normal();
+        int light = 0x00F000F0;
+
+        float h = scale * 1.15F;
+        float w = scale * 0.24F;
+        // 纵向主星芒十字两片（正反双面）+ 横向耀光菱片
+        for (int p = 0; p < 2; p++) {
+            float dx = (p == 0) ? w : 0.0F;
+            float dz = (p == 0) ? 0.0F : w;
+            vc.vertex(m4, 0, h, 0).color(245, 255, 255, a).uv(0.5F, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            vc.vertex(m4, dx, 0, dz).color(140, 240, 255, a).uv(1, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            vc.vertex(m4, 0, -h, 0).color(95, 224, 255, a).uv(0.5F, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            vc.vertex(m4, -dx, 0, -dz).color(140, 240, 255, a).uv(0, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+
+            vc.vertex(m4, 0, h, 0).color(245, 255, 255, a).uv(0.5F, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
+            vc.vertex(m4, -dx, 0, -dz).color(140, 240, 255, a).uv(0, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
+            vc.vertex(m4, 0, -h, 0).color(95, 224, 255, a).uv(0.5F, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
+            vc.vertex(m4, dx, 0, dz).color(140, 240, 255, a).uv(1, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
+        }
+        float hw = scale * 0.85F;
+        float tw = scale * 0.18F;
+        for (int p = 0; p < 2; p++) {
+            float ax = (p == 0) ? hw : 0.0F;
+            float az = (p == 0) ? 0.0F : hw;
+            float bx = (p == 0) ? 0.0F : tw;
+            float bz = (p == 0) ? tw : 0.0F;
+            vc.vertex(m4, ax, 0, az).color(230, 255, 255, a).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            vc.vertex(m4, bx, 0, bz).color(155, 244, 255, a).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            vc.vertex(m4, -ax, 0, -az).color(230, 255, 255, a).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            vc.vertex(m4, -bx, 0, -bz).color(155, 244, 255, a).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+
+            vc.vertex(m4, bx, 0, bz).color(155, 244, 255, a).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
+            vc.vertex(m4, ax, 0, az).color(230, 255, 255, a).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
+            vc.vertex(m4, -bx, 0, -bz).color(155, 244, 255, a).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
+            vc.vertex(m4, -ax, 0, -az).color(230, 255, 255, a).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
+        }
+        pose.popPose();
     }
 
     private static void renderRing(PoseStack pose, VertexConsumer vc,
@@ -557,6 +623,11 @@ public final class FrostEliteFX {
         vc.vertex(m4, -s * 0.65F, 0, s * 0.65F).color(r, g, b, a).uv(0, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, 1).endVertex();
         vc.vertex(m4, 0, -s * 1.4F, 0).color(40, 145, 220, a).uv(0.5F, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
         vc.vertex(m4, s * 0.65F, 0, -s * 0.65F).color(r, g, b, a).uv(1, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, -1).endVertex();
+
+        vc.vertex(m4, 0, s * 1.4F, 0).color(240, 255, 255, a).uv(0.5F, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+        vc.vertex(m4, s * 0.65F, 0, -s * 0.65F).color(r, g, b, a).uv(1, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, -1).endVertex();
+        vc.vertex(m4, 0, -s * 1.4F, 0).color(40, 145, 220, a).uv(0.5F, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
+        vc.vertex(m4, -s * 0.65F, 0, s * 0.65F).color(r, g, b, a).uv(0, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, 1).endVertex();
     }
 
     private static void spawnBurstShards(double x, double y, double z, int count, double speed, float size, int life) {
