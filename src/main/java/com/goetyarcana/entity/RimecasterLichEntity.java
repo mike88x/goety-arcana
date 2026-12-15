@@ -3,7 +3,12 @@ package com.goetyarcana.entity;
 import com.goetyarcana.event.FrostEliteVisuals;
 import com.goetyarcana.registry.ModItems;
 import com.goetyarcana.registry.ModSounds;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -47,6 +52,10 @@ public class RimecasterLichEntity extends Monster {
     private int deathTicks = 0;
     private boolean dying = false;
     private int nextMoveTick;
+    private int stuckTicks;
+    private int blinkCooldown;
+    private final Vec3[] movementHistory = new Vec3[15];
+    private int movementSamples;
     private int skillCooldown = 40;
     private long shieldReforgeAt = 0L;
     private int icicleTick = 0;
@@ -144,6 +153,7 @@ public class RimecasterLichEntity extends Monster {
             return;
         }
         if (this.actionId == ACTION_SHIELD_STAGGER) {
+            this.movementSamples = 0;
             this.setDeltaMovement(Vec3.ZERO);
             if (this.actionTick >= this.actionDuration) {
                 this.shieldActive = false;
@@ -154,12 +164,18 @@ public class RimecasterLichEntity extends Monster {
             this.syncVisual(server);
             return;
         }
+        if (this.blinkCooldown > 0) this.blinkCooldown--;
         Player target = server.getNearestPlayer(this, 48.0D);
         if (target != null && (target.isCreative() || target.isSpectator())) target = null;
         if (target == null) {
             this.getNavigation().stop();
+            this.stuckTicks = 0;
+            this.movementSamples = 0;
         } else {
-            this.updateSpacing(target, this.distanceTo(target));
+            double distance = this.distanceTo(target);
+            if (!this.tryUnstuck(server, target, distance)) {
+                this.updateSpacing(server, target, distance);
+            }
         }
         if (this.actionId == ACTION_CAST_FROST_ORB || this.actionId == ACTION_CAST_ICICLE || this.actionId == ACTION_CAST_ICE_WALL
                 || this.actionId == ACTION_CAST_GLACIER_SPIKE || this.actionId == ACTION_CAST_SUMMON) {
@@ -205,7 +221,7 @@ public class RimecasterLichEntity extends Monster {
         this.syncVisual(server);
     }
 
-    private void updateSpacing(Player target, double dist) {
+    private void updateSpacing(ServerLevel server, Player target, double dist) {
         if (this.tickCount >= this.nextMoveTick) {
             this.nextMoveTick = this.tickCount + 7;
             if (dist < 7.0D) {
@@ -213,13 +229,92 @@ public class RimecasterLichEntity extends Monster {
                 if (away.lengthSqr() < 1.0E-4D) away = new Vec3(1, 0, 0);
                 Vec3 retreat = away.normalize().yRot(this.random.nextBoolean() ? 0.25F : -0.25F).scale(4.5D);
                 this.getNavigation().stop();
-                this.getNavigation().moveTo(this.getX() + retreat.x, this.getY(), this.getZ() + retreat.z, 1.05D);
+                float side = (float) Math.toRadians(75.0D);
+                if (!this.tryRetreat(server, retreat) && !this.tryRetreat(server, retreat.yRot(side))) {
+                    this.tryRetreat(server, retreat.yRot(-side));
+                }
             } else if (dist <= 14.0D) {
                 this.getNavigation().stop();
             } else {
                 this.getNavigation().moveTo(target, 0.85D);
             }
         }
+    }
+
+    private boolean tryRetreat(ServerLevel server, Vec3 offset) {
+        // Check the ground between us and the destination as well as the final block.
+        BlockPos landing = null;
+        for (int i = 1; i <= 9; i++) {
+            landing = safeSurface(server, this.getX() + offset.x * i / 9, this.getZ() + offset.z * i / 9);
+            if (landing == null || landing.getY() < this.getY() - 2.0D) return false;
+        }
+        return this.getNavigation().moveTo(landing.getX() + 0.5D, landing.getY(), landing.getZ() + 0.5D, 1.05D);
+    }
+
+    private static BlockPos safeSurface(ServerLevel server, double x, double z) {
+        int bx = Mth.floor(x);
+        int bz = Mth.floor(z);
+        if (!server.hasChunkAt(new BlockPos(bx, 0, bz))) return null;
+        int y = server.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+        BlockPos feet = new BlockPos(bx, y, bz);
+        BlockPos floor = feet.below();
+        if (!server.getWorldBorder().isWithinBounds(feet) || !server.getFluidState(floor).isEmpty()
+                || server.getBlockState(floor).is(Blocks.POWDER_SNOW)
+                || !server.getBlockState(floor).isFaceSturdy(server, floor, net.minecraft.core.Direction.UP)) return null;
+        return feet;
+    }
+
+    private boolean tryUnstuck(ServerLevel server, Player target, double distance) {
+        boolean stalled = false;
+        if (distance < 7.0D || distance > 14.0D) {
+            int slot = this.movementSamples % this.movementHistory.length;
+            if (this.movementSamples >= this.movementHistory.length) {
+                stalled = this.position().subtract(this.movementHistory[slot]).horizontalDistanceSqr() < 0.35D * 0.35D;
+            }
+            this.movementHistory[slot] = this.position();
+            this.movementSamples++;
+        } else {
+            this.movementSamples = 0;
+        }
+        if (stalled || Math.abs(target.getY() - this.getY()) > 3.5D || !this.hasLineOfSight(target)) {
+            this.stuckTicks++;
+        } else {
+            this.stuckTicks = Math.max(0, this.stuckTicks - 1);
+        }
+        if (this.stuckTicks < 45 || this.blinkCooldown > 0) return false;
+
+        for (int i = 0; i < 12; i++) {
+            double angle = this.random.nextDouble() * Math.PI * 2;
+            double radius = 8.0D + this.random.nextDouble() * 4.0D;
+            BlockPos feet = safeSurface(server, target.getX() + Math.cos(angle) * radius,
+                    target.getZ() + Math.sin(angle) * radius);
+            if (feet == null) continue;
+            Vec3 dest = Vec3.atBottomCenterOf(feet);
+            double rangeSq = dest.subtract(target.position()).horizontalDistanceSqr();
+            if (rangeSq < 64 || rangeSq > 144 || !server.noCollision(this, new AABB(feet).expandTowards(0, 2, 0))) continue;
+
+            Vec3 old = this.position();
+            this.getNavigation().stop();
+            this.teleportTo(dest.x, dest.y, dest.z);
+            this.setDeltaMovement(Vec3.ZERO);
+            this.fallDistance = 0;
+            this.stuckTicks = 0;
+            this.movementSamples = 0;
+            this.blinkCooldown = 100;
+            this.faceTarget(target);
+            this.blinkEffects(server, old);
+            this.blinkEffects(server, dest);
+            return true;
+        }
+        this.stuckTicks = 40; // Retry after five obstructed ticks if no safe surface was found.
+        return false;
+    }
+
+    private void blinkEffects(ServerLevel server, Vec3 pos) {
+        server.sendParticles(ParticleTypes.SNOWFLAKE, pos.x, pos.y + 1.4D, pos.z, 32, 0.5D, 0.9D, 0.5D, 0.06D);
+        server.sendParticles(ParticleTypes.CLOUD, pos.x, pos.y + 0.5D, pos.z, 10, 0.4D, 0.3D, 0.4D, 0.03D);
+        server.playSound(null, pos.x, pos.y, pos.z, ModSounds.FROST_RIMECASTER_SHIELD_DEFLECT.get(),
+                SoundSource.HOSTILE, 0.8F, 0.6F);
     }
 
     private void faceTarget(LivingEntity target) {

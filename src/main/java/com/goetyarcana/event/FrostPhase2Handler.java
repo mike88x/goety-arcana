@@ -172,6 +172,9 @@ public final class FrostPhase2Handler {
         boolean snowImmune = EnchantmentHelper.getItemEnchantmentLevel(
                 ModEnchantments.SNOWSTRIDER.get(), boots) > 0
                 || hasEverwinterPendant(player);
+        if (snowImmune && (player.isInPowderSnow || player.getTicksFrozen() > 0)) {
+            player.setTicksFrozen(0);
+        }
         if (snowImmune && player.isInPowderSnow) {
             var mv = player.getDeltaMovement();
             player.setDeltaMovement(mv.x, Math.max(mv.y, 0.16D), mv.z);

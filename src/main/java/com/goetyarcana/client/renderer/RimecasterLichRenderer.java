@@ -88,7 +88,7 @@ public class RimecasterLichRenderer<T extends Mob> extends MobRenderer<T, Rimeca
         VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentEmissive(SHIELD_TEX));
         float time = entity.tickCount + partialTick;
         boolean deflectFlash = st.lastShieldHitTicks > 0;
-        int alpha = deflectFlash ? 250 : (int) (205 + 45 * st.shieldRatio);
+        int alpha = deflectFlash ? 252 : (int) (220 + 35 * st.shieldRatio);
         int r = deflectFlash ? 255 : 175;
         int g = deflectFlash ? 255 : 242;
         int b = 255;
