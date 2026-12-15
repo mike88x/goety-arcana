@@ -301,6 +301,8 @@ public class RimecasterLichEntity extends Monster {
         if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return super.hurt(source, amount);
         }
+        // 防秒杀：单次伤害不超过最大生命的 18%
+        amount = Math.min(amount, this.getMaxHealth() * 0.18F);
         if (this.actionId == ACTION_INTRO || this.dying) {
             return false;
         }

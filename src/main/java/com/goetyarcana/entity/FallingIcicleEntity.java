@@ -61,8 +61,11 @@ public class FallingIcicleEntity extends Entity {
                     FrostEliteVisuals.onIcicleImpact(this.getX(), this.getY(), this.getZ());
                     server.playSound(null, this.blockPosition(),
                             ModSounds.FROST_RIMECASTER_ICICLE_CAST.get(), SoundSource.HOSTILE, 0.8F, 1.2F);
-                    for (Player p : server.getEntitiesOfClass(Player.class,
-                            this.getBoundingBox().inflate(1.6D))) {
+                    for (LivingEntity p : server.getEntitiesOfClass(LivingEntity.class,
+                            this.getBoundingBox().inflate(1.6D),
+                            e -> e.isAlive() && !(e instanceof RimecasterLichEntity)
+                                    && (this.shooter == null ||
+                                    (!e.isAlliedTo(this.shooter) && e != this.shooter)))) {
                         p.hurt(server.damageSources().magic(), 5.0F);
                         p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
                                 net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 60, 0));

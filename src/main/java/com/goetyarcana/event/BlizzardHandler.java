@@ -56,8 +56,7 @@ public final class BlizzardHandler {
         // blizzard slow：寒冷群系露天 + 暴风雪 → 缓慢 I（踏雪疾行/霜心坠免疫）
         for (ServerPlayer p : level.players()) {
             var boots = p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET);
-            boolean immune = p.getInventory().contains(
-                    new net.minecraft.world.item.ItemStack(com.goetyarcana.registry.ModItems.EVERWINTER_PENDANT.get()))
+            boolean immune = com.goetyarcana.event.FrostPhase2Handler.hasEverwinterPendant(p)
                     || net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(
                             com.goetyarcana.registry.ModEnchantments.SNOWSTRIDER.get(), boots) > 0;
             if (immune) {

@@ -209,7 +209,7 @@ public final class FrostBossBannerHud implements IGuiOverlay {
             graphics.fillGradient(0, screenHeight - 30, screenWidth, screenHeight, 0x00BCEEFF, col);
         }
 
-        // 2. 凛冬霜巫专属动态进场血条（Y=88 彻底避让 6 行 Boss 版 Jade/WAILA 浮窗）
+        // 2. 凛冬霜巫专属动态进场血条（Y=104 彻底避让 6 行满载 Boss 版 Jade 与第一条原版 BossBar）
         if (ttlTicks <= 0 || trackedEntityId < 0) {
             return;
         }
@@ -223,7 +223,7 @@ public final class FrostBossBannerHud implements IGuiOverlay {
         int barH = 9;
         int cx = screenWidth / 2;
         int shakeX = deflectShakeTicks > 0 ? ((deflectShakeTicks % 2 == 0) ? 2 : -2) : 0;
-        int baseY = 88;
+        int baseY = 104;
         int left = cx - curW / 2 + shakeX;
         int right = left + curW;
 

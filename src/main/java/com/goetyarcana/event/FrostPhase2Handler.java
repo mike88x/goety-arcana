@@ -113,13 +113,22 @@ public final class FrostPhase2Handler {
         }
     }
 
+    public static boolean hasEverwinterPendant(Player player) {
+        if (player.getInventory().contains(new ItemStack(ModItems.EVERWINTER_PENDANT.get()))) {
+            return true;
+        }
+        return net.minecraftforge.fml.ModList.get().isLoaded("curios")
+                && com.goetyarcana.compat.CuriosAmulet.isWorn(player,
+                        ModItems.EVERWINTER_PENDANT.get());
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onWearerHurt(LivingHurtEvent event) {
         if (!(event.getEntity() instanceof Player player) || player.level().isClientSide()
                 || !(player.level() instanceof ServerLevel server)) {
             return;
         }
-        boolean hasPendant = player.getInventory().contains(new ItemStack(ModItems.EVERWINTER_PENDANT.get()));
+        boolean hasPendant = hasEverwinterPendant(player);
         if (!hasPendant) {
             return;
         }
@@ -158,7 +167,7 @@ public final class FrostPhase2Handler {
         var boots = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET);
         boolean snowImmune = EnchantmentHelper.getItemEnchantmentLevel(
                 ModEnchantments.SNOWSTRIDER.get(), boots) > 0
-                || player.getInventory().contains(new ItemStack(ModItems.EVERWINTER_PENDANT.get()));
+                || hasEverwinterPendant(player);
         if (snowImmune && player.isInPowderSnow) {
             var mv = player.getDeltaMovement();
             player.setDeltaMovement(mv.x, Math.max(mv.y, 0.16D), mv.z);

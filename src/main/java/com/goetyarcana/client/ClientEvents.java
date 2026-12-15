@@ -236,6 +236,9 @@ public final class ClientEvents {
             if (net.minecraftforge.fml.ModList.get().isLoaded("curios")) {
                 top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(
                         ModItems.VOID_AMULET.get(), VoidAmuletCurioRenderer::new);
+                top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(
+                        ModItems.EVERWINTER_PENDANT.get(),
+                        com.goetyarcana.client.renderer.EverwinterPendantCurioRenderer::new);
             }
             MinecraftForge.EVENT_BUS.addListener(ClientEvents::onClientTick);
         });

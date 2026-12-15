@@ -37,7 +37,7 @@ public class RimecasterLichRenderer<T extends Mob> extends MobRenderer<T, Rimeca
             new ResourceLocation("goetyarcana", "textures/entity/rimecaster_shield.png");
 
     public RimecasterLichRenderer(EntityRendererProvider.Context ctx) {
-        super(ctx, new RimecasterLichModel<>(ctx.bakeLayer(RimecasterLichModel.LAYER_LOCATION)), 0.72F);
+        super(ctx, new RimecasterLichModel<>(ctx.bakeLayer(RimecasterLichModel.LAYER_LOCATION)), 0.95F);
         this.addLayer(new EyesLayer<>(this) {
             @Override
             public RenderType renderType() {
@@ -67,11 +67,11 @@ public class RimecasterLichRenderer<T extends Mob> extends MobRenderer<T, Rimeca
             return;
         }
 
-        float scale = 1.15F;
+        float scale = 1.42F;
         poseStack.pushPose();
         if (FrostEliteFX.isLichIntroTranslucent(entity.getId())) {
             float alpha = FrostEliteFX.getLichIntroAlpha(entity.getId(), partialTick);
-            scale = Mth.lerp(alpha, 0.82F, 1.15F);
+            scale = Mth.lerp(alpha, 0.95F, 1.42F);
         }
         poseStack.scale(scale, scale, scale);
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
@@ -94,10 +94,10 @@ public class RimecasterLichRenderer<T extends Mob> extends MobRenderer<T, Rimeca
         int b = 255;
 
         int plates = Math.max(1, (int) Math.ceil(st.shieldRatio * 6.0F));
-        double orbitRadius = 1.18D + (deflectFlash ? 0.14D : 0.0D);
+        double orbitRadius = 1.48D + (deflectFlash ? 0.16D : 0.0D);
 
         poseStack.pushPose();
-        poseStack.translate(0.0D, 0.88D, 0.0D);
+        poseStack.translate(0.0D, 1.12D, 0.0D);
         poseStack.mulPose(Axis.YP.rotation(time * 0.055F));
 
         for (int i = 0; i < plates; i++) {
@@ -114,8 +114,8 @@ public class RimecasterLichRenderer<T extends Mob> extends MobRenderer<T, Rimeca
             Matrix4f m4 = last.pose();
             Matrix3f m3 = last.normal();
             int light = 0x00F000F0;
-            float hw = 0.34F;
-            float hh = 0.44F;
+            float hw = 0.42F;
+            float hh = 0.54F;
 
             // 正反双面绘制，采用镂空晶盾贴图（无遮脸毛玻璃块）
             vc.vertex(m4, -hw, -hh, 0.0F).color(r, g, b, alpha).uv(0.0F, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 0, 1).endVertex();

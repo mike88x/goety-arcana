@@ -390,10 +390,11 @@ public final class FrostPhase2FX {
         double rz = d.z - cam.z;
         float curR = d.radius * (0.25F + 0.75F * easeOut(appear));
 
-        // 1. 地面 36 段冰蓝结界环 + 离地 2.85 格高空悬浮副环（地形起伏 1-2 格也完整可见）
+        // 1. 地面 36 段冰蓝结界环 + 离地 2.85 格高空悬浮副环 + 双层极光波浪幕壁（内外层次在 22 格暴雪浓雾中亦清晰可见）
         renderFlatRing(pose, vc, rx, ry, rz, curR, 0.34F, alpha * 0.90F, 98, 228, 255);
         renderFlatRing(pose, vc, rx, ry + 2.85D, rz, curR * 0.94F, 0.22F, alpha * 0.42F, 185, 248, 255);
-        renderBoundaryCurtain(pose, vc, rx, ry, rz, curR, alpha * 0.58F, time);
+        renderBoundaryCurtain(pose, vc, rx, ry, rz, curR, 5.8F, alpha * 0.68F, time, 1.0F);
+        renderBoundaryCurtain(pose, vc, rx, ry, rz, curR * 0.56F, 3.4F, alpha * 0.34F, -time * 1.25F, 0.65F);
 
         // 2. 双层逆旋六芒星霜纹法阵线 + 悬浮高空细六芒星
         renderHexagram(pose, vc, rx, ry + 0.02D, rz, curR * 0.84F, time * 0.012F, alpha * 0.78F, 195, 250, 255);
@@ -502,7 +503,7 @@ public final class FrostPhase2FX {
 
     private static void renderBoundaryCurtain(PoseStack pose, VertexConsumer vc,
                                               double rx, double ry, double rz,
-                                              float r, float alphaF, float time) {
+                                              float r, float baseH, float alphaF, float time, float waveAmp) {
         int aBot = (int) (Mth.clamp(alphaF, 0.0F, 1.0F) * 255.0F);
         if (aBot <= 2) {
             return;
@@ -513,12 +514,11 @@ public final class FrostPhase2FX {
         Matrix3f m3 = last.normal();
         int light = 0x00F000F0;
         int segs = 36;
-        float baseH = 5.8F;
         for (int i = 0; i < segs; i++) {
             float a0 = i * Mth.TWO_PI / segs + time * 0.008F;
             float a1 = (i + 1) * Mth.TWO_PI / segs + time * 0.008F;
-            float h0 = baseH + Mth.sin(a0 * 4.0F + time * 0.06F) * 0.85F;
-            float h1 = baseH + Mth.sin(a1 * 4.0F + time * 0.06F) * 0.85F;
+            float h0 = baseH + Mth.sin(a0 * 4.0F + time * 0.06F) * 0.85F * waveAmp;
+            float h1 = baseH + Mth.sin(a1 * 4.0F + time * 0.06F) * 0.85F * waveAmp;
             float x0 = (float) rx + Mth.cos(a0) * r;
             float z0 = (float) rz + Mth.sin(a0) * r;
             float x1 = (float) rx + Mth.cos(a1) * r;
@@ -680,7 +680,7 @@ public final class FrostPhase2FX {
         vc.vertex(m4, x1 - w, y1, z1 + w).color(r, g, b, a / 2).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
     }
 
-    /** 绘制 8 面完整 3D 立体八面体冰晶（正反双面全向可见，告别单面侧面隐形）。 */
+    /** 绘制纯外表面 8 面透亮 3D 八面体冰晶（消除双面重叠暗块穿插）。 */
     private static void drawOctahedron3D(PoseStack pose, VertexConsumer vc, float s, int r, int g, int b, int a) {
         if (s <= 0.01F || a <= 2) {
             return;
@@ -692,31 +692,25 @@ public final class FrostPhase2FX {
         float w = s * 0.72F;
         float h = s * 1.45F;
 
+        int waistR = Math.min(255, (r + 148) / 2);
+        int waistG = Math.min(255, (g + 244) / 2);
+        int waistB = Math.min(255, (b + 255) / 2);
+
         float[] px = {w, 0.0F, -w, 0.0F};
         float[] pz = {0.0F, w, 0.0F, -w};
         for (int i = 0; i < 4; i++) {
             int n = (i + 1) & 3;
-            // 上半四锥面（退化四边形写三角，正反双面）
-            vc.vertex(m4, 0, h, 0).color(242, 255, 255, a).uv(0.5F, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
-            vc.vertex(m4, px[i], 0, pz[i]).color(r, g, b, a).uv(0, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
-            vc.vertex(m4, px[n], 0, pz[n]).color(r, g, b, a).uv(1, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
-            vc.vertex(m4, 0, h, 0).color(242, 255, 255, a).uv(0.5F, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            // 上半四锥面（纯外向逆时针绕序）
+            vc.vertex(m4, 0, h, 0).color(246, 255, 255, a).uv(0.5F, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            vc.vertex(m4, px[n], 0, pz[n]).color(waistR, waistG, waistB, a).uv(1, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            vc.vertex(m4, px[i], 0, pz[i]).color(waistR, waistG, waistB, a).uv(0, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            vc.vertex(m4, 0, h, 0).color(246, 255, 255, a).uv(0.5F, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
 
-            vc.vertex(m4, 0, h, 0).color(242, 255, 255, a).uv(0.5F, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
-            vc.vertex(m4, px[n], 0, pz[n]).color(r, g, b, a).uv(1, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
-            vc.vertex(m4, px[i], 0, pz[i]).color(r, g, b, a).uv(0, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
-            vc.vertex(m4, 0, h, 0).color(242, 255, 255, a).uv(0.5F, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
-
-            // 下半四锥面（正反双面）
-            vc.vertex(m4, 0, -h, 0).color(42, 160, 232, a).uv(0.5F, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
-            vc.vertex(m4, px[n], 0, pz[n]).color(r, g, b, a).uv(1, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
-            vc.vertex(m4, px[i], 0, pz[i]).color(r, g, b, a).uv(0, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
-            vc.vertex(m4, 0, -h, 0).color(42, 160, 232, a).uv(0.5F, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
-
-            vc.vertex(m4, 0, -h, 0).color(42, 160, 232, a).uv(0.5F, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
-            vc.vertex(m4, px[i], 0, pz[i]).color(r, g, b, a).uv(0, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
-            vc.vertex(m4, px[n], 0, pz[n]).color(r, g, b, a).uv(1, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
-            vc.vertex(m4, 0, -h, 0).color(42, 160, 232, a).uv(0.5F, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, 1, 0).endVertex();
+            // 下半四锥面（纯外向逆时针绕序）
+            vc.vertex(m4, 0, -h, 0).color(68, 192, 248, a).uv(0.5F, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
+            vc.vertex(m4, px[i], 0, pz[i]).color(waistR, waistG, waistB, a).uv(0, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
+            vc.vertex(m4, px[n], 0, pz[n]).color(waistR, waistG, waistB, a).uv(1, 0.5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
+            vc.vertex(m4, 0, -h, 0).color(68, 192, 248, a).uv(0.5F, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m3, 0, -1, 0).endVertex();
         }
     }
 

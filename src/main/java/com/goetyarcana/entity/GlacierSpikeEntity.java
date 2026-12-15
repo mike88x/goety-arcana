@@ -38,7 +38,10 @@ public class GlacierSpikeEntity extends Entity {
         if (!this.damaged && this.tickCount >= 6) {
             this.damaged = true;
             if (this.level() instanceof ServerLevel server) {
-                for (Player p : server.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(1.1D))) {
+                for (net.minecraft.world.entity.LivingEntity p : server.getEntitiesOfClass(
+                        net.minecraft.world.entity.LivingEntity.class,
+                        this.getBoundingBox().inflate(1.1D),
+                        e -> e.isAlive() && !(e instanceof RimecasterLichEntity))) {
                     p.hurt(server.damageSources().magic(), 7.0F);
                     p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
                             net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 80, 1));

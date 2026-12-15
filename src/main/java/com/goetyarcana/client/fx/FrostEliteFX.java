@@ -147,7 +147,7 @@ public final class FrostEliteFX {
                         }),
                 (x, y, z) -> Minecraft.getInstance().execute(() -> {
                     synchronized (FX_LIST) {
-                        FX_LIST.add(new WorldFx(FxKind.RIME_CALLER_PILLAR, x, y, z, 2.2F, 42));
+                        FX_LIST.add(new WorldFx(FxKind.RIME_CALLER_PILLAR, x, y, z, 2.2F, 52));
                     }
                     playFrostSound(x, y, z, "frost.rime_caller_activate", SoundEvents.AMETHYST_BLOCK_CHIME, 1.0F, 1.0F);
                     spawnFrostParticles(x, y + 0.8D, z, 28, 0.24D);
@@ -354,12 +354,21 @@ public final class FrostEliteFX {
                 double ry = fx.y - cam.y;
                 double rz = fx.z - cam.z;
                 switch (fx.kind) {
-                    case RIME_CALLER_PILLAR -> renderHelicalPillar(pose, vc, rx, ry, rz, fx.radius, 18.0F, p, 95, 225, 255, 165);
+                    case RIME_CALLER_PILLAR -> {
+                        // 冲天唤雪仪式：脚下扩散六芒星环 + 头顶 2.4 格起步直冲云霄双层螺旋射线 + 高空极光云环（全程淡入淡出不挡脸）
+                        float env = p < 0.16F ? (p / 0.16F) : (p > 0.62F ? Mth.clamp((1.0F - p) / 0.38F, 0.0F, 1.0F) : 1.0F);
+                        renderRing(pose, vc, rx, ry + 0.16D, rz, 1.2F + 5.8F * p, 0.32F, env * 0.90F, 108, 232, 255);
+                        renderHexStar(pose, vc, rx, ry + 0.18D, rz, 1.4F + 3.0F * p, 0.06F, spinTime * 1.8F + p * 2.0F, env * 0.85F, 215, 252, 255);
+                        renderHelicalPillar(pose, vc, rx, ry + 2.4D, rz, 0.68F, 26.0F, spinTime * 2.2F, 110, 234, 255, (int) (env * 165.0F));
+                        renderHelicalPillar(pose, vc, rx, ry + 2.4D, rz, 0.24F, 26.0F, -spinTime * 2.8F, 235, 254, 255, (int) (env * 215.0F));
+                        renderRing(pose, vc, rx, ry + 18.0D, rz, 1.5F + 9.5F * p, 0.55F, env * 0.82F, 155, 245, 255);
+                    }
                     case INTRO_VORTEX -> {
-                        float fade = (1.0F - p) * 0.90F;
-                        renderRing(pose, vc, rx, ry, rz, fx.radius * p, 0.34F, fade, 110, 232, 255);
-                        renderHexStar(pose, vc, rx, ry + 0.01D, rz, fx.radius * (0.45F + 0.45F * p), 0.055F, spinTime * 1.4F, fade, 215, 252, 255);
-                        renderHelicalPillar(pose, vc, rx, ry, rz, 1.45F, 16.0F, p, 85, 210, 255, 145);
+                        float fade = (1.0F - p) * 0.92F;
+                        renderRing(pose, vc, rx, ry + 0.14D, rz, fx.radius * p, 0.34F, fade, 110, 232, 255);
+                        renderHexStar(pose, vc, rx, ry + 0.16D, rz, fx.radius * (0.45F + 0.45F * p), 0.055F, spinTime * 1.4F, fade, 215, 252, 255);
+                        renderHelicalPillar(pose, vc, rx, ry, rz, 1.25F, 16.0F, p, 85, 210, 255, (int) (fade * 150.0F));
+                        renderHelicalPillar(pose, vc, rx, ry, rz, 0.42F, 16.0F, -p * 1.4F, 225, 252, 255, (int) (fade * 195.0F));
                     }
                     case SHIELD_DEFLECT -> renderRing(pose, vc, rx, ry, rz, 0.35F + fx.radius * p, 0.22F, (1.0F - p) * 0.95F, 195, 250, 255);
                     case RING_BURST -> renderRing(pose, vc, rx, ry, rz, fx.radius * p, 0.34F, (1.0F - p) * 0.90F, 125, 236, 255);
