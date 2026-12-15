@@ -2,9 +2,11 @@ package com.goetyarcana.client;
 
 import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.client.fx.BlizzardWeatherFX;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
@@ -19,18 +21,24 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * 「凛冬霜巫（Rimecaster Lich）」专属寒铁冰晶顶部动态血条 HUD + 暴风雪边缘冻雾提示。
+ * 「凛冬霜巫（Rimecaster Lich）」V1.5 专属寒铁冰冠雕花顶部血条 HUD + 暴风雪边缘冻雾提示。
  * <ul>
- *   <li>进场过场（36 ticks）：称号浮现 → 血条从中央结冰铺开 → 冰盾蓝壳咔嚓扣合锁血；</li>
- *   <li>冰盾存续态：主血条呈冻结暗蓝锁死态，覆从左到右缩减的半透明冰盾条；受非寒冰击打时边框爆闪微震；</li>
- *   <li>破盾瞬间：触发 32 枚双色 HUD 碎冰片从血条炸裂下坠动画，主血条解冻高光；</li>
- *   <li>死亡过场：血条闪烁过载青芒后平缓退场。</li>
+ *   <li>采用 256×128 定制寒铁冰棘雕花图集（{@code textures/gui/frost_boss_bar.png}），含双翼端饰、三叉极冰王冠与标题渐隐铭牌；</li>
+ *   <li>进场过场（40 ticks）：王冠点亮与铭牌浮现 → 雕花双翼自中央对称滑开 → 裂冰护盾从左向右扣合锁血；</li>
+ *   <li>存续期与二阶段：每 2.5s 掠过斜向寒霜扫光，二阶段切换为电冰觉醒王冠与脉动炽冰血条；</li>
+ *   <li>破盾瞬间：触发 40 枚三色菱形 HUD 碎冰片炸裂下坠与全框冰白瞬闪；</li>
+ *   <li>死亡过场：血条平缓淡出，严防死后延迟包诈尸。</li>
  * </ul>
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class FrostBossBannerHud implements IGuiOverlay {
 
-    private static final int INTRO_DURATION = 36;
+    private static final int INTRO_DURATION = 40;
+    private static final int ATLAS_W = 256;
+    private static final int ATLAS_H = 128;
+
+    private static final ResourceLocation BAR_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/gui/frost_boss_bar.png");
 
     private static final class HudShard {
         float x, y, vx, vy;
@@ -55,6 +63,7 @@ public final class FrostBossBannerHud implements IGuiOverlay {
     private static boolean shieldActive = false;
     private static boolean prevShieldActive = false;
     private static boolean dyingState = false;
+    private static boolean phase2State = false;
     private static int ttlTicks = 0;
 
     private static boolean introPlaying = false;
@@ -71,8 +80,16 @@ public final class FrostBossBannerHud implements IGuiOverlay {
                 new FrostBossBannerHud());
     }
 
+    /** 兼容旧版 7 参数入口（默认一阶段外观）。 */
     public static void updateBanner(int entityId, float hp, float shield,
                                     boolean hasShield, boolean showIntro, boolean isDying, int ttl) {
+        updateBanner(entityId, hp, shield, hasShield, showIntro, isDying, false, ttl);
+    }
+
+    /** V1.5 完整同步入口（含二阶段觉醒状态）。 */
+    public static void updateBanner(int entityId, float hp, float shield,
+                                    boolean hasShield, boolean showIntro, boolean isDying,
+                                    boolean isPhase2, int ttl) {
         if (ttl <= 0) {
             if (entityId == trackedEntityId || entityId < 0) {
                 clear();
@@ -109,6 +126,7 @@ public final class FrostBossBannerHud implements IGuiOverlay {
         shieldRatio = clampedShield;
         shieldActive = effectiveShield;
         dyingState = isDying;
+        phase2State = isPhase2;
         ttlTicks = Math.min(200, ttl);
 
         if (showIntro && !introPlaying && !isDying) {
@@ -149,7 +167,7 @@ public final class FrostBossBannerHud implements IGuiOverlay {
                 HudShard s = it.next();
                 s.x += s.vx;
                 s.y += s.vy;
-                s.vy += 0.25F;
+                s.vy += 0.24F;
                 if (++s.age >= s.life) {
                     it.remove();
                 }
@@ -165,6 +183,7 @@ public final class FrostBossBannerHud implements IGuiOverlay {
         shieldActive = false;
         prevShieldActive = false;
         dyingState = false;
+        phase2State = false;
         ttlTicks = 0;
         introPlaying = false;
         introAge = 0;
@@ -178,15 +197,16 @@ public final class FrostBossBannerHud implements IGuiOverlay {
     private static void spawnHudBreakShards() {
         synchronized (HUD_SHARDS) {
             HUD_SHARDS.clear();
-            for (int i = 0; i < 32; i++) {
-                float u = (i / 31.0F) - 0.5F;
-                int rgb = (i % 2 == 0) ? 0xB8F6FF : 0xF2FFFF;
+            for (int i = 0; i < 40; i++) {
+                float u = (i / 39.0F) - 0.5F;
+                int mod = i % 3;
+                int rgb = (mod == 0) ? 0xE6FEFF : (mod == 1 ? 0x76E4FF : 0x2482D6);
                 HUD_SHARDS.add(new HudShard(
-                        u * 196.0F,
-                        0.0F,
-                        u * 4.8F + ((i % 3) - 1) * 0.85F,
-                        -1.6F - (i % 5) * 0.65F,
-                        22 + (i % 8),
+                        u * 198.0F,
+                        ((i % 2 == 0) ? -2.0F : 2.0F),
+                        u * 5.2F + ((i % 3) - 1) * 0.9F,
+                        -1.8F - (i % 6) * 0.55F,
+                        24 + (i % 9),
                         rgb
                 ));
             }
@@ -209,99 +229,169 @@ public final class FrostBossBannerHud implements IGuiOverlay {
             graphics.fillGradient(0, screenHeight - 30, screenWidth, screenHeight, 0x00BCEEFF, col);
         }
 
-        // 2. 凛冬霜巫专属动态进场血条（Y=104 彻底避让 6 行满载 Boss 版 Jade 与第一条原版 BossBar）
+        // 2. 凛冬霜巫专属寒铁冰冠顶部血条（Y=84..129，保留 Y=0..84 彻底避让 6 行满载 Jade）
         if (ttlTicks <= 0 || trackedEntityId < 0) {
             return;
         }
 
         float introT = introPlaying ? Mth.clamp((introAge + partialTick) / INTRO_DURATION, 0.0F, 1.0F) : 1.0F;
-        float barExpand = Mth.clamp((introT - 0.22F) / 0.45F, 0.0F, 1.0F);
+        float titleT = Mth.clamp(introT / 0.32F, 0.0F, 1.0F);
+        float barExpand = Mth.clamp((introT - 0.20F) / 0.48F, 0.0F, 1.0F);
         float shieldClampT = Mth.clamp((introT - 0.65F) / 0.35F, 0.0F, 1.0F);
 
-        int fullW = 204;
-        int curW = Math.max(8, (int) (fullW * easeOutCubic(barExpand)));
-        int barH = 9;
+        int slotW = 200;
+        int slotH = 10;
         int cx = screenWidth / 2;
         int shakeX = deflectShakeTicks > 0 ? ((deflectShakeTicks % 2 == 0) ? 2 : -2) : 0;
-        int baseY = 104;
-        int left = cx - curW / 2 + shakeX;
-        int right = left + curW;
+        int baseY = 111;
+        int frameY = baseY - 9; // 102
+        int slotLeft = cx - slotW / 2 + shakeX;
+        int slotRight = slotLeft + slotW;
 
         float fadeAlpha = dyingState ? Mth.clamp(ttlTicks / 25.0F, 0.15F, 1.0F) : 1.0F;
         int aMask = ((int) (fadeAlpha * 255.0F)) << 24;
 
-        // 标题浮现
-        float titleAlpha = Mth.clamp(introT / 0.35F, 0.0F, 1.0F) * fadeAlpha;
-        int titleOffsetY = (int) ((1.0F - Mth.clamp(introT / 0.35F, 0.0F, 1.0F)) * -5.0F);
-        Component title = Component.translatable("hud.goetyarcana.rimecaster_lich.title");
-        int titleCol = (((int) (titleAlpha * 255.0F)) << 24) | (shieldActive ? 0x9EEFFF : 0xD8F8FF);
-        graphics.drawCenteredString(mc.font, title, cx + shakeX, baseY - 12 + titleOffsetY, titleCol);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
 
-        if (barExpand <= 0.02F) {
-            return;
+        // 2.1 标题渐隐暗蓝铭牌丝带 + 标题浮现
+        float titleAlpha = titleT * fadeAlpha;
+        if (titleAlpha > 0.02F) {
+            int titleSlideY = (int) ((1.0F - titleT) * -4.0F);
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, titleAlpha);
+            graphics.blit(BAR_TEX, cx - 76 + shakeX, frameY - 18 + titleSlideY,
+                    104, 78, 152, 14, ATLAS_W, ATLAS_H);
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+
+            Component title = Component.translatable("hud.goetyarcana.rimecaster_lich.title");
+            int titleRgb = shieldActive ? 0x9EEFFF : (phase2State ? 0xC6F6FF : 0xE2FAFF);
+            int titleCol = (((int) (titleAlpha * 255.0F)) << 24) | titleRgb;
+            graphics.drawCenteredString(mc.font, title, cx + shakeX, frameY - 15 + titleSlideY, titleCol);
         }
 
-        // 寒铁外框与六棱端饰
-        graphics.fill(left - 3, baseY - 3, right + 3, baseY + barH + 3, aMask | 0x09111E);
-        int rimColor = deflectShakeTicks > 0 ? (aMask | 0xFFFFFF) : (shieldActive ? (aMask | 0x76D8FF) : (aMask | 0x4E7299));
-        graphics.fill(left - 2, baseY - 2, right + 2, baseY - 1, rimColor);
-        graphics.fill(left - 2, baseY + barH + 1, right + 2, baseY + barH + 2, rimColor);
-        graphics.fill(left - 2, baseY - 1, left - 1, baseY + barH + 1, rimColor);
-        graphics.fill(right + 1, baseY - 1, right + 2, baseY + barH + 1, rimColor);
-        // 左右棱晶尖角装饰
-        graphics.fill(left - 5, baseY + 2, left - 2, baseY + barH - 2, aMask | 0x8CE8FF);
-        graphics.fill(right + 2, baseY + 2, right + 5, baseY + barH - 2, aMask | 0x8CE8FF);
+        // 2.2 双翼对称滑开的主雕花框 + 内槽绘制
+        int halfFrameW = (int) (128.0F * easeOutCubic(barExpand));
+        int curInnerW = Math.max(0, halfFrameW - 28) * 2;
+        if (curInnerW >= 4) {
+            int curLeft = cx + shakeX - curInnerW / 2;
+            int curRight = curLeft + curInnerW;
 
-        // 底槽
-        graphics.fill(left, baseY, right, baseY + barH, aMask | 0x050912);
+            // 深渊底槽贴图
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, fadeAlpha);
+            graphics.blit(BAR_TEX, curLeft, baseY, 0, 30, curInnerW, slotH, ATLAS_W, ATLAS_H);
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
-        // 扣血拖尾与主体血条
-        int trailW = (int) (curW * Mth.clamp(trailHpRatio, 0.0F, 1.0F));
-        int fillW = (int) (curW * Mth.clamp(hpRatio, 0.0F, 1.0F));
-        if (trailW > fillW) {
-            graphics.fill(left, baseY + 1, left + trailW, baseY + barH - 1, aMask | 0xCFF8FF);
-        }
-        if (fillW > 0) {
-            int topCol = shieldActive ? (aMask | 0x295980) : (aMask | 0x4CE0FF);
-            int botCol = shieldActive ? (aMask | 0x16324E) : (aMask | 0x1B5CB8);
-            graphics.fillGradient(left, baseY + 1, left + fillW, baseY + barH - 1, topCol, botCol);
-        }
+            // 仅在展翼到位阶段绘制完整血条内容，避免开合过程中血量比例跳变
+            float fillFade = fadeAlpha * Mth.clamp((barExpand - 0.35F) / 0.65F, 0.0F, 1.0F);
+            if (fillFade > 0.02F) {
+                int trailW = (int) (curInnerW * Mth.clamp(trailHpRatio, 0.0F, 1.0F));
+                int fillW = (int) (curInnerW * Mth.clamp(hpRatio, 0.0F, 1.0F));
 
-        // 25%/50%/75% 寒铁铆钉刻度
-        for (int m = 1; m <= 3; m++) {
-            int mx = left + (curW * m) / 4;
-            graphics.fill(mx, baseY, mx + 1, baseY + barH, aMask | 0x10223A);
-        }
+                // 扣血拖尾残影
+                if (trailW > fillW) {
+                    int trailA = ((int) (fillFade * 215.0F)) << 24;
+                    graphics.fill(curLeft + fillW, baseY + 1, curLeft + trailW, baseY + slotH - 1, trailA | 0xCFF8FF);
+                }
 
-        // 冰盾半透明锁血外壳覆盖层（从左到右真实缩减 + 右侧冰白切口高光）
-        if (shieldActive && shieldRatio > 0.001F) {
-            int sw = Math.max(2, (int) (curW * shieldRatio * easeOutCubic(shieldClampT)));
-            int sLeft = left;
-            int sRight = Math.min(right, sLeft + sw);
-            int sAlpha = deflectShakeTicks > 0 ? 0xCC : 0x86;
-            graphics.fill(sLeft, baseY - 1, sRight, baseY + barH + 1, (sAlpha << 24) | 0x70E8FF);
-            graphics.fill(sLeft, baseY - 1, sRight, baseY, aMask | 0xE6FFFF);
-            graphics.fill(sLeft, baseY + barH, sRight, baseY + barH + 1, aMask | 0xA8F2FF);
-            graphics.fill(Math.max(sLeft, sRight - 2), baseY - 1, sRight, baseY + barH + 1, aMask | 0xFFFFFF);
+                // 主血槽纹理（盾锁暗冻 / 一阶段极冰 / 二阶段炽冰）
+                if (fillW > 0) {
+                    int barV = shieldActive ? 54 : (phase2State ? 106 : 42);
+                    RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, fillFade);
+                    graphics.blit(BAR_TEX, curLeft, baseY, 0, barV, fillW, slotH, ATLAS_W, ATLAS_H);
+                    RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                }
 
-            if (!introPlaying) {
-                Component shieldHint = Component.translatable("hud.goetyarcana.rimecaster_lich.shield");
-                int hintCol = (deflectShakeTicks > 0 ? 0xFFFFFF : 0x8DE6FF) | (((int) (fadeAlpha * 215.0F)) << 24);
-                graphics.drawCenteredString(mc.font, shieldHint, cx + shakeX, baseY + barH + 5, hintCol);
+                // 每 2.5s (50 ticks) 斜向寒霜扫光，严格裁剪在已填充区域内
+                int activeW = shieldActive
+                        ? Math.max(fillW, (int) (curInnerW * shieldRatio * easeOutCubic(shieldClampT)))
+                        : fillW;
+                int cycle = hudTicks % 50;
+                if (cycle < 18 && activeW > 6 && !dyingState) {
+                    float sp = (cycle + partialTick) / 18.0F;
+                    int sweepX = curLeft - 28 + (int) ((activeW + 28) * sp);
+                    int clipL = Math.max(curLeft, sweepX);
+                    int clipR = Math.min(curLeft + activeW, sweepX + 28);
+                    if (clipR > clipL) {
+                        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, fillFade * 0.90F);
+                        graphics.blit(BAR_TEX, clipL, baseY,
+                                204 + (clipL - sweepX), 106, clipR - clipL, slotH, ATLAS_W, ATLAS_H);
+                        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                    }
+                }
+
+                // 裂冰护盾外壳覆盖层（从右向左缩减 + 右侧交错锯齿炽白裂口）
+                if (shieldActive && shieldRatio > 0.001F) {
+                    int sw = Math.max(2, (int) (curInnerW * shieldRatio * easeOutCubic(shieldClampT)));
+                    int sRight = Math.min(curRight, curLeft + sw);
+                    float shieldBrightness = deflectShakeTicks > 0 ? 1.30F : 1.0F;
+                    RenderSystem.setShaderColor(shieldBrightness, shieldBrightness, 1.0F, fadeAlpha);
+                    graphics.blit(BAR_TEX, curLeft, baseY, 0, 66, sRight - curLeft, slotH, ATLAS_W, ATLAS_H);
+                    RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+
+                    // 右侧锯齿冰裂高光
+                    int jagCol = aMask | 0xF0FFFF;
+                    for (int row = 0; row < slotH; row += 2) {
+                        int jx = sRight - 1 - ((row / 2) % 2);
+                        if (jx >= curLeft) {
+                            graphics.fill(jx, baseY + row, Math.min(curRight, jx + 2), baseY + Math.min(slotH, row + 2), jagCol);
+                        }
+                    }
+
+                    // 进场扣合瞬间冰白闪光
+                    if (introPlaying && shieldClampT > 0.72F) {
+                        float lockFlash = 1.0F - (shieldClampT - 0.72F) / 0.28F;
+                        int lA = ((int) (lockFlash * 150.0F * fadeAlpha)) << 24;
+                        graphics.fill(curLeft, baseY, sRight, baseY + slotH, lA | 0xD8FCFF);
+                    }
+                }
             }
-        } else if (shatterFlashTicks > 0) {
-            int fAlpha = (int) (shatterFlashTicks / 18.0F * 180.0F);
-            graphics.fill(left - 2, baseY - 2, right + 2, baseY + barH + 2, (fAlpha << 24) | 0xE8FFFF);
         }
 
-        // 破盾炸裂 2D 冰晶碎片动画（青白双色）
+        // 2.3 主雕花框双翼对称绘制（确保左右冰棘端饰永远锐利不变形）
+        if (halfFrameW > 0) {
+            float rimGain = deflectShakeTicks > 0 ? 1.35F : 1.0F;
+            RenderSystem.setShaderColor(rimGain, rimGain, 1.0F, fadeAlpha);
+            graphics.blit(BAR_TEX, cx - halfFrameW + shakeX, frameY,
+                    0, 0, halfFrameW, 28, ATLAS_W, ATLAS_H);
+            graphics.blit(BAR_TEX, cx + shakeX, frameY,
+                    ATLAS_W - halfFrameW, 0, halfFrameW, 28, ATLAS_W, ATLAS_H);
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        }
+
+        // 2.4 中央三叉极冰王冠徽记（常态 / 二阶段电冰脉动）
+        float crownAlpha = titleT * fadeAlpha;
+        if (crownAlpha > 0.02F) {
+            int crownU = phase2State ? 52 : 0;
+            float pulse = phase2State ? (1.0F + 0.18F * Mth.sin((hudTicks + partialTick) * 0.22F)) : 1.0F;
+            RenderSystem.setShaderColor(pulse, pulse, 1.0F, crownAlpha);
+            graphics.blit(BAR_TEX, cx - 24 + shakeX, frameY - 6,
+                    crownU, 78, 48, 20, ATLAS_W, ATLAS_H);
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        }
+
+        // 2.5 破盾瞬间全框冰白闪光 & 护盾提示文字
+        if (shieldActive && shieldRatio > 0.001F && !introPlaying && !dyingState) {
+            Component shieldHint = Component.translatable("hud.goetyarcana.rimecaster_lich.shield");
+            int hintCol = (deflectShakeTicks > 0 ? 0xFFFFFF : 0x8DE6FF) | (((int) (fadeAlpha * 215.0F)) << 24);
+            graphics.drawCenteredString(mc.font, shieldHint, cx + shakeX, frameY + 29, hintCol);
+        } else if (shatterFlashTicks > 0) {
+            int fAlpha = (int) (shatterFlashTicks / 18.0F * 190.0F * fadeAlpha);
+            graphics.fill(slotLeft - 2, baseY - 1, slotRight + 2, baseY + slotH + 1, (fAlpha << 24) | 0xECFFFF);
+        }
+
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+
+        // 2.6 40 枚三色菱形 HUD 冰晶碎片动画
         synchronized (HUD_SHARDS) {
             for (HudShard s : HUD_SHARDS) {
                 float p = 1.0F - (s.age / (float) s.life);
                 int sa = ((int) (p * 255.0F)) << 24;
                 int sx = (int) (cx + s.x);
-                int sy = (int) (baseY + barH * 0.5F + s.y);
-                graphics.fill(sx - 1, sy - 1, sx + 2, sy + 2, sa | s.rgb);
+                int sy = (int) (baseY + slotH * 0.5F + s.y);
+                int col = sa | s.rgb;
+                graphics.fill(sx - 1, sy - 1, sx + 2, sy + 2, col);
+                graphics.fill(sx, sy - 2, sx + 1, sy + 3, col);
+                graphics.fill(sx - 2, sy, sx + 3, sy + 1, col);
             }
         }
     }

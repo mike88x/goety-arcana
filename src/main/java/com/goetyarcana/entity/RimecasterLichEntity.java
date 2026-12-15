@@ -46,7 +46,7 @@ public class RimecasterLichEntity extends Monster {
     private int actionId = ACTION_INTRO;
     private int actionTick = 0;
     private int actionDuration = 60;
-    private float shieldHp = 100.0F;
+    private float shieldHp = 60.0F;
     private boolean phase2 = false;
     private boolean shieldActive = true;
     private int deathTicks = 0;
@@ -85,6 +85,10 @@ public class RimecasterLichEntity extends Monster {
 
     public int getActionDuration() {
         return this.actionDuration;
+    }
+
+    public float getMaxShieldHp() {
+        return this.phase2 ? 40.0F : 60.0F;
     }
 
     public float getShieldHp() {
@@ -147,7 +151,7 @@ public class RimecasterLichEntity extends Monster {
             if (this.actionTick >= this.actionDuration) {
                 this.setAction(ACTION_IDLE, 0);
                 this.shieldActive = true;
-                this.shieldHp = 100.0F;
+                this.shieldHp = this.getMaxShieldHp();
             }
             this.syncVisual(server);
             return;
@@ -158,13 +162,16 @@ public class RimecasterLichEntity extends Monster {
             if (this.actionTick >= this.actionDuration) {
                 this.shieldActive = false;
                 this.shieldHp = 0.0F;
-                this.shieldReforgeAt = server.getGameTime() + 600L;
                 this.setAction(ACTION_IDLE, 0);
             }
             this.syncVisual(server);
             return;
         }
         if (this.blinkCooldown > 0) this.blinkCooldown--;
+        if (!this.shieldActive && this.shieldReforgeAt > 0L
+                && server.getGameTime() >= this.shieldReforgeAt) {
+            this.reforgeShield(server);
+        }
         Player target = server.getNearestPlayer(this, 48.0D);
         if (target != null && (target.isCreative() || target.isSpectator())) target = null;
         if (target == null) {
@@ -194,14 +201,6 @@ public class RimecasterLichEntity extends Monster {
         }
         this.getLookControl().setLookAt(target, 30.0F, 30.0F);
         this.faceTarget(target);
-        if (!this.shieldActive && this.shieldReforgeAt > 0L
-                && server.getGameTime() >= this.shieldReforgeAt) {
-            this.shieldActive = true;
-            this.shieldHp = this.phase2 ? 60.0F : 100.0F;
-            this.shieldReforgeAt = 0L;
-            server.playSound(null, this.blockPosition(),
-                    ModSounds.FROST_RIMECASTER_SHIELD_DEFLECT.get(), SoundSource.HOSTILE, 0.8F, 0.6F);
-        }
         if (--this.skillCooldown > 0) {
             this.syncVisual(server);
             return;
@@ -426,7 +425,7 @@ public class RimecasterLichEntity extends Monster {
     private void syncVisual(ServerLevel server) {
         FrostEliteVisuals.syncLichState(this.getId(), this.actionId, this.actionTick,
                 Math.max(1, this.actionDuration), this.getHealth() / this.getMaxHealth(),
-                Math.max(0.0F, this.shieldHp / 100.0F), this.shieldActive, this.phase2,
+                Mth.clamp(this.shieldHp / this.getMaxShieldHp(), 0.0F, 1.0F), this.shieldActive, this.phase2,
                 40);
     }
 
@@ -465,6 +464,7 @@ public class RimecasterLichEntity extends Monster {
                 if (this.shieldHp <= 0.0F) {
                     this.shieldHp = 0.0F;
                     this.shieldActive = false;
+                    this.shieldReforgeAt = server.getGameTime() + this.reforgeDelayTicks();
                     this.setAction(ACTION_SHIELD_STAGGER, 40);
                     FrostEliteVisuals.onShieldBreak(this.getId(), this.getX(), this.getY() + 1.2D, this.getZ());
                     server.playSound(null, this.blockPosition(),
@@ -482,14 +482,35 @@ public class RimecasterLichEntity extends Monster {
         return hurt;
     }
 
-    /** 半血二阶段：只触发一次，重凝 60 盾（无盾/有盾都检查）。 */
+    /** 半血二阶段：只触发一次，重凝 40 盾（无盾/有盾都检查）。 */
     private void checkPhase2() {
         if (this.dying || !this.isAlive()) return;
-        if (!this.phase2 && this.getHealth() < this.getMaxHealth() * 0.5F) {
+        if (!this.phase2 && this.getHealth() < this.getMaxHealth() * 0.5F
+                && this.level() instanceof ServerLevel server) {
             this.phase2 = true;
-            this.shieldActive = true;
-            this.shieldHp = 60.0F;
-            this.shieldReforgeAt = 0L;
+            if (this.actionId == ACTION_SHIELD_STAGGER) {
+                this.setAction(ACTION_IDLE, 0);
+            }
+            this.reforgeShield(server);
+            this.syncVisual(server);
+        }
+    }
+
+    private long reforgeDelayTicks() {
+        float hpRatio = Mth.clamp(this.getHealth() / this.getMaxHealth(), 0.0F, 1.0F);
+        return Math.round(Mth.lerp(hpRatio, 200.0F, 400.0F));
+    }
+
+    private void reforgeShield(ServerLevel server) {
+        this.shieldActive = true;
+        this.shieldHp = this.getMaxShieldHp();
+        this.shieldReforgeAt = 0L;
+        server.playSound(null, this.blockPosition(),
+                ModSounds.FROST_RIMECASTER_SHIELD_DEFLECT.get(), SoundSource.HOSTILE, 0.8F, 0.6F);
+        for (int i = 0; i < 24; i++) {
+            double angle = i * Math.PI * 2.0D / 24;
+            server.sendParticles(ParticleTypes.SNOWFLAKE, this.getX() + 1.88D * Math.cos(angle),
+                    this.getY() + 1.58D, this.getZ() + 1.88D * Math.sin(angle), 1, 0, 0, 0, 0.03D);
         }
     }
 
@@ -549,14 +570,18 @@ public class RimecasterLichEntity extends Monster {
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        this.shieldHp = tag.getFloat("shieldHp");
         this.shieldActive = tag.getBoolean("shieldActive");
         this.phase2 = tag.getBoolean("phase2");
+        this.shieldHp = Mth.clamp(tag.getFloat("shieldHp"), 0.0F, this.getMaxShieldHp());
         this.dying = tag.getBoolean("dying");
         this.shieldReforgeAt = tag.getLong("shieldReforgeAt");
         this.deathTicks = tag.getInt("deathTicks");
         this.actionId = tag.getInt("actionId");
         this.actionTick = tag.getInt("actionTick");
+        // Older saves only scheduled a reforge after stagger ended.
+        if (this.actionId == ACTION_SHIELD_STAGGER && this.shieldReforgeAt == 0L) {
+            this.shieldReforgeAt = this.level().getGameTime() + this.reforgeDelayTicks() - this.actionTick;
+        }
         this.actionDuration = Math.max(1, tag.getInt("actionDuration"));
     }
 }

@@ -143,7 +143,7 @@ public final class FrostEliteFX {
                             boolean intro = (actionId == FrostEliteVisuals.ACTION_INTRO);
                             boolean dying = (actionId == FrostEliteVisuals.ACTION_DYING);
                             FrostBossBannerHud.updateBanner(entityId, st.hpRatio, st.shieldRatio,
-                                    shieldActive, intro, dying, ttl);
+                                    shieldActive, intro, dying, phase2, ttl);
                         }),
                 (x, y, z) -> Minecraft.getInstance().execute(() -> {
                     synchronized (FX_LIST) {

@@ -21,7 +21,7 @@ import org.joml.Matrix4f;
 /**
  * 「凛冬霜巫（Rimecaster Lich）」原生 3D 渲染器（128x128）。
  * <ul>
- *   <li>挂载 {@link EyesLayer} 全亮发光眼眸、冰冠、胸前符石、袖口符文与法杖冰核；</li>
+ *   <li>挂载 {@link EyesLayer} 全亮发光冰冠、胸前符石、袖口符文与法杖冰核；一阶段兜帽下完全蒙面漆黑，二阶段才激活专属双眸层；</li>
  *   <li>开场前 20 ticks 自动使用 {@code entityTranslucent} 平滑浮现；</li>
  *   <li>冰盾存续期在腰腹高度环绕错落倾斜的镂空六角晶盾，受非寒冰击打时外扩白闪，绝不遮挡面部；</li>
  *   <li>死亡过载期禁止原版倒地侧翻，48 ticks 后隐藏本体由 {@code FrostEliteFX} 接管崩碎消散。</li>
@@ -33,6 +33,8 @@ public class RimecasterLichRenderer<T extends Mob> extends MobRenderer<T, Rimeca
             new ResourceLocation("goetyarcana", "textures/entity/rimecaster_lich.png");
     private static final RenderType GLOW = RenderType.eyes(
             new ResourceLocation("goetyarcana", "textures/entity/rimecaster_lich_glow.png"));
+    private static final RenderType PHASE2_EYES = RenderType.eyes(
+            new ResourceLocation("goetyarcana", "textures/entity/rimecaster_lich_eyes.png"));
     private static final ResourceLocation SHIELD_TEX =
             new ResourceLocation("goetyarcana", "textures/entity/rimecaster_shield.png");
 
@@ -42,6 +44,23 @@ public class RimecasterLichRenderer<T extends Mob> extends MobRenderer<T, Rimeca
             @Override
             public RenderType renderType() {
                 return GLOW;
+            }
+        });
+        this.addLayer(new EyesLayer<>(this) {
+            @Override
+            public RenderType renderType() {
+                return PHASE2_EYES;
+            }
+
+            @Override
+            public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight, T entity,
+                               float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks,
+                               float netHeadYaw, float headPitch) {
+                FrostEliteFX.LichClientState st = FrostEliteFX.getState(entity.getId());
+                if (st != null && st.phase2) {
+                    super.render(poseStack, buffer, packedLight, entity, limbSwing, limbSwingAmount,
+                            partialTicks, ageInTicks, netHeadYaw, headPitch);
+                }
             }
         });
     }
