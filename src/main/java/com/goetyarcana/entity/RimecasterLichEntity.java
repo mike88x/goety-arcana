@@ -1,6 +1,7 @@
 package com.goetyarcana.entity;
 
 import com.goetyarcana.event.FrostEliteVisuals;
+import com.goetyarcana.registry.ModDamageTypes;
 import com.goetyarcana.registry.ModItems;
 import com.goetyarcana.registry.ModSounds;
 import net.minecraft.core.BlockPos;
@@ -15,6 +16,10 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
@@ -43,6 +48,12 @@ public class RimecasterLichEntity extends Monster {
     public static final int ACTION_SHIELD_STAGGER = FrostEliteVisuals.ACTION_SHIELD_STAGGER;
     public static final int ACTION_DYING = FrostEliteVisuals.ACTION_DYING;
 
+    private static final float MAX_HIT = 17.0F;
+    private long lastHitTime = Long.MIN_VALUE;
+    private float pendingRemainder;
+    private boolean resolvingHit;
+    private float hitHealthFloor;
+
     private int actionId = ACTION_INTRO;
     private int actionTick = 0;
     private int actionDuration = 60;
@@ -68,7 +79,7 @@ public class RimecasterLichEntity extends Monster {
 
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
-                .add(Attributes.MAX_HEALTH, 240.0D)
+                .add(Attributes.MAX_HEALTH, 190.0D)
                 .add(Attributes.ARMOR, 8.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.24D)
                 .add(Attributes.FOLLOW_RANGE, 48.0D)
@@ -93,6 +104,10 @@ public class RimecasterLichEntity extends Monster {
 
     public float getShieldHp() {
         return this.shieldHp;
+    }
+
+    public boolean isDying() {
+        return this.dying;
     }
 
     public boolean isPhase2() {
@@ -406,12 +421,16 @@ public class RimecasterLichEntity extends Monster {
                 for (int i = 0; i < n; i++) {
                     Vec3 p = this.position().add((this.random.nextDouble() - 0.5D) * 6.0D, 0.0D,
                             (this.random.nextDouble() - 0.5D) * 6.0D);
-                    var type = this.random.nextBoolean()
-                            ? net.minecraft.world.entity.EntityType.STRAY
-                            : net.minecraft.world.entity.EntityType.STRAY;
-                    var mob = type.create(server);
+                    var mob = EntityType.STRAY.create(server);
                     if (mob != null) {
                         mob.moveTo(p.x, p.y, p.z, this.random.nextFloat() * 360.0F, 0.0F);
+                        mob.finalizeSpawn(server, server.getCurrentDifficultyAt(mob.blockPosition()),
+                                MobSpawnType.MOB_SUMMONED, null, null);
+                        if (mob.getMainHandItem().isEmpty()) {
+                            mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+                        }
+                        mob.reassessWeaponGoal();
+                        mob.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
                         mob.getPersistentData().putBoolean("goetyarcana.rime_summon", true);
                         server.addFreshEntity(mob);
                     }
@@ -434,20 +453,13 @@ public class RimecasterLichEntity extends Monster {
         if (this.level().isClientSide()) {
             return false;
         }
-        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-            return super.hurt(source, amount);
+        this.pendingRemainder = 0.0F;
+        if (source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD)) {
+            return this.resolveHit(source, amount, 0.0F);
         }
-        // 防秒杀：单次伤害不超过最大生命的 18%
-        amount = Math.min(amount, this.getMaxHealth() * 0.18F);
-        if (this.actionId == ACTION_INTRO || this.dying) {
+        this.lastHitTime = this.level().getGameTime();
+        if (this.actionId == ACTION_INTRO || this.dying || !(amount > 0.0F)) {
             return false;
-        }
-        if (this.actionId == ACTION_SHIELD_STAGGER) {
-            boolean hurt = super.hurt(source, amount);
-            if (hurt) {
-                this.checkPhase2();
-            }
-            return hurt;
         }
         if (this.shieldActive) {
             if (!this.isIceRelatedDamage(source)) {
@@ -475,11 +487,50 @@ public class RimecasterLichEntity extends Monster {
             }
             return false;
         }
-        boolean hurt = super.hurt(source, amount);
-        if (hurt) {
-            this.checkPhase2();
+        // Nested damage and direct health writes during this attack share one budget.
+        float floor = this.resolvingHit ? this.hitHealthFloor : this.getHealth() - MAX_HIT;
+        if (!this.phase2 && this.getHealth() >= this.getMaxHealth() * 0.5F) {
+            floor = Math.max(1.0F, floor);
+        }
+        float before = this.getHealth();
+        boolean hurt = this.resolveHit(source, Math.min(amount, MAX_HIT), floor);
+        this.checkPhase2();
+        // These two callers immediately settle the unmitigated remainder via setHealth.
+        if (!this.resolvingHit && !this.shieldActive && !this.dying
+                && (source.getDirectEntity() instanceof VoidCreeperServant || source.is(ModDamageTypes.VINE_POISON))) {
+            this.pendingRemainder = amount - Math.max(0.0F, before - this.getHealth());
         }
         return hurt;
+    }
+
+    private boolean resolveHit(DamageSource source, float amount, float floor) {
+        boolean previousHit = this.resolvingHit;
+        float previousFloor = this.hitHealthFloor;
+        this.resolvingHit = true;
+        this.hitHealthFloor = floor;
+        try {
+            return super.hurt(source, amount);
+        } finally {
+            this.hitHealthFloor = previousFloor;
+            this.resolvingHit = previousHit;
+        }
+    }
+
+    @Override
+    public void setHealth(float health) {
+        if (this.resolvingHit) {
+            health = Math.max(health, this.hitHealthFloor);
+        } else if (this.lastHitTime != Long.MIN_VALUE && this.level().getGameTime() == this.lastHitTime
+                && health < this.getHealth()) {
+            float remainder = this.pendingRemainder;
+            this.pendingRemainder = 0.0F;
+            if (remainder <= 0.01F || this.shieldActive || this.actionId == ACTION_INTRO || this.dying) return;
+            health = Math.max(health, this.getHealth() - remainder);
+            super.setHealth(this.phase2 ? health : Math.max(1.0F, health));
+            this.checkPhase2();
+            return;
+        }
+        super.setHealth(health);
     }
 
     /** 半血二阶段：只触发一次，重凝 40 盾（无盾/有盾都检查）。 */
@@ -543,7 +594,8 @@ public class RimecasterLichEntity extends Monster {
 
     @Override
     public void die(DamageSource source) {
-        if (this.dying) {
+        // Some direct-damage callers invoke die() even if setHealth(0) was clamped.
+        if (this.dying || this.getHealth() > 0.0F) {
             return;
         }
         this.dying = true;

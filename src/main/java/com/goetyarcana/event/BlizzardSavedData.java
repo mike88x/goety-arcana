@@ -38,18 +38,29 @@ public class BlizzardSavedData extends SavedData {
     }
 
     public static void start(ServerLevel level, int ticks) {
-        BlizzardSavedData d = get(level);
+        ServerLevel overworld = level.getServer().overworld();
+        BlizzardSavedData d = get(overworld);
         d.active = true;
-        d.untilGameTime = level.getGameTime() + ticks;
+        d.untilGameTime = overworld.getGameTime() + ticks;
+        int rainTicks = (int) Math.min(Integer.MAX_VALUE, Math.max(ticks + 40L, 200L));
+        overworld.setWeatherParameters(0, rainTicks, true, false);
         d.setDirty();
-        FrostEliteVisuals.syncBlizzardState(true, 1.0F, false);
+        FrostEliteVisuals.syncBlizzardState(true, 1.0F, d.bossLocked);
     }
 
     public static void stop(ServerLevel level) {
-        BlizzardSavedData d = get(level);
+        stop(level, true);
+    }
+
+    public static void stop(ServerLevel level, boolean clearVanillaRain) {
+        ServerLevel overworld = level.getServer().overworld();
+        BlizzardSavedData d = get(overworld);
         d.active = false;
         d.bossLocked = false;
         d.setDirty();
+        if (clearVanillaRain && overworld.getLevelData().isRaining()) {
+            overworld.setWeatherParameters(6000, 0, false, false);
+        }
         FrostEliteVisuals.syncBlizzardState(false, 0.0F, false);
     }
 }

@@ -3,9 +3,16 @@ package com.goetyarcana.event;
 import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.entity.RimecasterLichEntity;
 import com.goetyarcana.registry.ModEntities;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.TimeArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.event.CommandEvent;
+import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -15,6 +22,55 @@ import net.minecraftforge.fml.common.Mod;
 public final class BlizzardHandler {
 
     private BlizzardHandler() {
+    }
+
+    @SubscribeEvent
+    public static void registerCommands(RegisterCommandsEvent event) {
+        var weather = event.getDispatcher().getRoot().getChild("weather");
+        if (weather == null) return;
+        weather.addChild(Commands.literal("blizzard")
+                .requires(src -> src.hasPermission(2))
+                .executes(ctx -> startBlizzard(ctx.getSource(), 6000))
+                .then(Commands.argument("duration", TimeArgument.time(1))
+                        .executes(ctx -> startBlizzard(ctx.getSource(), ctx.getArgument("duration", Integer.class))))
+                // Vanilla 1.20.1 has no minute suffix. Keep the native time parser first.
+                .then(Commands.argument("minutes", StringArgumentType.word())
+                        .executes(ctx -> {
+                            String value = StringArgumentType.getString(ctx, "minutes");
+                            if (value.matches("[0-9]+(?:[.][0-9]+)?m")) {
+                                long ticks = Math.round(Double.parseDouble(value.substring(0, value.length() - 1)) * 1200);
+                                if (ticks >= 1 && ticks <= Integer.MAX_VALUE) {
+                                    return startBlizzard(ctx.getSource(), (int) ticks);
+                                }
+                            }
+                            ctx.getSource().sendFailure(Component.literal("时长无效，请使用 600、30s、5m 或 1d。"));
+                            return 0;
+                        }))
+                .build());
+    }
+
+    private static int startBlizzard(CommandSourceStack source, int duration) {
+        BlizzardSavedData.start(source.getServer().overworld(), duration);
+        source.sendSuccess(() -> Component.literal("已开启暴风雪，持续 " + duration + " ticks。"), true);
+        return 1;
+    }
+
+    @SubscribeEvent
+    public static void onCommand(CommandEvent event) {
+        var context = event.getParseResults().getContext().getLastChild();
+        var nodes = context.getNodes();
+        if (nodes.size() < 2 || !nodes.get(0).getNode().getName().equals("weather")
+                || !nodes.get(1).getNode().getName().equals("clear")) return;
+        CommandSourceStack source = event.getParseResults().getContext().getSource();
+        if (BlizzardSavedData.get(source.getServer().overworld()).bossLocked) {
+            source.sendFailure(Component.literal("凛冬霜巫的寒域锁定了暴风雪，击败它前无法放晴！"));
+            event.setCanceled(true);
+        }
+    }
+
+    private static boolean hasLivingLich(ServerLevel level, ServerPlayer player) {
+        return !level.getEntitiesOfClass(RimecasterLichEntity.class, player.getBoundingBox().inflate(96.0D),
+                lich -> lich.isAlive() && !lich.isDying()).isEmpty();
     }
 
     @SubscribeEvent
@@ -28,30 +84,29 @@ public final class BlizzardHandler {
         }
         ServerLevel level = server.overworld();
         BlizzardSavedData d = BlizzardSavedData.get(level);
-        if (!d.active) {
-            return;
-        }
         long now = level.getGameTime();
-        // 存活霜巫锁天
-        boolean locked = false;
-        for (ServerPlayer p : level.players()) {
-            if (!level.getEntitiesOfClass(RimecasterLichEntity.class,
-                    p.getBoundingBox().inflate(96.0D)).isEmpty()) {
-                locked = true;
-                break;
-            }
-        }
-        d.bossLocked = locked;
-        if (!locked && now >= d.untilGameTime) {
-            d.active = false;
-            d.bossLocked = false;
+        boolean locked = level.players().stream().anyMatch(player -> hasLivingLich(level, player));
+        // Level.isRaining() follows the interpolated rain strength and lags behind /weather.
+        boolean raining = level.getLevelData().isRaining();
+        if (locked) {
+            d.active = true;
+            d.bossLocked = true;
+            d.untilGameTime = Math.max(d.untilGameTime, now + 200L);
+            if (!raining) level.setWeatherParameters(0, 6000, true, false);
             d.setDirty();
-            FrostEliteVisuals.syncBlizzardState(false, 0.0F, false);
-            return;
+            FrostEliteVisuals.syncBlizzardState(true, 1.0F, true);
+        } else {
+            if (!d.active) return;
+            if (!raining || now >= d.untilGameTime) {
+                BlizzardSavedData.stop(level, raining);
+                return;
+            }
+            if (d.bossLocked) {
+                d.bossLocked = false;
+                d.setDirty();
+            }
+            FrostEliteVisuals.syncBlizzardState(true, 0.6F, false);
         }
-        d.setDirty();
-        float intensity = locked ? 1.0F : 0.6F;
-        FrostEliteVisuals.syncBlizzardState(true, intensity, locked);
 
         // blizzard slow：寒冷群系露天 + 暴风雪 → 缓慢 I（踏雪疾行/霜心坠免疫）
         for (ServerPlayer p : level.players()) {
@@ -82,8 +137,7 @@ public final class BlizzardHandler {
             if (!level.getBiome(pos).value().coldEnoughToSnow(pos)) {
                 continue;
             }
-            if (!level.getEntitiesOfClass(RimecasterLichEntity.class,
-                    p.getBoundingBox().inflate(96.0D)).isEmpty()) {
+            if (hasLivingLich(level, p)) {
                 continue;
             }
             int y = level.getHeight(
