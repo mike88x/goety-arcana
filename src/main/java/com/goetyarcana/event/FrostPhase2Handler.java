@@ -43,11 +43,15 @@ public final class FrostPhase2Handler {
     }
 
     public static void riseSpikes(ServerLevel level, double x, double y, double z) {
+        riseSpikes(level, x, y, z, null);
+    }
+
+    public static void riseSpikes(ServerLevel level, double x, double y, double z, LivingEntity owner) {
         for (int i = 0; i < 5; i++) {
             double ang = (Math.PI * 2.0D / 5.0D) * i;
             double ox = x + Math.cos(ang) * 2.2D;
             double oz = z + Math.sin(ang) * 2.2D;
-            GlacierSpikeEntity spike = new GlacierSpikeEntity(level, ox, y, oz, null, 50);
+            GlacierSpikeEntity spike = new GlacierSpikeEntity(level, ox, y, oz, owner, 50);
             level.addFreshEntity(spike);
             FrostEliteVisuals.onGlacierSpikeErupt(ox, y, oz);
         }

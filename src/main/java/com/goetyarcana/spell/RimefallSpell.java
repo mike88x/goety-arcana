@@ -78,6 +78,6 @@ public class RimefallSpell extends Spell {
         FrostPhase2Visuals.onRimefallCast(point.x, groundY, point.z, true);
         level.playSound(null, caster.blockPosition(), ModSounds.FROST_RIMEFALL_CAST.get(),
                 SoundSource.PLAYERS, 1.0F, 1.0F);
-        FrostPhase2Handler.schedule(level, 30, () -> FrostPhase2Handler.riseSpikes(level, point.x, groundY, point.z));
+        FrostPhase2Handler.schedule(level, 30, () -> FrostPhase2Handler.riseSpikes(level, point.x, groundY, point.z, caster));
     }
 }

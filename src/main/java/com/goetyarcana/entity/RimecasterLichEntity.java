@@ -46,6 +46,7 @@ public class RimecasterLichEntity extends Monster {
     private boolean shieldActive = true;
     private int deathTicks = 0;
     private boolean dying = false;
+    private int nextMoveTick;
     private int skillCooldown = 40;
     private long shieldReforgeAt = 0L;
     private int icicleTick = 0;
@@ -93,6 +94,11 @@ public class RimecasterLichEntity extends Monster {
         this.actionId = id;
         this.actionTick = 0;
         this.actionDuration = duration;
+    }
+
+    @Override
+    protected void tickDeath() {
+        // The server tick owns the full 60-tick death sequence.
     }
 
     @Override
@@ -148,7 +154,14 @@ public class RimecasterLichEntity extends Monster {
             this.syncVisual(server);
             return;
         }
-        if (this.actionId == ACTION_CAST_ICICLE || this.actionId == ACTION_CAST_ICE_WALL
+        Player target = server.getNearestPlayer(this, 48.0D);
+        if (target != null && (target.isCreative() || target.isSpectator())) target = null;
+        if (target == null) {
+            this.getNavigation().stop();
+        } else {
+            this.updateSpacing(target, this.distanceTo(target));
+        }
+        if (this.actionId == ACTION_CAST_FROST_ORB || this.actionId == ACTION_CAST_ICICLE || this.actionId == ACTION_CAST_ICE_WALL
                 || this.actionId == ACTION_CAST_GLACIER_SPIKE || this.actionId == ACTION_CAST_SUMMON) {
             if (this.actionTick >= this.actionDuration) {
                 this.execAction(server);
@@ -159,13 +172,11 @@ public class RimecasterLichEntity extends Monster {
             return;
         }
         // idle：转向最近玩家 + 选技能
-        Player target = server.getNearestPlayer(this, 48.0D);
-        if (target == null || target.isCreative() || target.isSpectator()) {
+        if (target == null) {
             this.syncVisual(server);
             return;
         }
         this.getLookControl().setLookAt(target, 30.0F, 30.0F);
-        this.getNavigation().moveTo(target, 1.0D);
         this.faceTarget(target);
         if (!this.shieldActive && this.shieldReforgeAt > 0L
                 && server.getGameTime() >= this.shieldReforgeAt) {
@@ -182,6 +193,8 @@ public class RimecasterLichEntity extends Monster {
         double dist = this.distanceTo(target);
         if (dist > 15.0D) {
             this.setAction(ACTION_CAST_ICE_WALL, 20);
+        } else if (dist < 10.0D && this.random.nextFloat() < 0.6F) {
+            this.setAction(ACTION_CAST_FROST_ORB, 16);
         } else if (this.getHealth() < this.getMaxHealth() * 0.8F && this.countMinions(server) < 3) {
             this.setAction(ACTION_CAST_SUMMON, 24);
         } else if (this.random.nextBoolean()) {
@@ -190,6 +203,23 @@ public class RimecasterLichEntity extends Monster {
             this.setAction(ACTION_CAST_GLACIER_SPIKE, 22);
         }
         this.syncVisual(server);
+    }
+
+    private void updateSpacing(Player target, double dist) {
+        if (this.tickCount >= this.nextMoveTick) {
+            this.nextMoveTick = this.tickCount + 7;
+            if (dist < 7.0D) {
+                Vec3 away = new Vec3(this.getX() - target.getX(), 0, this.getZ() - target.getZ());
+                if (away.lengthSqr() < 1.0E-4D) away = new Vec3(1, 0, 0);
+                Vec3 retreat = away.normalize().yRot(this.random.nextBoolean() ? 0.25F : -0.25F).scale(4.5D);
+                this.getNavigation().stop();
+                this.getNavigation().moveTo(this.getX() + retreat.x, this.getY(), this.getZ() + retreat.z, 1.05D);
+            } else if (dist <= 14.0D) {
+                this.getNavigation().stop();
+            } else {
+                this.getNavigation().moveTo(target, 0.85D);
+            }
+        }
     }
 
     private void faceTarget(LivingEntity target) {
@@ -203,7 +233,7 @@ public class RimecasterLichEntity extends Monster {
 
     private int countMinions(ServerLevel server) {
         return server.getEntitiesOfClass(Monster.class, this.getBoundingBox().inflate(20.0D),
-                m -> m != this).size();
+                m -> m.isAlive() && m.getPersistentData().getBoolean("goetyarcana.rime_summon")).size();
     }
 
     private void execAction(ServerLevel server) {
@@ -212,6 +242,18 @@ public class RimecasterLichEntity extends Monster {
             return;
         }
         switch (this.actionId) {
+            case ACTION_CAST_FROST_ORB -> {
+                server.playSound(null, this.blockPosition(), ModSounds.FROST_RIMECASTER_ORB.get(),
+                        SoundSource.HOSTILE, 1.0F, 1.0F);
+                Vec3 aim = target.getBoundingBox().getCenter().subtract(this.getEyePosition());
+                int count = 1 + this.random.nextInt(3);
+                for (int i = 0; i < count; i++) {
+                    Vec3 dir = aim.yRot((i - (count - 1) * 0.5F) * 0.10F);
+                    FrostOrbEntity orb = new FrostOrbEntity(server, this);
+                    orb.shoot(dir.x, dir.y, dir.z, 1.4F, 0.0F);
+                    server.addFreshEntity(orb);
+                }
+            }
             case ACTION_CAST_ICICLE -> {
                 server.playSound(null, this.blockPosition(),
                         ModSounds.FROST_RIMECASTER_ICICLE_CAST.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
@@ -347,6 +389,7 @@ public class RimecasterLichEntity extends Monster {
 
     /** 半血二阶段：只触发一次，重凝 60 盾（无盾/有盾都检查）。 */
     private void checkPhase2() {
+        if (this.dying || !this.isAlive()) return;
         if (!this.phase2 && this.getHealth() < this.getMaxHealth() * 0.5F) {
             this.phase2 = true;
             this.shieldActive = true;

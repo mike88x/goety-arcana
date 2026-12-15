@@ -1,7 +1,10 @@
 package com.goetyarcana.entity;
 
 import com.goetyarcana.event.FrostEliteVisuals;
+import com.goetyarcana.event.FrostPhase2Visuals;
 import com.goetyarcana.registry.ModDamageTypes;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import com.goetyarcana.registry.ModSounds;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -21,6 +24,7 @@ public class FallingIcicleEntity extends Entity {
     private int landedTicks = 0;
     private int life = 80;
     private LivingEntity shooter;
+    private java.util.UUID shooterId;
 
     public FallingIcicleEntity(EntityType<? extends FallingIcicleEntity> type, Level level) {
         super(type, level);
@@ -31,6 +35,30 @@ public class FallingIcicleEntity extends Entity {
         this(com.goetyarcana.registry.ModEntities.FALLING_ICICLE.get(), level);
         this.setPos(x, y, z);
         this.shooter = owner;
+        this.shooterId = owner == null ? null : owner.getUUID();
+    }
+
+    static void hitArea(ServerLevel server, Entity impact, LivingEntity owner, double radius,
+                        float damage, int slowTicks, int slowLevel) {
+        boolean playerCast = owner instanceof Player;
+        for (LivingEntity e : server.getEntitiesOfClass(LivingEntity.class, impact.getBoundingBox().inflate(radius))) {
+            if (!e.isAlive() || e == owner || (owner != null && (owner.isAlliedTo(e) || e.isAlliedTo(owner)))) continue;
+            if ((owner == null || owner instanceof RimecasterLichEntity)
+                    && (e instanceof RimecasterLichEntity || e.getPersistentData().getBoolean("goetyarcana.rime_summon"))) continue;
+
+            boolean shatter = playerCast && (e.getTicksFrozen() > 0 || e.hasEffect(MobEffects.MOVEMENT_SLOWDOWN));
+            var source = playerCast ? ModDamageTypes.source(server, ModDamageTypes.FROST_SPLASH, impact, owner)
+                    : server.damageSources().magic();
+            float shield = e instanceof RimecasterLichEntity lich ? lich.getShieldHp() : 0.0F;
+            boolean hurt = e.hurt(source, damage + (shatter ? 3.0F : 0.0F));
+            // Shield absorption returns false even when the hit removed shield HP.
+            if (!hurt && !(e instanceof RimecasterLichEntity lich && lich.getShieldHp() < shield)) continue;
+            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, slowTicks, slowLevel));
+            if (playerCast) {
+                e.setTicksFrozen(Math.min(300, e.getTicksFrozen() + 100));
+                if (shatter) FrostPhase2Visuals.onShatterBurst(e.getX(), e.getY() + 0.8D, e.getZ(), 2.6F);
+            }
+        }
     }
 
     public void setTargetY(double y) {
@@ -47,6 +75,13 @@ public class FallingIcicleEntity extends Entity {
         if (this.level().isClientSide()) {
             return;
         }
+        if (this.shooter == null && this.shooterId != null && this.level() instanceof ServerLevel server) {
+            if (!(server.getEntity(this.shooterId) instanceof LivingEntity owner)) {
+                this.discard();
+                return;
+            }
+            this.shooter = owner;
+        }
         if (this.tickCount > 200) {
             this.discard();
             return;
@@ -61,15 +96,7 @@ public class FallingIcicleEntity extends Entity {
                     FrostEliteVisuals.onIcicleImpact(this.getX(), this.getY(), this.getZ());
                     server.playSound(null, this.blockPosition(),
                             ModSounds.FROST_RIMECASTER_ICICLE_CAST.get(), SoundSource.HOSTILE, 0.8F, 1.2F);
-                    for (LivingEntity p : server.getEntitiesOfClass(LivingEntity.class,
-                            this.getBoundingBox().inflate(1.6D),
-                            e -> e.isAlive() && !(e instanceof RimecasterLichEntity)
-                                    && (this.shooter == null ||
-                                    (!e.isAlliedTo(this.shooter) && e != this.shooter)))) {
-                        p.hurt(server.damageSources().magic(), 5.0F);
-                        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                                net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 60, 0));
-                    }
+                    hitArea(server, this, this.shooter, 1.6D, 5.0F, 60, 0);
                 }
             } else {
                 this.setPos(this.getX(), ny, this.getZ());
@@ -79,7 +106,7 @@ public class FallingIcicleEntity extends Entity {
         this.landedTicks++;
         if (this.level() instanceof ServerLevel server && this.landedTicks > 8) {
             // 玩家靠近可敲碎（对附近霜巫造成寒冰飞溅削盾）
-            boolean broken = !server.getEntitiesOfClass(Player.class,
+            boolean broken = this.shooter instanceof RimecasterLichEntity && !server.getEntitiesOfClass(Player.class,
                     this.getBoundingBox().inflate(1.3D)).isEmpty();
             if (broken || this.landedTicks > this.life) {
                 if (broken) {
@@ -95,6 +122,7 @@ public class FallingIcicleEntity extends Entity {
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
+        this.shooterId = tag.hasUUID("Shooter") ? tag.getUUID("Shooter") : null;
         this.targetY = tag.getDouble("targetY");
         this.landed = tag.getBoolean("landed");
         this.landedTicks = tag.getInt("landedTicks");
@@ -102,6 +130,7 @@ public class FallingIcicleEntity extends Entity {
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
+        if (this.shooterId != null) tag.putUUID("Shooter", this.shooterId);
         tag.putDouble("targetY", this.targetY);
         tag.putBoolean("landed", this.landed);
         tag.putInt("landedTicks", this.landedTicks);

@@ -7,7 +7,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.ThrowableProjectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
@@ -38,13 +38,25 @@ public class FrostOrbEntity extends ThrowableProjectile {
     }
 
     @Override
+    protected boolean canHitEntity(Entity e) {
+        Entity owner = this.getOwner();
+        return super.canHitEntity(e) && e instanceof LivingEntity && e != owner
+                && !(e instanceof RimecasterLichEntity)
+                && (owner == null || (!owner.isAlliedTo(e) && !e.isAlliedTo(owner)))
+                && !e.getPersistentData().getBoolean("goetyarcana.rime_summon");
+    }
+
+    @Override
     protected void onHitEntity(EntityHitResult result) {
         super.onHitEntity(result);
         if (this.level().isClientSide()) {
             return;
         }
-        if (result.getEntity() instanceof Player p) {
-            p.hurt(this.damageSources().magic(), this.damage);
+        if (result.getEntity() instanceof LivingEntity p && p.hurt(this.damageSources().magic(), this.damage)) {
+            Entity owner = this.getOwner();
+            if (owner != null && owner.distanceToSqr(p) < 49.0D) {
+                p.knockback(0.35D, owner.getX() - p.getX(), owner.getZ() - p.getZ());
+            }
             p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 1));
             p.setTicksFrozen(Math.min(300, p.getTicksFrozen() + 120));
         }

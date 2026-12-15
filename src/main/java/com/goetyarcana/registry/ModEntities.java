@@ -27,7 +27,7 @@ public final class ModEntities {
             ENTITY_TYPES.register("rimecaster_lich", () -> EntityType.Builder
                     .<com.goetyarcana.entity.RimecasterLichEntity>of(
                             com.goetyarcana.entity.RimecasterLichEntity::new, MobCategory.MONSTER)
-                    .sized(0.8F, 2.4F).clientTrackingRange(16).build(GoetyArcanaMod.MOD_ID + ":rimecaster_lich"));
+                    .sized(1.0F, 2.9F).clientTrackingRange(16).build(GoetyArcanaMod.MOD_ID + ":rimecaster_lich"));
 
     public static final RegistryObject<EntityType<com.goetyarcana.entity.FallingIcicleEntity>> FALLING_ICICLE =
             ENTITY_TYPES.register("falling_icicle", () -> EntityType.Builder

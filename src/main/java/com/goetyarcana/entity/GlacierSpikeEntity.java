@@ -4,12 +4,14 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 
 /** 追踪冰刺：纯 Entity 视觉+短促伤害，不阻挡不刷血条。 */
 public class GlacierSpikeEntity extends Entity {
 
+    private LivingEntity shooter;
+    private java.util.UUID shooterId;
     private int life = 60;
     private boolean damaged = false;
 
@@ -19,10 +21,12 @@ public class GlacierSpikeEntity extends Entity {
     }
 
     public GlacierSpikeEntity(ServerLevel level, double x, double y, double z,
-                              net.minecraft.world.entity.LivingEntity owner, int life) {
+                              LivingEntity owner, int life) {
         this(com.goetyarcana.registry.ModEntities.GLACIER_SPIKE.get(), level);
         this.setPos(x, y, z);
         this.life = life;
+        this.shooter = owner;
+        this.shooterId = owner == null ? null : owner.getUUID();
     }
 
     @Override
@@ -35,17 +39,17 @@ public class GlacierSpikeEntity extends Entity {
         if (this.level().isClientSide()) {
             return;
         }
+        if (this.shooter == null && this.shooterId != null && this.level() instanceof ServerLevel server) {
+            if (!(server.getEntity(this.shooterId) instanceof LivingEntity owner)) {
+                this.discard();
+                return;
+            }
+            this.shooter = owner;
+        }
         if (!this.damaged && this.tickCount >= 6) {
             this.damaged = true;
             if (this.level() instanceof ServerLevel server) {
-                for (net.minecraft.world.entity.LivingEntity p : server.getEntitiesOfClass(
-                        net.minecraft.world.entity.LivingEntity.class,
-                        this.getBoundingBox().inflate(1.1D),
-                        e -> e.isAlive() && !(e instanceof RimecasterLichEntity))) {
-                    p.hurt(server.damageSources().magic(), 7.0F);
-                    p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                            net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 80, 1));
-                }
+                FallingIcicleEntity.hitArea(server, this, this.shooter, 1.1D, 7.0F, 80, 1);
             }
         }
         if (--this.life <= 0) {
@@ -55,12 +59,14 @@ public class GlacierSpikeEntity extends Entity {
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
+        this.shooterId = tag.hasUUID("Shooter") ? tag.getUUID("Shooter") : null;
         this.life = tag.getInt("life");
         this.damaged = tag.getBoolean("damaged");
     }
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
+        if (this.shooterId != null) tag.putUUID("Shooter", this.shooterId);
         tag.putInt("life", this.life);
         tag.putBoolean("damaged", this.damaged);
     }

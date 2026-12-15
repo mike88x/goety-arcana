@@ -43,6 +43,7 @@ public class RimecasterStaffItem extends DarkStaff {
                 long now = server.getGameTime();
                 long ready = sp.getPersistentData().getLong("goetyarcana.permafrost_cd");
                 if (now < ready) {
+                    if (ready - now > 780L) return InteractionResultHolder.fail(stack);
                     sp.displayClientMessage(Component.translatable(
                             "message.goetyarcana.permafrost.cooling"), true);
                     return InteractionResultHolder.fail(stack);
