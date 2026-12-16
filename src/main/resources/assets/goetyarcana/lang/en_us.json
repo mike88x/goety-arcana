@@ -241,6 +241,7 @@
   "message.goetyarcana.blizzard.start": "A biting blizzard suddenly engulfs the frozen wastes...",
   "message.goetyarcana.blizzard.locked": "The Rimecaster Lich's magic locks the blizzard in place.",
   "message.goetyarcana.blizzard.wrong_biome": "Only freezing biomes answer the Rime-Caller's chime.",
+  "hud.goetyarcana.rimecaster_lich.finale": "Rime Finale · Survive the Storm!",
   "hud.goetyarcana.rimecaster_lich.title": "Rimecaster Lich",
   "hud.goetyarcana.rimecaster_lich.shield": "Glacial Ward · Frost Attacks Only",
   "subtitles.goetyarcana.frost.blizzard_wind_loop": "Blizzard howls",

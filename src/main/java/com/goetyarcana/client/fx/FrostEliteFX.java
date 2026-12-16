@@ -18,6 +18,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -47,6 +48,7 @@ public final class FrostEliteFX {
     public static final class LichClientState {
         public int entityId;
         public int actionId = FrostEliteVisuals.ACTION_NONE;
+        public int prevActionId = FrostEliteVisuals.ACTION_NONE;
         public int actionTick = 0;
         public int actionDuration = 1;
         public float hpRatio = 1.0F;
@@ -60,6 +62,7 @@ public final class FrostEliteFX {
     private enum FxKind {
         RIME_CALLER_PILLAR,
         INTRO_VORTEX,
+        PHASE2_ASCEND,
         SHIELD_DEFLECT,
         RING_BURST,
         SHIELD_BREAK_BURST,
@@ -71,13 +74,20 @@ public final class FrostEliteFX {
 
     private static final class WorldFx {
         final FxKind kind;
-        final double x, y, z;
+        final int entityId;
+        double x, y, z;
         final float radius;
         final int duration;
         int age = 0;
+        boolean burstFired = false;
 
         WorldFx(FxKind kind, double x, double y, double z, float radius, int duration) {
+            this(kind, -1, x, y, z, radius, duration);
+        }
+
+        WorldFx(FxKind kind, int entityId, double x, double y, double z, float radius, int duration) {
             this.kind = kind;
+            this.entityId = entityId;
             this.x = x;
             this.y = y;
             this.z = z;
@@ -131,6 +141,7 @@ public final class FrostEliteFX {
                                 s.entityId = id;
                                 return s;
                             });
+                            st.prevActionId = st.actionId;
                             st.actionId = actionId;
                             st.actionTick = actionTick;
                             st.actionDuration = Math.max(1, actionDuration);
@@ -140,10 +151,42 @@ public final class FrostEliteFX {
                             st.phase2 = phase2;
                             st.ttl = Math.max(st.ttl, ttl);
 
+                            boolean switchedAction = (st.prevActionId != actionId);
+                            if (switchedAction) {
+                                ClientLevel lvl = Minecraft.getInstance().level;
+                                Entity ent = (lvl != null) ? lvl.getEntity(entityId) : null;
+                                if (ent != null) {
+                                    double ex = ent.getX();
+                                    double ey = ent.getY();
+                                    double ez = ent.getZ();
+                                    if (actionId == FrostEliteVisuals.ACTION_PHASE2_ASCEND) {
+                                        synchronized (FX_LIST) {
+                                            FX_LIST.add(new WorldFx(FxKind.PHASE2_ASCEND, entityId, ex, ey, ez, 4.8F, Math.max(40, actionDuration)));
+                                        }
+                                        playFrostSound(ex, ey, ez, "frost.rimecaster_intro", SoundEvents.PLAYER_HURT_FREEZE, 1.25F, 1.12F);
+                                        spawnFrostParticles(ex, ey + 1.2D, ez, 32, 0.28D);
+                                    } else if (actionId == FrostEliteVisuals.ACTION_STAFF_SHOVE) {
+                                        synchronized (FX_LIST) {
+                                            FX_LIST.add(new WorldFx(FxKind.RING_BURST, ex, ey + 1.15D, ez, 2.4F, 12));
+                                        }
+                                        spawnBurstShards(ex, ey + 1.25D, ez, 14, 0.28D, 0.14F, 16);
+                                        playFrostSound(ex, ey, ez, "frost.rimecaster_shield_deflect", SoundEvents.AMETHYST_BLOCK_HIT, 1.0F, 0.78F);
+                                    } else if (actionId == FrostEliteVisuals.ACTION_DYING) {
+                                        synchronized (FX_LIST) {
+                                            if (!hasEntityFx(entityId, FxKind.DEATH_OVERLOAD)) {
+                                                FX_LIST.add(new WorldFx(FxKind.DEATH_OVERLOAD, entityId, ex, ey, ez, 4.4F, Math.max(65, actionDuration + 5)));
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
                             boolean intro = (actionId == FrostEliteVisuals.ACTION_INTRO);
                             boolean dying = (actionId == FrostEliteVisuals.ACTION_DYING);
+                            boolean ascending = (actionId == FrostEliteVisuals.ACTION_PHASE2_ASCEND);
+                            float actionProgress = Mth.clamp(actionTick / (float) Math.max(1, actionDuration), 0.0F, 1.0F);
                             FrostBossBannerHud.updateBanner(entityId, st.hpRatio, st.shieldRatio,
-                                    shieldActive, intro, dying, phase2, ttl);
+                                    shieldActive, intro, dying, phase2, ttl, ascending, actionProgress);
                         }),
                 (x, y, z) -> Minecraft.getInstance().execute(() -> {
                     synchronized (FX_LIST) {
@@ -214,7 +257,12 @@ public final class FrostEliteFX {
                 }),
                 (entityId, x, y, z) -> Minecraft.getInstance().execute(() -> {
                     synchronized (FX_LIST) {
-                        FX_LIST.add(new WorldFx(FxKind.DEATH_OVERLOAD, x, y, z, 4.0F, 65));
+                        if (!hasEntityFx(entityId, FxKind.DEATH_OVERLOAD)) {
+                            LichClientState st = STATES.get(entityId);
+                            int dur = (st != null && st.actionId == FrostEliteVisuals.ACTION_DYING)
+                                    ? Math.max(65, st.actionDuration + 5) : 65;
+                            FX_LIST.add(new WorldFx(FxKind.DEATH_OVERLOAD, entityId, x, y, z, 4.4F, dur));
+                        }
                     }
                     playFrostSound(x, y, z, "frost.rimecaster_death", SoundEvents.WITHER_DEATH, 1.3F, 1.35F);
                 })
@@ -283,22 +331,57 @@ public final class FrostEliteFX {
             while (fit.hasNext()) {
                 WorldFx fx = fit.next();
                 fx.age++;
-                if (fx.kind == FxKind.DEATH_OVERLOAD) {
-                    if (fx.age < 48 && fx.age % 2 == 0) {
-                        double ang = fx.age * 0.55D;
-                        double r = 0.65D + 0.45D * (1.0D - fx.age / 48.0D);
+                if (fx.entityId >= 0) {
+                    Entity ent = level.getEntity(fx.entityId);
+                    if (ent != null) {
+                        fx.x = ent.getX();
+                        fx.y = ent.getY();
+                        fx.z = ent.getZ();
+                    }
+                }
+                if (fx.kind == FxKind.PHASE2_ASCEND) {
+                    float ascP = fx.age / (float) fx.duration;
+                    if (fx.age % 2 == 0) {
+                        double ang = fx.age * 0.48D;
+                        double r = 1.45D - ascP * 0.4D;
                         level.addParticle(ParticleTypes.SNOWFLAKE,
                                 fx.x + Math.cos(ang) * r,
-                                fx.y + 0.4D + (fx.age / 48.0D) * 2.2D,
+                                fx.y + 0.3D + ascP * 2.5D,
                                 fx.z + Math.sin(ang) * r,
-                                -Math.sin(ang) * 0.06D, 0.14D, Math.cos(ang) * 0.06D);
-                    } else if (fx.age == 48) {
-                        spawnBurstShards(fx.x, fx.y + 1.2D, fx.z, 72, 0.46D, 0.24F, 48);
-                        spawnFrostParticles(fx.x, fx.y + 1.2D, fx.z, 65, 0.38D);
+                                0.0D, 0.08D, 0.0D);
+                    }
+                    if (!fx.burstFired && ascP >= 0.55F) {
+                        fx.burstFired = true;
+                        spawnBurstShards(fx.x, fx.y + 1.5D, fx.z, 36, 0.38D, 0.20F, 28);
+                        spawnFrostParticles(fx.x, fx.y + 1.5D, fx.z, 40, 0.34D);
+                        playFrostSound(fx.x, fx.y, fx.z, "frost.rimecaster_shield_break", SoundEvents.GLASS_BREAK, 1.05F, 1.15F);
+                    }
+                } else if (fx.kind == FxKind.DEATH_OVERLOAD) {
+                    float dp = fx.age / (float) fx.duration;
+                    boolean entityGone = (fx.entityId >= 0 && level.getEntity(fx.entityId) == null);
+                    int burstAge = Math.max(45, (int) (fx.duration * 0.85F));
+                    if (!fx.burstFired && fx.age < burstAge) {
+                        if (fx.age % 2 == 0) {
+                            double ang = fx.age * 0.55D;
+                            double r = 0.75D + 0.55D * (1.0D - dp);
+                            level.addParticle(ParticleTypes.SNOWFLAKE,
+                                    fx.x + Math.cos(ang) * r,
+                                    fx.y + 0.4D + dp * 2.6D,
+                                    fx.z + Math.sin(ang) * r,
+                                    -Math.sin(ang) * 0.06D, 0.14D, Math.cos(ang) * 0.06D);
+                        }
+                        if (entityGone && fx.age >= 45) {
+                            fx.age = burstAge;
+                        }
+                    }
+                    if (!fx.burstFired && fx.age >= burstAge) {
+                        fx.burstFired = true;
+                        spawnBurstShards(fx.x, fx.y + 1.2D, fx.z, 88, 0.48D, 0.25F, 52);
+                        spawnFrostParticles(fx.x, fx.y + 1.2D, fx.z, 72, 0.40D);
                         if (spawnAfter == null) {
                             spawnAfter = new ArrayList<>(1);
                         }
-                        spawnAfter.add(new WorldFx(FxKind.LOOT_BEACON, fx.x, fx.y, fx.z, 0.45F, 100));
+                        spawnAfter.add(new WorldFx(FxKind.LOOT_BEACON, fx.x, fx.y, fx.z, 0.48F, 120));
                     }
                 }
                 if (fx.age >= fx.duration) {
@@ -370,6 +453,7 @@ public final class FrostEliteFX {
                         renderHelicalPillar(pose, vc, rx, ry, rz, 1.25F, 16.0F, p, 85, 210, 255, (int) (fade * 150.0F));
                         renderHelicalPillar(pose, vc, rx, ry, rz, 0.42F, 16.0F, -p * 1.4F, 225, 252, 255, (int) (fade * 195.0F));
                     }
+                    case PHASE2_ASCEND -> renderPhase2Ascend(pose, vc, rx, ry, rz, fx.radius, p, spinTime);
                     case SHIELD_DEFLECT -> renderRing(pose, vc, rx, ry, rz, 0.35F + fx.radius * p, 0.22F, (1.0F - p) * 0.95F, 195, 250, 255);
                     case RING_BURST -> renderRing(pose, vc, rx, ry, rz, fx.radius * p, 0.34F, (1.0F - p) * 0.90F, 125, 236, 255);
                     case SHIELD_BREAK_BURST -> {
@@ -426,27 +510,52 @@ public final class FrostEliteFX {
         renderHexStar(pose, vc, rx, ry + 0.015D, rz, r * 0.76F, 0.042F, spinTime * 1.6F + p * 1.2F, outerAlpha * 0.85F, 165, 245, 255);
     }
 
+    private static boolean hasEntityFx(int entityId, FxKind kind) {
+        for (WorldFx fx : FX_LIST) {
+            if (fx.entityId == entityId && fx.kind == kind) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void renderPhase2Ascend(PoseStack pose, VertexConsumer vc,
+                                          double rx, double ry, double rz, float maxR, float p, float spinTime) {
+        float fade = p < 0.18F ? (p / 0.18F) : (p > 0.78F ? Mth.clamp((1.0F - p) / 0.22F, 0.0F, 1.0F) : 1.0F);
+        renderRing(pose, vc, rx, ry + 0.10D, rz, 1.2F + (maxR - 1.2F) * p, 0.28F, fade * 0.90F, 125, 238, 255);
+        renderHexStar(pose, vc, rx, ry + 0.12D, rz, 1.3F + maxR * 0.62F * p, 0.055F, spinTime * 2.1F, fade * 0.88F, 225, 253, 255);
+        renderHexStar(pose, vc, rx, ry + 0.14D, rz, 0.9F + maxR * 0.42F * p, 0.042F, -spinTime * 2.8F, fade * 0.75F, 110, 228, 255);
+        for (int k = 0; k < 2; k++) {
+            float rp = (p * 2.2F + k * 0.5F) % 1.0F;
+            renderRing(pose, vc, rx, ry + 0.25D + rp * 3.0D, rz, 2.2F - rp * 0.9F, 0.18F, Mth.sin(rp * Mth.PI) * fade * 0.92F, 200, 250, 255);
+        }
+        if (p >= 0.52F) {
+            float bp = Mth.clamp((p - 0.52F) / 0.28F, 0.0F, 1.0F);
+            renderRing(pose, vc, rx, ry + 1.4D, rz, 0.8F + bp * 5.2F, 0.36F, (1.0F - bp) * 0.95F, 240, 255, 255);
+        }
+    }
+
     private static void renderDeathOverload(PoseStack pose, VertexConsumer vc,
                                             double rx, double ry, double rz, float p, float spinTime) {
-        if (p < 0.75F) {
-            float up = p / 0.75F;
-            // 外层 16 段宽幅渐隐螺旋霜幕 + 内层 12 段纯白细核（告别纯色塑料直筒）
-            renderHelicalPillar(pose, vc, rx, ry, rz, 0.95F + up * 0.85F, 14.0F + up * 8.0F, up, 110, 232, 255, 135);
-            renderHelicalPillar(pose, vc, rx, ry, rz, 0.34F + up * 0.22F, 12.0F + up * 7.0F, up * 1.3F, 235, 254, 255, 195);
-            // 3 道随进度螺旋上升收束的冰环
+        if (p < 0.85F) {
+            float up = p / 0.85F;
+            float pulse = 0.88F + 0.12F * Mth.sin(spinTime * 6.5F);
+            // 外层 16 段加亮渐隐螺旋霜幕 + 内层高亮度白芯，白天暴雪雾下依然通透清晰
+            renderHelicalPillar(pose, vc, rx, ry, rz, 1.05F + up * 0.90F, 15.0F + up * 8.0F, up * 2.4F, 150, 242, 255, (int) (175 * pulse));
+            renderHelicalPillar(pose, vc, rx, ry, rz, 0.40F + up * 0.24F, 13.0F + up * 7.0F, -up * 3.0F, 244, 255, 255, (int) (235 * pulse));
             for (int k = 0; k < 3; k++) {
-                float phase = (up * 1.8F + k / 3.0F) % 1.0F;
-                float ringR = Mth.lerp(phase, 2.2F, 0.45F);
-                double ringY = ry + 0.15D + phase * 3.4D;
-                float ringA = Mth.sin(phase * Mth.PI) * 0.92F;
-                renderRing(pose, vc, rx, ringY, rz, ringR, 0.18F, ringA, 210, 252, 255);
+                float phase = (up * 3.2F + k / 3.0F) % 1.0F;
+                float ringR = Mth.lerp(phase, 2.6F, 0.55F);
+                double ringY = ry + 0.20D + phase * 3.8D;
+                float ringA = Mth.sin(phase * Mth.PI) * 0.95F;
+                renderRing(pose, vc, rx, ringY, rz, ringR, 0.20F, ringA, 225, 254, 255);
             }
-            renderHexStar(pose, vc, rx, ry + 0.04D, rz, 2.1F - up * 0.5F, 0.06F, spinTime * 2.5F, 0.85F, 180, 248, 255);
+            renderHexStar(pose, vc, rx, ry + 0.05D, rz, 2.5F - up * 0.4F, 0.065F, spinTime * 2.8F, 0.92F, 200, 252, 255);
         } else {
-            // 第 48 tick 崩解：内白外青双层冲击波 + 中心爆闪
-            float boom = (p - 0.75F) / 0.25F;
-            renderRing(pose, vc, rx, ry + 1.0D, rz, 0.6F + boom * 5.8F, 0.42F, (1.0F - boom) * 0.98F, 242, 255, 255);
-            renderRing(pose, vc, rx, ry + 0.95D, rz, 0.9F + boom * 4.4F, 0.55F, (1.0F - boom) * 0.88F, 92, 224, 255);
+            // 第 85% 节点终爆崩解：内白外青 7.0 格双层冲击波
+            float boom = (p - 0.85F) / 0.15F;
+            renderRing(pose, vc, rx, ry + 1.0D, rz, 0.7F + boom * 7.0F, 0.48F, (1.0F - boom) * 0.98F, 245, 255, 255);
+            renderRing(pose, vc, rx, ry + 0.95D, rz, 1.0F + boom * 5.2F, 0.62F, (1.0F - boom) * 0.92F, 118, 236, 255);
         }
     }
 

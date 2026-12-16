@@ -125,7 +125,7 @@ public final class BlizzardHandler {
         }
 
         // 自然生成：寒冷群系 + 暴风雪 + 周围无存活霜巫
-        if (server.getTickCount() % 200 != 0) {
+        if (server.getTickCount() % 200 != 0 || now < d.nextNaturalSpawnAt) {
             return;
         }
         for (ServerPlayer p : level.players()) {
@@ -137,7 +137,7 @@ public final class BlizzardHandler {
             if (!level.getBiome(pos).value().coldEnoughToSnow(pos)) {
                 continue;
             }
-            if (hasLivingLich(level, p)) {
+            if (!level.getEntitiesOfClass(RimecasterLichEntity.class, p.getBoundingBox().inflate(96.0D)).isEmpty()) {
                 continue;
             }
             int y = level.getHeight(

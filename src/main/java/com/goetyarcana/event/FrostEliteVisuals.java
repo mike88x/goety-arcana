@@ -37,8 +37,14 @@ public final class FrostEliteVisuals {
     /** 冰盾被击破后的大硬直易伤窗口（推荐 40 ticks / 2 秒）。 */
     public static final int ACTION_SHIELD_STAGGER = 16;
 
-    /** 专属死亡过载冰裂崩解演出（推荐 60 ticks / 3 秒后执行 discard + 爆战利品）。 */
+    /** 专属死亡临别冰锥暴雨绝唱演出（推荐 200 ticks / 10 秒后执行正式死亡掉落与 discard）。 */
     public static final int ACTION_DYING = 17;
+
+    /** 半血二阶段飞升展环觉醒演出（推荐 70 ticks / 3.5 秒，期间无敌）。 */
+    public static final int ACTION_PHASE2_ASCEND = 18;
+
+    /** 近身法杖肘击/横扫强制击退（推荐 14 ticks / 0.7 秒）。 */
+    public static final int ACTION_STAFF_SHOVE = 19;
 
     // -----------------------------------------------------------------------
     // 双端 Sink 接口定义

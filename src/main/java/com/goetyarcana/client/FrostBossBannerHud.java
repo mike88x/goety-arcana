@@ -64,6 +64,8 @@ public final class FrostBossBannerHud implements IGuiOverlay {
     private static boolean prevShieldActive = false;
     private static boolean dyingState = false;
     private static boolean phase2State = false;
+    private static boolean ascendingState = false;
+    private static float actionProgress = 0.0F;
     private static int ttlTicks = 0;
 
     private static boolean introPlaying = false;
@@ -86,10 +88,17 @@ public final class FrostBossBannerHud implements IGuiOverlay {
         updateBanner(entityId, hp, shield, hasShield, showIntro, isDying, false, ttl);
     }
 
-    /** V1.5 完整同步入口（含二阶段觉醒状态）。 */
+    /** V1.5 同步入口（向后兼容 8 参数）。 */
     public static void updateBanner(int entityId, float hp, float shield,
                                     boolean hasShield, boolean showIntro, boolean isDying,
                                     boolean isPhase2, int ttl) {
+        updateBanner(entityId, hp, shield, hasShield, showIntro, isDying, isPhase2, ttl, false, 0.0F);
+    }
+
+    /** V1.6 完整同步入口（含二阶段飞升无敌态与演出进度）。 */
+    public static void updateBanner(int entityId, float hp, float shield,
+                                    boolean hasShield, boolean showIntro, boolean isDying,
+                                    boolean isPhase2, int ttl, boolean isAscending, float progress) {
         if (ttl <= 0) {
             if (entityId == trackedEntityId || entityId < 0) {
                 clear();
@@ -127,6 +136,8 @@ public final class FrostBossBannerHud implements IGuiOverlay {
         shieldActive = effectiveShield;
         dyingState = isDying;
         phase2State = isPhase2;
+        ascendingState = isAscending && !isDying;
+        actionProgress = Mth.clamp(progress, 0.0F, 1.0F);
         ttlTicks = Math.min(200, ttl);
 
         if (showIntro && !introPlaying && !isDying) {
@@ -184,6 +195,8 @@ public final class FrostBossBannerHud implements IGuiOverlay {
         prevShieldActive = false;
         dyingState = false;
         phase2State = false;
+        ascendingState = false;
+        actionProgress = 0.0F;
         ttlTicks = 0;
         introPlaying = false;
         introAge = 0;
@@ -248,7 +261,12 @@ public final class FrostBossBannerHud implements IGuiOverlay {
         int slotLeft = cx - slotW / 2 + shakeX;
         int slotRight = slotLeft + slotW;
 
-        float fadeAlpha = dyingState ? Mth.clamp(ttlTicks / 25.0F, 0.15F, 1.0F) : 1.0F;
+        float fadeAlpha = dyingState
+                ? (actionProgress < 0.85F ? 1.0F : Mth.clamp((1.0F - actionProgress) / 0.15F, 0.15F, 1.0F))
+                : 1.0F;
+        if (dyingState && ttlTicks < 25) {
+            fadeAlpha = Math.min(fadeAlpha, Mth.clamp(ttlTicks / 25.0F, 0.15F, 1.0F));
+        }
         int aMask = ((int) (fadeAlpha * 255.0F)) << 24;
 
         RenderSystem.enableBlend();
@@ -301,6 +319,15 @@ public final class FrostBossBannerHud implements IGuiOverlay {
                     RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
                 }
 
+                // 临别冰雨绝唱期或二阶段飞升期：槽内极冰过载脉冲光晕
+                if (dyingState) {
+                    int pulseA = (int) ((0.35F + 0.30F * Mth.sin((hudTicks + partialTick) * 0.40F)) * 255.0F * fadeAlpha);
+                    graphics.fill(curLeft, baseY + 1, curRight, baseY + slotH - 1, (pulseA << 24) | 0xA8F2FF);
+                } else if (ascendingState) {
+                    int ascA = (int) ((0.28F + 0.25F * Mth.sin((hudTicks + partialTick) * 0.35F)) * 255.0F * fadeAlpha);
+                    graphics.fill(curLeft, baseY + 1, curRight, baseY + slotH - 1, (ascA << 24) | 0xD2FAFF);
+                }
+
                 // 每 2.5s (50 ticks) 斜向寒霜扫光，严格裁剪在已填充区域内
                 int activeW = shieldActive
                         ? Math.max(fillW, (int) (curInnerW * shieldRatio * easeOutCubic(shieldClampT)))
@@ -349,7 +376,8 @@ public final class FrostBossBannerHud implements IGuiOverlay {
 
         // 2.3 主雕花框双翼对称绘制（确保左右冰棘端饰永远锐利不变形）
         if (halfFrameW > 0) {
-            float rimGain = deflectShakeTicks > 0 ? 1.35F : 1.0F;
+            float rimGain = deflectShakeTicks > 0 ? 1.35F
+                    : (ascendingState ? (1.15F + 0.20F * Mth.sin((hudTicks + partialTick) * 0.32F)) : 1.0F);
             RenderSystem.setShaderColor(rimGain, rimGain, 1.0F, fadeAlpha);
             graphics.blit(BAR_TEX, cx - halfFrameW + shakeX, frameY,
                     0, 0, halfFrameW, 28, ATLAS_W, ATLAS_H);
@@ -358,22 +386,26 @@ public final class FrostBossBannerHud implements IGuiOverlay {
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
 
-        // 2.4 中央三叉极冰王冠徽记（常态 / 二阶段电冰脉动）
+        // 2.4 中央三叉极冰王冠徽记（常态 / 二阶段及飞升电冰脉动）
         float crownAlpha = titleT * fadeAlpha;
         if (crownAlpha > 0.02F) {
-            int crownU = phase2State ? 52 : 0;
-            float pulse = phase2State ? (1.0F + 0.18F * Mth.sin((hudTicks + partialTick) * 0.22F)) : 1.0F;
+            boolean brightCrown = phase2State || ascendingState;
+            int crownU = brightCrown ? 52 : 0;
+            float pulse = brightCrown ? (1.0F + 0.18F * Mth.sin((hudTicks + partialTick) * 0.22F)) : 1.0F;
             RenderSystem.setShaderColor(pulse, pulse, 1.0F, crownAlpha);
             graphics.blit(BAR_TEX, cx - 24 + shakeX, frameY - 6,
                     crownU, 78, 48, 20, ATLAS_W, ATLAS_H);
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
 
-        // 2.5 破盾瞬间全框冰白闪光 & 护盾提示文字
-        if (shieldActive && shieldRatio > 0.001F && !introPlaying && !dyingState) {
+        // 2.5 破盾瞬间全框冰白闪光 & 护盾/绝唱提示文字（带极淡暗蓝底衬提升白天可读性）
+        if (dyingState && actionProgress < 0.85F) {
+            Component finaleHint = Component.translatable("hud.goetyarcana.rimecaster_lich.finale");
+            drawHintWithBackdrop(mc, graphics, finaleHint, cx + shakeX, frameY + 29, 0xFFE8FCFF, fadeAlpha);
+        } else if (shieldActive && shieldRatio > 0.001F && !introPlaying && !dyingState) {
             Component shieldHint = Component.translatable("hud.goetyarcana.rimecaster_lich.shield");
-            int hintCol = (deflectShakeTicks > 0 ? 0xFFFFFF : 0x8DE6FF) | (((int) (fadeAlpha * 215.0F)) << 24);
-            graphics.drawCenteredString(mc.font, shieldHint, cx + shakeX, frameY + 29, hintCol);
+            int rgb = deflectShakeTicks > 0 ? 0xFFFFFF : 0x9EEFFF;
+            drawHintWithBackdrop(mc, graphics, shieldHint, cx + shakeX, frameY + 29, rgb, fadeAlpha);
         } else if (shatterFlashTicks > 0) {
             int fAlpha = (int) (shatterFlashTicks / 18.0F * 190.0F * fadeAlpha);
             graphics.fill(slotLeft - 2, baseY - 1, slotRight + 2, baseY + slotH + 1, (fAlpha << 24) | 0xECFFFF);
@@ -394,6 +426,15 @@ public final class FrostBossBannerHud implements IGuiOverlay {
                 graphics.fill(sx - 2, sy, sx + 3, sy + 1, col);
             }
         }
+    }
+
+    private static void drawHintWithBackdrop(Minecraft mc, GuiGraphics graphics, Component text,
+                                             int centerX, int y, int rgb, float fadeAlpha) {
+        int textW = mc.font.width(text);
+        int bgA = ((int) (0x66 * fadeAlpha)) << 24;
+        graphics.fill(centerX - textW / 2 - 4, y - 1, centerX + textW / 2 + 4, y + 10, bgA | 0x061322);
+        int textCol = (rgb & 0x00FFFFFF) | (((int) (fadeAlpha * 235.0F)) << 24);
+        graphics.drawCenteredString(mc.font, text, centerX, y, textCol);
     }
 
     private static float easeOutCubic(float t) {

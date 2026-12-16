@@ -236,12 +236,13 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
         FrostEliteFX.LichClientState st = FrostEliteFX.getState(entity.getId());
         boolean p2 = st != null && st.phase2;
 
-        // 1. 鲜活大法师悬浮呼吸与御风前倾
+        // 1. 鲜活大法师悬浮呼吸与御风前倾（二阶段全程略高悬浮）
         float breath = Mth.sin(ageInTicks * 0.085F);
         float hover = breath * 2.8F;
+        float baseY = p2 ? -9.2F : -5.6F;
         float moveTilt = Math.min(0.28F, limbSwingAmount * 0.42F);
 
-        this.bodyPivot.y = -5.6F + hover;
+        this.bodyPivot.y = baseY + hover;
         this.bodyPivot.xRot = moveTilt;
         this.bodyPivot.zRot = Mth.sin(ageInTicks * 0.055F) * 0.045F;
         this.bodyPivot.yRot = Mth.sin(ageInTicks * 0.045F) * 0.05F;
@@ -263,9 +264,9 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
         this.robeLeft.zRot = -0.16F - 0.06F * Mth.cos(ageInTicks * 0.12F);
         this.robeRight.zRot = 0.16F + 0.06F * Mth.cos(ageInTicks * 0.12F);
 
-        // 3. 背后 8 枚背刃径向呼吸伸缩与波浪倾摆 + 杖芯自转
-        float ringRadius = BASE_PRISM_RADIUS + breath * 1.1F + (p2 ? 0.9F : 0.0F);
-        this.setPrismsRing(ringRadius, 0.0F, p2 ? 0.22F : 0.16F, ageInTicks, p2 ? 0.065F : 0.032F);
+        // 3. 背后 8 枚背刃径向呼吸伸缩与波浪倾摆 + 杖芯自转（二阶段常驻展开）
+        float ringRadius = (p2 ? 17.2F : BASE_PRISM_RADIUS) + breath * (p2 ? 1.4F : 1.1F);
+        this.setPrismsRing(ringRadius, p2 ? 0.24F : 0.0F, p2 ? 0.22F : 0.16F, ageInTicks, p2 ? 0.075F : 0.032F);
         this.staffCore.yRot = ageInTicks * (p2 ? 0.12F : 0.08F);
 
         // 4. 默认大法师冷酷握杖 + 左手虚托寒气仪态
@@ -308,7 +309,7 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
                         this.setPrismsRing(Mth.lerp(t, 10.8F, 18.2F), 0.35F * t, 0.28F, ageInTicks, 0.14F);
                     } else {
                         float t = easeInOutSine((p - 0.75F) / 0.25F);
-                        this.bodyPivot.y = Mth.lerp(t, -10.0F, -5.6F + hover);
+                        this.bodyPivot.y = Mth.lerp(t, -10.0F, baseY + hover);
                         this.bodyPivot.xRot = Mth.lerp(t, -0.18F, 0.0F);
                         this.headPivot.xRot = Mth.lerp(t, -0.28F, 0.0F);
                         this.rightArm.xRot = Mth.lerp(t, -1.95F, -0.45F);
@@ -323,7 +324,7 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
                     // 天降冰锥：仰天高举法杖指苍穹 → 轰然前劈下挥 → 收势
                     if (p < 0.42F) {
                         float t = easeOutCubic(p / 0.42F);
-                        this.bodyPivot.y = -5.6F + hover - t * 2.4F;
+                        this.bodyPivot.y = baseY + hover - t * 2.4F;
                         this.bodyPivot.xRot = -0.20F * t;
                         this.headPivot.xRot = -0.36F * t;
                         this.rightArm.xRot = Mth.lerp(t, -0.45F, -2.65F);
@@ -334,7 +335,7 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
                         this.setPrismsRing(ringRadius + 2.2F * t, -0.25F * t, 0.20F, ageInTicks, 0.09F);
                     } else if (p < 0.68F) {
                         float t = easeOutCubic((p - 0.42F) / 0.26F);
-                        this.bodyPivot.y = -5.6F + hover - 2.4F * (1.0F - t);
+                        this.bodyPivot.y = baseY + hover - 2.4F * (1.0F - t);
                         this.bodyPivot.xRot = Mth.lerp(t, -0.20F, 0.24F);
                         this.headPivot.xRot = Mth.lerp(t, -0.36F, 0.08F);
                         this.rightArm.xRot = Mth.lerp(t, -2.65F, -0.55F);
@@ -389,7 +390,7 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
                     // 追踪冰刺：拔高仰身竖擎法杖 → 身形下压竖杖猛力贯地（背刃前指）→ 抽杖回位
                     if (p < 0.40F) {
                         float t = easeOutCubic(p / 0.40F);
-                        this.bodyPivot.y = -5.6F + hover - 3.2F * t;
+                        this.bodyPivot.y = baseY + hover - 3.2F * t;
                         this.bodyPivot.xRot = -0.22F * t;
                         this.headPivot.xRot = -0.25F * t;
                         this.rightArm.xRot = Mth.lerp(t, -0.45F, -2.35F);
@@ -399,7 +400,7 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
                         this.setPrismsRing(ringRadius + 1.8F * t, -0.35F * t, 0.18F, ageInTicks, 0.09F);
                     } else if (p < 0.66F) {
                         float t = easeOutCubic((p - 0.40F) / 0.26F);
-                        this.bodyPivot.y = -5.6F + hover - 3.2F * (1.0F - t) + 2.2F * t;
+                        this.bodyPivot.y = baseY + hover - 3.2F * (1.0F - t) + 2.2F * t;
                         this.bodyPivot.xRot = Mth.lerp(t, -0.22F, 0.26F);
                         this.headPivot.xRot = Mth.lerp(t, -0.25F, 0.14F);
                         this.rightArm.xRot = Mth.lerp(t, -2.35F, -0.35F);
@@ -408,7 +409,7 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
                         this.setPrismsRing(ringRadius + 2.8F, 0.45F * t, 0.26F, ageInTicks, 0.13F);
                     } else {
                         float t = easeInOutSine((p - 0.66F) / 0.34F);
-                        this.bodyPivot.y = -5.6F + hover + 2.2F * (1.0F - t);
+                        this.bodyPivot.y = baseY + hover + 2.2F * (1.0F - t);
                         this.bodyPivot.xRot = 0.26F * (1.0F - t);
                         this.rightArm.xRot = Mth.lerp(t, -0.35F, -0.45F);
                         this.staffRoot.xRot = Mth.lerp(t, 1.88F, 1.38F);
@@ -429,7 +430,7 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
                         this.setPrismsRing(ringRadius - 1.8F * t, 0.0F, 0.10F, ageInTicks, 0.05F);
                     } else if (p < 0.72F) {
                         float t = easeOutCubic((p - 0.38F) / 0.34F);
-                        this.bodyPivot.y = -5.6F + hover - 2.6F * t;
+                        this.bodyPivot.y = baseY + hover - 2.6F * t;
                         this.bodyPivot.xRot = Mth.lerp(t, 0.16F, -0.16F);
                         this.headPivot.xRot = Mth.lerp(t, 0.14F, -0.22F);
                         this.rightArm.xRot = -1.28F;
@@ -442,7 +443,7 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
                         this.setPrismsRing(ringRadius + 4.2F * t, 0.22F * t, 0.30F, ageInTicks, 0.14F);
                     } else {
                         float t = easeInOutSine((p - 0.72F) / 0.28F);
-                        this.bodyPivot.y = -5.6F + hover - 2.6F * (1.0F - t);
+                        this.bodyPivot.y = baseY + hover - 2.6F * (1.0F - t);
                         this.bodyPivot.xRot = -0.16F * (1.0F - t);
                         this.rightArm.xRot = Mth.lerp(t, -1.28F, -0.45F);
                         this.rightArm.zRot = Mth.lerp(t, 1.25F, 0.12F);
@@ -455,7 +456,7 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
                 case FrostEliteVisuals.ACTION_CAST_SUMMON -> {
                     // 暴雪唤灵：右手举杖两周旋杖 + 左掌平伸画阵 + 8 刃交替起伏疾旋
                     float env = Mth.sin(p * Mth.PI);
-                    this.bodyPivot.y = -5.6F + hover - 2.2F * env;
+                    this.bodyPivot.y = baseY + hover - 2.2F * env;
                     this.headPivot.xRot = -0.20F * env;
                     this.rightArm.xRot = -1.55F * env - 0.45F * (1.0F - env);
                     this.rightArm.zRot = 0.32F * env;
@@ -471,7 +472,7 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
                     float stagger = p < 0.18F ? easeOutCubic(p / 0.18F)
                             : (p > 0.75F ? 1.0F - easeInOutSine((p - 0.75F) / 0.25F) : 1.0F);
                     float tremor = Mth.sin(ageInTicks * 2.1F) * 0.08F * stagger;
-                    this.bodyPivot.y = -5.6F + 6.0F * stagger + hover * 0.35F;
+                    this.bodyPivot.y = baseY + 6.0F * stagger + hover * 0.35F;
                     this.bodyPivot.xRot = 0.72F * stagger;
                     this.bodyPivot.zRot = tremor;
                     this.headPivot.xRot = 0.62F * stagger;
@@ -491,33 +492,113 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
                         this.prisms[i].xRot = 0.48F * stagger + tremor * ((i % 2 == 0) ? 1.0F : -1.0F);
                     }
                 }
+                case FrostEliteVisuals.ACTION_PHASE2_ASCEND -> {
+                    // 二阶段飞升展环觉醒：缓缓浮升竖杖收环聚能 → 拔升仰首张臂花瓣展环 → 落定高悬常驻态
+                    if (p < 0.42F) {
+                        float t = easeInOutSine(p / 0.42F);
+                        this.bodyPivot.y = Mth.lerp(t, -5.6F + hover, -11.5F);
+                        this.bodyPivot.xRot = 0.14F * t;
+                        this.headPivot.xRot = 0.24F * t;
+                        this.rightArm.xRot = Mth.lerp(t, -0.45F, -1.25F);
+                        this.rightArm.zRot = Mth.lerp(t, 0.12F, -0.25F);
+                        this.staffRoot.xRot = Mth.lerp(t, 1.38F, 0.45F);
+                        this.leftArm.xRot = Mth.lerp(t, -0.38F, -1.18F);
+                        this.leftArm.zRot = Mth.lerp(t, -0.18F, 0.28F);
+                        this.setPrismsRing(Mth.lerp(t, BASE_PRISM_RADIUS, 10.2F), -0.18F * t, 0.12F, ageInTicks, 0.09F);
+                    } else if (p < 0.78F) {
+                        float t = easeOutCubic((p - 0.42F) / 0.36F);
+                        this.bodyPivot.y = Mth.lerp(t, -11.5F, -16.5F);
+                        this.bodyPivot.xRot = Mth.lerp(t, 0.14F, -0.22F);
+                        this.headPivot.xRot = Mth.lerp(t, 0.24F, -0.46F);
+                        this.rightArm.xRot = Mth.lerp(t, -1.25F, -2.15F);
+                        this.rightArm.zRot = Mth.lerp(t, -0.25F, 0.85F);
+                        this.staffRoot.xRot = Mth.lerp(t, 0.45F, 0.62F);
+                        this.leftArm.xRot = Mth.lerp(t, -1.18F, -2.05F);
+                        this.leftArm.zRot = Mth.lerp(t, 0.28F, -0.92F);
+                        this.leftShoulder.zRot = -0.44F * t;
+                        this.rightShoulder.zRot = 0.44F * t;
+                        this.setPrismsRing(Mth.lerp(t, 10.2F, 22.8F), 0.55F * t, 0.30F, ageInTicks, 0.18F);
+                    } else {
+                        float t = easeInOutSine((p - 0.78F) / 0.22F);
+                        this.bodyPivot.y = Mth.lerp(t, -16.5F, -9.2F + hover);
+                        this.bodyPivot.xRot = -0.22F * (1.0F - t);
+                        this.headPivot.xRot = -0.46F * (1.0F - t);
+                        this.rightArm.xRot = Mth.lerp(t, -2.15F, -0.45F);
+                        this.rightArm.zRot = Mth.lerp(t, 0.85F, 0.12F);
+                        this.staffRoot.xRot = Mth.lerp(t, 0.62F, 1.38F);
+                        this.leftArm.xRot = Mth.lerp(t, -2.05F, -0.38F);
+                        this.leftArm.zRot = Mth.lerp(t, -0.92F, -0.18F);
+                        this.leftShoulder.zRot = Mth.lerp(t, -0.44F, -0.18F);
+                        this.rightShoulder.zRot = Mth.lerp(t, 0.44F, 0.18F);
+                        this.setPrismsRing(Mth.lerp(t, 22.8F, 17.2F), Mth.lerp(t, 0.55F, 0.24F), 0.22F, ageInTicks, 0.085F);
+                    }
+                }
+                case FrostEliteVisuals.ACTION_STAFF_SHOVE -> {
+                    // 近身法杖肘击/横扫：向右拧腰蓄力 → 猛力左旋横扫顶撞（背刃外弹）→ 回正
+                    if (p < 0.30F) {
+                        float t = easeOutCubic(p / 0.30F);
+                        this.bodyPivot.yRot = 0.52F * t;
+                        this.bodyPivot.zRot = -0.10F * t;
+                        this.rightArm.xRot = Mth.lerp(t, -0.45F, -0.95F);
+                        this.rightArm.zRot = Mth.lerp(t, 0.12F, 0.55F);
+                        this.staffRoot.xRot = Mth.lerp(t, 1.38F, 1.25F);
+                        this.leftArm.xRot = Mth.lerp(t, -0.38F, -0.75F);
+                    } else if (p < 0.65F) {
+                        float t = easeOutCubic((p - 0.30F) / 0.35F);
+                        this.bodyPivot.yRot = Mth.lerp(t, 0.52F, -0.68F);
+                        this.bodyPivot.xRot = 0.24F * t;
+                        this.headPivot.yRot += 0.35F * t;
+                        this.rightArm.xRot = Mth.lerp(t, -0.95F, -1.25F);
+                        this.rightArm.zRot = Mth.lerp(t, 0.55F, -0.75F);
+                        this.staffRoot.xRot = Mth.lerp(t, 1.25F, 1.68F);
+                        this.staffRoot.zRot = -0.85F * t;
+                        this.leftArm.xRot = -0.90F;
+                        this.leftArm.zRot = -0.52F * t;
+                        this.setPrismsRing(ringRadius + 3.2F * Mth.sin(t * Mth.PI), 0.28F, 0.22F, ageInTicks, 0.14F);
+                    } else {
+                        float t = easeInOutSine((p - 0.65F) / 0.35F);
+                        this.bodyPivot.yRot = -0.68F * (1.0F - t);
+                        this.bodyPivot.xRot = 0.24F * (1.0F - t);
+                        this.rightArm.xRot = Mth.lerp(t, -1.25F, -0.45F);
+                        this.rightArm.zRot = Mth.lerp(t, -0.75F, 0.12F);
+                        this.staffRoot.xRot = Mth.lerp(t, 1.68F, 1.38F);
+                        this.staffRoot.zRot = -0.85F * (1.0F - t);
+                        this.leftArm.xRot = Mth.lerp(t, -0.90F, -0.38F);
+                        this.leftArm.zRot = Mth.lerp(t, -0.52F, -0.18F);
+                    }
+                }
                 case FrostEliteVisuals.ACTION_DYING -> {
-                    // 死亡过载爆发：前 35% 极速拔高 12px 仰天张臂 → 高位剧颤 + 8 刃狂暴外扩疾旋翻滚崩解
-                    float rise = easeOutCubic(Mth.clamp(p / 0.35F, 0.0F, 1.0F));
-                    float shakeAmp = Mth.clamp((p - 0.15F) / 0.85F, 0.0F, 1.0F);
-                    float tremorX = Mth.sin(ageInTicks * 2.8F) * 0.13F * shakeAmp;
-                    float tremorZ = Mth.cos(ageInTicks * 3.3F) * 0.11F * shakeAmp;
+                    // 10秒临别冰雨绝唱：前 15% 极速拔升展环 → 中段 70% 高空吟唱持续挥杖降冰雨 → 末段 15% 过载狂震崩解
+                    float rise = easeOutCubic(Mth.clamp(p / 0.15F, 0.0F, 1.0F));
+                    float shakeAmp = Mth.clamp((p - 0.85F) / 0.15F, 0.0F, 1.0F);
+                    float floatPulse = (p >= 0.15F && p < 0.85F) ? Mth.sin(ageInTicks * 0.45F) * 1.4F : 0.0F;
+                    float castWave = (p >= 0.15F && p < 0.85F) ? Mth.sin(ageInTicks * 0.55F) : 0.0F;
+                    float tremorX = Mth.sin(ageInTicks * 2.8F) * 0.14F * shakeAmp;
+                    float tremorZ = Mth.cos(ageInTicks * 3.3F) * 0.12F * shakeAmp;
 
-                    this.bodyPivot.y = -5.6F - 12.0F * rise;
+                    this.bodyPivot.y = baseY - 12.0F * rise + floatPulse;
                     this.bodyPivot.x = tremorX * 6.5F;
-                    this.bodyPivot.xRot = -0.18F * rise;
+                    this.bodyPivot.xRot = -0.18F * rise + castWave * 0.08F;
                     this.bodyPivot.zRot = tremorZ;
-                    this.headPivot.xRot = -0.68F * rise;
-                    this.rightArm.xRot = -2.25F * rise;
+                    this.headPivot.xRot = -0.58F * rise + castWave * 0.12F;
+                    this.rightArm.xRot = -2.25F * rise + castWave * 0.38F;
                     this.rightArm.zRot = 0.88F * rise;
                     this.staffRoot.xRot = Mth.lerp(rise, 1.38F, 0.55F);
-                    this.leftArm.xRot = -2.25F * rise;
+                    this.staffRoot.yRot = (p >= 0.15F && p < 0.85F) ? ageInTicks * 0.32F : 0.0F;
+                    this.leftArm.xRot = -2.25F * rise - castWave * 0.34F;
                     this.leftArm.zRot = -0.88F * rise;
                     this.leftShoulder.zRot = -0.45F * rise;
                     this.rightShoulder.zRot = 0.45F * rise;
 
-                    float expandR = Mth.lerp(p, 14.5F, 21.0F);
-                    this.prismRing.zRot = ageInTicks * (0.14F + p * 0.24F);
+                    float expandR = p < 0.85F
+                            ? Mth.lerp(rise, ringRadius, 20.5F) + 2.4F * Mth.sin(ageInTicks * 0.35F) * rise
+                            : Mth.lerp((p - 0.85F) / 0.15F, 20.5F, 26.5F);
+                    this.prismRing.zRot = ageInTicks * (p < 0.85F ? 0.18F : (0.22F + shakeAmp * 0.25F));
                     for (int i = 0; i < 8; i++) {
                         float ang = PRISM_ANGLES[i];
                         this.prisms[i].x = Mth.sin(ang) * expandR;
                         this.prisms[i].y = -Mth.cos(ang) * expandR;
-                        this.prisms[i].xRot = 0.35F * rise + Mth.sin(ageInTicks * 0.45F + i) * 0.35F * p;
+                        this.prisms[i].xRot = 0.45F * rise + Mth.sin(ageInTicks * 0.45F + i) * (0.25F + 0.35F * shakeAmp);
                     }
                 }
                 default -> {
@@ -525,8 +606,10 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
             }
         }
 
-        // 5. 实时受击与冰盾弹反叠加反馈（死亡与破盾硬直期间不叠加）
-        if (actionId != FrostEliteVisuals.ACTION_DYING && actionId != FrostEliteVisuals.ACTION_SHIELD_STAGGER) {
+        // 5. 实时受击与冰盾弹反叠加反馈（死亡、破盾硬直与飞升无敌期不叠加）
+        if (actionId != FrostEliteVisuals.ACTION_DYING
+                && actionId != FrostEliteVisuals.ACTION_SHIELD_STAGGER
+                && actionId != FrostEliteVisuals.ACTION_PHASE2_ASCEND) {
             if (entity.hurtTime > 0) {
                 float hurtP = Mth.sin(Mth.clamp(entity.hurtTime / 10.0F, 0.0F, 1.0F) * Mth.PI);
                 float snapSign = (entity.tickCount % 2 == 0) ? 1.0F : -1.0F;

@@ -14,11 +14,15 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
 
 /** 天降冰锥：纯 Entity（无 AI、无假血条），手动下落；落地后停留 1.5 秒，玩家靠近/触碰即碎。 */
 public class FallingIcicleEntity extends Entity {
 
+    private boolean launched;
     private double targetY = 64.0D;
     private boolean landed = false;
     private int landedTicks = 0;
@@ -61,6 +65,32 @@ public class FallingIcicleEntity extends Entity {
         }
     }
 
+    public void launch(Vec3 velocity) {
+        this.launched = true;
+        this.setDeltaMovement(velocity);
+        this.setYRot((float) Math.toDegrees(Math.atan2(velocity.x, velocity.z)));
+        this.setXRot((float) -Math.toDegrees(Math.atan2(velocity.horizontalDistance(), -velocity.y)));
+    }
+
+    private void tickLaunched(ServerLevel server) {
+        Vec3 start = this.position();
+        Vec3 velocity = this.getDeltaMovement();
+        Vec3 end = start.add(velocity);
+        if (!server.hasChunkAt(net.minecraft.core.BlockPos.containing(end)) || this.tickCount > 30) {
+            this.discard();
+            return;
+        }
+        var hit = server.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+        this.setPos(hit.getLocation());
+        if (hit.getType() == HitResult.Type.BLOCK) {
+            FrostEliteVisuals.onIcicleImpact(this.getX(), this.getY(), this.getZ());
+            hitArea(server, this, this.shooter, 1.6D, 5.0F, 60, 0);
+            this.discard();
+        } else {
+            this.launch(velocity.add(0, -0.025D, 0));
+        }
+    }
+
     public void setTargetY(double y) {
         this.targetY = y;
     }
@@ -84,6 +114,10 @@ public class FallingIcicleEntity extends Entity {
         }
         if (this.tickCount > 200) {
             this.discard();
+            return;
+        }
+        if (this.launched && this.level() instanceof ServerLevel server) {
+            this.tickLaunched(server);
             return;
         }
         if (!this.landed) {
@@ -123,6 +157,7 @@ public class FallingIcicleEntity extends Entity {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         this.shooterId = tag.hasUUID("Shooter") ? tag.getUUID("Shooter") : null;
+        this.launched = tag.getBoolean("launched");
         this.targetY = tag.getDouble("targetY");
         this.landed = tag.getBoolean("landed");
         this.landedTicks = tag.getInt("landedTicks");
@@ -131,6 +166,7 @@ public class FallingIcicleEntity extends Entity {
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         if (this.shooterId != null) tag.putUUID("Shooter", this.shooterId);
+        tag.putBoolean("launched", this.launched);
         tag.putDouble("targetY", this.targetY);
         tag.putBoolean("landed", this.landed);
         tag.putInt("landedTicks", this.landedTicks);

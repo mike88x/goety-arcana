@@ -9,6 +9,7 @@ public class BlizzardSavedData extends SavedData {
 
     private static final String NAME = "goetyarcana_blizzard";
     public boolean active = false;
+    public long nextNaturalSpawnAt = 0L;
     public long untilGameTime = 0L;
     public boolean bossLocked = false;
 
@@ -19,6 +20,7 @@ public class BlizzardSavedData extends SavedData {
 
     public static BlizzardSavedData load(CompoundTag tag) {
         BlizzardSavedData d = new BlizzardSavedData();
+        d.nextNaturalSpawnAt = tag.getLong("nextNaturalSpawnAt");
         d.active = tag.getBoolean("active");
         d.untilGameTime = tag.getLong("untilGameTime");
         d.bossLocked = tag.getBoolean("bossLocked");
@@ -27,6 +29,7 @@ public class BlizzardSavedData extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag) {
+        tag.putLong("nextNaturalSpawnAt", this.nextNaturalSpawnAt);
         tag.putBoolean("active", this.active);
         tag.putLong("untilGameTime", this.untilGameTime);
         tag.putBoolean("bossLocked", this.bossLocked);
