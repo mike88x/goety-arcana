@@ -82,8 +82,11 @@ public class RimecasterLichRenderer<T extends Mob> extends MobRenderer<T, Rimeca
     public void render(T entity, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight) {
         FrostEliteFX.LichClientState st = FrostEliteFX.getState(entity.getId());
-        if (st != null && st.actionId == FrostEliteVisuals.ACTION_DYING && st.actionTick >= 48) {
-            return;
+        if (st != null && st.actionId == FrostEliteVisuals.ACTION_DYING) {
+            int hideTick = Math.max(48, (int) (st.actionDuration * 0.94F));
+            if (st.actionTick >= hideTick) {
+                return;
+            }
         }
 
         float scale = 1.42F;
@@ -91,6 +94,12 @@ public class RimecasterLichRenderer<T extends Mob> extends MobRenderer<T, Rimeca
         if (FrostEliteFX.isLichIntroTranslucent(entity.getId())) {
             float alpha = FrostEliteFX.getLichIntroAlpha(entity.getId(), partialTick);
             scale = Mth.lerp(alpha, 0.95F, 1.42F);
+        } else if (st != null && st.actionId == FrostEliteVisuals.ACTION_DYING) {
+            float p = Mth.clamp(st.actionTick / (float) Math.max(1, st.actionDuration), 0.0F, 1.0F);
+            if (p >= 0.80F) {
+                float over = Mth.clamp((p - 0.80F) / 0.14F, 0.0F, 1.0F);
+                scale = 1.42F + over * 0.14F + Mth.sin((entity.tickCount + partialTick) * 2.6F) * 0.03F * over;
+            }
         }
         poseStack.scale(scale, scale, scale);
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);

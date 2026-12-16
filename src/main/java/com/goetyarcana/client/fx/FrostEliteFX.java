@@ -359,7 +359,7 @@ public final class FrostEliteFX {
                 } else if (fx.kind == FxKind.DEATH_OVERLOAD) {
                     float dp = fx.age / (float) fx.duration;
                     boolean entityGone = (fx.entityId >= 0 && level.getEntity(fx.entityId) == null);
-                    int burstAge = Math.max(45, (int) (fx.duration * 0.85F));
+                    int burstAge = Math.max(45, (int) (fx.duration * 0.94F));
                     if (!fx.burstFired && fx.age < burstAge) {
                         if (fx.age % 2 == 0) {
                             double ang = fx.age * 0.55D;
@@ -376,8 +376,9 @@ public final class FrostEliteFX {
                     }
                     if (!fx.burstFired && fx.age >= burstAge) {
                         fx.burstFired = true;
-                        spawnBurstShards(fx.x, fx.y + 1.2D, fx.z, 88, 0.48D, 0.25F, 52);
-                        spawnFrostParticles(fx.x, fx.y + 1.2D, fx.z, 72, 0.40D);
+                        spawnBurstShards(fx.x, fx.y + 1.2D, fx.z, 120, 0.56D, 0.28F, 56);
+                        spawnFrostParticles(fx.x, fx.y + 1.2D, fx.z, 80, 0.45D);
+                        playFrostSound(fx.x, fx.y + 1.2D, fx.z, "frost.rimecaster_shield_break", SoundEvents.GLASS_BREAK, 1.35F, 0.78F);
                         if (spawnAfter == null) {
                             spawnAfter = new ArrayList<>(1);
                         }
@@ -537,25 +538,29 @@ public final class FrostEliteFX {
 
     private static void renderDeathOverload(PoseStack pose, VertexConsumer vc,
                                             double rx, double ry, double rz, float p, float spinTime) {
-        if (p < 0.85F) {
-            float up = p / 0.85F;
-            float pulse = 0.88F + 0.12F * Mth.sin(spinTime * 6.5F);
-            // 外层 16 段加亮渐隐螺旋霜幕 + 内层高亮度白芯，白天暴雪雾下依然通透清晰
-            renderHelicalPillar(pose, vc, rx, ry, rz, 1.05F + up * 0.90F, 15.0F + up * 8.0F, up * 2.4F, 150, 242, 255, (int) (175 * pulse));
-            renderHelicalPillar(pose, vc, rx, ry, rz, 0.40F + up * 0.24F, 13.0F + up * 7.0F, -up * 3.0F, 244, 255, 255, (int) (235 * pulse));
+        if (p < 0.94F) {
+            float up = p / 0.94F;
+            float over = p >= 0.80F ? Mth.clamp((p - 0.80F) / 0.14F, 0.0F, 1.0F) : 0.0F;
+            float pulse = 0.88F + 0.12F * Mth.sin(spinTime * (6.5F + over * 8.0F));
+            float pinch = 1.0F - over * 0.45F;
+            // 三层高对比螺旋霜柱（深极青护边 + 电冰青中壳 + 炽白亮核），白天暴雪背景依然高对比通透
+            renderHelicalPillar(pose, vc, rx, ry, rz, (1.42F + up * 0.72F) * pinch, 16.0F + up * 8.0F, up * 2.2F, 38, 178, 255, (int) (165 * pulse));
+            renderHelicalPillar(pose, vc, rx, ry, rz, (0.95F + up * 0.55F) * pinch, 15.0F + up * 8.0F, up * 3.1F, 135, 240, 255, (int) (210 * pulse));
+            renderHelicalPillar(pose, vc, rx, ry, rz, (0.42F + up * 0.20F) * pinch, 14.0F + up * 7.0F, -up * 3.8F, 248, 255, 255, (int) ((240 + over * 15.0F) * pulse));
             for (int k = 0; k < 3; k++) {
-                float phase = (up * 3.2F + k / 3.0F) % 1.0F;
-                float ringR = Mth.lerp(phase, 2.6F, 0.55F);
-                double ringY = ry + 0.20D + phase * 3.8D;
-                float ringA = Mth.sin(phase * Mth.PI) * 0.95F;
-                renderRing(pose, vc, rx, ringY, rz, ringR, 0.20F, ringA, 225, 254, 255);
+                float phase = (up * 3.6F + k / 3.0F) % 1.0F;
+                float ringR = Mth.lerp(phase, 2.8F, 0.55F) * pinch;
+                double ringY = ry + 0.20D + phase * 4.2D;
+                float ringA = Mth.sin(phase * Mth.PI) * 0.96F;
+                renderRing(pose, vc, rx, ringY, rz, ringR, 0.22F, ringA, 225, 254, 255);
             }
-            renderHexStar(pose, vc, rx, ry + 0.05D, rz, 2.5F - up * 0.4F, 0.065F, spinTime * 2.8F, 0.92F, 200, 252, 255);
+            renderHexStar(pose, vc, rx, ry + 0.05D, rz, (2.7F - up * 0.5F) * (1.0F + over * 0.25F), 0.070F, spinTime * (2.8F + over * 4.5F), 0.96F, 210, 253, 255);
         } else {
-            // 第 85% 节点终爆崩解：内白外青 7.0 格双层冲击波
-            float boom = (p - 0.85F) / 0.15F;
-            renderRing(pose, vc, rx, ry + 1.0D, rz, 0.7F + boom * 7.0F, 0.48F, (1.0F - boom) * 0.98F, 245, 255, 255);
-            renderRing(pose, vc, rx, ry + 0.95D, rz, 1.0F + boom * 5.2F, 0.62F, (1.0F - boom) * 0.92F, 118, 236, 255);
+            // 第 94% 节点三层最高 9.0 格极冰大爆碎冲击波
+            float boom = (p - 0.94F) / 0.06F;
+            renderRing(pose, vc, rx, ry + 1.2D, rz, 0.9F + boom * 9.0F, 0.56F, (1.0F - boom) * 0.99F, 248, 255, 255);
+            renderRing(pose, vc, rx, ry + 1.1D, rz, 1.2F + boom * 6.8F, 0.68F, (1.0F - boom) * 0.95F, 130, 240, 255);
+            renderRing(pose, vc, rx, ry + 1.0D, rz, 1.5F + boom * 4.8F, 0.78F, (1.0F - boom) * 0.90F, 42, 182, 255);
         }
     }
 

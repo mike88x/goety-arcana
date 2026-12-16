@@ -72,6 +72,7 @@ public final class FrostBossBannerHud implements IGuiOverlay {
     private static int introAge = 0;
     private static int deflectShakeTicks = 0;
     private static int shatterFlashTicks = 0;
+    private static boolean dyingShatterFired = false;
     private static int hudTicks = 0;
 
     private static final List<HudShard> HUD_SHARDS = new ArrayList<>();
@@ -123,6 +124,7 @@ public final class FrostBossBannerHud implements IGuiOverlay {
             introAge = 0;
             deflectShakeTicks = 0;
             shatterFlashTicks = 0;
+            dyingShatterFired = false;
         } else if (prevShieldActive && !effectiveShield && !isDying) {
             shatterFlashTicks = 18;
             spawnHudBreakShards();
@@ -139,6 +141,11 @@ public final class FrostBossBannerHud implements IGuiOverlay {
         ascendingState = isAscending && !isDying;
         actionProgress = Mth.clamp(progress, 0.0F, 1.0F);
         ttlTicks = Math.min(200, ttl);
+        if (dyingState && !dyingShatterFired && actionProgress >= 0.94F) {
+            dyingShatterFired = true;
+            shatterFlashTicks = 14;
+            spawnHudFinaleShards();
+        }
 
         if (showIntro && !introPlaying && !isDying) {
             introPlaying = true;
@@ -202,6 +209,7 @@ public final class FrostBossBannerHud implements IGuiOverlay {
         introAge = 0;
         deflectShakeTicks = 0;
         shatterFlashTicks = 0;
+        dyingShatterFired = false;
         synchronized (HUD_SHARDS) {
             HUD_SHARDS.clear();
         }
@@ -220,6 +228,25 @@ public final class FrostBossBannerHud implements IGuiOverlay {
                         u * 5.2F + ((i % 3) - 1) * 0.9F,
                         -1.8F - (i % 6) * 0.55F,
                         24 + (i % 9),
+                        rgb
+                ));
+            }
+        }
+    }
+
+    private static void spawnHudFinaleShards() {
+        synchronized (HUD_SHARDS) {
+            HUD_SHARDS.clear();
+            for (int i = 0; i < 60; i++) {
+                float u = (i / 59.0F) - 0.5F;
+                int mod = i % 3;
+                int rgb = (mod == 0) ? 0xE6FEFF : (mod == 1 ? 0x76E4FF : 0x2482D6);
+                HUD_SHARDS.add(new HudShard(
+                        u * 212.0F,
+                        ((i % 2 == 0) ? -3.0F : 3.0F),
+                        u * 6.8F + ((i % 3) - 1) * 1.1F,
+                        -2.2F - (i % 7) * 0.65F,
+                        28 + (i % 10),
                         rgb
                 ));
             }
@@ -256,16 +283,25 @@ public final class FrostBossBannerHud implements IGuiOverlay {
         int slotH = 10;
         int cx = screenWidth / 2;
         int shakeX = deflectShakeTicks > 0 ? ((deflectShakeTicks % 2 == 0) ? 2 : -2) : 0;
-        int baseY = 111;
-        int frameY = baseY - 9; // 102
+        int shakeY = 0;
+        if (dyingState && actionProgress < 0.94F) {
+            int amp = actionProgress > 0.72F ? 3 : 1;
+            shakeX += ((hudTicks % 2 == 0) ? amp : -amp);
+            shakeY = (((hudTicks / 2) % 2 == 0) ? 1 : -1);
+        }
+        int baseY = 111 + shakeY;
+        int frameY = baseY - 9; // 102 + shakeY
         int slotLeft = cx - slotW / 2 + shakeX;
         int slotRight = slotLeft + slotW;
 
         float fadeAlpha = dyingState
-                ? (actionProgress < 0.85F ? 1.0F : Mth.clamp((1.0F - actionProgress) / 0.15F, 0.15F, 1.0F))
+                ? (actionProgress < 0.94F ? 1.0F : Mth.clamp((1.0F - actionProgress) / 0.06F, 0.0F, 1.0F))
                 : 1.0F;
         if (dyingState && ttlTicks < 25) {
-            fadeAlpha = Math.min(fadeAlpha, Mth.clamp(ttlTicks / 25.0F, 0.15F, 1.0F));
+            fadeAlpha = Math.min(fadeAlpha, Mth.clamp(ttlTicks / 25.0F, 0.0F, 1.0F));
+        }
+        if (fadeAlpha <= 0.01F && HUD_SHARDS.isEmpty()) {
+            return;
         }
         int aMask = ((int) (fadeAlpha * 255.0F)) << 24;
 
@@ -303,26 +339,54 @@ public final class FrostBossBannerHud implements IGuiOverlay {
             float fillFade = fadeAlpha * Mth.clamp((barExpand - 0.35F) / 0.65F, 0.0F, 1.0F);
             if (fillFade > 0.02F) {
                 int trailW = (int) (curInnerW * Mth.clamp(trailHpRatio, 0.0F, 1.0F));
-                int fillW = (int) (curInnerW * Mth.clamp(hpRatio, 0.0F, 1.0F));
+                float finaleRemain = dyingState ? Mth.clamp(1.0F - (actionProgress / 0.94F), 0.0F, 1.0F) : 0.0F;
+                int fillW = dyingState
+                        ? (int) (curInnerW * finaleRemain)
+                        : (int) (curInnerW * Mth.clamp(hpRatio, 0.0F, 1.0F));
 
-                // 扣血拖尾残影
-                if (trailW > fillW) {
+                // 扣血拖尾残影（非绝唱期）
+                if (!dyingState && trailW > fillW) {
                     int trailA = ((int) (fillFade * 215.0F)) << 24;
                     graphics.fill(curLeft + fillW, baseY + 1, curLeft + trailW, baseY + slotH - 1, trailA | 0xCFF8FF);
                 }
 
-                // 主血槽纹理（盾锁暗冻 / 一阶段极冰 / 二阶段炽冰）
+                // 主血槽纹理（盾锁暗冻 / 一阶段极冰 / 二阶段与临别绝唱炽冰倒计时）
                 if (fillW > 0) {
-                    int barV = shieldActive ? 54 : (phase2State ? 106 : 42);
+                    int barV = dyingState ? 106 : (shieldActive ? 54 : (phase2State ? 106 : 42));
                     RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, fillFade);
                     graphics.blit(BAR_TEX, curLeft, baseY, 0, barV, fillW, slotH, ATLAS_W, ATLAS_H);
                     RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
                 }
 
-                // 临别冰雨绝唱期或二阶段飞升期：槽内极冰过载脉冲光晕
+                // 临别冰雨绝唱期或二阶段飞升期：槽内极冰过载脉冲 + 高速扫光 + 炽白切口电弧
                 if (dyingState) {
-                    int pulseA = (int) ((0.35F + 0.30F * Mth.sin((hudTicks + partialTick) * 0.40F)) * 255.0F * fadeAlpha);
-                    graphics.fill(curLeft, baseY + 1, curRight, baseY + slotH - 1, (pulseA << 24) | 0xA8F2FF);
+                    int pulseA = (int) ((0.30F + 0.34F * Mth.sin((hudTicks + partialTick) * 0.45F)) * 255.0F * fadeAlpha);
+                    if (fillW > 0) {
+                        graphics.fill(curLeft, baseY + 1, curLeft + fillW, baseY + slotH - 1, (pulseA << 24) | 0xB8F6FF);
+                        int finCycle = hudTicks % 18;
+                        float fsp = (finCycle + partialTick) / 18.0F;
+                        int sweepPos = curLeft - 28 + (int) ((fillW + 28) * fsp);
+                        int clipL = Math.max(curLeft, sweepPos);
+                        int clipR = Math.min(curLeft + fillW, sweepPos + 28);
+                        if (clipR > clipL) {
+                            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, fillFade);
+                            graphics.blit(BAR_TEX, clipL, baseY, 204 + (clipL - sweepPos), 106, clipR - clipL, slotH, ATLAS_W, ATLAS_H);
+                            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                        }
+                        int revPos = curLeft + fillW - (int) ((fillW + 28) * fsp);
+                        int revL = Math.max(curLeft, revPos);
+                        int revR = Math.min(curLeft + fillW, revPos + 28);
+                        if (revR > revL) {
+                            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, fillFade * 0.85F);
+                            graphics.blit(BAR_TEX, revL, baseY, 204 + (revL - revPos), 106, revR - revL, slotH, ATLAS_W, ATLAS_H);
+                            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                        }
+                        if (fillW >= 3 && actionProgress < 0.94F) {
+                            int arcX = curLeft + fillW - 1;
+                            int arcCol = ((int) (fadeAlpha * 255.0F) << 24) | 0xF4FFFF;
+                            graphics.fill(arcX - 1, baseY, arcX + 1, baseY + slotH, arcCol);
+                        }
+                    }
                 } else if (ascendingState) {
                     int ascA = (int) ((0.28F + 0.25F * Mth.sin((hudTicks + partialTick) * 0.35F)) * 255.0F * fadeAlpha);
                     graphics.fill(curLeft, baseY + 1, curRight, baseY + slotH - 1, (ascA << 24) | 0xD2FAFF);
@@ -386,12 +450,13 @@ public final class FrostBossBannerHud implements IGuiOverlay {
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
 
-        // 2.4 中央三叉极冰王冠徽记（常态 / 二阶段及飞升电冰脉动）
+        // 2.4 中央三叉极冰王冠徽记（常态 / 二阶段及飞升、临别绝唱电冰脉动）
         float crownAlpha = titleT * fadeAlpha;
         if (crownAlpha > 0.02F) {
-            boolean brightCrown = phase2State || ascendingState;
+            boolean brightCrown = phase2State || ascendingState || dyingState;
             int crownU = brightCrown ? 52 : 0;
-            float pulse = brightCrown ? (1.0F + 0.18F * Mth.sin((hudTicks + partialTick) * 0.22F)) : 1.0F;
+            float pulse = dyingState ? (1.0F + 0.30F * Mth.sin((hudTicks + partialTick) * 0.45F))
+                    : (brightCrown ? (1.0F + 0.18F * Mth.sin((hudTicks + partialTick) * 0.22F)) : 1.0F);
             RenderSystem.setShaderColor(pulse, pulse, 1.0F, crownAlpha);
             graphics.blit(BAR_TEX, cx - 24 + shakeX, frameY - 6,
                     crownU, 78, 48, 20, ATLAS_W, ATLAS_H);
@@ -399,7 +464,7 @@ public final class FrostBossBannerHud implements IGuiOverlay {
         }
 
         // 2.5 破盾瞬间全框冰白闪光 & 护盾/绝唱提示文字（带极淡暗蓝底衬提升白天可读性）
-        if (dyingState && actionProgress < 0.85F) {
+        if (dyingState && actionProgress < 0.94F) {
             Component finaleHint = Component.translatable("hud.goetyarcana.rimecaster_lich.finale");
             drawHintWithBackdrop(mc, graphics, finaleHint, cx + shakeX, frameY + 29, 0xFFE8FCFF, fadeAlpha);
         } else if (shieldActive && shieldRatio > 0.001F && !introPlaying && !dyingState) {
@@ -407,7 +472,7 @@ public final class FrostBossBannerHud implements IGuiOverlay {
             int rgb = deflectShakeTicks > 0 ? 0xFFFFFF : 0x9EEFFF;
             drawHintWithBackdrop(mc, graphics, shieldHint, cx + shakeX, frameY + 29, rgb, fadeAlpha);
         } else if (shatterFlashTicks > 0) {
-            int fAlpha = (int) (shatterFlashTicks / 18.0F * 190.0F * fadeAlpha);
+            int fAlpha = (int) (shatterFlashTicks / 18.0F * 190.0F * Math.max(0.25F, fadeAlpha));
             graphics.fill(slotLeft - 2, baseY - 1, slotRight + 2, baseY + slotH + 1, (fAlpha << 24) | 0xECFFFF);
         }
 

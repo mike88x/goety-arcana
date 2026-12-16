@@ -568,11 +568,11 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
                     }
                 }
                 case FrostEliteVisuals.ACTION_DYING -> {
-                    // 10秒临别冰雨绝唱：前 15% 极速拔升展环 → 中段 70% 高空吟唱持续挥杖降冰雨 → 末段 15% 过载狂震崩解
+                    // 10秒临别冰雨绝唱：前 15% 极速拔升展环 → 中段 67% 高空吟唱持续挥杖降冰雨 → 末段 82%~94% 过载狂震崩解
                     float rise = easeOutCubic(Mth.clamp(p / 0.15F, 0.0F, 1.0F));
-                    float shakeAmp = Mth.clamp((p - 0.85F) / 0.15F, 0.0F, 1.0F);
-                    float floatPulse = (p >= 0.15F && p < 0.85F) ? Mth.sin(ageInTicks * 0.45F) * 1.4F : 0.0F;
-                    float castWave = (p >= 0.15F && p < 0.85F) ? Mth.sin(ageInTicks * 0.55F) : 0.0F;
+                    float shakeAmp = Mth.clamp((p - 0.82F) / 0.12F, 0.0F, 1.0F);
+                    float floatPulse = (p >= 0.15F && p < 0.82F) ? Mth.sin(ageInTicks * 0.45F) * 1.4F : 0.0F;
+                    float castWave = (p >= 0.15F && p < 0.82F) ? Mth.sin(ageInTicks * 0.55F) : 0.0F;
                     float tremorX = Mth.sin(ageInTicks * 2.8F) * 0.14F * shakeAmp;
                     float tremorZ = Mth.cos(ageInTicks * 3.3F) * 0.12F * shakeAmp;
 
@@ -584,16 +584,16 @@ public class RimecasterLichModel<T extends Mob> extends HierarchicalModel<T> {
                     this.rightArm.xRot = -2.25F * rise + castWave * 0.38F;
                     this.rightArm.zRot = 0.88F * rise;
                     this.staffRoot.xRot = Mth.lerp(rise, 1.38F, 0.55F);
-                    this.staffRoot.yRot = (p >= 0.15F && p < 0.85F) ? ageInTicks * 0.32F : 0.0F;
+                    this.staffRoot.yRot = (p >= 0.15F && p < 0.82F) ? ageInTicks * 0.32F : 0.0F;
                     this.leftArm.xRot = -2.25F * rise - castWave * 0.34F;
                     this.leftArm.zRot = -0.88F * rise;
                     this.leftShoulder.zRot = -0.45F * rise;
                     this.rightShoulder.zRot = 0.45F * rise;
 
-                    float expandR = p < 0.85F
+                    float expandR = p < 0.82F
                             ? Mth.lerp(rise, ringRadius, 20.5F) + 2.4F * Mth.sin(ageInTicks * 0.35F) * rise
-                            : Mth.lerp((p - 0.85F) / 0.15F, 20.5F, 26.5F);
-                    this.prismRing.zRot = ageInTicks * (p < 0.85F ? 0.18F : (0.22F + shakeAmp * 0.25F));
+                            : Mth.lerp(shakeAmp, 20.5F, 26.5F);
+                    this.prismRing.zRot = ageInTicks * (p < 0.82F ? 0.18F : (0.22F + shakeAmp * 0.25F));
                     for (int i = 0; i < 8; i++) {
                         float ang = PRISM_ANGLES[i];
                         this.prisms[i].x = Mth.sin(ang) * expandR;

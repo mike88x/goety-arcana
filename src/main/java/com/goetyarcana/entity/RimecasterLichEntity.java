@@ -1,5 +1,6 @@
 package com.goetyarcana.entity;
 
+import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.event.FrostEliteVisuals;
 import com.goetyarcana.event.BlizzardSavedData;
 import net.minecraft.resources.ResourceLocation;
@@ -12,6 +13,9 @@ import net.minecraft.world.entity.monster.Stray;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
+import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 import java.util.UUID;
 import com.goetyarcana.registry.ModDamageTypes;
@@ -45,6 +49,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** 寒冷群系精英：凛冬霜巫（Rimecaster Lich）。 */
+@Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class RimecasterLichEntity extends Monster {
 
     public static final int ACTION_IDLE = 0;
@@ -61,7 +66,7 @@ public class RimecasterLichEntity extends Monster {
     public static final int ACTION_STAFF_SHOVE = FrostEliteVisuals.ACTION_STAFF_SHOVE;
     private static final String SUMMON = "goetyarcana.rime_summon";
     private static final String SUMMONER = "goetyarcana.rime_summoner";
-    private static final String[] GOETY_POOL = {"icy_spider", "frozen_zombie_servant", "iceologer_servant"};
+    private static final String[] GOETY_POOL = {"icy_spider", "cryologer", "border_wraith"};
     private int evadeCooldown;
     private int shoveCooldown;
     private boolean phase2Triggered;
@@ -128,7 +133,7 @@ public class RimecasterLichEntity extends Monster {
     private LivingEntity combatTarget(ServerLevel server) {
         LivingEntity current = this.getTarget();
         if (this.validEnemy(current) && this.distanceToSqr(current) <= 48 * 48) return current;
-        return server.getNearestPlayer(this.getX(), this.getY(), this.getZ(), 48, p -> p instanceof Player player && this.validEnemy(player));
+        return this.summonPlayerTarget(server);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -494,6 +499,20 @@ public class RimecasterLichEntity extends Monster {
                 ? this.getUUID().equals(data.getUUID(SUMMONER)) : this.distanceToSqr(mob) <= 40 * 40);
     }
 
+    private Player summonPlayerTarget(ServerLevel server) {
+        return server.getNearestPlayer(this.getX(), this.getY(), this.getZ(), 48,
+                e -> e instanceof Player player && this.validEnemy(player));
+    }
+
+    @SubscribeEvent
+    public static void preventMinionBetrayal(LivingChangeTargetEvent event) {
+        if (event.getNewTarget() instanceof RimecasterLichEntity lich
+                && event.getEntity() instanceof Mob mob && lich.level() instanceof ServerLevel server
+                && lich.ownsMinion(mob)) {
+            event.setNewTarget(lich.dying ? null : lich.summonPlayerTarget(server));
+        }
+    }
+
     private int countMinions(ServerLevel server) {
         // Count on skill selection/cast only. A blink must not free slots for distant summons.
         int count = 0;
@@ -515,6 +534,10 @@ public class RimecasterLichEntity extends Monster {
 
     private void summon(ServerLevel server, LivingEntity target) {
         FrostEliteVisuals.onSummonCircle(this.getX(), this.getY(), this.getZ(), 4.0F, 40);
+        if (!(target instanceof Player)) {
+            Player player = this.summonPlayerTarget(server);
+            if (player != null) target = player;
+        }
         int slots = (this.phase2 ? 5 : 3) - this.countMinions(server);
         int count = Math.min(slots, (this.phase2 ? 3 : 2) + this.random.nextInt(2));
         for (int i = 0; i < count; i++) {
@@ -539,8 +562,7 @@ public class RimecasterLichEntity extends Monster {
                 for (EquipmentSlot slot : EquipmentSlot.values()) mob.setDropChance(slot, 0.0F);
                 mob.getPersistentData().putBoolean(SUMMON, true);
                 mob.getPersistentData().putUUID(SUMMONER, this.getUUID());
-                mob.setTarget(target);
-                server.addFreshEntity(mob);
+                if (server.addFreshEntity(mob)) mob.setTarget(target);
                 break;
             }
         }
@@ -662,6 +684,10 @@ public class RimecasterLichEntity extends Monster {
             return this.resolveHit(source, amount, 0.0F);
         }
         this.lastHitTime = this.level().getGameTime();
+        if (source.getEntity() instanceof Mob mob && this.ownsMinion(mob)) {
+            mob.setTarget(null);
+            return false;
+        }
         if (this.actionId == ACTION_INTRO || this.actionId == ACTION_PHASE2_ASCEND || !(amount > 0.0F)) {
             return false;
         }
