@@ -1,0 +1,33 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": {
+    "item": "goetyarcana:rimecaster_core"
+  },
+  "craftType": "frost",
+  "soulCost": 6,
+  "duration": 12,
+  "ingredients": [
+    {
+      "item": "minecraft:chain"
+    },
+    {
+      "item": "minecraft:blue_ice"
+    },
+    {
+      "item": "goety:chill_fabric"
+    },
+    {
+      "item": "minecraft:leather_boots"
+    },
+    {
+      "item": "goety:chill_fabric"
+    },
+    {
+      "item": "minecraft:blue_ice"
+    }
+  ],
+  "result": {
+    "item": "goetyarcana:everwinter_pendant"
+  }
+}

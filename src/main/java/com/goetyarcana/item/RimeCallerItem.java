@@ -3,6 +3,7 @@ package com.goetyarcana.item;
 import com.goetyarcana.event.BlizzardSavedData;
 import com.goetyarcana.event.FrostEliteVisuals;
 import com.goetyarcana.registry.ModSounds;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -12,7 +13,10 @@ import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+
+import java.util.List;
 
 /** 凛冬唤雪晶：寒冷群系右键开启暴风雪（5 分钟）。 */
 public class RimeCallerItem extends Item {
@@ -51,5 +55,12 @@ public class RimeCallerItem extends Item {
             stack.shrink(1);
         }
         return InteractionResultHolder.success(stack);
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, level, tooltip, flag);
+        tooltip.add(Component.translatable("tooltip.goetyarcana.rime_caller.line1").withStyle(ChatFormatting.AQUA));
+        tooltip.add(Component.translatable("tooltip.goetyarcana.rime_caller.line2").withStyle(ChatFormatting.DARK_AQUA));
     }
 }

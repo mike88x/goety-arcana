@@ -31,13 +31,13 @@
       "type": "patchouli:spotlight",
       "item": "goetyarcana:rimecaster_core",
       "title": "Rimecaster Core",
-      "text": "Claimed from the shattered remains of a $(thing)Rimecaster Lich$(), the $(item)Rimecaster Core$() condenses pure glacial arcana.$(br2)It serves as the keystone reagent for Goety Arcana's entire Frost school arsenal."
+      "text": "Claimed from the shattered remains of a $(thing)Rimecaster Lich$(), the $(item)Rimecaster Core$() condenses pure glacial arcana.$(br2)It serves as the keystone reagent in Goety $(bold)Frost Rituals$() to forge Goety Arcana's entire Frost school arsenal."
     },
     {
       "type": "patchouli:spotlight",
       "item": "goetyarcana:rimefall_focus",
       "title": "Rimefall Focus (Frost)",
-      "text": "A cold-iron hexagonal focus. Casting calls a volley of $(thing)Falling Icicles$() above the target area, followed by erupting $(thing)Glacier Spikes$().$(br2)Targets already frozen or slowed suffer a violent $(bold)Shatter Burst$() that scatters crystalline shards."
+      "text": "A cold-iron hexagonal focus. Casting first erupts a ring of $(thing)Glacier Spikes$() to trap and chill foes, then slams a $(thing)Falling Icicle$() into the center for sweeping AoE frost shatter damage."
     },
     {
       "type": "patchouli:spotlight",

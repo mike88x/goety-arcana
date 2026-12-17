@@ -44,7 +44,7 @@ public final class ModItems {
             ITEMS.register("soul_burst_focus", SoulBurstFocus::new);
 
     public static final RegistryObject<Item> RIMECASTER_CORE =
-            ITEMS.register("rimecaster_core", () -> new Item(new Item.Properties().rarity(Rarity.RARE)));
+            ITEMS.register("rimecaster_core", com.goetyarcana.item.RimecasterCoreItem::new);
 
     public static final RegistryObject<Item> RIMEFALL_FOCUS =
             ITEMS.register("rimefall_focus", com.goetyarcana.item.RimefallFocus::new);

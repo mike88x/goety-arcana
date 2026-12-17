@@ -4,28 +4,28 @@
   "display": {
     "thirdperson_righthand": {
       "rotation": [0, 0, 0],
-      "translation": [0, 1.5, 1.0],
-      "scale": [0.68, 0.68, 0.68]
+      "translation": [0, 1.0, 1.0],
+      "scale": [0.58, 0.58, 0.58]
     },
     "thirdperson_lefthand": {
       "rotation": [0, 0, 0],
-      "translation": [0, 1.5, 1.0],
-      "scale": [0.68, 0.68, 0.68]
+      "translation": [0, 1.0, 1.0],
+      "scale": [0.58, 0.58, 0.58]
     },
     "firstperson_righthand": {
-      "rotation": [-14, -10, 6],
-      "translation": [1.5, -2.5, -1.5],
-      "scale": [0.48, 0.48, 0.48]
+      "rotation": [-12, -10, 6],
+      "translation": [1.5, -2.8, -1.5],
+      "scale": [0.42, 0.42, 0.42]
     },
     "firstperson_lefthand": {
-      "rotation": [-14, 10, -6],
-      "translation": [1.5, -2.5, -1.5],
-      "scale": [0.48, 0.48, 0.48]
+      "rotation": [-12, 10, -6],
+      "translation": [1.5, -2.8, -1.5],
+      "scale": [0.42, 0.42, 0.42]
     },
     "ground": {
       "rotation": [0, 0, 42],
       "translation": [0, 2.0, 0],
-      "scale": [0.42, 0.42, 0.42]
+      "scale": [0.36, 0.36, 0.36]
     },
     "gui": {
       "rotation": [0, 0, 0],
@@ -35,7 +35,7 @@
     "fixed": {
       "rotation": [0, 0, -35],
       "translation": [0, 0, 0],
-      "scale": [0.55, 0.55, 0.55]
+      "scale": [0.46, 0.46, 0.46]
     }
   }
 }

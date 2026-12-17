@@ -26,7 +26,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-/** 冰霜装备被动、附魔效果、霜陨二段地刺调度。 */
+/** 冰霜装备被动、附魔效果、霜陨冰锥调度。 */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class FrostPhase2Handler {
 
@@ -47,8 +47,8 @@ public final class FrostPhase2Handler {
     }
 
     public static void riseSpikes(ServerLevel level, double x, double y, double z, LivingEntity owner) {
-        for (int i = 0; i < 5; i++) {
-            double ang = (Math.PI * 2.0D / 5.0D) * i;
+        for (int i = 0; i < 6; i++) {
+            double ang = (Math.PI * 2.0D / 6.0D) * i;
             double ox = x + Math.cos(ang) * 2.2D;
             double oz = z + Math.sin(ang) * 2.2D;
             GlacierSpikeEntity spike = new GlacierSpikeEntity(level, ox, y, oz, owner, 50);

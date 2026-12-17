@@ -31,13 +31,13 @@
       "type": "patchouli:spotlight",
       "item": "goetyarcana:rimecaster_core",
       "title": "凛冬冰核",
-      "text": "击破冰盾并彻底覆灭$(thing)凛冬霜巫$()后，其胸前的极寒奥术核心会凝落为$(item)凛冬冰核$()。$(br2)它是锻造诡厄奥术全套冰霜派系神兵、法杖与御寒秘宝的共同基石。"
+      "text": "击破冰盾并彻底覆灭$(thing)凛冬霜巫$()后，其胸前的极寒奥术核心会凝落为$(item)凛冬冰核$()。$(br2)它是以 Goety $(bold)冰霜仪式$()锻造诡厄奥术全套寒冰神兵、法杖与御寒秘宝的共同基石。"
     },
     {
       "type": "patchouli:spotlight",
       "item": "goetyarcana:rimefall_focus",
       "title": "霜陨聚晶（冰霜派系）",
-      "text": "寒铁六棱霜框聚晶。施法可在目标区域高空召下密集$(thing)天降冰锥$()，随后于落点二段炸开一圈$(thing)凛冬冰刺$()。$(br2)若目标已陷入冻结或极寒缓慢状态，二段爆发将引燃$(bold)碎冰爆伤$()，造成额外伤害并崩溅寒冰破片。"
+      "text": "寒铁六棱霜框聚晶。施法先于目标脚下升起一圈$(thing)凛冬冰刺$()困住敌人并叠加冻结，随即从高空降下$(thing)天降冰锥$()轰砸中心，引爆大范围寒冰伤害与碎冰崩溅。"
     },
     {
       "type": "patchouli:spotlight",

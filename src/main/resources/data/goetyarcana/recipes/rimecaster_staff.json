@@ -1,0 +1,33 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": {
+    "item": "goety:frost_staff"
+  },
+  "craftType": "frost",
+  "soulCost": 10,
+  "duration": 16,
+  "ingredients": [
+    {
+      "item": "goetyarcana:rimecaster_core"
+    },
+    {
+      "item": "goety:chill_fabric"
+    },
+    {
+      "item": "minecraft:blue_ice"
+    },
+    {
+      "item": "goety:cursed_ingot"
+    },
+    {
+      "item": "minecraft:blue_ice"
+    },
+    {
+      "item": "goety:chill_fabric"
+    }
+  ],
+  "result": {
+    "item": "goetyarcana:rimecaster_staff"
+  }
+}

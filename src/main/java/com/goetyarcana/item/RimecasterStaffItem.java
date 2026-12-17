@@ -5,6 +5,7 @@ import com.Polarice3.Goety.common.items.magic.DarkStaff;
 import com.goetyarcana.event.FrostPhase2Visuals;
 import com.goetyarcana.event.PermafrostDomainManager;
 import com.goetyarcana.registry.ModSounds;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,7 +14,10 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+
+import java.util.List;
 
 /** 凛冬寒晶杖：寒冰法杖，潜行右键展开「永冬寒域」。 */
 public class RimecasterStaffItem extends DarkStaff {
@@ -24,7 +28,7 @@ public class RimecasterStaffItem extends DarkStaff {
 
     @Override
     public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
-        consumer.accept(new net.minecraftforge.client.extensions.common.IClientItemExtensions() {
+        consumer.accept(new com.Polarice3.Goety.common.items.magic.DarkWand.DarkWandClient() {
             @Override
             public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
                 return com.goetyarcana.client.renderer.RimecasterStaffRenderer.getInstance();
@@ -62,5 +66,12 @@ public class RimecasterStaffItem extends DarkStaff {
             }
         }
         return super.use(level, player, hand);
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, level, tooltip, flag);
+        tooltip.add(Component.translatable("tooltip.goetyarcana.rimecaster_staff.line1").withStyle(ChatFormatting.AQUA));
+        tooltip.add(Component.translatable("tooltip.goetyarcana.rimecaster_staff.line2").withStyle(ChatFormatting.DARK_AQUA));
     }
 }

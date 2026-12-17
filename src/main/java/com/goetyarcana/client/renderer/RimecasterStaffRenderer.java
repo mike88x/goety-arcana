@@ -71,12 +71,12 @@ public final class RimecasterStaffRenderer extends BlockEntityWithoutLevelRender
         staff.setupSpin(time, casting);
 
         poseStack.pushPose();
-        poseStack.translate(0.5D, 0.52D, 0.5D);
-        // 施法期间补偿第一人称上抬动作，避免法杖飞出画面上方
+        poseStack.translate(0.5D, 0.56D, 0.5D);
+        // 施法动作交给 Goety DarkStaff 父类原生手势，仅保留轻微共振颤动避免与举杖动作打架
         if (firstPerson && casting) {
-            float vibX = Mth.sin(time * 1.15F) * 0.012F;
-            float vibY = Mth.cos(time * 1.45F) * 0.012F;
-            poseStack.translate(vibX, -0.26D + vibY, -0.10D);
+            float vibX = Mth.sin(time * 1.15F) * 0.006F;
+            float vibY = Mth.cos(time * 1.45F) * 0.006F;
+            poseStack.translate(vibX, vibY, 0.0D);
         }
         poseStack.scale(1.0F, -1.0F, -1.0F);
 

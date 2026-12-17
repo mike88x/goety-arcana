@@ -32,9 +32,25 @@ public class FallingIcicleRenderer<T extends Entity> extends EntityRenderer<T> {
     @Override
     public void render(T entity, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight) {
+        boolean grounded = entity.tickCount > 4
+                && Math.abs(entity.getY() - entity.yo) < 0.01D
+                && Math.abs(entity.getX() - entity.xo) < 0.01D
+                && Math.abs(entity.getZ() - entity.zo) < 0.01D;
         poseStack.pushPose();
-        poseStack.translate(0.0D, 0.95D, 0.0D);
-        poseStack.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partialTick, entity.yRotO, entity.getYRot())));
+        if (grounded) {
+            poseStack.translate(0.0D, 0.56D, 0.0D);
+            float fixedYaw = (entity.getId() * 73.0F) % 360.0F;
+            float tilt = 11.0F + (Math.abs(entity.getId() * 7) % 7);
+            poseStack.mulPose(Axis.YP.rotationDegrees(fixedYaw));
+            poseStack.mulPose(Axis.XP.rotationDegrees(tilt));
+        } else {
+            poseStack.translate(0.0D, 0.95D, 0.0D);
+            poseStack.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partialTick, entity.yRotO, entity.getYRot())));
+            float xRot = Mth.lerp(partialTick, entity.xRotO, entity.getXRot());
+            if (Math.abs(xRot) > 1.0F) {
+                poseStack.mulPose(Axis.XP.rotationDegrees(xRot));
+            }
+        }
         poseStack.scale(-1.35F, -1.55F, 1.35F);
 
         this.model.setupAnim(entity, 0.0F, 0.0F, entity.tickCount + partialTick, 0.0F, 0.0F);

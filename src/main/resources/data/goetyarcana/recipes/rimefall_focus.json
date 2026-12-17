@@ -1,0 +1,27 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": {
+    "item": "goety:empty_focus"
+  },
+  "craftType": "frost",
+  "soulCost": 7,
+  "duration": 13,
+  "ingredients": [
+    {
+      "item": "goetyarcana:rimecaster_core"
+    },
+    {
+      "item": "minecraft:blue_ice"
+    },
+    {
+      "item": "goety:chill_fabric"
+    },
+    {
+      "item": "minecraft:blue_ice"
+    }
+  ],
+  "result": {
+    "item": "goetyarcana:rimefall_focus"
+  }
+}

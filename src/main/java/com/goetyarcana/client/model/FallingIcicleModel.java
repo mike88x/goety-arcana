@@ -59,6 +59,14 @@ public class FallingIcicleModel<T extends Entity> extends HierarchicalModel<T> {
     @Override
     public void setupAnim(T entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
-        this.body.yRot = ageInTicks * 0.28F;
+        boolean grounded = entity.tickCount > 4
+                && Math.abs(entity.getY() - entity.yo) < 0.01D
+                && Math.abs(entity.getX() - entity.xo) < 0.01D
+                && Math.abs(entity.getZ() - entity.zo) < 0.01D;
+        if (grounded) {
+            this.body.yRot = (entity.getId() * 1.37F) % ((float) Math.PI * 2.0F);
+        } else {
+            this.body.yRot = ageInTicks * 0.28F;
+        }
     }
 }

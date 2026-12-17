@@ -23,6 +23,7 @@ import net.minecraft.world.phys.AABB;
 public class FallingIcicleEntity extends Entity {
 
     private boolean launched;
+    private float rimefallDamage;
     private double targetY = 64.0D;
     private boolean landed = false;
     private int landedTicks = 0;
@@ -44,12 +45,15 @@ public class FallingIcicleEntity extends Entity {
 
     static void hitArea(ServerLevel server, Entity impact, LivingEntity owner, double radius,
                         float damage, int slowTicks, int slowLevel) {
-        boolean playerCast = owner instanceof Player;
+        boolean core = impact instanceof FallingIcicleEntity ice && ice.rimefallDamage > 0;
+        boolean playerCast = owner instanceof Player || core;
+        boolean shattered = false;
         for (LivingEntity e : server.getEntitiesOfClass(LivingEntity.class, impact.getBoundingBox().inflate(radius))) {
             if (!e.isAlive() || e == owner || (owner != null && (owner.isAlliedTo(e) || e.isAlliedTo(owner)))) continue;
             if ((owner == null || owner instanceof RimecasterLichEntity)
                     && (e instanceof RimecasterLichEntity || e.getPersistentData().getBoolean("goetyarcana.rime_summon"))) continue;
 
+            if (core && e.getBoundingBox().distanceToSqr(impact.position()) > radius * radius) continue;
             boolean shatter = playerCast && (e.getTicksFrozen() > 0 || e.hasEffect(MobEffects.MOVEMENT_SLOWDOWN));
             var source = playerCast ? ModDamageTypes.source(server, ModDamageTypes.FROST_SPLASH, impact, owner)
                     : server.damageSources().magic();
@@ -60,8 +64,15 @@ public class FallingIcicleEntity extends Entity {
             e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, slowTicks, slowLevel));
             if (playerCast) {
                 e.setTicksFrozen(Math.min(300, e.getTicksFrozen() + 100));
-                if (shatter) FrostPhase2Visuals.onShatterBurst(e.getX(), e.getY() + 0.8D, e.getZ(), 2.6F);
+                if (shatter) {
+                    shattered = true;
+                    FrostPhase2Visuals.onShatterBurst(e.getX(), e.getY() + 0.8D, e.getZ(), 2.6F);
+                }
             }
+        }
+        if (core && shattered) {
+            server.playSound(null, impact.blockPosition(), ModSounds.FROST_SHATTER_BURST.get(),
+                    SoundSource.PLAYERS, 1.0F, 1.0F);
         }
     }
 
@@ -89,6 +100,11 @@ public class FallingIcicleEntity extends Entity {
         } else {
             this.launch(velocity.add(0, -0.025D, 0));
         }
+    }
+
+    public void setRimefallTarget(double y, int potency) {
+        this.targetY = y;
+        this.rimefallDamage = 11.0F + potency * 2.0F;
     }
 
     public void setTargetY(double y) {
@@ -121,7 +137,8 @@ public class FallingIcicleEntity extends Entity {
             return;
         }
         if (!this.landed) {
-            double ny = this.getY() - 0.9D;
+            // Eleven ticks of flight keep the impact inside the initial 25-tick slow.
+            double ny = this.getY() - (this.rimefallDamage > 0 ? 1.1D : 0.9D);
             if (ny <= this.targetY + 0.2D) {
                 this.setPos(this.getX(), this.targetY, this.getZ());
                 this.landed = true;
@@ -130,7 +147,12 @@ public class FallingIcicleEntity extends Entity {
                     FrostEliteVisuals.onIcicleImpact(this.getX(), this.getY(), this.getZ());
                     server.playSound(null, this.blockPosition(),
                             ModSounds.FROST_RIMECASTER_ICICLE_CAST.get(), SoundSource.HOSTILE, 0.8F, 1.2F);
-                    hitArea(server, this, this.shooter, 1.6D, 5.0F, 60, 0);
+                    if (this.rimefallDamage > 0) {
+                        hitArea(server, this, this.shooter, 4.2D, this.rimefallDamage, 100, 2);
+                    } else {
+                        hitArea(server, this, this.shooter, 1.6D, 5.0F, 60, 0);
+                    }
+                    if (this.rimefallDamage > 0 || this.shooter instanceof Player) this.discard();
                 }
             } else {
                 this.setPos(this.getX(), ny, this.getZ());
@@ -158,6 +180,7 @@ public class FallingIcicleEntity extends Entity {
     protected void readAdditionalSaveData(CompoundTag tag) {
         this.shooterId = tag.hasUUID("Shooter") ? tag.getUUID("Shooter") : null;
         this.launched = tag.getBoolean("launched");
+        this.rimefallDamage = tag.getFloat("RimefallDamage");
         this.targetY = tag.getDouble("targetY");
         this.landed = tag.getBoolean("landed");
         this.landedTicks = tag.getInt("landedTicks");
@@ -167,6 +190,7 @@ public class FallingIcicleEntity extends Entity {
     protected void addAdditionalSaveData(CompoundTag tag) {
         if (this.shooterId != null) tag.putUUID("Shooter", this.shooterId);
         tag.putBoolean("launched", this.launched);
+        tag.putFloat("RimefallDamage", this.rimefallDamage);
         tag.putDouble("targetY", this.targetY);
         tag.putBoolean("landed", this.landed);
         tag.putInt("landedTicks", this.landedTicks);
