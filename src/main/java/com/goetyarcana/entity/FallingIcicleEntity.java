@@ -6,6 +6,12 @@ import com.goetyarcana.registry.ModDamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import com.goetyarcana.registry.ModSounds;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import org.joml.Vector3f;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
@@ -21,6 +27,12 @@ import net.minecraft.world.phys.AABB;
 
 /** 天降冰锥：纯 Entity（无 AI、无假血条），手动下落；落地后停留 1.5 秒，玩家靠近/触碰即碎。 */
 public class FallingIcicleEntity extends Entity {
+
+    private static final EntityDataAccessor<Float> CORE_IMPACT_Y =
+            SynchedEntityData.defineId(FallingIcicleEntity.class, EntityDataSerializers.FLOAT);
+    private static final byte CORE_IMPACT = 61;
+    private static final DustParticleOptions ICE_DUST =
+            new DustParticleOptions(new Vector3f(0.28F, 0.82F, 1.0F), 1.35F);
 
     private boolean launched;
     private float rimefallDamage;
@@ -105,6 +117,7 @@ public class FallingIcicleEntity extends Entity {
     public void setRimefallTarget(double y, int potency) {
         this.targetY = y;
         this.rimefallDamage = 11.0F + potency * 2.0F;
+        if (this.shooter instanceof Player) this.entityData.set(CORE_IMPACT_Y, (float) y);
     }
 
     public void setTargetY(double y) {
@@ -113,12 +126,49 @@ public class FallingIcicleEntity extends Entity {
 
     @Override
     protected void defineSynchedData() {
+        this.entityData.define(CORE_IMPACT_Y, Float.NaN);
+    }
+
+    public boolean isRimefallCore() {
+        return Float.isFinite(this.entityData.get(CORE_IMPACT_Y));
+    }
+
+    private void trail() {
+        for (int i = 0; i < 6; i++) {
+            double angle = (this.tickCount + i) * 1.05D;
+            double dx = Math.cos(angle);
+            double dz = Math.sin(angle);
+            this.level().addParticle(i % 3 == 0 ? ParticleTypes.SNOWFLAKE : ICE_DUST,
+                    this.getX() + dx * 0.64D, this.getY() + 3.7D + this.random.nextDouble() * 1.8D,
+                    this.getZ() + dz * 0.64D, dx * 0.04D, 0.12D, dz * 0.04D);
+        }
+    }
+
+    @Override
+    public void handleEntityEvent(byte id) {
+        if (id != CORE_IMPACT) {
+            super.handleEntityEvent(id);
+            return;
+        }
+        // One event per impact. Each tracking client draws the expanding ring locally.
+        for (int i = 0; i < 48; i++) {
+            double angle = Math.PI * 2.0D * i / 48;
+            double dx = Math.cos(angle);
+            double dz = Math.sin(angle);
+            double x = this.getX() + dx * 0.65D;
+            double z = this.getZ() + dz * 0.65D;
+            this.level().addParticle(ParticleTypes.SNOWFLAKE, x, this.entityData.get(CORE_IMPACT_Y) + 0.25D, z,
+                    dx * 0.46D, 0.08D, dz * 0.46D);
+            this.level().addParticle(ICE_DUST, x, this.entityData.get(CORE_IMPACT_Y) + 0.25D, z,
+                    dx * 0.52D, 0.03D, dz * 0.52D);
+        }
     }
 
     @Override
     public void tick() {
         super.tick();
         if (this.level().isClientSide()) {
+            if (this.isRimefallCore()) this.trail();
             return;
         }
         if (this.shooter == null && this.shooterId != null && this.level() instanceof ServerLevel server) {
@@ -148,6 +198,7 @@ public class FallingIcicleEntity extends Entity {
                     server.playSound(null, this.blockPosition(),
                             ModSounds.FROST_RIMECASTER_ICICLE_CAST.get(), SoundSource.HOSTILE, 0.8F, 1.2F);
                     if (this.rimefallDamage > 0) {
+                        if (this.isRimefallCore()) server.broadcastEntityEvent(this, CORE_IMPACT);
                         hitArea(server, this, this.shooter, 4.2D, this.rimefallDamage, 100, 2);
                     } else {
                         hitArea(server, this, this.shooter, 1.6D, 5.0F, 60, 0);
@@ -182,6 +233,7 @@ public class FallingIcicleEntity extends Entity {
         this.launched = tag.getBoolean("launched");
         this.rimefallDamage = tag.getFloat("RimefallDamage");
         this.targetY = tag.getDouble("targetY");
+        if (tag.getBoolean("RimefallCore")) this.entityData.set(CORE_IMPACT_Y, (float) this.targetY);
         this.landed = tag.getBoolean("landed");
         this.landedTicks = tag.getInt("landedTicks");
     }
@@ -191,6 +243,7 @@ public class FallingIcicleEntity extends Entity {
         if (this.shooterId != null) tag.putUUID("Shooter", this.shooterId);
         tag.putBoolean("launched", this.launched);
         tag.putFloat("RimefallDamage", this.rimefallDamage);
+        tag.putBoolean("RimefallCore", this.isRimefallCore());
         tag.putDouble("targetY", this.targetY);
         tag.putBoolean("landed", this.landed);
         tag.putInt("landedTicks", this.landedTicks);

@@ -7,6 +7,7 @@ import com.Polarice3.Goety.common.magic.SpellStat;
 import com.goetyarcana.entity.FallingIcicleEntity;
 import com.goetyarcana.event.FrostPhase2Handler;
 import com.goetyarcana.event.FrostPhase2Visuals;
+import com.goetyarcana.registry.ModDamageTypes;
 import com.goetyarcana.registry.ModSounds;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -14,6 +15,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.ClipContext;
@@ -64,6 +66,10 @@ public class RimefallSpell extends Spell {
         for (LivingEntity enemy : level.getEntitiesOfClass(LivingEntity.class, ring)) {
             if (!enemy.isAlive() || enemy == caster || caster.isAlliedTo(enemy) || enemy.isAlliedTo(caster)
                     || enemy.position().subtract(point).horizontalDistanceSqr() > 2.2D * 2.2D) continue;
+            // One light hit before freezing. Reserve the shatter bonus for the falling core.
+            if (caster instanceof Player && enemy.getHealth() > 2.0F) {
+                enemy.hurt(ModDamageTypes.source(level, ModDamageTypes.FROST_SPLASH, null, caster), 2.0F);
+            }
             enemy.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 25, 3));
             enemy.setTicksFrozen(Math.min(300, enemy.getTicksFrozen() + 140));
         }

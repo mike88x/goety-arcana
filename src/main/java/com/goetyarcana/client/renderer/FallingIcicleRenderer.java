@@ -1,5 +1,6 @@
 package com.goetyarcana.client.renderer;
 
+import com.goetyarcana.entity.FallingIcicleEntity;
 import com.goetyarcana.client.model.FallingIcicleModel;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -32,7 +33,8 @@ public class FallingIcicleRenderer<T extends Entity> extends EntityRenderer<T> {
     @Override
     public void render(T entity, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight) {
-        boolean grounded = entity.tickCount > 4
+        boolean core = entity instanceof FallingIcicleEntity ice && ice.isRimefallCore();
+        boolean grounded = !core && entity.tickCount > 4
                 && Math.abs(entity.getY() - entity.yo) < 0.01D
                 && Math.abs(entity.getX() - entity.xo) < 0.01D
                 && Math.abs(entity.getZ() - entity.zo) < 0.01D;
@@ -44,13 +46,15 @@ public class FallingIcicleRenderer<T extends Entity> extends EntityRenderer<T> {
             poseStack.mulPose(Axis.YP.rotationDegrees(fixedYaw));
             poseStack.mulPose(Axis.XP.rotationDegrees(tilt));
         } else {
-            poseStack.translate(0.0D, 0.95D, 0.0D);
+            // The tip is 14 model pixels below the pivot. Keep it at the impact point.
+            poseStack.translate(0.0D, core ? 14.0D / 16 * 1.55D * 2.8D : 0.95D, 0.0D);
             poseStack.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partialTick, entity.yRotO, entity.getYRot())));
             float xRot = Mth.lerp(partialTick, entity.xRotO, entity.getXRot());
             if (Math.abs(xRot) > 1.0F) {
                 poseStack.mulPose(Axis.XP.rotationDegrees(xRot));
             }
         }
+        if (core) poseStack.scale(3.5F, 2.8F, 3.5F);
         poseStack.scale(-1.35F, -1.55F, 1.35F);
 
         this.model.setupAnim(entity, 0.0F, 0.0F, entity.tickCount + partialTick, 0.0F, 0.0F);

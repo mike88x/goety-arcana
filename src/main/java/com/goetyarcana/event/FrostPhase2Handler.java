@@ -52,6 +52,7 @@ public final class FrostPhase2Handler {
             double ox = x + Math.cos(ang) * 2.2D;
             double oz = z + Math.sin(ang) * 2.2D;
             GlacierSpikeEntity spike = new GlacierSpikeEntity(level, ox, y, oz, owner, 50);
+            if (owner instanceof Player) spike.makeVisualOnly();
             level.addFreshEntity(spike);
             FrostEliteVisuals.onGlacierSpikeErupt(ox, y, oz);
         }
@@ -84,6 +85,10 @@ public final class FrostPhase2Handler {
     public static void onAttack(LivingHurtEvent event) {
         if (!(event.getSource().getEntity() instanceof Player player) || player.level().isClientSide()
                 || event.getEntity() == player) {
+            return;
+        }
+        // The trap ring has a player owner but no direct projectile. Save enchantments for the core.
+        if (event.getSource().is(ModDamageTypes.FROST_SPLASH) && event.getSource().getDirectEntity() == null) {
             return;
         }
         ItemStack weapon = player.getMainHandItem();

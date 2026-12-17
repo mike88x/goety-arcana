@@ -29,6 +29,11 @@ public class GlacierSpikeEntity extends Entity {
         this.shooterId = owner == null ? null : owner.getUUID();
     }
 
+    /** Ring damage is applied once by RimefallSpell, even when several spikes overlap. */
+    public void makeVisualOnly() {
+        this.damaged = true;
+    }
+
     @Override
     protected void defineSynchedData() {
     }

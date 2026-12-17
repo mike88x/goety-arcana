@@ -1,5 +1,6 @@
 package com.goetyarcana.client.model;
 
+import com.goetyarcana.entity.FallingIcicleEntity;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
@@ -59,7 +60,8 @@ public class FallingIcicleModel<T extends Entity> extends HierarchicalModel<T> {
     @Override
     public void setupAnim(T entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
-        boolean grounded = entity.tickCount > 4
+        boolean core = entity instanceof FallingIcicleEntity ice && ice.isRimefallCore();
+        boolean grounded = !core && entity.tickCount > 4
                 && Math.abs(entity.getY() - entity.yo) < 0.01D
                 && Math.abs(entity.getX() - entity.xo) < 0.01D
                 && Math.abs(entity.getZ() - entity.zo) < 0.01D;
