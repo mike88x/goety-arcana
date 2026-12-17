@@ -13,6 +13,7 @@ import net.minecraft.world.entity.monster.Stray;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -37,7 +38,10 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.PatrollingMonster;
+import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
@@ -506,12 +510,30 @@ public class RimecasterLichEntity extends Monster {
                 e -> e instanceof Player player && this.validEnemy(player));
     }
 
+    private static boolean isFrostAlly(Entity entity) {
+        return entity instanceof RimecasterLichEntity
+                || (entity != null && entity.getPersistentData().getBoolean(SUMMON));
+    }
+
     @SubscribeEvent
     public static void preventMinionBetrayal(LivingChangeTargetEvent event) {
-        if (event.getNewTarget() instanceof RimecasterLichEntity lich
-                && event.getEntity() instanceof Mob mob && lich.level() instanceof ServerLevel server
-                && lich.ownsMinion(mob)) {
-            event.setNewTarget(lich.dying ? null : lich.summonPlayerTarget(server));
+        if (!(event.getEntity() instanceof Mob mob) || !(mob.level() instanceof ServerLevel server)
+                || event.getNewTarget() == null || !mob.getPersistentData().getBoolean(SUMMON)
+                || !isFrostAlly(event.getNewTarget())) return;
+
+        if (mob instanceof PolarBear bear) {
+            bear.setPersistentAngerTarget(null);
+            bear.setRemainingPersistentAngerTime(0);
+        }
+        event.setNewTarget(server.getNearestPlayer(mob.getX(), mob.getY(), mob.getZ(), 48,
+                e -> e instanceof Player p && eligible(p) && mob.canAttack(p)));
+    }
+
+    @SubscribeEvent
+    public static void preventMinionFriendlyFire(LivingAttackEvent event) {
+        // The causing entity is the shooter for arrows and other attributed projectiles.
+        if (isFrostAlly(event.getSource().getEntity()) && isFrostAlly(event.getEntity())) {
+            event.setCanceled(true);
         }
     }
 
@@ -553,6 +575,11 @@ public class RimecasterLichEntity extends Monster {
                 mob.moveTo(feet.getX() + 0.5D, feet.getY(), feet.getZ() + 0.5D, this.random.nextFloat() * 360, 0);
                 if (!server.noCollision(mob) || !server.isUnobstructed(mob)) continue;
                 mob.finalizeSpawn(server, server.getCurrentDifficultyAt(feet), MobSpawnType.MOB_SUMMONED, null, null);
+                if (mob instanceof PatrollingMonster patroller) patroller.setPatrolLeader(false);
+                if (mob instanceof Raider raider) raider.setCanJoinRaid(false);
+                if (mob.getItemBySlot(EquipmentSlot.HEAD).is(Items.WHITE_BANNER)) {
+                    mob.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+                }
                 if (mob instanceof Stray stray) {
                     if (stray.getMainHandItem().isEmpty()) stray.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
                     stray.reassessWeaponGoal();
@@ -695,10 +722,8 @@ public class RimecasterLichEntity extends Monster {
             return this.resolveHit(source, amount, 0.0F);
         }
         this.lastHitTime = this.level().getGameTime();
-        if (source.getEntity() instanceof Mob mob && this.ownsMinion(mob)) {
-            mob.setTarget(null);
-            return false;
-        }
+        // Shields resolve before super.hurt() dispatches LivingAttackEvent.
+        if (isFrostAlly(source.getEntity())) return false;
         if (this.actionId == ACTION_INTRO || this.actionId == ACTION_PHASE2_ASCEND || !(amount > 0.0F)) {
             return false;
         }
