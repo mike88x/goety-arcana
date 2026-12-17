@@ -15,6 +15,7 @@ import org.joml.Vector3f;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -23,13 +24,18 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.AABB;
 
-/** 天降冰锥：纯 Entity（无 AI、无假血条），手动下落；落地后停留 1.5 秒，玩家靠近/触碰即碎。 */
+import java.util.UUID;
+
+/** 普通冰锥落地即碎，带盾霜巫可留下供玩家反击的冰桩。 */
 public class FallingIcicleEntity extends Entity {
 
     private static final EntityDataAccessor<Float> CORE_IMPACT_Y =
             SynchedEntityData.defineId(FallingIcicleEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Byte> MODE =
+            SynchedEntityData.defineId(FallingIcicleEntity.class, EntityDataSerializers.BYTE);
+    private static final byte NORMAL = 0, READY = 1, RETURNING = 2;
+    private static final int STAKE_LIFETIME = 100;
     private static final byte CORE_IMPACT = 61;
     private static final DustParticleOptions ICE_DUST =
             new DustParticleOptions(new Vector3f(0.28F, 0.82F, 1.0F), 1.35F);
@@ -39,9 +45,14 @@ public class FallingIcicleEntity extends Entity {
     private double targetY = 64.0D;
     private boolean landed = false;
     private int landedTicks = 0;
-    private int life = 80;
+    private boolean counterable;
+    private RimecasterLichEntity counterTarget;
+    private Player counterPlayer;
+    private UUID counterTargetId;
+    private UUID counterPlayerId;
+    private int counterTicks;
     private LivingEntity shooter;
-    private java.util.UUID shooterId;
+    private UUID shooterId;
 
     public FallingIcicleEntity(EntityType<? extends FallingIcicleEntity> type, Level level) {
         super(type, level);
@@ -90,6 +101,10 @@ public class FallingIcicleEntity extends Entity {
 
     public void launch(Vec3 velocity) {
         this.launched = true;
+        this.aim(velocity);
+    }
+
+    private void aim(Vec3 velocity) {
         this.setDeltaMovement(velocity);
         this.setYRot((float) Math.toDegrees(Math.atan2(velocity.x, velocity.z)));
         this.setXRot((float) -Math.toDegrees(Math.atan2(velocity.horizontalDistance(), -velocity.y)));
@@ -127,6 +142,122 @@ public class FallingIcicleEntity extends Entity {
     @Override
     protected void defineSynchedData() {
         this.entityData.define(CORE_IMPACT_Y, Float.NaN);
+        this.entityData.define(MODE, NORMAL);
+    }
+
+    public void setCounterable(boolean counterable) {
+        this.counterable = counterable;
+    }
+
+    public boolean isCounterable() {
+        return this.counterable && !this.isRemoved();
+    }
+
+    @Override
+    public boolean isPickable() {
+        // READY is set only after landing. The client has no local landing simulation.
+        return this.entityData.get(MODE) == READY && !this.isRemoved();
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (!this.isPickable() || !(source.getDirectEntity() instanceof Player player)
+                || !player.isAlive() || player.isSpectator()) return false;
+        if (this.level() instanceof ServerLevel server) {
+            if (this.landedTicks < 5) return false;
+            this.startCounter(server, player);
+        }
+        return true;
+    }
+
+    private void startCounter(ServerLevel server, Player player) {
+        if (this.shooter == null && this.shooterId != null
+                && server.getEntity(this.shooterId) instanceof LivingEntity owner) this.shooter = owner;
+        RimecasterLichEntity target = null;
+        if (this.shooter instanceof RimecasterLichEntity lich && lich.isAlive() && !lich.isDying()
+                && lich.level() == server && this.distanceToSqr(lich) <= 28 * 28) {
+            target = lich;
+        } else {
+            double best = 28 * 28;
+            for (var other : server.getEntitiesOfClass(RimecasterLichEntity.class, this.getBoundingBox().inflate(28))) {
+                double d = this.distanceToSqr(other);
+                if (other.isAlive() && !other.isDying() && d <= best) {
+                    best = d;
+                    target = other;
+                }
+            }
+        }
+        server.playSound(null, this.blockPosition(), ModSounds.FROST_SHATTER_BURST.get(),
+                SoundSource.PLAYERS, 0.9F, 1.25F);
+        FrostEliteVisuals.onIcicleImpact(this.getX(), this.getY() + 0.5D, this.getZ());
+        if (target == null) {
+            server.sendParticles(ParticleTypes.SNOWFLAKE, this.getX(), this.getY() + 0.5D, this.getZ(),
+                    16, 0.35D, 0.45D, 0.35D, 0.08D);
+            this.discard();
+            return;
+        }
+        this.counterable = false;
+        this.counterTarget = target;
+        this.counterTargetId = target.getUUID();
+        this.counterPlayer = player;
+        this.counterPlayerId = player.getUUID();
+        this.counterTicks = 0;
+        this.entityData.set(MODE, RETURNING);
+        this.setPos(this.getX(), this.getY() + 0.85D, this.getZ());
+        this.aim(this.toChest().normalize().scale(1.45D));
+        this.hasImpulse = true;
+    }
+
+    private Vec3 toChest() {
+        return this.counterTarget.position().add(0, 1.4D, 0).subtract(this.position());
+    }
+
+    private void tickCounter(ServerLevel server) {
+        if (this.counterTarget == null && this.counterTargetId != null
+                && server.getEntity(this.counterTargetId) instanceof RimecasterLichEntity lich) {
+            this.counterTarget = lich;
+        }
+        if (this.counterPlayer == null && this.counterPlayerId != null) {
+            this.counterPlayer = server.getPlayerByUUID(this.counterPlayerId);
+        }
+        RimecasterLichEntity target = this.counterTarget;
+        if (target == null || target.level() != server || !target.isAlive() || target.isDying()) {
+            this.discard();
+            return;
+        }
+        this.counterTicks++;
+        Vec3 delta = this.toChest();
+        if (delta.lengthSqr() >= 1.6D * 1.6D) {
+            Vec3 velocity = delta.normalize().scale(1.45D);
+            this.aim(velocity);
+            this.setPos(this.position().add(velocity));
+            this.hasImpulse = true;
+        }
+        if (this.toChest().lengthSqr() < 1.6D * 1.6D) {
+            Vec3 impact = target.position().add(0, 1.3D, 0);
+            target.hurt(ModDamageTypes.source(server, ModDamageTypes.FROST_SPLASH, this, this.counterPlayer), 15.0F);
+            server.playSound(null, impact.x, impact.y, impact.z, ModSounds.FROST_SHATTER_BURST.get(),
+                    SoundSource.PLAYERS, 0.9F, 1.25F);
+            FrostPhase2Visuals.onShatterBurst(impact.x, impact.y, impact.z, 2.2F);
+            this.discard();
+        } else if (this.counterTicks >= 30) {
+            this.discard();
+        }
+    }
+
+    private void counterParticles(byte mode) {
+        boolean flying = mode == RETURNING;
+        if (!flying && this.tickCount % 3 != 0) return;
+        Vec3 base = this.position().add(0, flying ? 0.9D : 0.35D, 0);
+        if (flying) base = base.subtract(this.getDeltaMovement().normalize().scale(0.55D));
+        int count = flying ? 4 : 2 + this.random.nextInt(2);
+        for (int i = 0; i < count; i++) {
+            double dx = (this.random.nextDouble() - 0.5D) * 0.8D;
+            double dz = (this.random.nextDouble() - 0.5D) * 0.8D;
+            this.level().addParticle(ICE_DUST, base.x + dx, base.y + this.random.nextDouble() * 0.6D,
+                    base.z + dz, 0, 0.09D, 0);
+        }
+        this.level().addParticle(ParticleTypes.SNOWFLAKE, base.x, base.y, base.z, 0, 0.12D, 0);
     }
 
     public boolean isRimefallCore() {
@@ -169,9 +300,30 @@ public class FallingIcicleEntity extends Entity {
         super.tick();
         if (this.level().isClientSide()) {
             if (this.isRimefallCore()) this.trail();
+            byte mode = this.entityData.get(MODE);
+            if (mode == READY || mode == RETURNING) this.counterParticles(mode);
             return;
         }
-        if (this.shooter == null && this.shooterId != null && this.level() instanceof ServerLevel server) {
+        if (!(this.level() instanceof ServerLevel server)) return;
+        if (this.entityData.get(MODE) == RETURNING) {
+            this.tickCounter(server);
+            return;
+        }
+        if (this.landed) {
+            if (!this.isPickable() || ++this.landedTicks >= STAKE_LIFETIME) {
+                this.discard();
+                return;
+            }
+            if (this.landedTicks >= 5) {
+                for (Player player : server.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(1.5D))) {
+                    if (!player.isAlive() || player.isSpectator()) continue;
+                    this.startCounter(server, player);
+                    break;
+                }
+            }
+            return;
+        }
+        if (this.shooter == null && this.shooterId != null) {
             if (!(server.getEntity(this.shooterId) instanceof LivingEntity owner)) {
                 this.discard();
                 return;
@@ -182,48 +334,33 @@ public class FallingIcicleEntity extends Entity {
             this.discard();
             return;
         }
-        if (this.launched && this.level() instanceof ServerLevel server) {
+        if (this.launched) {
             this.tickLaunched(server);
             return;
         }
-        if (!this.landed) {
-            // Eleven ticks of flight keep the impact inside the initial 25-tick slow.
-            double ny = this.getY() - (this.rimefallDamage > 0 ? 1.1D : 0.9D);
-            if (ny <= this.targetY + 0.2D) {
-                this.setPos(this.getX(), this.targetY, this.getZ());
-                this.landed = true;
-                this.landedTicks = 0;
-                if (this.level() instanceof ServerLevel server) {
-                    FrostEliteVisuals.onIcicleImpact(this.getX(), this.getY(), this.getZ());
-                    server.playSound(null, this.blockPosition(),
-                            ModSounds.FROST_RIMECASTER_ICICLE_CAST.get(), SoundSource.HOSTILE, 0.8F, 1.2F);
-                    if (this.rimefallDamage > 0) {
-                        if (this.isRimefallCore()) server.broadcastEntityEvent(this, CORE_IMPACT);
-                        hitArea(server, this, this.shooter, 4.2D, this.rimefallDamage, 100, 2);
-                    } else {
-                        hitArea(server, this, this.shooter, 1.6D, 5.0F, 60, 0);
-                    }
-                    if (this.rimefallDamage > 0 || this.shooter instanceof Player) this.discard();
-                }
+        // Eleven ticks of flight keep the impact inside the initial 25-tick slow.
+        double ny = this.getY() - (this.rimefallDamage > 0 ? 1.1D : 0.9D);
+        if (ny <= this.targetY + 0.2D) {
+            this.setPos(this.getX(), this.targetY, this.getZ());
+            this.landed = true;
+            this.landedTicks = 0;
+            FrostEliteVisuals.onIcicleImpact(this.getX(), this.getY(), this.getZ());
+            server.playSound(null, this.blockPosition(),
+                    ModSounds.FROST_RIMECASTER_ICICLE_CAST.get(), SoundSource.HOSTILE, 0.8F, 1.2F);
+            if (this.rimefallDamage > 0) {
+                if (this.isRimefallCore()) server.broadcastEntityEvent(this, CORE_IMPACT);
+                hitArea(server, this, this.shooter, 4.2D, this.rimefallDamage, 100, 2);
             } else {
-                this.setPos(this.getX(), ny, this.getZ());
+                hitArea(server, this, this.shooter, 1.6D, 5.0F, 60, 0);
             }
-            return;
-        }
-        this.landedTicks++;
-        if (this.level() instanceof ServerLevel server && this.landedTicks > 8) {
-            // 玩家靠近可敲碎（对附近霜巫造成寒冰飞溅削盾）
-            boolean broken = this.shooter instanceof RimecasterLichEntity && !server.getEntitiesOfClass(Player.class,
-                    this.getBoundingBox().inflate(1.3D)).isEmpty();
-            if (broken || this.landedTicks > this.life) {
-                if (broken) {
-                    for (RimecasterLichEntity lich : server.getEntitiesOfClass(
-                            RimecasterLichEntity.class, new AABB(this.position(), this.position()).inflate(4.0D))) {
-                        lich.hurt(ModDamageTypes.source(server, ModDamageTypes.FROST_SPLASH, null, null), 15.0F);
-                    }
-                }
+            if (this.counterable && this.shooter instanceof RimecasterLichEntity lich
+                    && lich.isAlive() && !lich.isDying() && lich.hasShield()) {
+                this.entityData.set(MODE, READY);
+            } else {
                 this.discard();
             }
+        } else {
+            this.setPos(this.getX(), ny, this.getZ());
         }
     }
 
@@ -236,6 +373,12 @@ public class FallingIcicleEntity extends Entity {
         if (tag.getBoolean("RimefallCore")) this.entityData.set(CORE_IMPACT_Y, (float) this.targetY);
         this.landed = tag.getBoolean("landed");
         this.landedTicks = tag.getInt("landedTicks");
+        this.counterable = tag.getBoolean("counterable");
+        this.counterTicks = tag.getInt("counterTicks");
+        this.counterTargetId = tag.hasUUID("counterTarget") ? tag.getUUID("counterTarget") : null;
+        this.counterPlayerId = tag.hasUUID("counterPlayer") ? tag.getUUID("counterPlayer") : null;
+        if (this.counterTargetId != null) this.entityData.set(MODE, RETURNING);
+        else if (this.landed && this.counterable) this.entityData.set(MODE, READY);
     }
 
     @Override
@@ -247,5 +390,9 @@ public class FallingIcicleEntity extends Entity {
         tag.putDouble("targetY", this.targetY);
         tag.putBoolean("landed", this.landed);
         tag.putInt("landedTicks", this.landedTicks);
+        tag.putBoolean("counterable", this.counterable);
+        tag.putInt("counterTicks", this.counterTicks);
+        if (this.counterTargetId != null) tag.putUUID("counterTarget", this.counterTargetId);
+        if (this.counterPlayerId != null) tag.putUUID("counterPlayer", this.counterPlayerId);
     }
 }

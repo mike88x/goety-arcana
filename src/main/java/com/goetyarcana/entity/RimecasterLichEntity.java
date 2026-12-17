@@ -69,6 +69,7 @@ public class RimecasterLichEntity extends Monster {
     private static final String[] GOETY_POOL = {"icy_spider", "cryologer", "border_wraith"};
     private int evadeCooldown;
     private int shoveCooldown;
+    private int icicleCooldown;
     private boolean phase2Triggered;
     private DamageSource resolvingSource;
     private DamageSource remainderSource;
@@ -202,6 +203,7 @@ public class RimecasterLichEntity extends Monster {
         if (!(this.level() instanceof ServerLevel server)) {
             return;
         }
+        if (this.icicleCooldown > 0) this.icicleCooldown--;
         if (this.dying) {
             this.tickFinale(server);
             return;
@@ -301,7 +303,7 @@ public class RimecasterLichEntity extends Monster {
         } else if (this.getHealth() < this.getMaxHealth() * 0.8F && (!this.phase2 || this.random.nextBoolean())
                 && this.countMinions(server) < (this.phase2 ? 5 : 3)) {
             this.setAction(ACTION_CAST_SUMMON, 24);
-        } else if (this.random.nextBoolean()) {
+        } else if (this.icicleCooldown <= 0 && this.random.nextBoolean()) {
             this.setAction(ACTION_CAST_ICICLE, 24);
         } else {
             this.setAction(ACTION_CAST_GLACIER_SPIKE, 22);
@@ -575,10 +577,11 @@ public class RimecasterLichEntity extends Monster {
         return v.lengthSqr() > 0.36D ? v.normalize().scale(0.6D) : v;
     }
 
-    private void dropIcicle(ServerLevel server, Vec3 point) {
+    private void dropIcicle(ServerLevel server, Vec3 point, boolean counterable) {
         int y = server.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(point.x), Mth.floor(point.z));
         var ice = new FallingIcicleEntity(server, point.x, y + 15.3D, point.z, this);
         ice.setTargetY(y);
+        ice.setCounterable(counterable);
         server.addFreshEntity(ice);
         FrostEliteVisuals.onIcicleTelegraph(point.x, y, point.z, 1.4F, 18);
     }
@@ -624,18 +627,26 @@ public class RimecasterLichEntity extends Monster {
             case ACTION_CAST_ICICLE -> {
                 server.playSound(null, this.blockPosition(),
                         ModSounds.FROST_RIMECASTER_ICICLE_CAST.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
-                int count = (this.phase2 ? 6 : 2) + this.random.nextInt(3);
+                int count = (this.phase2 ? 4 : 2) + this.random.nextInt(2);
+                int slots = 0;
+                if (this.shieldActive) {
+                    int existing = server.getEntitiesOfClass(FallingIcicleEntity.class,
+                            this.getBoundingBox().inflate(28.0D),
+                            ice -> ice.isCounterable() && this.distanceToSqr(ice) <= 28 * 28).size();
+                    slots = Math.max(0, 2 - existing);
+                }
                 Vec3 predicted = target.position().add(motion(target).scale(10));
                 for (int i = 0; i < count; i++) {
                     if (this.phase2 && i >= count / 2) {
                         double angle = Math.PI * 2 * i / (count - count / 2);
-                        this.dropIcicle(server, target.position().add(3 * Math.cos(angle), 0, 3 * Math.sin(angle)));
+                        this.dropIcicle(server, target.position().add(3 * Math.cos(angle), 0, 3 * Math.sin(angle)), i < slots);
                     } else {
                         double width = this.phase2 ? 2.5D : 4.0D;
                         this.dropIcicle(server, (this.phase2 ? predicted : target.position()).add(
-                                (this.random.nextDouble() - 0.5D) * width, 0, (this.random.nextDouble() - 0.5D) * width));
+                                (this.random.nextDouble() - 0.5D) * width, 0, (this.random.nextDouble() - 0.5D) * width), i < slots);
                     }
                 }
+                this.icicleCooldown = this.phase2 ? 110 : 140;
             }
             case ACTION_CAST_ICE_WALL -> {
                 server.playSound(null, this.blockPosition(),
@@ -875,8 +886,8 @@ public class RimecasterLichEntity extends Monster {
                     Vec3 point = player.position().add(motion(player).scale(10));
                     double angle = this.random.nextDouble() * Math.PI * 2;
                     Vec3 offset = new Vec3(Math.cos(angle), 0, Math.sin(angle)).scale(1.25D);
-                    this.dropIcicle(server, point.add(offset));
-                    this.dropIcicle(server, point.subtract(offset));
+                    this.dropIcicle(server, point.add(offset), false);
+                    this.dropIcicle(server, point.subtract(offset), false);
                 }
             }
             if (this.deathTicks % 7 == 0) this.launchVolley(server);
@@ -940,6 +951,7 @@ public class RimecasterLichEntity extends Monster {
         if (this.killerId != null) tag.putUUID("finaleKiller", this.killerId);
         tag.putLong("shieldReforgeAt", this.shieldReforgeAt);
         tag.putInt("deathTicks", this.deathTicks);
+        tag.putInt("icicleCooldown", this.icicleCooldown);
         tag.putInt("actionId", this.actionId);
         tag.putInt("actionTick", this.actionTick);
         tag.putInt("actionDuration", this.actionDuration);
@@ -954,6 +966,7 @@ public class RimecasterLichEntity extends Monster {
         this.dying = tag.getBoolean("dying");
         this.shieldReforgeAt = tag.getLong("shieldReforgeAt");
         this.deathTicks = tag.getInt("deathTicks");
+        this.icicleCooldown = tag.getInt("icicleCooldown");
         this.actionId = tag.getInt("actionId");
         this.actionTick = tag.getInt("actionTick");
         // Older saves only scheduled a reforge after stagger ended.
