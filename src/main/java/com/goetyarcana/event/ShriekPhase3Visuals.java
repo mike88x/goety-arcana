@@ -54,6 +54,9 @@ public final class ShriekPhase3Visuals {
     /** 技能槽 12（V19 新增）：精明 AI 低伏蓄势暗影突袭。 */
     public static final int ACTION_AMALGAM_AMBUSH = 22;
 
+    /** 技能槽 13（V20 新增）：55 ticks 独立死亡崩塌演出（骨架崩解 + 核心熄灭 + 魂灰消散）。 */
+    public static final int ACTION_AMALGAM_DEATH = 23;
+
     // -----------------------------------------------------------------------
     // 精英怪 1B 献祭血统 ID（V2 新增，用于血条徽章与 AI 偏科视觉化）
     // -----------------------------------------------------------------------
@@ -88,6 +91,7 @@ public final class ShriekPhase3Visuals {
     public static final int AMALGAM_FX_CORE_LASER = 9;
     public static final int AMALGAM_FX_PHASE_SHIELD = 10;
     public static final int AMALGAM_FX_EVADE_DASH = 11;
+    public static final int AMALGAM_FX_DEATH_COLLAPSE = 12;
 
     // -----------------------------------------------------------------------
     // 异形武器「骸啸裂颚（Shriekmaw）」形态状态 ID（供 NBT / 同步包使用）

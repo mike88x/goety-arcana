@@ -2,9 +2,11 @@ package com.goetyarcana.client;
 
 import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.event.ShriekPhase3Visuals;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
@@ -15,21 +17,41 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
 /**
- * Phase 3 方案 B V2：限定精英怪「尖啸拼骸」顶部电影横幅 & 三段暗金铆钉「缝合器官血条」HUD。
- * <ul>
- *   <li>段 3（100%→66%）：暗渊裂紫·潜猎兽躯；</li>
- *   <li>段 2（66%→33%）：幽青魂火·提灯魂笼；</li>
- *   <li>段 1（33%→0%）：炽白青呼吸·破笼裸核狂啸；</li>
- *   <li>33% / 66% 刻度嵌暗金缝合铆钉，击穿瞬间触发金白裂光爆闪与微震，并支持 1B 献祭血统徽章与破核蓄力警示条。</li>
- * </ul>
+ * Phase 3 V20：限定精英怪「尖啸拼骸」256×128 暗金骨铁雕花血条 HUD（随拼接填满后亮出铭牌 + 破核裂合 + 击杀崩碎退场）。
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT,
         bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class ShriekBossBannerHud implements IGuiOverlay {
 
-    private static final int INTRO_TICKS = 70;
+    private static final int ATLAS_W = 256;
+    private static final int ATLAS_H = 128;
+    private static final ResourceLocation BAR_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/gui/shriek_boss_bar.png");
+
+    private static final int DEFAULT_INTRO_TICKS = 60;
+    private static final int DEFAULT_DEATH_TICKS = 55;
     private static final int SNAP_DURATION = 16;
+
+    private static final class HudShard {
+        float x, y, vx, vy;
+        int age = 0;
+        final int life;
+        final int rgb;
+
+        HudShard(float x, float y, float vx, float vy, int life, int rgb) {
+            this.x = x;
+            this.y = y;
+            this.vx = vx;
+            this.vy = vy;
+            this.life = life;
+            this.rgb = rgb;
+        }
+    }
 
     private static int trackedEntityId = -1;
     private static float hpRatio = 1.0F;
@@ -43,9 +65,26 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
     private static int rivetSnapTicks33 = 0;
     private static int ttlTicks = 0;
     private static int introAgeTicks = 0;
-    private static int hudTicks = 0;
+    private static int introDurationTicks = DEFAULT_INTRO_TICKS;
     private static boolean introActive = false;
+    private static boolean introRivet33Snapped = false;
+    private static boolean introRivet66Snapped = false;
+    private static boolean introSheenFired = false;
+
+    private static int staggerTicks = 0;
+    private static int staggerDuration = 1;
+    private static int phaseLockTicks = 0;
+    private static int phaseLockDuration = 1;
+    private static int sheenTicks = 0;
+
+    private static boolean dyingState = false;
+    private static int deathAgeTicks = 0;
+    private static int deathDurationTicks = DEFAULT_DEATH_TICKS;
+    private static boolean deathShardsFired = false;
+
+    private static int hudTicks = 0;
     private static Boolean topTooltipModLoaded;
+    private static final List<HudShard> HUD_SHARDS = new ArrayList<>();
 
     private ShriekBossBannerHud() {
     }
@@ -79,17 +118,92 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
                 clamped <= 0.33F, false, showIntroBanner, ttl);
     }
 
+    /** 通知 HUD 同步进入随 3D 骨架三拍拼接的进场填满演出。 */
+    public static void notifyIntroAssemble(int entityId, int durationTicks) {
+        if (entityId < 0) {
+            return;
+        }
+        if (entityId != trackedEntityId) {
+            trackedEntityId = entityId;
+            hpRatio = 1.0F;
+            displayTrailHp = 1.0F;
+            prevHpRatio = 1.0F;
+            shieldRatio = 0.0F;
+            lineage = ShriekPhase3Visuals.LINEAGE_NONE;
+            coreExposed = false;
+            coreCharging = false;
+            dyingState = false;
+            deathAgeTicks = 0;
+            deathShardsFired = false;
+        }
+        if (!dyingState) {
+            introActive = true;
+            introAgeTicks = 0;
+            introDurationTicks = Math.max(24, durationTicks);
+            introRivet33Snapped = false;
+            introRivet66Snapped = false;
+            introSheenFired = false;
+            ttlTicks = Math.max(ttlTicks, introDurationTicks + 40);
+        }
+    }
+
+    /** 通知 HUD 播放破核硬直「中央裂开→合拢」过场。 */
+    public static void notifyCoreStagger(int entityId, int durationTicks) {
+        if (entityId == trackedEntityId && !dyingState && durationTicks > 0) {
+            staggerDuration = Math.max(16, durationTicks);
+            staggerTicks = staggerDuration;
+        }
+    }
+
+    /** 通知 HUD 播放 66%/33% 锁血刻度脉动光效。 */
+    public static void notifyPhaseLock(int entityId, int durationTicks) {
+        if (entityId == trackedEntityId && !dyingState && durationTicks > 0) {
+            phaseLockDuration = Math.max(20, durationTicks);
+            phaseLockTicks = phaseLockDuration;
+        }
+    }
+
+    /** 通知 HUD 进入 55t 死亡熄灭与崩碎退场演出，锁定死亡态防延迟包诈尸。 */
+    public static void notifyDeathStart(int entityId, int durationTicks) {
+        if (entityId < 0) {
+            return;
+        }
+        if (trackedEntityId >= 0 && entityId != trackedEntityId) {
+            return;
+        }
+        trackedEntityId = entityId;
+        dyingState = true;
+        introActive = false;
+        coreCharging = false;
+        shieldRatio = 0.0F;
+        hpRatio = 0.0F;
+        displayTrailHp = Math.min(displayTrailHp, 0.08F);
+        deathDurationTicks = Math.max(20, durationTicks);
+        deathAgeTicks = 0;
+        deathShardsFired = false;
+        ttlTicks = Math.max(ttlTicks, deathDurationTicks + 14);
+    }
+
     /** V2 增强入口：完整接收三段铆钉、献祭血统、破笼裸核与蓄力可打断提示。 */
     public static void updateBannerEx(int entityId, float hp, float shield,
                                       int bloodLineage, boolean isCoreExposed, boolean isCoreCharging,
                                       boolean showIntroBanner, int ttl) {
         if (ttl <= 0) {
             if (entityId == trackedEntityId || entityId < 0) {
-                clear();
+                if (!dyingState && trackedEntityId >= 0 && hpRatio <= 0.02F) {
+                    notifyDeathStart(trackedEntityId, 30);
+                } else if (!dyingState) {
+                    clear();
+                }
             }
             return;
         }
         boolean switched = (entityId != trackedEntityId);
+        // 死亡退场期忽略普通延迟同步包，杜绝血条诈尸复现
+        if (!switched && dyingState) {
+            ttlTicks = Math.max(ttlTicks, Math.min(ttl, 60));
+            return;
+        }
         float newHp = Mth.clamp(hp, 0.0F, 1.0F);
         if (switched) {
             trackedEntityId = entityId;
@@ -97,12 +211,19 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
             displayTrailHp = newHp;
             rivetSnapTicks66 = 0;
             rivetSnapTicks33 = 0;
+            staggerTicks = 0;
+            phaseLockTicks = 0;
+            dyingState = false;
+            deathAgeTicks = 0;
+            deathShardsFired = false;
         } else {
             if (prevHpRatio > 0.66F && newHp <= 0.66F) {
                 rivetSnapTicks66 = SNAP_DURATION;
+                sheenTicks = 18;
             }
             if (prevHpRatio > 0.33F && newHp <= 0.33F) {
                 rivetSnapTicks33 = SNAP_DURATION;
+                sheenTicks = 18;
             }
             prevHpRatio = newHp;
             if (newHp > displayTrailHp) {
@@ -115,9 +236,8 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
         coreExposed = isCoreExposed || (newHp <= 0.33F);
         coreCharging = isCoreCharging;
         ttlTicks = Math.min(200, ttl);
-        if (showIntroBanner && (switched || !introActive)) {
-            introActive = true;
-            introAgeTicks = 0;
+        if (showIntroBanner && !introActive) {
+            notifyIntroAssemble(entityId, DEFAULT_INTRO_TICKS);
         }
     }
 
@@ -125,16 +245,50 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
         hudTicks++;
         if (ttlTicks > 0) {
             ttlTicks--;
-            if (ttlTicks <= 0) {
+            if (ttlTicks <= 0 && !dyingState) {
                 clear();
                 return;
             }
         }
         if (introActive) {
             introAgeTicks++;
-            if (introAgeTicks >= INTRO_TICKS) {
+            float p = introAgeTicks / (float) Math.max(1, introDurationTicks);
+            if (!introRivet33Snapped && p >= 0.32F) {
+                introRivet33Snapped = true;
+                rivetSnapTicks33 = 10;
+            }
+            if (!introRivet66Snapped && p >= 0.52F) {
+                introRivet66Snapped = true;
+                rivetSnapTicks66 = 10;
+            }
+            if (!introSheenFired && p >= 0.72F) {
+                introSheenFired = true;
+                sheenTicks = 18;
+            }
+            if (introAgeTicks >= introDurationTicks) {
                 introActive = false;
             }
+        }
+        if (dyingState) {
+            deathAgeTicks++;
+            float dp = deathAgeTicks / (float) Math.max(1, deathDurationTicks);
+            if (!deathShardsFired && dp >= 0.68F) {
+                deathShardsFired = true;
+                spawnDeathShards();
+            }
+            if (deathAgeTicks >= deathDurationTicks && HUD_SHARDS.isEmpty()) {
+                clear();
+                return;
+            }
+        }
+        if (staggerTicks > 0) {
+            staggerTicks--;
+        }
+        if (phaseLockTicks > 0) {
+            phaseLockTicks--;
+        }
+        if (sheenTicks > 0) {
+            sheenTicks--;
         }
         if (displayTrailHp > hpRatio) {
             displayTrailHp = Math.max(hpRatio, displayTrailHp - Math.max(0.004F, (displayTrailHp - hpRatio) * 0.14F));
@@ -146,6 +300,18 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
         }
         if (rivetSnapTicks33 > 0) {
             rivetSnapTicks33--;
+        }
+        synchronized (HUD_SHARDS) {
+            Iterator<HudShard> it = HUD_SHARDS.iterator();
+            while (it.hasNext()) {
+                HudShard s = it.next();
+                s.x += s.vx;
+                s.y += s.vy;
+                s.vy += 0.24F;
+                if (++s.age >= s.life) {
+                    it.remove();
+                }
+            }
         }
     }
 
@@ -162,12 +328,45 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
         rivetSnapTicks33 = 0;
         ttlTicks = 0;
         introAgeTicks = 0;
+        introDurationTicks = DEFAULT_INTRO_TICKS;
         introActive = false;
+        introRivet33Snapped = false;
+        introRivet66Snapped = false;
+        introSheenFired = false;
+        staggerTicks = 0;
+        phaseLockTicks = 0;
+        sheenTicks = 0;
+        dyingState = false;
+        deathAgeTicks = 0;
+        deathDurationTicks = DEFAULT_DEATH_TICKS;
+        deathShardsFired = false;
+        synchronized (HUD_SHARDS) {
+            HUD_SHARDS.clear();
+        }
+    }
+
+    private static void spawnDeathShards() {
+        synchronized (HUD_SHARDS) {
+            HUD_SHARDS.clear();
+            for (int i = 0; i < 48; i++) {
+                float u = (i / 47.0F) - 0.5F;
+                int mod = i % 3;
+                int rgb = mod == 0 ? 0xF2D488 : (mod == 1 ? 0x68EEFF : 0xC468FF);
+                HUD_SHARDS.add(new HudShard(
+                        u * 208.0F,
+                        (i % 2 == 0) ? -3.0F : 3.0F,
+                        u * 6.4F + ((i % 3) - 1) * 1.1F,
+                        -2.0F - (i % 7) * 0.55F,
+                        22 + (i % 10),
+                        rgb
+                ));
+            }
+        }
     }
 
     @Override
     public void render(ForgeGui gui, GuiGraphics graphics, float partialTick, int screenWidth, int screenHeight) {
-        if (ttlTicks <= 0 || trackedEntityId < 0) {
+        if ((ttlTicks <= 0 && !dyingState && HUD_SHARDS.isEmpty()) || (trackedEntityId < 0 && HUD_SHARDS.isEmpty())) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -175,70 +374,132 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
             return;
         }
 
-        float fade = ttlTicks < 10 ? (ttlTicks / 10.0F) : 1.0F;
         float animT = hudTicks + partialTick;
+        float deathP = dyingState ? Mth.clamp((deathAgeTicks + partialTick) / Math.max(1, deathDurationTicks), 0.0F, 1.0F) : 0.0F;
+        float fade = dyingState
+                ? (deathP < 0.72F ? 1.0F : Mth.clamp((1.0F - deathP) / 0.28F, 0.0F, 1.0F))
+                : (ttlTicks < 10 ? Mth.clamp(ttlTicks / 10.0F, 0.0F, 1.0F) : 1.0F);
+        if (fade <= 0.01F && HUD_SHARDS.isEmpty()) {
+            return;
+        }
+
         String title = Component.translatable("entity.goetyarcana.shriek_amalgam").getString();
         String subtitle = Component.translatable("hud.goetyarcana.shriek_amalgam.subtitle").getString();
 
-        // 破钉震动偏移
+        // 震动偏移（破钉 / 满条开吼 / 死亡过载）
         int shakeX = 0;
         int shakeY = 0;
         int maxSnap = Math.max(rivetSnapTicks66, rivetSnapTicks33);
         if (maxSnap > 0) {
             float amp = (maxSnap / (float) SNAP_DURATION) * 2.0F;
-            shakeX = Math.round(Mth.sin(animT * 2.6F) * amp);
-            shakeY = Math.round(Mth.cos(animT * 3.1F) * amp * 0.5F);
+            shakeX += Math.round(Mth.sin(animT * 2.6F) * amp);
+            shakeY += Math.round(Mth.cos(animT * 3.1F) * amp * 0.5F);
+        }
+        if (dyingState && deathP < 0.74F) {
+            float amp = deathP < 0.35F ? 2.6F : 1.2F;
+            shakeX += Math.round(Mth.sin(animT * 3.7F) * amp);
+            shakeY += Math.round(Mth.cos(animT * 4.3F) * amp * 0.6F);
         }
 
-        // 检测到 Jade / WTHIT / TOP 时平稳下移 78px，彻底避开含药水状态行的 7 行详细实体 Jade 框；未装时保持贴顶原位
+        // 检测到 Jade / WTHIT / TOP 时平稳下移彻底避让 7 行浮窗
         int topOffset = (hasTopTooltipMod() && screenHeight >= 220) ? 78 : 0;
+        int cx = screenWidth / 2 + shakeX;
+        int baseY = 34 + topOffset + shakeY;
+        int frameY = baseY - 9;
 
-        if (introActive) {
-            float p = Mth.clamp((introAgeTicks + partialTick) / (float) INTRO_TICKS, 0.0F, 1.0F);
-            float openAlpha = p < 0.18F ? (p / 0.18F) : (p > 0.85F ? (1.0F - (p - 0.85F) / 0.15F) : 1.0F);
-            float alpha = fade * openAlpha;
+        // 破核或死亡裂开的中央间隙
+        int splitPx = 0;
+        if (staggerTicks > 0) {
+            float sp = 1.0F - Mth.clamp((staggerTicks - partialTick) / Math.max(1, staggerDuration), 0.0F, 1.0F);
+            float splitWave = sp < 0.16F ? (sp / 0.16F) : (sp < 0.75F ? 1.0F : (1.0F - (sp - 0.75F) / 0.25F));
+            splitPx = Math.round(5.0F * Mth.clamp(splitWave, 0.0F, 1.0F));
+        } else if (dyingState && deathP > 0.25F) {
+            splitPx = Math.round(Mth.clamp((deathP - 0.25F) / 0.50F, 0.0F, 1.0F) * 10.0F);
+        }
 
-            int bw = Math.min(460, screenWidth - 40);
-            int bh = 58;
-            int bx = (screenWidth - bw) / 2 + shakeX;
-            int by = 14 + topOffset + shakeY;
+        // 开场过场阶段计算：0..0.12 滑框；0.12..0.72 随三拍拼接填满；0.72..1.00 满格亮铭牌
+        float introP = introActive ? Mth.clamp((introAgeTicks + partialTick) / Math.max(1, introDurationTicks), 0.0F, 1.0F) : 1.0F;
+        float frameExpand = introActive ? easeOutCubic(Mth.clamp(introP / 0.14F, 0.0F, 1.0F)) : 1.0F;
+        float fillProgress = introActive ? Mth.clamp((introP - 0.12F) / 0.60F, 0.0F, 1.0F) : 1.0F;
+        float nameplateAlpha = introActive ? Mth.clamp((introP - 0.72F) / 0.20F, 0.0F, 1.0F) : 1.0F;
 
-            int bgA = toByte(0.78F * alpha);
-            graphics.fill(bx, by, bx + bw, by + bh, (bgA << 24) | 0x090C18);
+        float effectiveHp = dyingState ? 0.0F : hpRatio * fillProgress;
+        float effectiveTrail = dyingState ? displayTrailHp * (1.0F - Math.min(1.0F, deathP * 2.5F))
+                : Math.max(effectiveHp, displayTrailHp * fillProgress);
 
-            // 幽青上边 & 炽紫下边电影细线 + 暗金角铆钉
-            int lineW = Math.round(bw * Mth.clamp(p / 0.25F, 0.0F, 1.0F));
-            int lx0 = (screenWidth / 2 + shakeX) - lineW / 2;
-            graphics.fill(lx0, by, lx0 + lineW, by + 1, (toByte(alpha) << 24) | 0x4CE8FC);
-            graphics.fill(lx0 + 20, by + bh - 1, lx0 + Math.max(20, lineW - 20), by + bh, (toByte(alpha) << 24) | 0xC468FF);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
 
-            int subCol = (toByte(0.92F * alpha) << 24) | 0xA0ECFF;
-            int sw = mc.font.width(subtitle);
-            graphics.drawString(mc.font, subtitle, (screenWidth - sw) / 2 + shakeX, by + 6, subCol, true);
+        // 1. 渐隐铭牌丝带 + 标题 + 血统徽章（仅在开场血条填满后才亮出）
+        float labelA = fade * nameplateAlpha;
+        if (labelA > 0.02F) {
+            int slideY = introActive ? Math.round((1.0F - nameplateAlpha) * -5.0F) : 0;
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, labelA);
+            graphics.blit(BAR_TEX, cx - 81, frameY - 18 + slideY, 94, 90, 162, 16, ATLAS_W, ATLAS_H);
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
-            drawTitleWithLineageBadge(mc, graphics, screenWidth / 2 + shakeX, by + 19, title, lineage, alpha);
+            drawTitleWithLineageBadge(mc, graphics, cx, frameY - 14 + slideY, title, lineage, labelA);
+            if (introActive) {
+                int subW = mc.font.width(subtitle);
+                graphics.drawString(mc.font, subtitle, cx - subW / 2, frameY - 26 + slideY,
+                        (toByte(0.92F * labelA) << 24) | 0xA0ECFF, true);
+            }
+        }
 
-            // 展开动画三段暗金铆钉血条
-            int barW = Math.min(306, bw - 48);
-            int barX = (screenWidth - barW) / 2 + shakeX;
-            int barY = by + 37;
-            float openHp = hpRatio * Mth.clamp(p / 0.55F, 0.0F, 1.0F);
-            float openTrail = Math.max(openHp, displayTrailHp * Mth.clamp(p / 0.55F, 0.0F, 1.0F));
-            drawSegmentedHealthBar(graphics, barX, barY, barW, 8, openHp, openTrail, shieldRatio,
-                    coreExposed, coreCharging, rivetSnapTicks66, rivetSnapTicks33, animT, alpha);
-        } else {
-            // 常驻紧凑顶端三段暗金铆钉精英血条
-            int barW = Math.min(272, screenWidth - 80);
-            int barX = (screenWidth - barW) / 2 + shakeX;
-            int barY = 20 + topOffset + shakeY;
-            boolean showPhaseInvuln = !coreCharging && shieldRatio > 0.005F;
-            int panelBottom = (coreCharging || showPhaseInvuln) ? barY + 23 : barY + 13;
-            graphics.fill(barX - 10, barY - 15, barX + barW + 10, panelBottom, (toByte(0.52F * fade) << 24) | 0x090C18);
+        // 2. 暗金骨铁雕花主框 + 三段缝合内槽（支持开场展开 & 破核裂开）
+        int halfW = Math.round(128.0F * frameExpand);
+        int innerHalf = Math.max(0, halfW - 28);
+        if (innerHalf >= 2 && fade > 0.01F) {
+            int slotW = innerHalf * 2;
+            int slotLeft = cx - innerHalf;
 
-            drawTitleWithLineageBadge(mc, graphics, screenWidth / 2 + shakeX, barY - 12, title, lineage, fade);
-            drawSegmentedHealthBar(graphics, barX, barY, barW, 8, hpRatio, displayTrailHp, shieldRatio,
-                    coreExposed, coreCharging, rivetSnapTicks66, rivetSnapTicks33, animT, fade);
+            // 底槽
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, fade);
+            if (splitPx <= 0) {
+                graphics.blit(BAR_TEX, slotLeft, baseY, 100 - innerHalf, 30, slotW, 10, ATLAS_W, ATLAS_H);
+            } else {
+                graphics.blit(BAR_TEX, slotLeft - splitPx, baseY, 0, 30, innerHalf, 10, ATLAS_W, ATLAS_H);
+                graphics.blit(BAR_TEX, cx + splitPx, baseY, 100, 30, innerHalf, 10, ATLAS_W, ATLAS_H);
+            }
 
+            // 填充血槽与锁血覆盖（仅滑开接近完成时画，避免收缩裁切突兀）
+            if (frameExpand > 0.85F) {
+                drawTexturedBarContent(graphics, cx, baseY, 200, 10, splitPx,
+                        effectiveHp, effectiveTrail, shieldRatio,
+                        coreExposed, coreCharging, phaseLockTicks > 0,
+                        rivetSnapTicks66, rivetSnapTicks33, animT, fade);
+            }
+
+            // 主框双翼对称绘制
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, fade);
+            if (splitPx <= 0) {
+                graphics.blit(BAR_TEX, cx - halfW, frameY, 0, 0, halfW, 28, ATLAS_W, ATLAS_H);
+                graphics.blit(BAR_TEX, cx, frameY, 256 - halfW, 0, halfW, 28, ATLAS_W, ATLAS_H);
+            } else {
+                graphics.blit(BAR_TEX, cx - halfW - splitPx, frameY, 0, 0, halfW, 28, ATLAS_W, ATLAS_H);
+                graphics.blit(BAR_TEX, cx + splitPx, frameY, 256 - halfW, 0, halfW, 28, ATLAS_W, ATLAS_H);
+                // 破核裂隙炽白青电弧
+                if (staggerTicks > 0) {
+                    int slitA = toByte(fade * (0.65F + 0.35F * Mth.sin(animT * 0.8F)));
+                    graphics.fill(cx - splitPx, baseY, cx + splitPx, baseY + 10, (slitA << 24) | 0x9EF8FF);
+                }
+            }
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        }
+
+        // 3. 中央裂核王徽（开场随血条填满后亮出；死亡熄灭切灰核）
+        if (labelA > 0.02F) {
+            int crownU = dyingState ? 64 : ((coreExposed || coreCharging) ? 32 : 0);
+            float crownPulse = (!dyingState && (coreExposed || coreCharging))
+                    ? (0.85F + 0.15F * Mth.sin(animT * 0.38F)) : 1.0F;
+            RenderSystem.setShaderColor(crownPulse, 1.0F, 1.0F, labelA);
+            graphics.blit(BAR_TEX, cx - 14, frameY - 3, crownU, 108, 28, 20, ATLAS_W, ATLAS_H);
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        }
+
+        // 4. 下方状态提示字（蓄力打断 / 阶段锁血无敌 / 死亡寂灭）
+        if (!introActive && !dyingState && fade > 0.02F) {
+            boolean showPhaseInvuln = !coreCharging && (shieldRatio > 0.005F || phaseLockTicks > 0);
             if (coreCharging) {
                 String warnKey = coreExposed
                         ? "hud.goetyarcana.shriek_amalgam.core_laser"
@@ -246,17 +507,145 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
                 String warn = Component.translatable(warnKey).getString();
                 float pulse = 0.65F + 0.35F * Mth.sin(animT * 0.45F);
                 int warnRgb = coreExposed ? 0xE294FF : 0xA8F6FF;
-                int warnCol = (toByte(fade * pulse) << 24) | warnRgb;
                 int ww = mc.font.width(warn);
-                graphics.drawString(mc.font, warn, (screenWidth - ww) / 2 + shakeX, barY + 13, warnCol, true);
+                graphics.drawString(mc.font, warn, cx - ww / 2, baseY + 18, (toByte(fade * pulse) << 24) | warnRgb, true);
             } else if (showPhaseInvuln) {
                 String invulnTxt = Component.translatable("hud.goetyarcana.shriek_amalgam.phase_invuln").getString();
                 float pulse = 0.68F + 0.32F * Mth.sin(animT * 0.32F);
-                int invCol = (toByte(fade * pulse) << 24) | 0xF2D488;
                 int iw = mc.font.width(invulnTxt);
-                graphics.drawString(mc.font, invulnTxt, (screenWidth - iw) / 2 + shakeX, barY + 13, invCol, true);
+                graphics.drawString(mc.font, invulnTxt, cx - iw / 2, baseY + 18, (toByte(fade * pulse) << 24) | 0xF2D488, true);
             }
         }
+
+        // 5. 击杀爆碎 HUD 碎片渲染
+        synchronized (HUD_SHARDS) {
+            for (HudShard s : HUD_SHARDS) {
+                float sa = 1.0F - (s.age / (float) Math.max(1, s.life));
+                int px = cx + Math.round(s.x);
+                int py = baseY + 5 + Math.round(s.y);
+                int col = (toByte(sa) << 24) | s.rgb;
+                graphics.fill(px - 1, py - 1, px + 2, py + 2, col);
+            }
+        }
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    private static void drawTexturedBarContent(GuiGraphics graphics, int cx, int y, int w, int h, int splitPx,
+                                               float hp, float trailHp, float shield,
+                                               boolean isCoreExposed, boolean isCoreCharging, boolean lockPulse,
+                                               int snap66, int snap33, float animT, float alpha) {
+        int slotLeft = cx - w / 2;
+        int x33 = Math.round(w * 0.33F);
+        int x66 = Math.round(w * 0.66F);
+        int hpW = Math.round(w * Mth.clamp(hp, 0.0F, 1.0F));
+        int trailW = Math.round(w * Mth.clamp(Math.max(hp, trailHp), 0.0F, 1.0F));
+
+        // 1. 白光伤痕缓降尾迹
+        if (trailW > hpW) {
+            int trailCol = (toByte(0.72F * alpha) << 24) | 0xEAD8FF;
+            if (splitPx <= 0) {
+                graphics.fill(slotLeft + hpW, y, slotLeft + trailW, y + h, trailCol);
+            } else {
+                int leftEnd = Math.min(trailW, 100);
+                if (leftEnd > hpW) {
+                    graphics.fill(slotLeft - splitPx + hpW, y, slotLeft - splitPx + leftEnd, y + h, trailCol);
+                }
+                int rightStart = Math.max(hpW, 100);
+                if (trailW > rightStart) {
+                    graphics.fill(cx + splitPx + (rightStart - 100), y, cx + splitPx + (trailW - 100), y + h, trailCol);
+                }
+            }
+        }
+
+        // 2. 三段贴图血槽（0~33% 炽白青 | 33~66% 幽青 | 66~100% 暗渊裂紫）
+        if (hpW > 0) {
+            float breath = isCoreExposed ? (0.85F + 0.15F * Mth.sin(animT * 0.36F)) : 1.0F;
+            RenderSystem.setShaderColor(breath, 1.0F, 1.0F, alpha);
+            drawSplitBarSlice(graphics, slotLeft, cx, y, splitPx, 0, Math.min(hpW, x33), 42);
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
+            if (hpW > x33) {
+                drawSplitBarSlice(graphics, slotLeft, cx, y, splitPx, x33, Math.min(hpW, x66), 54);
+            }
+            if (hpW > x66) {
+                drawSplitBarSlice(graphics, slotLeft, cx, y, splitPx, x66, hpW, 66);
+            }
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        }
+
+        // 3. 扫光（满血/破钉/周期 2.8s 掠过）
+        float sheenCycle = ((hudTicks % 64) + (animT - hudTicks)) / 24.0F;
+        if ((sheenTicks > 0 || sheenCycle < 1.0F) && hpW > 12 && splitPx <= 0) {
+            float sp = sheenTicks > 0 ? (1.0F - sheenTicks / 18.0F) : sheenCycle;
+            int sx = Math.round(Mth.lerp(sp, -24.0F, hpW - 12.0F));
+            int drawX = Math.max(0, sx);
+            int uOff = Math.max(0, -sx);
+            int drawW = Math.min(48 - uOff, hpW - drawX);
+            if (drawW > 0) {
+                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha * 0.78F);
+                graphics.blit(BAR_TEX, slotLeft + drawX, y, uOff, 90, drawW, 10, ATLAS_W, ATLAS_H);
+                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            }
+        }
+
+        // 4. 锁血无敌紫金斜链罩
+        if (shield > 0.005F || lockPulse) {
+            float lockAlpha = alpha * (0.72F + 0.28F * Mth.sin(animT * 0.28F));
+            int coverW = shield > 0.005F ? Math.round(w * Mth.clamp(shield, 0.0F, 1.0F)) : w;
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, lockAlpha);
+            drawSplitBarSlice(graphics, slotLeft, cx, y, splitPx, 0, coverW, 78);
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        }
+
+        // 5. 33% / 66% 两枚暗金缝合铆钉贴图 + 破钉爆闪
+        if (!dyingState) {
+            drawRivetSprite(graphics, slotLeft + x33 - (splitPx > 0 ? splitPx : 0), y, hp > 0.33F, snap33, alpha);
+            drawRivetSprite(graphics, slotLeft + x66 + (splitPx > 0 ? splitPx : 0), y, hp > 0.66F, snap66, alpha);
+        }
+
+        // 6. 胸口核心蓄力警示底线
+        if (isCoreCharging) {
+            float p = 0.5F + 0.5F * Mth.sin(animT * 0.55F);
+            int chgCol = (toByte(alpha) << 24) | lerpRgb(0xB858FF, 0x74F6FF, p);
+            graphics.fill(slotLeft - splitPx, y + h + 3, cx + w / 2 + splitPx, y + h + 5, chgCol);
+        }
+    }
+
+    private static void drawSplitBarSlice(GuiGraphics graphics, int slotLeft, int cx, int y, int splitPx,
+                                          int startX, int endX, int texV) {
+        if (endX <= startX) {
+            return;
+        }
+        if (splitPx <= 0) {
+            graphics.blit(BAR_TEX, slotLeft + startX, y, startX, texV, endX - startX, 10, ATLAS_W, ATLAS_H);
+            return;
+        }
+        if (startX < 100) {
+            int lEnd = Math.min(endX, 100);
+            graphics.blit(BAR_TEX, slotLeft - splitPx + startX, y, startX, texV, lEnd - startX, 10, ATLAS_W, ATLAS_H);
+        }
+        if (endX > 100) {
+            int rStart = Math.max(startX, 100);
+            graphics.blit(BAR_TEX, cx + splitPx + (rStart - 100), y, rStart, texV, endX - rStart, 10, ATLAS_W, ATLAS_H);
+        }
+    }
+
+    private static void drawRivetSprite(GuiGraphics graphics, int rx, int y,
+                                        boolean intact, int snapTicks, float alpha) {
+        if (snapTicks > 0) {
+            float sp = snapTicks / (float) SNAP_DURATION;
+            int sa = toByte(alpha * sp);
+            int spread = Math.round((1.0F - sp) * 7.0F) + 2;
+            graphics.fill(rx - spread, y + 4, rx + spread + 1, y + 6, (sa << 24) | 0xFFF4CC);
+            graphics.fill(rx - 1, y - spread, rx + 2, y + 10 + spread, (sa << 24) | 0x9EF8FF);
+        }
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
+        graphics.blit(BAR_TEX, rx - 7, y - 4, intact ? 56 : 74, 90, 14, 18, ATLAS_W, ATLAS_H);
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    private static float easeOutCubic(float t) {
+        float inv = 1.0F - Mth.clamp(t, 0.0F, 1.0F);
+        return 1.0F - inv * inv * inv;
     }
 
     private static void drawTitleWithLineageBadge(Minecraft mc, GuiGraphics graphics, int centerX, int y,

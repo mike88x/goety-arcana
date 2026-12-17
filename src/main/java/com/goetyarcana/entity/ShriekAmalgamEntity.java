@@ -64,6 +64,7 @@ public class ShriekAmalgamEntity extends Monster {
 
     private int introTicks = 60;
     private boolean deathHandled = false;
+    private int deathAnimTicks = 0;
     private boolean introAnnounced = false;
     private boolean bound = false;
     private int banishTicks = -1;
@@ -149,6 +150,9 @@ public class ShriekAmalgamEntity extends Monster {
 
     @Override
     public void aiStep() {
+        if (this.isDeadOrDying()) {
+            return;
+        }
         super.aiStep();
         if (!(this.level() instanceof ServerLevel server)) {
             return;
@@ -859,7 +863,11 @@ public class ShriekAmalgamEntity extends Monster {
             return;
         }
         this.deathHandled = true;
-        ShriekPhase3Visuals.clearBossBanner(this.getId());
+        this.deathAnimTicks = 1;
+        this.setInvulnerable(true);
+        this.getNavigation().stop();
+        this.setDeltaMovement(Vec3.ZERO);
+        ShriekPhase3Visuals.triggerAmalgamAction(this.getId(), ShriekPhase3Visuals.ACTION_AMALGAM_DEATH, 55);
         if (this.level() instanceof ServerLevel server) {
             server.playSound(null, this.blockPosition(), ModSounds.SHRIEK_AMALGAM_DEATH.get(),
                     SoundSource.HOSTILE, 1.4F, 0.85F);
@@ -878,6 +886,16 @@ public class ShriekAmalgamEntity extends Monster {
     }
 
     @Override
+    protected void tickDeath() {
+        this.setDeltaMovement(Vec3.ZERO);
+        this.getNavigation().stop();
+        if (!this.level().isClientSide() && ++this.deathAnimTicks >= 55) {
+            ShriekPhase3Visuals.clearBossBanner(this.getId());
+            this.remove(Entity.RemovalReason.KILLED);
+        }
+    }
+
+    @Override
     protected SoundEvent getHurtSound(DamageSource source) {
         return ModSounds.SHRIEK_AMALGAM_HURT.get();
     }
@@ -891,6 +909,7 @@ public class ShriekAmalgamEntity extends Monster {
         tag.putBoolean("locked66", this.locked66);
         tag.putBoolean("locked33", this.locked33);
         tag.putInt("invulnTicks", this.invulnTicks);
+        tag.putInt("deathAnimTicks", this.deathAnimTicks);
     }
 
     @Override
@@ -902,6 +921,10 @@ public class ShriekAmalgamEntity extends Monster {
         this.locked66 = tag.getBoolean("locked66");
         this.locked33 = tag.getBoolean("locked33");
         this.invulnTicks = tag.getInt("invulnTicks");
+        this.deathAnimTicks = tag.getInt("deathAnimTicks");
         this.introTicks = 0;
+        if (this.deathAnimTicks > 0) {
+            this.discard();
+        }
     }
 }

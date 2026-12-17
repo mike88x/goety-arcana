@@ -198,6 +198,15 @@ public final class ShriekPhase3FX {
         return p < 0.72F;
     }
 
+    public static boolean isAmalgamDeathTranslucent(int entityId) {
+        AmalgamActionState st = AMALGAM_ACTIONS.get(entityId);
+        if (st == null || st.actionType != ShriekPhase3Visuals.ACTION_AMALGAM_DEATH || st.duration <= 0) {
+            return false;
+        }
+        float p = (st.age + Minecraft.getInstance().getFrameTime()) / st.duration;
+        return p >= 0.65F;
+    }
+
     public static boolean isAmalgamCoreExposed(int entityId) {
         return Boolean.TRUE.equals(AMALGAM_CORE_EXPOSED.get(entityId));
     }
@@ -308,6 +317,7 @@ public final class ShriekPhase3FX {
         }
         int dur = Mth.clamp(durationTicks <= 0 ? 60 : durationTicks, 24, 120);
         AMALGAM_ACTIONS.put(entityId, new AmalgamActionState(ShriekPhase3Visuals.ACTION_AMALGAM_INTRO_ASSEMBLE, dur));
+        ShriekBossBannerHud.notifyIntroAssemble(entityId, dur);
 
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) {
@@ -405,6 +415,7 @@ public final class ShriekPhase3FX {
                         || b.kind == WorldBurstFx.KIND_AMALGAM_CORE_BURST
                         || b.kind == WorldBurstFx.KIND_AMALGAM_CORE_LASER));
             }
+            ShriekBossBannerHud.notifyCoreStagger(entityId, dur);
             addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_CORE_BREAK,
                     ent.getX(), ent.getY() + 1.45D, ent.getZ(),
                     0.0D, 1.0D, 0.0D, true, 18, 0, entityId, 1));
@@ -437,11 +448,27 @@ public final class ShriekPhase3FX {
                 BURST_FX.removeIf(b -> b.ownerEntityId == entityId
                         && b.kind == WorldBurstFx.KIND_AMALGAM_PHASE_SHIELD);
             }
+            ShriekBossBannerHud.notifyPhaseLock(entityId, dur);
             addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_PHASE_SHIELD,
                     ent.getX(), ent.getY() + 0.06D, ent.getZ(),
                     look.x, look.y, look.z, true, Math.max(140, dur), 0, entityId, 1));
             level.playLocalSound(ent.getX(), ent.getY(), ent.getZ(), ModSounds.SHRIEKMAW_SHIELD_OPEN.get(),
                     SoundSource.HOSTILE, 1.15F, 0.72F, false);
+        } else if (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_DEATH) {
+            synchronized (BURST_FX) {
+                BURST_FX.removeIf(b -> b.ownerEntityId == entityId
+                        && (b.kind == WorldBurstFx.KIND_AMALGAM_CORE_CHARGE
+                        || b.kind == WorldBurstFx.KIND_AMALGAM_CORE_BURST
+                        || b.kind == WorldBurstFx.KIND_AMALGAM_CORE_LASER
+                        || b.kind == WorldBurstFx.KIND_AMALGAM_PHASE_SHIELD));
+            }
+            int deathDur = Math.max(55, dur);
+            ShriekBossBannerHud.notifyDeathStart(entityId, deathDur);
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_DEATH_COLLAPSE,
+                    ent.getX(), ent.getY() + 0.08D, ent.getZ(),
+                    0.0D, 1.0D, 0.0D, true, deathDur, 0, entityId, 1));
+            level.playLocalSound(ent.getX(), ent.getY() + 1.2D, ent.getZ(), ModSounds.SHRIEK_AMALGAM_DEATH.get(),
+                    SoundSource.HOSTILE, 1.2F, 0.88F, false);
         } else if (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_EVADE
                 || actionType == ShriekPhase3Visuals.ACTION_AMALGAM_AMBUSH) {
             boolean isAmbush = (actionType == ShriekPhase3Visuals.ACTION_AMALGAM_AMBUSH);
@@ -482,6 +509,8 @@ public final class ShriekPhase3FX {
             addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_PHASE_SHIELD, x, y + 0.06D, z, 0, 1, 0, true, 140, 0, entityId, 1));
         } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_EVADE_DASH) {
             addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_EVADE_DASH, x, y + 1.10D, z, dx, dy, dz, false, 14, 0, entityId, 1));
+        } else if (fxKind == ShriekPhase3Visuals.AMALGAM_FX_DEATH_COLLAPSE) {
+            addBurst(new WorldBurstFx(WorldBurstFx.KIND_AMALGAM_DEATH_COLLAPSE, x, y + 0.08D, z, 0, 1, 0, true, 55, 0, entityId, 1));
         }
     }
 
@@ -670,7 +699,10 @@ public final class ShriekPhase3FX {
             Iterator<Map.Entry<Integer, AmalgamActionState>> it = AMALGAM_ACTIONS.entrySet().iterator();
             while (it.hasNext()) {
                 AmalgamActionState st = it.next().getValue();
-                if (++st.age >= st.duration) {
+                int keepLimit = st.actionType == ShriekPhase3Visuals.ACTION_AMALGAM_DEATH
+                        ? st.duration + 40
+                        : st.duration;
+                if (++st.age >= keepLimit) {
                     it.remove();
                 }
             }
@@ -2080,6 +2112,56 @@ public final class ShriekPhase3FX {
                         fx.charged ? 172 : 68, fx.charged ? 76 : 210, 255, toByte(alpha * 0.76F));
                 poseStack.popPose();
             }
+        } else if (fx.kind == WorldBurstFx.KIND_AMALGAM_DEATH_COLLAPSE) {
+            // V20 独立死亡崩塌：过载收缩环 + 18 块 3D 碎骨/暗金铆钉坠地弹跳 + 14 缕魂灰升腾消散
+            VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
+            if (p < 0.34F) {
+                float k = p / 0.34F;
+                float rShrink = 2.4F * (1.0F - k) + 0.25F;
+                poseStack.pushPose();
+                poseStack.translate(fx.x, fx.y + 1.35D, fx.z);
+                emitRing(pureVc, poseStack.last().pose(), rShrink, 0.16F, 0.48F, 0.96F, 1.0F, 0.85F * (1.0F - k * 0.4F));
+                poseStack.popPose();
+            }
+            VertexConsumer solidVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_SOLID_BLADE);
+            if (p >= 0.26F && p <= 0.82F) {
+                float fk = (p - 0.26F) / 0.56F;
+                float fragAlpha = fk < 0.7F ? 1.0F : Mth.clamp((1.0F - fk) / 0.3F, 0.0F, 1.0F);
+                for (int i = 0; i < 18; i++) {
+                    float ang = i * 2.094395F + (i % 5) * 0.28F;
+                    float spd = 1.0F + (i % 4) * 0.42F;
+                    double px = fx.x + Math.cos(ang) * spd * fk;
+                    double pz = fx.z + Math.sin(ang) * spd * fk;
+                    double py = fx.y + Math.max(0.06D, 1.35D * (1.0D - fk * fk) + Math.abs(Math.sin(fk * Math.PI * 2.0F + i)) * 0.22D);
+                    poseStack.pushPose();
+                    poseStack.translate(px, py, pz);
+                    poseStack.mulPose(Axis.YP.rotationDegrees((fx.age + pt) * 18.0F + i * 37.0F));
+                    poseStack.mulPose(Axis.XP.rotationDegrees((fx.age + pt) * 14.0F));
+                    int mod = i % 3;
+                    int cr = mod == 0 ? 215 : (mod == 1 ? 242 : 42);
+                    int cg = mod == 0 ? 220 : (mod == 1 ? 212 : 48);
+                    int cb = mod == 0 ? 232 : (mod == 1 ? 136 : 64);
+                    emitSolidColorBox(solidVc, poseStack.last().pose(), 0.08F, 0.06F, 0.12F, cr, cg, cb, toByte(fragAlpha * 0.92F));
+                    poseStack.popPose();
+                }
+            }
+            if (p >= 0.52F) {
+                float ak = (p - 0.52F) / 0.48F;
+                float ashAlpha = (1.0F - ak) * (ak < 0.25F ? (ak / 0.25F) : 1.0F);
+                for (int i = 0; i < 14; i++) {
+                    float ang = i * 0.4488F + (fx.age + pt) * 0.09F;
+                    double rad = 0.4D + (i % 4) * 0.35D + ak * 0.85D;
+                    double py = fx.y + 0.2D + ak * (1.8D + (i % 3) * 0.45D);
+                    poseStack.pushPose();
+                    poseStack.translate(fx.x + Math.cos(ang) * rad, py, fx.z + Math.sin(ang) * rad);
+                    poseStack.mulPose(Axis.YP.rotationDegrees((fx.age + pt) * 12.0F));
+                    float bh = 0.12F * (1.0F - ak * 0.5F);
+                    boolean cyan = (i & 1) == 0;
+                    emitSolidColorBox(solidVc, poseStack.last().pose(), bh, bh, bh,
+                            cyan ? 82 : 178, cyan ? 232 : 98, 255, toByte(ashAlpha * 0.82F));
+                    poseStack.popPose();
+                }
+            }
         }
     }
 
@@ -2687,6 +2769,7 @@ public final class ShriekPhase3FX {
         static final int KIND_AMALGAM_CORE_LASER = 11;
         static final int KIND_AMALGAM_PHASE_SHIELD = 12;
         static final int KIND_AMALGAM_EVADE_DASH = 13;
+        static final int KIND_AMALGAM_DEATH_COLLAPSE = 14;
 
         final int kind;
         final double x, y, z, dx, dy, dz;

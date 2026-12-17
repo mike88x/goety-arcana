@@ -71,6 +71,7 @@ public class ShriekAmalgamModel<T extends Mob> extends EntityModel<T> {
     private final ModelPart shardR;
     private float renderAlpha = 1.0F;
     private float soulTint = 0.0F;
+    private float coreGlowIntensity = 1.0F;
 
     public ShriekAmalgamModel(ModelPart rootPart) {
         this.root = rootPart.getChild("root");
@@ -312,6 +313,7 @@ public class ShriekAmalgamModel<T extends Mob> extends EntityModel<T> {
         // 每次先严格复位全部 42 个部位，杜绝动作结束残留偏差
         this.renderAlpha = 1.0F;
         this.soulTint = 0.0F;
+        this.coreGlowIntensity = 1.0F;
         this.root.setPos(0.00F, 2.00F, 0.00F); this.root.xRot = 0.000F; this.root.yRot = 0.000F; this.root.zRot = 0.000F;
         this.legLUpper.setPos(4.20F, 6.20F, 1.20F); this.legLUpper.xRot = -0.340F; this.legLUpper.yRot = 0.000F; this.legLUpper.zRot = -0.050F;
         this.legLLower.setPos(0.00F, 7.60F, -0.40F); this.legLLower.xRot = 0.340F; this.legLLower.yRot = 0.000F; this.legLLower.zRot = 0.050F;
@@ -396,9 +398,18 @@ public class ShriekAmalgamModel<T extends Mob> extends EntityModel<T> {
         this.lanternChain.xRot = Mth.sin(limbSwing * 0.56F) * 0.22F * limbSwingAmount + Mth.sin(ageInTicks * 0.10F) * 0.05F;
         this.lanternChain.zRot = Mth.cos(ageInTicks * 0.08F) * 0.08F;
 
-        // 1.5. <33% 破笼裸核狂啸常驻态（非开场/退场期）：6 根暗铁肋骨常驻撑开 + 核心前突狂旋 + 火冠脉动
+        // 1.5. 独立死亡动画（优先接管，不与待机/破笼/锁血抢帧）
         float dpCheck = ShriekPhase2BFX.getBanishDissolveProgress(entity.getId());
         int p3Act = ShriekPhase3FX.getAmalgamActionType(entity.getId());
+        if (p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_DEATH || entity.deathTime > 0) {
+            float deathP = p3Act == ShriekPhase3Visuals.ACTION_AMALGAM_DEATH
+                    ? ShriekPhase3FX.getAmalgamActionProgress(entity.getId())
+                    : Mth.clamp((entity.deathTime + (ageInTicks - entity.tickCount)) / 20.0F, 0.0F, 1.0F);
+            applyDeathCollapseAnim(deathP, ageInTicks);
+            return;
+        }
+
+        // 2. <33% 破笼裸核狂啸常驻态（非开场/退场期）：6 根暗铁肋骨常驻撑开 + 核心前突狂旋 + 火冠脉动
         boolean coreExposed = (entity.getMaxHealth() > 0.0F
                 && (entity.getHealth() / entity.getMaxHealth()) <= 0.33F)
                 || ShriekPhase3FX.isAmalgamCoreExposed(entity.getId());
@@ -727,6 +738,131 @@ public class ShriekAmalgamModel<T extends Mob> extends EntityModel<T> {
         float c3 = c1 + 1.0F;
         float tm1 = t - 1.0F;
         return 1.0F + c3 * tm1 * tm1 * tm1 + c1 * tm1 * tm1;
+    }
+
+    public float getCoreGlowIntensity() {
+        return this.coreGlowIntensity;
+    }
+
+    public float getRenderAlpha() {
+        return this.renderAlpha;
+    }
+
+    /**
+     * 55 ticks 独立死亡崩塌演出：
+     * 0.00~0.30 核爆过载崩肋仰啸 -> 0.30~0.72 核心彻底熄灭、42 骨骼逐节脱榫坠地 -> 0.72~1.00 魂灰消散。
+     */
+    private void applyDeathCollapseAnim(float p, float ageTicks) {
+        if (p < 0.30F) {
+            float k = p / 0.30F;
+            float twitch = Mth.sin(ageTicks * 2.1F);
+            this.coreGlowIntensity = 0.25F + 0.75F * Math.abs(Mth.cos(ageTicks * 1.85F));
+            this.torso.xRot -= 0.32F * k + twitch * 0.08F;
+            this.ribL1.yRot -= 0.92F * k;
+            this.ribL2.yRot -= 1.06F * k;
+            this.ribL3.yRot -= 0.92F * k;
+            this.ribR1.yRot += 0.92F * k;
+            this.ribR2.yRot += 1.06F * k;
+            this.ribR3.yRot += 0.92F * k;
+            this.chestCore.z -= 2.4F * k + twitch * 0.5F;
+            this.chestCore.zRot += ageTicks * 0.45F;
+            this.headMain.xRot -= 0.55F * k;
+            this.subHead.xRot -= 0.46F * k;
+            this.subJaw.xRot += 0.95F * k;
+            this.leftArm.xRot -= 0.55F * k;
+            this.leftArm.zRot -= 0.65F * k;
+            this.rightArmUpper.xRot -= 0.45F * k;
+            this.rightArmUpper.zRot += 0.65F * k;
+            this.soulTint = 0.35F * k;
+        } else if (p < 0.72F) {
+            float k = (p - 0.30F) / 0.42F;
+            float fall = k * k;
+            this.coreGlowIntensity = Mth.clamp((1.0F - k * 2.0F) * 0.55F, 0.0F, 0.55F);
+            this.soulTint = 0.35F + 0.25F * k;
+
+            // 下盘跪塌、躯干前瘫、铁肋崩折垂落
+            this.root.y += 13.5F * fall;
+            this.legLUpper.xRot -= 1.05F * fall;
+            this.legLLower.xRot += 1.72F * fall;
+            this.legRUpper.xRot -= 0.95F * fall;
+            this.legRLower.xRot += 1.65F * fall;
+            this.torso.xRot += 0.96F * fall;
+            this.torso.zRot -= 0.14F * fall;
+
+            this.ribL1.yRot -= 0.95F; this.ribL1.zRot -= 0.62F * fall;
+            this.ribL2.yRot -= 1.08F; this.ribL2.zRot -= 0.75F * fall;
+            this.ribL3.yRot -= 0.95F; this.ribL3.zRot -= 0.62F * fall;
+            this.ribR1.yRot += 0.95F; this.ribR1.zRot += 0.62F * fall;
+            this.ribR2.yRot += 1.08F; this.ribR2.zRot += 0.75F * fall;
+            this.ribR3.yRot += 0.95F; this.ribR3.zRot += 0.62F * fall;
+            this.chestCore.z -= 2.4F - 1.2F * fall;
+            this.chestCore.y += 3.2F * fall;
+
+            // 双首、帽冠、三断碑、左右臂与双悬骨片逐节脱榫坠地
+            this.headMain.y += 5.0F * fall;
+            this.headMain.xRot += 0.95F * fall;
+            this.headMain.zRot += 0.38F * fall;
+            this.hatMid.xRot += 0.45F * fall;
+            this.hatTip.xRot += 0.52F * fall;
+
+            this.subNeck.x -= 4.5F * fall;
+            this.subNeck.y += 8.0F * fall;
+            this.subNeck.zRot -= 0.65F * fall;
+            this.subJaw.xRot += 0.78F * (1.0F - fall * 0.4F);
+
+            this.leftShoulder.x += 5.5F * fall;
+            this.leftShoulder.y += 9.5F * fall;
+            this.leftArm.xRot = Mth.lerp(fall, this.leftArm.xRot, 0.32F);
+            this.leftArm.zRot -= 0.95F * fall;
+            this.lanternPole.xRot += 0.65F * fall;
+            this.lanternChain.zRot += 0.85F * fall;
+
+            this.rightArmUpper.x -= 5.0F * fall;
+            this.rightArmUpper.y += 8.5F * fall;
+            this.rightArmUpper.xRot += 0.58F * fall;
+            this.rightArmUpper.zRot += 0.88F * fall;
+            this.rightArmFore.xRot += 0.65F * fall;
+
+            this.haloTop.y += 20.0F * fall;
+            this.haloTop.xRot += 1.25F * fall;
+            this.haloL.x += 5.0F * fall; this.haloL.y += 18.0F * fall; this.haloL.zRot += 0.95F * fall;
+            this.haloR.x -= 5.0F * fall; this.haloR.y += 18.0F * fall; this.haloR.zRot -= 0.95F * fall;
+            this.shardL.x += 4.0F * fall; this.shardL.y += 17.0F * fall; this.shardL.zRot += 1.15F * fall;
+            this.shardR.x -= 4.0F * fall; this.shardR.y += 17.0F * fall; this.shardR.zRot -= 1.15F * fall;
+            this.tail1.xRot += 0.55F * fall;
+            this.tail2.xRot += 0.42F * fall;
+            this.tail3.xRot += 0.45F * fall;
+        } else {
+            // 0.72~1.00：保持散架倒地姿势并化灰消散
+            float fadeK = Mth.clamp((p - 0.72F) / 0.28F, 0.0F, 1.0F);
+            this.coreGlowIntensity = 0.0F;
+            this.renderAlpha = Mth.clamp(1.0F - fadeK, 0.0F, 1.0F);
+            this.soulTint = 0.60F + 0.25F * fadeK;
+
+            this.root.y += 13.5F - fadeK * 2.5F;
+            this.legLUpper.xRot -= 1.05F; this.legLLower.xRot += 1.72F;
+            this.legRUpper.xRot -= 0.95F; this.legRLower.xRot += 1.65F;
+            this.torso.xRot += 0.96F; this.torso.zRot -= 0.14F;
+            this.ribL1.yRot -= 0.95F; this.ribL1.zRot -= 0.62F;
+            this.ribL2.yRot -= 1.08F; this.ribL2.zRot -= 0.75F;
+            this.ribL3.yRot -= 0.95F; this.ribL3.zRot -= 0.62F;
+            this.ribR1.yRot += 0.95F; this.ribR1.zRot += 0.62F;
+            this.ribR2.yRot += 1.08F; this.ribR2.zRot += 0.75F;
+            this.ribR3.yRot += 0.95F; this.ribR3.zRot += 0.62F;
+            this.chestCore.z -= 1.2F; this.chestCore.y += 3.2F;
+            this.headMain.y += 5.0F; this.headMain.xRot += 0.95F; this.headMain.zRot += 0.38F;
+            this.hatMid.xRot += 0.45F; this.hatTip.xRot += 0.52F;
+            this.subNeck.x -= 4.5F; this.subNeck.y += 8.0F; this.subNeck.zRot -= 0.65F;
+            this.leftShoulder.x += 5.5F; this.leftShoulder.y += 9.5F;
+            this.leftArm.xRot = 0.32F; this.leftArm.zRot -= 0.95F;
+            this.rightArmUpper.x -= 5.0F; this.rightArmUpper.y += 8.5F;
+            this.rightArmUpper.xRot += 0.58F; this.rightArmUpper.zRot += 0.88F;
+            this.haloTop.y += 20.0F; this.haloTop.xRot += 1.25F;
+            this.haloL.x += 5.0F; this.haloL.y += 18.0F; this.haloL.zRot += 0.95F;
+            this.haloR.x -= 5.0F; this.haloR.y += 18.0F; this.haloR.zRot -= 0.95F;
+            this.shardL.x += 4.0F; this.shardL.y += 17.0F; this.shardL.zRot += 1.15F;
+            this.shardR.x -= 4.0F; this.shardR.y += 17.0F; this.shardR.zRot -= 1.15F;
+        }
     }
 
     @Override
