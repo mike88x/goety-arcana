@@ -63,11 +63,10 @@ public final class FrostPhase2Handler {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
-        if (QUEUE.isEmpty() && event.getServer().getTickCount() % 12 != 0) {
-            return;
-        }
-        for (ServerLevel level : event.getServer().getAllLevels()) {
-            PermafrostDomainManager.tick(level);
+        if (PermafrostDomainManager.hasActive()) {
+            for (ServerLevel level : event.getServer().getAllLevels()) {
+                PermafrostDomainManager.tick(level);
+            }
         }
         if (!QUEUE.isEmpty()) {
             Iterator<Pending> it = QUEUE.iterator();
@@ -87,7 +86,7 @@ public final class FrostPhase2Handler {
                 || event.getEntity() == player) {
             return;
         }
-        // The trap ring has a player owner but no direct projectile. Save enchantments for the core.
+        // The trap ring and domain credit the player without triggering weapon enchantments.
         if (event.getSource().is(ModDamageTypes.FROST_SPLASH) && event.getSource().getDirectEntity() == null) {
             return;
         }

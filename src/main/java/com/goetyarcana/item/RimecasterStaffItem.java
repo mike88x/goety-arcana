@@ -58,7 +58,7 @@ public class RimecasterStaffItem extends DarkStaff {
                     return InteractionResultHolder.fail(stack);
                 }
                 sp.getPersistentData().putLong("goetyarcana.permafrost_cd", now + 800L);
-                int id = PermafrostDomainManager.create(server, sp.getX(), sp.getY(), sp.getZ());
+                int id = PermafrostDomainManager.create(server, sp.getX(), sp.getY(), sp.getZ(), sp.getUUID());
                 FrostPhase2Visuals.onPermafrostDomainStart(id, sp.getX(), sp.getY(), sp.getZ(), 13.0F, 280);
                 server.playSound(null, sp.blockPosition(),
                         ModSounds.FROST_PERMAFROST_DOMAIN_OPEN.get(), SoundSource.PLAYERS, 1.2F, 1.0F);
