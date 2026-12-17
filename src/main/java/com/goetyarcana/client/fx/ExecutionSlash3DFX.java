@@ -134,19 +134,16 @@ public final class ExecutionSlash3DFX {
         float partialTick = event.getPartialTick();
 
         for (ActiveSlash slash : snapshot) {
-            renderSlashSequence(poseStack, buffers, camPos, slash, partialTick);
+            renderSlashSequence(mc.level, poseStack, buffers, camPos, slash, partialTick);
         }
         buffers.endBatch();
     }
 
-    private static void renderSlashSequence(PoseStack poseStack, MultiBufferSource buffers,
+    private static void renderSlashSequence(ClientLevel level, PoseStack poseStack, MultiBufferSource buffers,
                                             Vec3 camPos, ActiveSlash s, float partialTick) {
         float ageF = Mth.clamp(s.age + partialTick, 0.0F, (float) TOTAL_TICKS);
 
-        poseStack.pushPose();
-        poseStack.translate(s.x - camPos.x, s.y - camPos.y, s.z - camPos.z);
-
-        // 1. 脚下处决星渊锁定环（T0..T4 收束锁定 -> T5..T11 随爆斩外扩淡出）
+        // 1. 脚下处决星渊锁定环（贴合地面与薄雪，在 poseStack.translate 之前绘制防止双重偏移）
         if (ageF < 11.5F) {
             float sigilR;
             float sigilAlpha;
@@ -161,9 +158,14 @@ public final class ExecutionSlash3DFX {
                 sigilR = Mth.lerp(ease, 0.92F, 2.25F) * (s.height * 0.55F);
                 sigilAlpha = Math.max(0.0F, 0.88F * (1.0F - t));
             }
-            renderGroundSigil(poseStack, buffers.getBuffer(AbyssalSlashRenderType.translucent(TEX_SIGIL_RING)),
-                    0.04F, sigilR, ageF * 0.14F, 0.85F, 0.62F, 1.0F, sigilAlpha);
+            GroundSigilRenderHelper.emitTerrainFittedDisc(level, poseStack, camPos,
+                    buffers.getBuffer(AbyssalSlashRenderType.translucent(TEX_SIGIL_RING)),
+                    s.x, s.y, s.z, sigilR, ageF * 0.14F, 0.055D,
+                    0.85F, 0.62F, 1.0F, sigilAlpha);
         }
+
+        poseStack.pushPose();
+        poseStack.translate(s.x - camPos.x, s.y - camPos.y, s.z - camPos.z);
 
         // 斜劈空间坐标系（对齐目标胸口中心）
         float midY = s.height * 0.54F;
@@ -342,35 +344,6 @@ public final class ExecutionSlash3DFX {
         }
     }
 
-    private static void renderGroundSigil(PoseStack poseStack, VertexConsumer vc,
-                                          float yOffset, float radius, float rotRad,
-                                          float r, float g, float b, float alpha) {
-        if (alpha <= 0.01F || radius <= 0.05F) {
-            return;
-        }
-        poseStack.pushPose();
-        poseStack.translate(0.0F, yOffset, 0.0F);
-        poseStack.mulPose(Axis.YP.rotation(rotRad));
-
-        Matrix4f mat = poseStack.last().pose();
-        Matrix3f norm = poseStack.last().normal();
-        int ri = toByte(r);
-        int gi = toByte(g);
-        int bi = toByte(b);
-        int ai = toByte(alpha);
-
-        vc.vertex(mat, -radius, 0.0F, -radius).color(ri, gi, bi, ai).uv(0.0F, 0.0F)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-        vc.vertex(mat, -radius, 0.0F, radius).color(ri, gi, bi, ai).uv(0.0F, 1.0F)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-        vc.vertex(mat, radius, 0.0F, radius).color(ri, gi, bi, ai).uv(1.0F, 1.0F)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-        vc.vertex(mat, radius, 0.0F, -radius).color(ri, gi, bi, ai).uv(1.0F, 0.0F)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-
-        poseStack.popPose();
-    }
-
     private static int toByte(float v) {
         return Mth.clamp(Math.round(v * 255.0F), 0, 255);
     }
@@ -397,7 +370,7 @@ public final class ExecutionSlash3DFX {
                     RenderType.CompositeState.builder()
                             .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER)
                             .setTextureState(new TextureStateShard(tex, false, false))
-                            .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                            .setTransparencyState(LIGHTNING_TRANSPARENCY)
                             .setCullState(NO_CULL)
                             .setLightmapState(LIGHTMAP)
                             .setOverlayState(OVERLAY)

@@ -146,7 +146,7 @@ public final class AbyssalCollapseFX {
         }
 
         for (ActiveDomain domain : snapshot) {
-            renderDomain(poseStack, buffers, event, camPos, domain, partialTick);
+            renderDomain(poseStack, buffers, event, mc.level, camPos, domain, partialTick);
         }
         buffers.endBatch();
     }
@@ -183,7 +183,7 @@ public final class AbyssalCollapseFX {
     }
 
     private static void renderDomain(PoseStack poseStack, MultiBufferSource buffers, RenderLevelStageEvent event,
-                                     Vec3 camPos, ActiveDomain d, float partialTick) {
+                                     ClientLevel level, Vec3 camPos, ActiveDomain d, float partialTick) {
         float ageF = d.age + partialTick;
         float progress = Mth.clamp(ageF / d.baseDuration, 0.0F, 1.0F);
         boolean detonating = ageF >= d.detonateStart;
@@ -239,18 +239,21 @@ public final class AbyssalCollapseFX {
         float curRadius = d.radius * domainRadiusScale;
         float curTime = ageF + d.seed * 60.0F;
 
-        poseStack.pushPose();
-        poseStack.translate(d.x - camPos.x, d.y - camPos.y, d.z - camPos.z);
-
-        // 1. A 地面巨型八角星渊法阵（深渊电紫主色 + 克制辉光，防止强光下偏粉白）
+        // 1. A 地面巨型八角星渊法阵（深渊电紫主色 + 贴地自适应采样，越过薄雪与起伏地形）
         if (curRadius > 0.2F && domainAlpha > 0.02F) {
             float sigilAlpha = (progress > 0.80F ? 0.94F : 0.82F) * domainAlpha;
-            renderHorizontalDisc(poseStack, buffers.getBuffer(AbyssalRenderType.translucent(SIGIL_TEX)),
-                    0.04F, curRadius, curTime * 0.018F, 0.80F, 0.52F, 1.0F, sigilAlpha);
-            renderHorizontalDisc(poseStack, buffers.getBuffer(AbyssalRenderType.additive(SIGIL_TEX)),
-                    0.07F, curRadius * 0.98F, -curTime * 0.025F, 0.70F, 0.34F, 1.0F,
-                    sigilAlpha * (progress > 0.80F ? 0.36F : 0.22F));
+            GroundSigilRenderHelper.emitTerrainFittedDisc(level, poseStack, camPos,
+                    buffers.getBuffer(AbyssalRenderType.translucent(SIGIL_TEX)),
+                    d.x, d.y, d.z, curRadius, curTime * 0.018F, 0.055D,
+                    0.80F, 0.52F, 1.0F, sigilAlpha);
+            GroundSigilRenderHelper.emitTerrainFittedDisc(level, poseStack, camPos,
+                    buffers.getBuffer(AbyssalRenderType.additive(SIGIL_TEX)),
+                    d.x, d.y, d.z, curRadius * 0.98F, -curTime * 0.025F, 0.078D,
+                    0.70F, 0.34F, 1.0F, sigilAlpha * (progress > 0.80F ? 0.36F : 0.22F));
         }
+
+        poseStack.pushPose();
+        poseStack.translate(d.x - camPos.x, d.y - camPos.y, d.z - camPos.z);
 
         // 2. A 领域边界通透升腾紫雾光幕（低 Alpha，绝不阻挡视野）
         if (curRadius > 0.3F && veilHeightScale > 0.05F && domainAlpha > 0.02F) {
@@ -303,31 +306,42 @@ public final class AbyssalCollapseFX {
             }
         }
 
-        // 4. 终结阶段 [detonateStart - totalMaxAge]：三重冲击波横扫全领域（延长收尾余韵）
+        // 4. 终结阶段 [detonateStart - totalMaxAge]：奇点高度冲击波（地面主/次余波在 popPose 后贴地绘制）
         if (detonating) {
             float tDet = Mth.clamp((ageF - d.detonateStart) / d.waveDuration, 0.0F, 1.0F);
             float waveEase = 1.0F - (1.0F - tDet) * (1.0F - tDet);
             float waveAlpha = Math.max(0.0F, (1.0F - tDet) * (1.0F - tDet * 0.35F));
             float waveR = d.radius * Mth.lerp(waveEase, 0.20F, 1.22F);
 
-            // 地面主冲击波 + 奇点高度主冲击波
-            renderHorizontalDisc(poseStack, buffers.getBuffer(AbyssalRenderType.additive(WAVE_TEX)),
-                    0.08F, waveR, curTime * 0.04F, 0.94F, 0.72F, 1.0F, waveAlpha * 0.95F);
             renderHorizontalDisc(poseStack, buffers.getBuffer(AbyssalRenderType.additive(WAVE_TEX)),
                     d.coreHeight, waveR * 0.84F, -curTime * 0.05F, 0.98F, 0.84F, 1.0F, waveAlpha * 0.85F);
+        }
 
-            // 滞后次级地面余波
+        poseStack.popPose();
+
+        // 地面主冲击波 + 滞后次级地面余波（贴合地面与薄雪）
+        if (detonating) {
+            float tDet = Mth.clamp((ageF - d.detonateStart) / d.waveDuration, 0.0F, 1.0F);
+            float waveEase = 1.0F - (1.0F - tDet) * (1.0F - tDet);
+            float waveAlpha = Math.max(0.0F, (1.0F - tDet) * (1.0F - tDet * 0.35F));
+            float waveR = d.radius * Mth.lerp(waveEase, 0.20F, 1.22F);
+
+            GroundSigilRenderHelper.emitTerrainFittedDisc(level, poseStack, camPos,
+                    buffers.getBuffer(AbyssalRenderType.additive(WAVE_TEX)),
+                    d.x, d.y, d.z, waveR, curTime * 0.04F, 0.065D,
+                    0.94F, 0.72F, 1.0F, waveAlpha * 0.95F);
+
             if (tDet > 0.14F) {
                 float tSub = (tDet - 0.14F) / 0.86F;
                 float subEase = 1.0F - (1.0F - tSub) * (1.0F - tSub);
                 float subAlpha = Math.max(0.0F, 1.0F - tSub);
                 float subR = d.radius * Mth.lerp(subEase, 0.18F, 1.12F);
-                renderHorizontalDisc(poseStack, buffers.getBuffer(AbyssalRenderType.additive(WAVE_TEX)),
-                        0.14F, subR, -curTime * 0.03F, 0.74F, 0.36F, 1.0F, subAlpha * 0.68F);
+                GroundSigilRenderHelper.emitTerrainFittedDisc(level, poseStack, camPos,
+                        buffers.getBuffer(AbyssalRenderType.additive(WAVE_TEX)),
+                        d.x, d.y, d.z, subR, -curTime * 0.03F, 0.115D,
+                        0.74F, 0.36F, 1.0F, subAlpha * 0.68F);
             }
         }
-
-        poseStack.popPose();
     }
 
     private static void renderHorizontalDisc(PoseStack poseStack, VertexConsumer vc,
@@ -847,7 +861,7 @@ public final class AbyssalCollapseFX {
                 true,
                 RenderType.CompositeState.builder()
                         .setShaderState(POSITION_COLOR_SHADER)
-                        .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                        .setTransparencyState(LIGHTNING_TRANSPARENCY)
                         .setCullState(NO_CULL)
                         .setDepthTestState(NO_DEPTH_TEST)
                         .setWriteMaskState(COLOR_WRITE)
@@ -871,7 +885,7 @@ public final class AbyssalCollapseFX {
                     RenderType.CompositeState.builder()
                             .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER)
                             .setTextureState(new TextureStateShard(tex, false, false))
-                            .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                            .setTransparencyState(LIGHTNING_TRANSPARENCY)
                             .setCullState(NO_CULL)
                             .setLightmapState(LIGHTMAP)
                             .setOverlayState(OVERLAY)

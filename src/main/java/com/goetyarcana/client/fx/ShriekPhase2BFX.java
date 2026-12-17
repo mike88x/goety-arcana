@@ -357,7 +357,7 @@ public final class ShriekPhase2BFX {
                     renderedAnything = true;
                 } else {
                     if ((mask & ShriekPhase2BVisuals.MASK_FRENZY) != 0) {
-                        renderFrenzyAura(poseStack, buffers, camPos, camRot, entity, ex, ey, ez, time);
+                        renderFrenzyAura(level, poseStack, buffers, camPos, camRot, entity, ex, ey, ez, time);
                         renderedAnything = true;
                     }
                     if ((mask & ShriekPhase2BVisuals.MASK_EROSION) != 0) {
@@ -386,12 +386,23 @@ public final class ShriekPhase2BFX {
     // 1. 「魂啸狂暴」常驻光环：炽紫双角角环 + 脚底高频紫焰丝（明显区别于幽青盾）
     // -----------------------------------------------------------------------
 
-    private static void renderFrenzyAura(PoseStack poseStack, MultiBufferSource buffers, Vec3 camPos,
+    private static void renderFrenzyAura(ClientLevel level, PoseStack poseStack, MultiBufferSource buffers, Vec3 camPos,
                                          Quaternionf camRot, LivingEntity entity,
                                          double ex, double ey, double ez, float time) {
         float w = Math.max(0.55F, entity.getBbWidth());
         float h = Math.max(0.85F, entity.getBbHeight());
         float pulse = 0.88F + 0.12F * Mth.sin(time * 0.34F);
+
+        // 脚底急躁旋转炽紫狂焰圈（在未平移 poseStack 上逐点贴地采样，越过薄雪与台阶）
+        VertexConsumer ringVc = buffers.getBuffer(Phase2BRenderType.PURE_COLOR_LIGHTNING);
+        float r1 = w * 0.78F * pulse;
+        GroundSigilRenderHelper.emitTerrainFittedColorRing(level, poseStack, camPos, ringVc,
+                ex, ey, ez, Math.max(0.05F, r1 - 0.0475F), r1 + 0.0475F, 24, 1.0F, -time * 0.11F, 0.055D,
+                0.86F, 0.28F, 1.00F, 0.72F);
+        float r2 = w * 0.56F;
+        GroundSigilRenderHelper.emitTerrainFittedColorRing(level, poseStack, camPos, ringVc,
+                ex, ey, ez, Math.max(0.05F, r2 - 0.0325F), r2 + 0.0325F, 20, 0.72F, -time * 0.11F, 0.075D,
+                1.00F, 0.54F, 0.90F, 0.86F);
 
         poseStack.pushPose();
         poseStack.translate(ex - camPos.x, ey - camPos.y, ez - camPos.z);
@@ -406,17 +417,7 @@ public final class ShriekPhase2BFX {
                 (0.32F + w * 0.16F) * pulse, 0.92F, 0.34F, 1.00F, 0.78F);
         poseStack.popPose();
 
-        // 脚底急躁旋转炽紫狂焰圈 + 上升紫电火丝
-        VertexConsumer ringVc = buffers.getBuffer(Phase2BRenderType.PURE_COLOR_LIGHTNING);
-        poseStack.pushPose();
-        poseStack.translate(0.0F, 0.08F, 0.0F);
-        poseStack.mulPose(Axis.YP.rotation(-time * 0.11F));
-        emitProgressRing(ringVc, poseStack.last().pose(), w * 0.78F * pulse, 0.095F, 1.0F,
-                0.86F, 0.28F, 1.00F, 0.72F);
-        emitProgressRing(ringVc, poseStack.last().pose(), w * 0.56F, 0.065F, 0.72F,
-                1.00F, 0.54F, 0.90F, 0.86F);
-        poseStack.popPose();
-
+        ringVc = buffers.getBuffer(Phase2BRenderType.PURE_COLOR_LIGHTNING);
         Matrix4f mat = poseStack.last().pose();
         for (int i = 0; i < 4; i++) {
             float u = (time * 0.065F + i * 0.25F) % 1.0F;

@@ -2,13 +2,10 @@ package com.goetyarcana.client.fx;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -22,8 +19,6 @@ import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
 
 import javax.annotation.Nullable;
 import java.util.HashMap;
@@ -204,9 +199,11 @@ public final class SoulSiphonFX {
         Vec3 camPos = event.getCamera().getPosition();
         float pt = event.getPartialTick();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        // 关键：使用 RenderType.eyes（纯加法自发光），在黑夜/红土上呈现璀璨冰蓝灵魂光，绝不发灰！
-        RenderType additiveType = RenderType.eyes(CIRCLE_TEX);
-        VertexConsumer vc = buffers.getBuffer(additiveType);
+        // 使用合规自发光半透明 + LIGHTNING 双层管线（COLOR_WRITE + LEQUAL），贴地自适应地形与薄雪
+        RenderType transType = GroundSigilRenderHelper.sigilTranslucent(CIRCLE_TEX);
+        RenderType lightType = GroundSigilRenderHelper.sigilLightning(CIRCLE_TEX);
+        VertexConsumer transVc = buffers.getBuffer(transType);
+        VertexConsumer lightVc = buffers.getBuffer(lightType);
 
         for (Map.Entry<Integer, CircleState> entry : ACTIVE_CIRCLES.entrySet()) {
             Entity caster = level.getEntity(entry.getKey());
@@ -234,33 +231,20 @@ public final class SoulSiphonFX {
             if (intensity <= 0.01F) continue;
 
             double ex = Mth.lerp(pt, caster.xo, caster.getX());
-            double ey = Mth.lerp(pt, caster.yo, caster.getY()) + 0.08;
+            double ey = Mth.lerp(pt, caster.yo, caster.getY());
             double ez = Mth.lerp(pt, caster.zo, caster.getZ());
             float r = st.coreRadius * radiusScale;
+            float rotRad = tAge * 2.6F * Mth.DEG_TO_RAD;
 
-            // 加法混合通过缩放 RGB 亮度实现丝滑淡入淡出
-            float cr = 0.52F * intensity;
-            float cg = 0.92F * intensity;
-            float cb = 1.00F * intensity;
-
-            poseStack.pushPose();
-            poseStack.translate(ex - camPos.x, ey - camPos.y, ez - camPos.z);
-            poseStack.mulPose(Axis.YP.rotationDegrees(tAge * 2.6F));
-
-            Matrix4f mat = poseStack.last().pose();
-            Matrix3f norm = poseStack.last().normal();
-            vc.vertex(mat, -r, 0.0F, -r).color(cr, cg, cb, 1.0F).uv(0.0F, 0.0F)
-                    .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-            vc.vertex(mat, -r, 0.0F,  r).color(cr, cg, cb, 1.0F).uv(0.0F, 1.0F)
-                    .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-            vc.vertex(mat,  r, 0.0F,  r).color(cr, cg, cb, 1.0F).uv(1.0F, 1.0F)
-                    .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-            vc.vertex(mat,  r, 0.0F, -r).color(cr, cg, cb, 1.0F).uv(1.0F, 0.0F)
-                    .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-
-            poseStack.popPose();
+            GroundSigilRenderHelper.emitTerrainFittedDisc(level, poseStack, camPos, transVc,
+                    ex, ey, ez, r, rotRad, 0.055D,
+                    0.48F, 0.92F, 1.00F, 0.86F * intensity);
+            GroundSigilRenderHelper.emitTerrainFittedDisc(level, poseStack, camPos, lightVc,
+                    ex, ey, ez, r * 1.02F, rotRad, 0.072D,
+                    0.56F, 0.95F, 1.00F, 0.56F * intensity);
         }
-        buffers.endBatch(additiveType);
+        buffers.endBatch(transType);
+        buffers.endBatch(lightType);
     }
 
     private static final class CircleState {

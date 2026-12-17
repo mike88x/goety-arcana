@@ -89,9 +89,10 @@ public final class FrostPhase2FX {
         final float maxRadius;
         final int duration;
         final int r, g, b;
+        final boolean groundFitted;
         int age = 0;
 
-        BurstRing(double x, double y, double z, float maxRadius, int duration, int r, int g, int b) {
+        BurstRing(double x, double y, double z, float maxRadius, int duration, int r, int g, int b, boolean groundFitted) {
             this.x = x;
             this.y = y;
             this.z = z;
@@ -100,6 +101,7 @@ public final class FrostPhase2FX {
             this.r = r;
             this.g = g;
             this.b = b;
+            this.groundFitted = groundFitted;
         }
     }
 
@@ -137,10 +139,10 @@ public final class FrostPhase2FX {
         FrostPhase2Visuals.bindSinks(
                 (x, y, z, empowered) -> Minecraft.getInstance().execute(() -> {
                     synchronized (RIMEFALL_CASTS) {
-                        RIMEFALL_CASTS.add(new RimefallCastFx(x, y + 0.16D, z, empowered ? 4.8F : 3.4F, 28));
+                        RIMEFALL_CASTS.add(new RimefallCastFx(x, y, z, empowered ? 4.8F : 3.4F, 28));
                     }
                     synchronized (RINGS) {
-                        RINGS.add(new BurstRing(x, y + 0.18D, z, empowered ? 5.2F : 3.8F, 22, 120, 238, 255));
+                        RINGS.add(new BurstRing(x, y, z, empowered ? 5.2F : 3.8F, 22, 120, 238, 255, true));
                     }
                     spawnShards(x, y + 0.45D, z, empowered ? 28 : 18, 0.30D, 0.15F, 24);
                     playSound(x, y, z, "frost.rimefall_cast", SoundEvents.SNOW_BREAK, 1.0F, empowered ? 0.92F : 1.08F);
@@ -149,8 +151,8 @@ public final class FrostPhase2FX {
                 (x, y, z, radius) -> Minecraft.getInstance().execute(() -> {
                     float r = Math.max(2.4F, radius);
                     synchronized (RINGS) {
-                        RINGS.add(new BurstRing(x, y + 0.28D, z, r, 18, 220, 254, 255));
-                        RINGS.add(new BurstRing(x, y + 0.22D, z, r * 0.82F, 22, 92, 224, 255));
+                        RINGS.add(new BurstRing(x, y + 0.28D, z, r, 18, 220, 254, 255, false));
+                        RINGS.add(new BurstRing(x, y + 0.22D, z, r * 0.82F, 22, 92, 224, 255, false));
                     }
                     spawnShards(x, y + 0.7D, z, 32, 0.36D, 0.17F, 28);
                     playSound(x, y, z, "frost.shatter_burst", SoundEvents.GLASS_BREAK, 1.05F, 1.12F);
@@ -159,8 +161,8 @@ public final class FrostPhase2FX {
                 (domainId, x, y, z, radius, durationTicks) -> Minecraft.getInstance().execute(() -> {
                     DOMAINS.put(domainId, new PermafrostDomainFx(domainId, x, y, z, radius, durationTicks));
                     synchronized (RINGS) {
-                        RINGS.add(new BurstRing(x, y + 0.18D, z, radius, 28, 120, 238, 255));
-                        RINGS.add(new BurstRing(x, y + 0.24D, z, radius * 0.75F, 22, 225, 255, 255));
+                        RINGS.add(new BurstRing(x, y, z, radius, 28, 120, 238, 255, true));
+                        RINGS.add(new BurstRing(x, y, z, radius * 0.75F, 22, 225, 255, 255, true));
                     }
                     spawnShards(x, y + 0.6D, z, 34, 0.40D, 0.18F, 30);
                     playSound(x, y, z, "frost.permafrost_domain_open", SoundEvents.BEACON_ACTIVATE, 1.25F, 1.28F);
@@ -170,8 +172,8 @@ public final class FrostPhase2FX {
                 (entityId, x, y, z, radius) -> Minecraft.getInstance().execute(() -> {
                     float r = Math.max(2.6F, radius);
                     synchronized (RINGS) {
-                        RINGS.add(new BurstRing(x, y + 0.36D, z, r, 18, 225, 255, 255));
-                        RINGS.add(new BurstRing(x, y + 0.30D, z, r * 0.85F, 22, 110, 232, 255));
+                        RINGS.add(new BurstRing(x, y + 0.36D, z, r, 18, 225, 255, 255, false));
+                        RINGS.add(new BurstRing(x, y + 0.30D, z, r * 0.85F, 22, 110, 232, 255, false));
                     }
                     spawnShards(x, y + 0.9D, z, 18, 0.28D, 0.14F, 22);
                     playSound(x, y, z, "frost.everwinter_ward_break", SoundEvents.GLASS_BREAK, 0.95F, 1.32F);
@@ -295,6 +297,7 @@ public final class FrostPhase2FX {
             return;
         }
 
+        ClientLevel level = mc.level;
         Vec3 cam = event.getCamera().getPosition();
         PoseStack pose = event.getPoseStack();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
@@ -306,22 +309,28 @@ public final class FrostPhase2FX {
         VertexConsumer vc = buffers.getBuffer(whiteType);
         pose.pushPose();
         for (PermafrostDomainFx d : DOMAINS.values()) {
-            renderPermafrostDomain(pose, vc, cam, d, time, pt);
+            renderPermafrostDomain(level, pose, vc, cam, d, time, pt);
         }
 
         synchronized (RIMEFALL_CASTS) {
             for (RimefallCastFx cast : RIMEFALL_CASTS) {
                 float p = Mth.clamp((cast.age + pt) / cast.duration, 0.0F, 1.0F);
-                renderRimefallCast(pose, vc, cam, cast, p, time);
+                renderRimefallCast(level, pose, vc, cam, cast, p, time);
             }
         }
 
         synchronized (RINGS) {
             for (BurstRing ring : RINGS) {
                 float p = Mth.clamp((ring.age + pt) / ring.duration, 0.0F, 1.0F);
-                renderFlatRing(pose, vc,
-                        ring.x - cam.x, ring.y - cam.y, ring.z - cam.z,
-                        0.45F + ring.maxRadius * p, 0.34F, 1.0F - p, ring.r, ring.g, ring.b);
+                if (ring.groundFitted) {
+                    GroundSigilRenderHelper.emitTerrainFittedTexturedRing(level, pose, cam, vc,
+                            ring.x, ring.y, ring.z,
+                            0.45F + ring.maxRadius * p, 0.34F, 36, 0.065D, 1.0F - p, ring.r, ring.g, ring.b);
+                } else {
+                    renderFlatRing(pose, vc,
+                            ring.x - cam.x, ring.y - cam.y, ring.z - cam.z,
+                            0.45F + ring.maxRadius * p, 0.34F, 1.0F - p, ring.r, ring.g, ring.b);
+                }
             }
         }
 
@@ -365,8 +374,9 @@ public final class FrostPhase2FX {
                     continue;
                 }
                 float curR = d.radius * (0.25F + 0.75F * easeOut(appear));
+                double baseGroundY = GroundSigilRenderHelper.sampleGroundY(level, d.x, d.z, d.y, 0.04D);
                 renderDomainSnowCylinder(pose, snowVc,
-                        d.x - cam.x, d.y - cam.y + 0.16D, d.z - cam.z,
+                        d.x - cam.x, baseGroundY - cam.y, d.z - cam.z,
                         curR * 0.85F, 6.2F, time * 0.048F, time * 0.015F, (int) (alpha * 155.0F));
             }
             pose.popPose();
@@ -374,7 +384,7 @@ public final class FrostPhase2FX {
         }
     }
 
-    private static void renderPermafrostDomain(PoseStack pose, VertexConsumer vc, Vec3 cam,
+    private static void renderPermafrostDomain(ClientLevel level, PoseStack pose, VertexConsumer vc, Vec3 cam,
                                                PermafrostDomainFx d, float time, float pt) {
         float lifeP = Mth.clamp((d.age + pt) / d.duration, 0.0F, 1.0F);
         float appear = Mth.clamp((d.age + pt) / 14.0F, 0.0F, 1.0F);
@@ -384,21 +394,24 @@ public final class FrostPhase2FX {
             return;
         }
 
+        double centerGroundY = GroundSigilRenderHelper.sampleGroundY(level, d.x, d.z, d.y, 0.04D);
         double rx = d.x - cam.x;
-        // 抬高至 y + 0.16D，直接越过原版 0.125 格单层薄雪截断
-        double ry = d.y - cam.y + 0.16D;
+        double ry = centerGroundY - cam.y;
         double rz = d.z - cam.z;
         float curR = d.radius * (0.25F + 0.75F * easeOut(appear));
 
-        // 1. 地面 36 段冰蓝结界环 + 离地 2.85 格高空悬浮副环 + 双层极光波浪幕壁（内外层次在 22 格暴雪浓雾中亦清晰可见）
-        renderFlatRing(pose, vc, rx, ry, rz, curR, 0.34F, alpha * 0.90F, 98, 228, 255);
+        // 1. 地面 36 段逐点贴地冰蓝结界环 + 离地 2.85 格高空悬浮副环 + 双层极光波浪幕壁
+        GroundSigilRenderHelper.emitTerrainFittedTexturedRing(level, pose, cam, vc,
+                d.x, d.y, d.z, curR, 0.34F, 36, 0.055D, alpha * 0.90F, 98, 228, 255);
         renderFlatRing(pose, vc, rx, ry + 2.85D, rz, curR * 0.94F, 0.22F, alpha * 0.42F, 185, 248, 255);
         renderBoundaryCurtain(pose, vc, rx, ry, rz, curR, 5.8F, alpha * 0.68F, time, 1.0F);
         renderBoundaryCurtain(pose, vc, rx, ry, rz, curR * 0.56F, 3.4F, alpha * 0.34F, -time * 1.25F, 0.65F);
 
-        // 2. 双层逆旋六芒星霜纹法阵线 + 悬浮高空细六芒星
-        renderHexagram(pose, vc, rx, ry + 0.02D, rz, curR * 0.84F, time * 0.012F, alpha * 0.78F, 195, 250, 255);
-        renderHexagram(pose, vc, rx, ry + 0.03D, rz, curR * 0.52F, -time * 0.018F, alpha * 0.65F, 98, 224, 255);
+        // 2. 双层逆旋贴地六芒星霜纹法阵线 + 悬浮高空细六芒星
+        GroundSigilRenderHelper.emitTerrainFittedTexturedHexagram(level, pose, cam, vc,
+                d.x, d.y, d.z, curR * 0.84F, 0.095F, time * 0.012F, 0.072D, alpha * 0.78F, 195, 250, 255);
+        GroundSigilRenderHelper.emitTerrainFittedTexturedHexagram(level, pose, cam, vc,
+                d.x, d.y, d.z, curR * 0.52F, 0.095F, -time * 0.018F, 0.088D, alpha * 0.65F, 98, 224, 255);
         renderHexagram(pose, vc, rx, ry + 2.85D, rz, curR * 0.56F, time * 0.010F, alpha * 0.28F, 215, 252, 255);
 
         // 3. 阵心 3D 立体八面体冰晶信标 + 双倾斜正交自转光环（360° 绝不隐形）
@@ -441,16 +454,20 @@ public final class FrostPhase2FX {
         }
     }
 
-    private static void renderRimefallCast(PoseStack pose, VertexConsumer vc, Vec3 cam,
+    private static void renderRimefallCast(ClientLevel level, PoseStack pose, VertexConsumer vc, Vec3 cam,
                                          RimefallCastFx cast, float p, float time) {
+        double centerGroundY = GroundSigilRenderHelper.sampleGroundY(level, cast.x, cast.z, cast.y, 0.05D);
         double rx = cast.x - cam.x;
-        double ry = cast.y - cam.y;
+        double ry = centerGroundY - cam.y;
         double rz = cast.z - cam.z;
         float fade = (1.0F - p) * 0.95F;
-        // 落点警戒外环 + 急速内缩聚能环 + 旋转六芒星 + 14 格渐隐冰蓝牵引光柱
-        renderFlatRing(pose, vc, rx, ry, rz, cast.radius, 0.16F, fade, 85, 218, 255);
-        renderFlatRing(pose, vc, rx, ry + 0.02D, rz, cast.radius * Math.max(0.10F, 1.0F - p), 0.18F, fade, 232, 255, 255);
-        renderHexagram(pose, vc, rx, ry + 0.03D, rz, cast.radius * 0.76F, time * 0.045F + p * 1.4F, fade * 0.88F, 175, 248, 255);
+        // 落点贴地警戒外环 + 急速内缩聚能环 + 贴地旋转六芒星 + 14 格渐隐冰蓝牵引光柱
+        GroundSigilRenderHelper.emitTerrainFittedTexturedRing(level, pose, cam, vc,
+                cast.x, cast.y, cast.z, cast.radius, 0.16F, 36, 0.055D, fade, 85, 218, 255);
+        GroundSigilRenderHelper.emitTerrainFittedTexturedRing(level, pose, cam, vc,
+                cast.x, cast.y, cast.z, cast.radius * Math.max(0.10F, 1.0F - p), 0.18F, 32, 0.070D, fade, 232, 255, 255);
+        GroundSigilRenderHelper.emitTerrainFittedTexturedHexagram(level, pose, cam, vc,
+                cast.x, cast.y, cast.z, cast.radius * 0.76F, 0.095F, time * 0.045F + p * 1.4F, 0.085D, fade * 0.88F, 175, 248, 255);
         renderVerticalPillar(pose, vc, rx, ry, rz, 0.78F, 14.0F, time * 0.05F, 120, 236, 255, (int) (fade * 140.0F));
     }
 

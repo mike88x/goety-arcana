@@ -180,11 +180,11 @@ public final class VoidSoulReworkFX {
 
     private static void handleSoulAegis(double x, double y, double z) {
         synchronized (RING_BURSTS) {
-            // 灵纱屏障：外扩震退环 + 贴身六角晶盾环
-            RING_BURSTS.add(new RingBurstFx(x, y + 0.12D, z, 3.3F, 12,
-                    0.35F, 0.90F, 1.0F, 0.88F, 6, true));
+            // 灵纱屏障：外扩贴地震退环 + 贴身六角晶盾环
+            RING_BURSTS.add(new RingBurstFx(x, y, z, 3.3F, 12,
+                    0.35F, 0.90F, 1.0F, 0.88F, 6, true, true));
             RING_BURSTS.add(new RingBurstFx(x, y + 0.95D, z, 1.45F, 16,
-                    0.75F, 0.98F, 1.0F, 0.92F, 6, false));
+                    0.75F, 0.98F, 1.0F, 0.92F, 6, false, false));
         }
         playLocalSound(SFX_AEGIS_CAST, SoundEvents.SHIELD_BLOCK, x, y + 0.8D, z, 0.95F, 1.12F);
     }
@@ -236,10 +236,10 @@ public final class VoidSoulReworkFX {
 
     private static void handleSoulArrowSplash(double x, double y, double z, boolean wrathEmpowered) {
         synchronized (RING_BURSTS) {
-            RING_BURSTS.add(new RingBurstFx(x, y + 0.08D, z, wrathEmpowered ? 2.6F : 2.2F, 10,
+            RING_BURSTS.add(new RingBurstFx(x, y, z, wrathEmpowered ? 2.6F : 2.2F, 10,
                     wrathEmpowered ? 0.55F : 0.35F,
                     wrathEmpowered ? 0.95F : 0.86F,
-                    1.0F, 0.85F, 12, false));
+                    1.0F, 0.85F, 12, false, true));
         }
     }
 
@@ -274,8 +274,8 @@ public final class VoidSoulReworkFX {
                 playLocalSound(SFX_VOID_PHASE, SoundEvents.ENDERMAN_TELEPORT,
                         ent.getX(), ent.getY() + 0.4D, ent.getZ(), 0.78F, 0.78F);
                 synchronized (RING_BURSTS) {
-                    RING_BURSTS.add(new RingBurstFx(ent.getX(), ent.getY() + 0.10D, ent.getZ(),
-                            1.85F, 10, 0.64F, 0.26F, 1.0F, 0.82F, 12, false));
+                    RING_BURSTS.add(new RingBurstFx(ent.getX(), ent.getY(), ent.getZ(),
+                            1.85F, 10, 0.64F, 0.26F, 1.0F, 0.82F, 12, false, true));
                 }
             }
         }
@@ -284,7 +284,7 @@ public final class VoidSoulReworkFX {
     private static void handleSoulWingGuardBlock(double x, double y, double z) {
         synchronized (RING_BURSTS) {
             RING_BURSTS.add(new RingBurstFx(x, y + 0.90D, z, 1.65F, 8,
-                    0.96F, 0.86F, 0.48F, 0.90F, 6, false));
+                    0.96F, 0.86F, 0.48F, 0.90F, 6, false, false));
         }
         playLocalSound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundEvents.AMETHYST_BLOCK_CHIME,
                 x, y + 0.9D, z, 0.65F, 1.45F);
@@ -433,8 +433,136 @@ public final class VoidSoulReworkFX {
         renderVoidTrails(poseStack, lightVc, partial);
 
         poseStack.popPose();
+
+        // 在未平移 poseStack 上统一绘制所有贴地环形法阵（防止双重偏移与薄雪截断）
+        renderAllGroundRings(mc.level, poseStack, cam, lightVc, partial);
+
         buffers.endBatch(ReworkRenderTypes.PURE_TRANSLUCENT);
         buffers.endBatch(ReworkRenderTypes.PURE_LIGHTNING);
+    }
+
+    private static void renderAllGroundRings(ClientLevel level, PoseStack poseStack, Vec3 cam,
+                                             VertexConsumer lightVc, float partial) {
+        List<RiftStepFx> riftSnap;
+        synchronized (RIFT_STEPS) {
+            riftSnap = RIFT_STEPS.isEmpty() ? List.of() : new ArrayList<>(RIFT_STEPS);
+        }
+        for (RiftStepFx fx : riftSnap) {
+            float t = Mth.clamp((fx.age + partial) / fx.maxAge, 0.0F, 1.0F);
+            float alpha = (1.0F - t) * (1.0F - t);
+            float r = fx.inCollapse ? 0.85F : 0.65F;
+            float g = fx.inCollapse ? 0.50F : 0.28F;
+            float b = 1.0F;
+            float radOuter = 0.45F + 2.35F * easeOut(t);
+            GroundSigilRenderHelper.emitTerrainFittedColorRing(level, poseStack, cam, lightVc,
+                    fx.dx, fx.dy, fx.dz, radOuter * 0.82F, radOuter, 16, 1.0F, 0.0F, 0.055D,
+                    r, g, b, alpha * 0.78F);
+            GroundSigilRenderHelper.emitTerrainFittedColorRing(level, poseStack, cam, lightVc,
+                    fx.dx, fx.dy, fx.dz, radOuter * 0.42F, radOuter * 0.54F, 12, 1.0F, 0.0F, 0.075D,
+                    0.96F, 0.86F, 1.0F, alpha * 0.85F);
+        }
+
+        List<RingBurstFx> burstSnap;
+        synchronized (RING_BURSTS) {
+            burstSnap = RING_BURSTS.isEmpty() ? List.of() : new ArrayList<>(RING_BURSTS);
+        }
+        for (RingBurstFx fx : burstSnap) {
+            if (!fx.groundFitted) {
+                continue;
+            }
+            float t = Mth.clamp((fx.age + partial) / fx.maxAge, 0.0F, 1.0F);
+            float ease = easeOut(t);
+            float alpha = fx.baseAlpha * (1.0F - t);
+            float rOuter = Mth.lerp(ease, 0.35F, fx.maxRadius);
+            float rInner = Math.max(0.05F, rOuter - (fx.thickWave ? 0.55F : 0.30F) * (1.0F - 0.35F * t));
+            GroundSigilRenderHelper.emitTerrainFittedColorRing(level, poseStack, cam, lightVc,
+                    fx.x, fx.y, fx.z, rInner, rOuter, fx.segments, 1.0F, 0.0F, 0.06D,
+                    fx.r, fx.g, fx.b, alpha);
+        }
+
+        List<DiveShockwaveFx> diveSnap;
+        synchronized (DIVE_SHOCKWAVES) {
+            diveSnap = DIVE_SHOCKWAVES.isEmpty() ? List.of() : new ArrayList<>(DIVE_SHOCKWAVES);
+        }
+        for (DiveShockwaveFx fx : diveSnap) {
+            if (fx.airborneHit) {
+                continue;
+            }
+            float t = Mth.clamp((fx.age + partial) / fx.maxAge, 0.0F, 1.0F);
+            float ease = easeOut(t);
+            float alpha = (1.0F - t) * (1.0F - 0.4F * t);
+            float outerR = Mth.lerp(ease, 0.65F, fx.radius);
+            float innerR = Math.max(0.1F, outerR - 0.85F * (1.0F - 0.3F * t));
+            GroundSigilRenderHelper.emitTerrainFittedSlopedRing(level, poseStack, cam, lightVc,
+                    fx.x, fx.y, fx.z, innerR, outerR, 0.55F * (1.0F - t), 24, 0.055D,
+                    0.24F, 0.82F, 1.0F, alpha * 0.88F);
+            float crestR = Mth.lerp(ease, 0.35F, fx.radius * 0.68F);
+            GroundSigilRenderHelper.emitTerrainFittedColorRing(level, poseStack, cam, lightVc,
+                    fx.x, fx.y, fx.z, Math.max(0.08F, crestR - 0.34F), crestR, 24, 1.0F, 0.0F, 0.085D,
+                    1.00F, 0.88F, 0.42F, alpha * 0.88F);
+        }
+
+        List<RebirthPillarFx> rebirthSnap;
+        synchronized (REBIRTH_PILLARS) {
+            rebirthSnap = REBIRTH_PILLARS.isEmpty() ? List.of() : new ArrayList<>(REBIRTH_PILLARS);
+        }
+        for (RebirthPillarFx fx : rebirthSnap) {
+            float t = Mth.clamp((fx.age + partial) / fx.maxAge, 0.0F, 1.0F);
+            float alpha = (1.0F - t) * (1.0F - 0.35F * t);
+            float ease = easeOut(t);
+            float rad = Mth.lerp(ease, 0.6F, 4.2F);
+            GroundSigilRenderHelper.emitTerrainFittedColorRing(level, poseStack, cam, lightVc,
+                    fx.x, fx.y, fx.z, Math.max(0.1F, rad - 0.55F), rad, 20, 1.0F, 0.0F, 0.06D,
+                    0.40F, 0.93F, 1.0F, alpha * 0.85F);
+            GroundSigilRenderHelper.emitTerrainFittedColorRing(level, poseStack, cam, lightVc,
+                    fx.x, fx.y, fx.z, Math.max(0.1F, rad * 0.65F - 0.35F), rad * 0.65F, 16, 1.0F, 0.0F, 0.085D,
+                    1.0F, 0.85F, 0.45F, alpha * 0.90F);
+        }
+
+        List<PhoenixLotusFx> lotusSnap;
+        synchronized (PHOENIX_LOTUSES) {
+            lotusSnap = PHOENIX_LOTUSES.isEmpty() ? List.of() : new ArrayList<>(PHOENIX_LOTUSES);
+        }
+        for (PhoenixLotusFx fx : lotusSnap) {
+            float t = Mth.clamp((fx.age + partial) / fx.maxAge, 0.0F, 1.0F);
+            float ease = easeOut(t);
+            float alpha = (1.0F - t) * (1.0F - 0.25F * t);
+            float rad = Mth.lerp(ease, 0.55F, fx.radius);
+            GroundSigilRenderHelper.emitTerrainFittedColorRing(level, poseStack, cam, lightVc,
+                    fx.x, fx.y, fx.z, Math.max(0.08F, rad - 0.22F), rad, 20, 1.0F, 0.0F, 0.055D,
+                    0.12F, 0.72F, 0.96F, alpha * 0.55F);
+        }
+
+        for (Map.Entry<Integer, VoidPhaseState> entry : VOID_PHASES.entrySet()) {
+            Entity ent = level.getEntity(entry.getKey());
+            if (ent == null || !ent.isAlive()) {
+                continue;
+            }
+            VoidPhaseState st = entry.getValue();
+            double px = Mth.lerp(partial, ent.xo, ent.getX());
+            double py = Mth.lerp(partial, ent.yo, ent.getY());
+            double pz = Mth.lerp(partial, ent.zo, ent.getZ());
+            float alpha = Mth.clamp(0.42F + 0.28F * st.speedRatio, 0.35F, 0.72F);
+            GroundSigilRenderHelper.emitTerrainFittedColorRing(level, poseStack, cam, lightVc,
+                    px, py, pz, 0.72F, 0.96F, 12, 1.0F, 0.0F, 0.06D,
+                    0.56F, 0.18F, 0.94F, alpha * 0.65F);
+            GroundSigilRenderHelper.emitTerrainFittedColorRing(level, poseStack, cam, lightVc,
+                    px, py, pz, 0.38F, 0.52F, 8, 1.0F, 0.0F, 0.095D,
+                    0.86F, 0.66F, 1.0F, alpha * 0.75F);
+        }
+
+        List<VoidTrailFx> trailSnap;
+        synchronized (VOID_TRAILS) {
+            trailSnap = VOID_TRAILS.isEmpty() ? List.of() : new ArrayList<>(VOID_TRAILS);
+        }
+        for (VoidTrailFx fx : trailSnap) {
+            float t = Mth.clamp((fx.age + partial) / fx.maxAge, 0.0F, 1.0F);
+            float alpha = (1.0F - t) * 0.52F;
+            float rOuter = 0.48F * (1.0F - 0.45F * t);
+            GroundSigilRenderHelper.emitTerrainFittedColorRing(level, poseStack, cam, lightVc,
+                    fx.x, fx.y, fx.z, rOuter * 0.55F, rOuter, 8, 1.0F, 0.0F, 0.055D,
+                    0.52F, 0.20F, 0.90F, alpha);
+        }
     }
 
     private static void renderRiftSteps(PoseStack ps, VertexConsumer vc, float partial) {
@@ -471,12 +599,7 @@ public final class VoidSoulReworkFX {
                     fx.dx, fx.dy + 0.95D, fx.dz,
                     0.09F * (1.0F - t), 0.98F, 0.92F, 1.0F, alpha * 0.92F);
 
-            // 3) 落点地面双层紫曜石星纹扩散波纹
-            float radOuter = 0.45F + 2.35F * easeOut(t);
-            addGroundRing(mat, vc, fx.dx, fx.dy + 0.06D, fx.dz, radOuter * 0.82F, radOuter,
-                    16, r, g, b, alpha * 0.78F);
-            addGroundRing(mat, vc, fx.dx, fx.dy + 0.08D, fx.dz, radOuter * 0.42F, radOuter * 0.54F,
-                    12, 0.96F, 0.86F, 1.0F, alpha * 0.85F);
+            // 3) 落点地面双层紫曜石星纹扩散波纹已移至 renderAllGroundRings 贴地绘制
         }
     }
 
@@ -490,6 +613,9 @@ public final class VoidSoulReworkFX {
         }
         Matrix4f mat = ps.last().pose();
         for (RingBurstFx fx : snap) {
+            if (fx.groundFitted) {
+                continue;
+            }
             float t = Mth.clamp((fx.age + partial) / fx.maxAge, 0.0F, 1.0F);
             float ease = easeOut(t);
             float alpha = fx.baseAlpha * (1.0F - t);
@@ -514,16 +640,17 @@ public final class VoidSoulReworkFX {
             float ease = easeOut(t);
             float alpha = (1.0F - t) * (1.0F - 0.4F * t);
 
-            // 1) 外层宽幅斜坡立体青蓝环形冲击波
-            float outerR = Mth.lerp(ease, 0.65F, fx.radius);
-            float innerR = Math.max(0.1F, outerR - 0.85F * (1.0F - 0.3F * t));
-            addSlopedShockRing(mat, vc, fx.x, fx.y + 0.08D, fx.z, innerR, outerR, 0.55F * (1.0F - t),
-                    24, 0.24F, 0.82F, 1.0F, alpha * 0.88F);
+            // 非浮空命中时，地面双层冲击环已移至 renderAllGroundRings 自适应贴地；仅空中命中保留空中圆环
+            if (fx.airborneHit) {
+                float outerR = Mth.lerp(ease, 0.65F, fx.radius);
+                float innerR = Math.max(0.1F, outerR - 0.85F * (1.0F - 0.3F * t));
+                addSlopedShockRing(mat, vc, fx.x, fx.y + 0.08D, fx.z, innerR, outerR, 0.55F * (1.0F - t),
+                        24, 0.24F, 0.82F, 1.0F, alpha * 0.88F);
 
-            // 2) 内层圣金免疫波峰环（与外层灵青斜坡环呼应，告别发灰）
-            float crestR = Mth.lerp(ease, 0.35F, fx.radius * 0.68F);
-            addGroundRing(mat, vc, fx.x, fx.y + 0.14D, fx.z, Math.max(0.08F, crestR - 0.34F), crestR,
-                    24, 1.00F, 0.88F, 0.42F, alpha * 0.88F);
+                float crestR = Mth.lerp(ease, 0.35F, fx.radius * 0.68F);
+                addGroundRing(mat, vc, fx.x, fx.y + 0.14D, fx.z, Math.max(0.08F, crestR - 0.34F), crestR,
+                        24, 1.00F, 0.88F, 0.42F, alpha * 0.88F);
+            }
 
             // 3) 中央垂直半透明灵羽气柱（非浮空撞击时贴地升腾）
             float colH = (fx.airborneHit ? 2.4F : 4.2F) * (0.45F + 0.55F * ease);
@@ -933,18 +1060,11 @@ public final class VoidSoulReworkFX {
             float alpha = (1.0F - t) * (1.0F - 0.35F * t);
             float ease = easeOut(t);
 
-            // 青金破茧双层光柱
+            // 青金破茧双层光柱（地面金青双莲环已移至 renderAllGroundRings 贴地绘制）
             addVerticalCylinder(mat, vc, fx.x, fx.y, fx.z, 0.85F * (1.0F - 0.5F * t), 8.5F, 12,
                     0.35F, 0.92F, 1.0F, alpha * 0.52F);
             addVerticalCylinder(mat, vc, fx.x, fx.y, fx.z, 0.42F * (1.0F - 0.4F * t), 9.5F, 10,
                     1.0F, 0.88F, 0.48F, alpha * 0.62F);
-
-            // 地面金青双莲环
-            float rad = Mth.lerp(ease, 0.6F, 4.2F);
-            addGroundRing(mat, vc, fx.x, fx.y + 0.08D, fx.z, Math.max(0.1F, rad - 0.55F), rad,
-                    20, 0.40F, 0.93F, 1.0F, alpha * 0.85F);
-            addGroundRing(mat, vc, fx.x, fx.y + 0.12D, fx.z, Math.max(0.1F, rad * 0.65F - 0.35F), rad * 0.65F,
-                    16, 1.0F, 0.85F, 0.45F, alpha * 0.90F);
         }
     }
 
@@ -963,10 +1083,7 @@ public final class VoidSoulReworkFX {
             float alpha = (1.0F - t) * (1.0F - 0.25F * t);
             float rad = Mth.lerp(ease, 0.55F, fx.radius);
 
-            // 1) 贴地细灵青外环（克制亮度，防止白天过曝成白圈）
-            addGroundRing(mat, vc, fx.x, fx.y + 0.05D, fx.z,
-                    Math.max(0.08F, rad - 0.22F), rad,
-                    20, 0.12F, 0.72F, 0.96F, alpha * 0.55F);
+            // 1) 贴地细灵青外环已移至 renderAllGroundRings 自适应贴地绘制
 
             // 2) 外层 8 瓣立体上翘深灵青莲瓣
             int petals = 8;
@@ -1042,11 +1159,7 @@ public final class VoidSoulReworkFX {
 
             float t = st.age + partial;
             float alpha = Mth.clamp(0.42F + 0.28F * st.speedRatio, 0.35F, 0.72F);
-            // 贴地旋转双层暗紫相位星环（高度压在脚底至腰部，第一人称绝不遮挡准星）
-            addGroundRing(mat, vc, px, py + 0.08D, pz, 0.72F, 0.96F, 12,
-                    0.56F, 0.18F, 0.94F, alpha * 0.65F);
-            addGroundRing(mat, vc, px, py + 0.14D, pz, 0.38F, 0.52F, 8,
-                    0.86F, 0.66F, 1.0F, alpha * 0.75F);
+            // 贴地旋转双层暗紫相位星环已移至 renderAllGroundRings 自适应贴地绘制
 
             // 周身低矮紫黑虚空气旋菱片（仅围绕腿腰高度 0.25..0.95）
             for (int i = 0; i < 4; i++) {
@@ -1073,9 +1186,6 @@ public final class VoidSoulReworkFX {
         for (VoidTrailFx fx : snap) {
             float t = Mth.clamp((fx.age + partial) / fx.maxAge, 0.0F, 1.0F);
             float alpha = (1.0F - t) * 0.52F;
-            float rOuter = 0.48F * (1.0F - 0.45F * t);
-            addGroundRing(mat, vc, fx.x, fx.y + 0.06D, fx.z, rOuter * 0.55F, rOuter, 8,
-                    0.52F, 0.20F, 0.90F, alpha);
             addVerticalDiamondSlice(mat, vc, fx.x, fx.y + 0.42D, fx.z,
                     0.10F * (1.0F - t), 0.30F * (1.0F - t),
                     0.66F, 0.32F, 0.98F, alpha * 0.85F);
@@ -1281,9 +1391,10 @@ public final class VoidSoulReworkFX {
         final float r, g, b, baseAlpha;
         final int segments;
         final boolean thickWave;
+        final boolean groundFitted;
 
         RingBurstFx(double x, double y, double z, float maxRadius, int maxAge,
-                    float r, float g, float b, float baseAlpha, int segments, boolean thickWave) {
+                    float r, float g, float b, float baseAlpha, int segments, boolean thickWave, boolean groundFitted) {
             super(maxAge);
             this.x = x;
             this.y = y;
@@ -1295,6 +1406,7 @@ public final class VoidSoulReworkFX {
             this.baseAlpha = baseAlpha;
             this.segments = segments;
             this.thickWave = thickWave;
+            this.groundFitted = groundFitted;
         }
     }
 

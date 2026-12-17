@@ -331,8 +331,41 @@ public final class ShriekPhase4FX {
         renderResonantBeams(mc, level, pt, poseStack, buffers);
 
         poseStack.popPose();
+
+        // 在未平移 poseStack 上绘制「静谧镇夜瓶」三圈贴地扩散环，自适应薄雪与缓坡
+        for (NightquellDomeFx fx : domeSnap) {
+            renderNightquellGroundRings(level, poseStack, camPos, fx, pt, buffers);
+        }
+
         buffers.endBatch(Phase4RenderType.PURE_COLOR_SOLID_BLADE);
         buffers.endBatch(Phase4RenderType.PURE_COLOR_LIGHTNING);
+    }
+
+    private static void renderNightquellGroundRings(ClientLevel level, PoseStack poseStack, Vec3 camPos,
+                                                    NightquellDomeFx fx, float pt,
+                                                    MultiBufferSource.BufferSource buffers) {
+        float p = Mth.clamp((fx.age + pt) / (float) fx.maxAge, 0.0F, 1.0F);
+        float ease = 1.0F - (1.0F - p) * (1.0F - p);
+        float alpha = (p < 0.12F ? (p / 0.12F) : (1.0F - (p - 0.12F) / 0.88F));
+        alpha = Mth.clamp(alpha * alpha * 0.92F, 0.0F, 0.92F);
+        if (alpha <= 0.02F) {
+            return;
+        }
+        VertexConsumer pureVc = buffers.getBuffer(Phase4RenderType.PURE_COLOR_LIGHTNING);
+        float maxRad = fx.dispelledNight ? 5.2F : 3.6F;
+
+        float r1 = 0.45F + ease * maxRad;
+        GroundSigilRenderHelper.emitTerrainFittedColorRing(level, poseStack, camPos, pureVc,
+                fx.x, fx.y, fx.z, Math.max(0.02F, r1 - 0.06F), r1 + 0.06F, 24, 1.0F, 0.0F, 0.055D,
+                0.76F, 0.96F, 1.0F, alpha * 0.72F);
+        float r2 = 0.35F + ease * maxRad * 0.76F;
+        GroundSigilRenderHelper.emitTerrainFittedColorRing(level, poseStack, camPos, pureVc,
+                fx.x, fx.y, fx.z, Math.max(0.02F, r2 - 0.045F), r2 + 0.045F, 24, 1.0F, 0.0F, 0.072D,
+                0.96F, 0.86F, 0.56F, alpha * 0.68F);
+        float r3 = 0.25F + ease * maxRad * 0.52F;
+        GroundSigilRenderHelper.emitTerrainFittedColorRing(level, poseStack, camPos, pureVc,
+                fx.x, fx.y, fx.z, Math.max(0.02F, r3 - 0.035F), r3 + 0.035F, 20, 1.0F, 0.0F, 0.088D,
+                0.94F, 0.97F, 1.0F, alpha * 0.65F);
     }
 
     // -----------------------------------------------------------------------
@@ -784,15 +817,8 @@ public final class ShriekPhase4FX {
         float maxRad = fx.dispelledNight ? 5.2F : 3.6F;
         poseStack.pushPose();
         poseStack.translate(fx.x, fx.y + 0.08D, fx.z);
-        // 三圈柔和银白 / 古铜金 / 银青贴地扩散环
-        emitRing(pureVc, poseStack.last().pose(), 0.45F + ease * maxRad, 0.12F,
-                0.76F, 0.96F, 1.0F, alpha * 0.72F);
-        emitRing(pureVc, poseStack.last().pose(), 0.35F + ease * maxRad * 0.76F, 0.09F,
-                0.96F, 0.86F, 0.56F, alpha * 0.68F);
-        emitRing(pureVc, poseStack.last().pose(), 0.25F + ease * maxRad * 0.52F, 0.07F,
-                0.94F, 0.97F, 1.0F, alpha * 0.65F);
 
-        // 6 条穹顶收拢静谧弧丝（从地面贴环弓起收向头顶 2.2 格处）
+        // 6 条穹顶收拢静谧弧丝（从地面贴环弓起收向头顶 2.2 格处；地面三圈环已移至 renderNightquellGroundRings 贴地绘制）
         Matrix4f dMat = poseStack.last().pose();
         float domeR = 0.42F + ease * maxRad * 0.72F;
         float domeH = (1.65F + ease * 0.95F) * (1.0F - p * 0.25F);

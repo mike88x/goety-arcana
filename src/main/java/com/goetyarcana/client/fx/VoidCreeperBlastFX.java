@@ -129,7 +129,7 @@ public final class VoidCreeperBlastFX {
         float pt = event.getPartialTick();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
 
-        RenderType ringType = RenderType.entityTranslucent(RING_TEX);
+        RenderType ringType = GroundSigilRenderHelper.sigilTranslucent(RING_TEX);
         RenderType shellType = RenderType.entityTranslucent(SHELL_TEX);
         RenderType riftType = RenderType.entityTranslucent(RIFT_TEX);
         RenderType shardType = RenderType.entityTranslucentEmissive(SHARD_TEX);
@@ -140,6 +140,9 @@ public final class VoidCreeperBlastFX {
             if (tAge >= b.maxAge) {
                 continue;
             }
+            // 先在未平移 pose 上绘制贴地水平环（自适应雪层与起伏地形，零深度污染）
+            renderGroundBlastRings(mc.level, pose, camPos, buffers.getBuffer(ringType), b, tAge);
+
             pose.pushPose();
             pose.translate(b.x - camPos.x, b.y - camPos.y, b.z - camPos.z);
 
@@ -159,6 +162,45 @@ public final class VoidCreeperBlastFX {
         buffers.endBatch(boltType);
     }
 
+    private static void renderGroundBlastRings(ClientLevel level, PoseStack pose, Vec3 camPos,
+                                               VertexConsumer ringVc, ActiveBlast b, float tAge) {
+        float scaleMul = b.variant == VARIANT_WILD ? 1.22F : (b.variant == VARIANT_ENCHANTED ? 1.15F : 1.0F);
+        if (tAge < IMPLODE_TICKS) {
+            float t = Mth.clamp(tAge / IMPLODE_TICKS, 0.0F, 1.0F);
+            float ease = t * t;
+            float implodeR = Mth.lerp(ease, 2.80F * scaleMul, 0.30F);
+            float ringAlpha = 0.40F + 0.60F * t;
+            GroundSigilRenderHelper.emitTerrainFittedDisc(level, pose, camPos, ringVc,
+                    b.x, b.y, b.z, implodeR, (-tAge * 26.0F + b.seedAngle) * Mth.DEG_TO_RAD, 0.06D,
+                    0.90F, 0.72F, 1.0F, ringAlpha);
+            return;
+        }
+        float burstDur = b.maxAge - IMPLODE_TICKS;
+        float u = Mth.clamp((tAge - IMPLODE_TICKS) / burstDur, 0.0F, 1.0F);
+        float easeOut = 1.0F - (1.0F - u) * (1.0F - u);
+        float easeCubic = 1.0F - (float) Math.pow(1.0F - u, 3);
+        float fade = 1.0F - Mth.clamp((u - 0.14F) / 0.86F, 0.0F, 1.0F);
+        float mainR = Mth.lerp(easeCubic, 0.45F, 4.55F * scaleMul);
+        if (b.variant == VARIANT_ENCHANTED) {
+            GroundSigilRenderHelper.emitTerrainFittedDisc(level, pose, camPos, ringVc,
+                    b.x, b.y, b.z, mainR, (tAge * 10.5F + b.seedAngle) * Mth.DEG_TO_RAD, 0.06D,
+                    0.42F, 0.94F, 1.0F, fade);
+            GroundSigilRenderHelper.emitTerrainFittedDisc(level, pose, camPos, ringVc,
+                    b.x, b.y, b.z, mainR * 0.78F, (-tAge * 14.0F + b.seedAngle) * Mth.DEG_TO_RAD, 0.095D,
+                    0.92F, 0.66F, 1.0F, fade * 0.90F);
+        } else {
+            GroundSigilRenderHelper.emitTerrainFittedDisc(level, pose, camPos, ringVc,
+                    b.x, b.y, b.z, mainR, (tAge * 10.5F + b.seedAngle) * Mth.DEG_TO_RAD, 0.06D,
+                    0.96F, 0.84F, 1.0F, fade);
+            if (b.variant == VARIANT_WILD) {
+                float secondR = Mth.lerp(easeOut, 0.30F, 3.55F);
+                GroundSigilRenderHelper.emitTerrainFittedDisc(level, pose, camPos, ringVc,
+                        b.x, b.y, b.z, secondR, (tAge * 17.0F + 40.0F) * Mth.DEG_TO_RAD, 0.11D,
+                        0.82F, 0.48F, 1.0F, fade * 0.78F);
+            }
+        }
+    }
+
     /** 前 0.15s 奇点内吸阶段：外圈快速向内收束 + 中心深渊内球急缩聚能。 */
     private static void renderImplodePhase(PoseStack pose, MultiBufferSource buffers,
                                            RenderType ringType, RenderType shellType,
@@ -170,8 +212,6 @@ public final class VoidCreeperBlastFX {
         VertexConsumer ringVc = buffers.getBuffer(ringType);
         float implodeR = Mth.lerp(ease, 2.80F * scaleMul, 0.30F);
         float ringAlpha = 0.40F + 0.60F * t;
-        drawHorizontalRing(pose, ringVc, implodeR, -tAge * 26.0F + b.seedAngle, 0.08F,
-                0.90F, 0.72F, 1.0F, ringAlpha);
         drawTiltedRing(pose, ringVc, implodeR * 0.80F, b.seedAngle, 28.0F, tAge * 32.0F,
                 0.78F, 0.52F, 1.0F, ringAlpha * 0.78F);
 
@@ -197,27 +237,15 @@ public final class VoidCreeperBlastFX {
         float fade = 1.0F - Mth.clamp((u - 0.14F) / 0.86F, 0.0F, 1.0F);
         float scaleMul = b.variant == VARIANT_WILD ? 1.22F : (b.variant == VARIANT_ENCHANTED ? 1.15F : 1.0F);
 
-        // 1. 地面主冲击环 + 倾斜空间撕裂副环
+        // 1. 倾斜空间撕裂副环（地面主环已在 renderGroundBlastRings 中贴地绘制）
         VertexConsumer ringVc = buffers.getBuffer(ringType);
         float mainR = Mth.lerp(easeCubic, 0.45F, 4.55F * scaleMul);
         if (b.variant == VARIANT_ENCHANTED) {
-            // 附魔主环外紫内冰青双波
-            drawHorizontalRing(pose, ringVc, mainR, tAge * 10.5F + b.seedAngle, 0.08F,
-                    0.42F, 0.94F, 1.0F, fade);
-            drawHorizontalRing(pose, ringVc, mainR * 0.78F, -tAge * 14.0F + b.seedAngle, 0.14F,
-                    0.92F, 0.66F, 1.0F, fade * 0.90F);
             drawTiltedRing(pose, ringVc, mainR * 0.74F, b.seedAngle + 35.0F, 28.0F, -tAge * 16.0F,
                     0.60F, 0.92F, 1.0F, fade * 0.85F);
         } else {
-            drawHorizontalRing(pose, ringVc, mainR, tAge * 10.5F + b.seedAngle, 0.08F,
-                    0.96F, 0.84F, 1.0F, fade);
             drawTiltedRing(pose, ringVc, mainR * 0.78F, b.seedAngle, 26.0F, -tAge * 14.5F,
                     0.88F, 0.64F, 1.0F, fade * 0.86F);
-            if (b.variant == VARIANT_WILD) {
-                float secondR = Mth.lerp(easeOut, 0.30F, 3.55F);
-                drawHorizontalRing(pose, ringVc, secondR, tAge * 17.0F + 40.0F, 0.22F,
-                        0.82F, 0.48F, 1.0F, fade * 0.78F);
-            }
         }
 
         // 2. 3D 爆裂能量球壳（附魔双层嵌套：外紫白壳 + 内冰青电球）
@@ -291,18 +319,6 @@ public final class VoidCreeperBlastFX {
     }
 
     // ---------------------------------------------------------------- 基础几何发射器（pushPose/popPose 严密配对）
-
-    private static void drawHorizontalRing(PoseStack pose, VertexConsumer vc, float radius, float spinDeg,
-                                           float yOffset, float r, float g, float b, float alpha) {
-        if (alpha <= 0.01F || radius <= 0.02F) {
-            return;
-        }
-        pose.pushPose();
-        pose.translate(0.0D, yOffset, 0.0D);
-        pose.mulPose(Axis.YP.rotationDegrees(spinDeg));
-        emitFlatQuad(pose, vc, radius, r, g, b, alpha);
-        pose.popPose();
-    }
 
     private static void drawTiltedRing(PoseStack pose, VertexConsumer vc, float radius,
                                        float yawDeg, float tiltDeg, float spinDeg,

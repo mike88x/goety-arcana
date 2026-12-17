@@ -119,10 +119,20 @@ public final class InfernalPillarFX {
         }
 
         Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
         Vec3 cam = event.getCamera().getPosition();
         PoseStack pose = event.getPoseStack();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         float partial = event.getPartialTick();
+
+        // 先在未平移 pose 上绘制所有贴地熔岩环（避免双重相机偏移）
+        for (ActivePillar p : snapshot) {
+            float ageF = p.age + partial;
+            if (ageF >= p.maxAge) {
+                continue;
+            }
+            renderPillarGroundRings(level, pose, cam, buffers, p, ageF);
+        }
 
         pose.pushPose();
         pose.translate(-cam.x, -cam.y, -cam.z);
@@ -137,6 +147,37 @@ public final class InfernalPillarFX {
 
         pose.popPose();
         buffers.endBatch();
+    }
+
+    private static void renderPillarGroundRings(ClientLevel level, PoseStack pose, Vec3 cam,
+                                                MultiBufferSource buffers, ActivePillar p, float ageF) {
+        boolean unholy = p.variant == VARIANT_UNHOLY;
+        float life = ageF / (float) p.maxAge;
+        float erupt = smoothstep(0.0F, 5.0F, ageF);
+        float fadeOut = 1.0F - smoothstep(0.74F, 1.0F, life);
+        float baseRadius = unholy ? (1.44F + 0.10F * p.seed) : (1.35F + 0.10F * p.seed);
+        float rotBase = p.seed * 360.0F + ageF * (unholy ? 4.8F : 3.6F);
+        ResourceLocation ringTex = unholy ? UNHOLY_RING_TEX : RING_TEX;
+
+        // 1) 地面熔岩 / 暗绯锯齿裂环（精确贴齐 3×3 边界且贴合薄雪与缓坡）
+        float ringRadius = (unholy ? 1.62F : 1.54F) * (0.76F + 0.24F * erupt) * (0.48F + 0.52F * fadeOut);
+        float ringAlpha = (0.35F + 0.65F * erupt) * fadeOut;
+        if (ringAlpha > 0.02F) {
+            GroundSigilRenderHelper.emitTerrainFittedDisc(level, pose, cam,
+                    buffers.getBuffer(InfernalRenderType.translucent(ringTex)),
+                    p.x, p.y, p.z, ringRadius, rotBase * 0.6F * Mth.DEG_TO_RAD, 0.055D,
+                    1.0F, 1.0F, 1.0F, ringAlpha);
+        }
+
+        // 2) T0 贴地低矮冲击扩张环
+        if (ageF < 6.0F) {
+            float flashT = 1.0F - ageF / 6.0F;
+            float blastR = baseRadius * (0.75F + 0.85F * (1.0F - flashT));
+            GroundSigilRenderHelper.emitTerrainFittedDisc(level, pose, cam,
+                    buffers.getBuffer(InfernalRenderType.translucent(ringTex)),
+                    p.x, p.y, p.z, blastR, -rotBase * 1.4F * Mth.DEG_TO_RAD, 0.078D,
+                    1.0F, unholy ? 0.50F : 0.78F, unholy ? 0.45F : 0.40F, flashT * 0.42F);
+        }
     }
 
     private static void renderPillar(PoseStack pose, MultiBufferSource buffers,
@@ -158,33 +199,8 @@ public final class InfernalPillarFX {
         pose.pushPose();
         pose.translate(p.x, p.y, p.z);
 
-        // 1) 地面熔岩 / 暗绯锯齿裂环（精确贴齐 3×3 边界）
-        float ringRadius = (unholy ? 1.62F : 1.54F) * (0.76F + 0.24F * erupt) * (0.48F + 0.52F * fadeOut);
-        float ringAlpha = (0.35F + 0.65F * erupt) * fadeOut;
-        ResourceLocation ringTex = unholy ? UNHOLY_RING_TEX : RING_TEX;
-        if (ringAlpha > 0.02F) {
-            pose.pushPose();
-            pose.translate(0.0D, 0.035D, 0.0D);
-            pose.mulPose(Axis.YP.rotationDegrees(rotBase * 0.6F));
-            VertexConsumer ringVc = buffers.getBuffer(InfernalRenderType.translucent(ringTex));
-            emitFlatQuad(pose, ringVc, ringRadius, 1.0F, 1.0F, 1.0F, ringAlpha);
-            pose.popPose();
-        }
-
-        // 2) T0 贴地低矮冲击扩张环（压柔去白块，不再高耸刺眼）
-        if (ageF < 6.0F) {
-            float flashT = 1.0F - ageF / 6.0F;
-            float blastR = baseRadius * (0.75F + 0.85F * (1.0F - flashT));
-            pose.pushPose();
-            pose.translate(0.0D, 0.065D, 0.0D);
-            pose.mulPose(Axis.YP.rotationDegrees(-rotBase * 1.4F));
-            VertexConsumer blastVc = buffers.getBuffer(InfernalRenderType.translucent(ringTex));
-            emitFlatQuad(pose, blastVc, blastR,
-                    1.0F, unholy ? 0.50F : 0.78F, unholy ? 0.45F : 0.40F, flashT * 0.42F);
-            pose.popPose();
-        }
-
         // 3) 5 段摇曳火焰龙卷曲面（顶端 Alpha=0 柔和消散，彻底消灭平头切口）
+        ResourceLocation ringTex = unholy ? UNHOLY_RING_TEX : RING_TEX;
         ResourceLocation flameTex = unholy ? UNHOLY_FLAME_TEX : FLAME_TEX;
         float vScroll = ageF * (unholy ? 0.088F : 0.075F);
         float uScroll = ageF * 0.018F;
@@ -408,7 +424,7 @@ public final class InfernalPillarFX {
                     RenderType.CompositeState.builder()
                             .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER)
                             .setTextureState(new TextureStateShard(tex, false, false))
-                            .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                            .setTransparencyState(LIGHTNING_TRANSPARENCY)
                             .setCullState(NO_CULL)
                             .setLightmapState(LIGHTMAP)
                             .setOverlayState(OVERLAY)

@@ -74,7 +74,7 @@ public final class VoidMarkFX {
         }
         Entity entity = mc.level.getEntity(entityId);
         if (entity != null) {
-            BURSTS.add(new Burst(entity.getX(), entity.getY() + 0.1D, entity.getZ(), BURST_TICKS));
+            BURSTS.add(new Burst(entity.getX(), entity.getY(), entity.getZ(), BURST_TICKS));
             // 起爆后进入灰色冷却态
             MARKS.put(entityId, new MarkState(0, COOLDOWN_TICKS));
         }
@@ -134,17 +134,16 @@ public final class VoidMarkFX {
             pose.popPose();
         }
 
-        for (Burst burst : BURSTS) {
-            float t = 1.0F - burst.life / (float) BURST_TICKS;
-            float radius = 0.8F + t * 3.4F;
-            float alpha = (1.0F - t) * 0.9F;
-            pose.pushPose();
-            pose.translate(burst.x - cam.x, burst.y - cam.y, burst.z - cam.z);
-            // 贴地环：绕 X 轴躺平，别对着镜头立起来
-            pose.mulPose(Axis.XP.rotationDegrees(90.0F));
-            VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucentEmissive(RING_TEX));
-            drawQuad(vc, pose.last().pose(), radius * 2.0F, radius * 2.0F);
-            pose.popPose();
+        if (!BURSTS.isEmpty()) {
+            VertexConsumer ringVc = buffers.getBuffer(GroundSigilRenderHelper.sigilTranslucent(RING_TEX));
+            for (Burst burst : BURSTS) {
+                float t = 1.0F - burst.life / (float) BURST_TICKS;
+                float radius = 0.8F + t * 3.4F;
+                float alpha = (1.0F - t) * 0.9F;
+                GroundSigilRenderHelper.emitTerrainFittedDisc(mc.level, pose, cam, ringVc,
+                        burst.x, burst.y, burst.z, radius, t * 1.4F, 0.06D,
+                        200.0F / 255.0F, 170.0F / 255.0F, 1.0F, alpha);
+            }
         }
         buffers.endBatch();
     }
