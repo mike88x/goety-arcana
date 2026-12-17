@@ -36,6 +36,11 @@ public class FallingIcicleEntity extends Entity {
             SynchedEntityData.defineId(FallingIcicleEntity.class, EntityDataSerializers.BYTE);
     private static final byte NORMAL = 0, READY = 1, RETURNING = 2;
     private static final int STAKE_LIFETIME = 100;
+    private static final float COUNTER_DAMAGE = 10.0F;
+    private static final double COUNTER_SPEED = 1.45D;
+    // FallingIcicleRenderer translates the pivot up before rotating the 14-pixel tip.
+    private static final double PIVOT_Y = 0.95D;
+    private static final double TIP_LENGTH = 14.0D / 16.0D * 1.55D;
     private static final byte CORE_IMPACT = 61;
     private static final DustParticleOptions ICE_DUST =
             new DustParticleOptions(new Vector3f(0.28F, 0.82F, 1.0F), 1.35F);
@@ -204,12 +209,12 @@ public class FallingIcicleEntity extends Entity {
         this.counterTicks = 0;
         this.entityData.set(MODE, RETURNING);
         this.setPos(this.getX(), this.getY() + 0.85D, this.getZ());
-        this.aim(this.toChest().normalize().scale(1.45D));
+        this.aim(this.toChest().normalize().scale(COUNTER_SPEED));
         this.hasImpulse = true;
     }
 
     private Vec3 toChest() {
-        return this.counterTarget.position().add(0, 1.4D, 0).subtract(this.position());
+        return this.counterTarget.position().add(0, 1.4D, 0).subtract(this.position().add(0, PIVOT_Y, 0));
     }
 
     private void tickCounter(ServerLevel server) {
@@ -227,15 +232,16 @@ public class FallingIcicleEntity extends Entity {
         }
         this.counterTicks++;
         Vec3 delta = this.toChest();
-        if (delta.lengthSqr() >= 1.6D * 1.6D) {
-            Vec3 velocity = delta.normalize().scale(1.45D);
+        double remaining = delta.length() - TIP_LENGTH;
+        if (remaining > 0) {
+            Vec3 velocity = delta.normalize().scale(Math.min(remaining, COUNTER_SPEED));
             this.aim(velocity);
             this.setPos(this.position().add(velocity));
             this.hasImpulse = true;
         }
-        if (this.toChest().lengthSqr() < 1.6D * 1.6D) {
-            Vec3 impact = target.position().add(0, 1.3D, 0);
-            target.hurt(ModDamageTypes.source(server, ModDamageTypes.FROST_SPLASH, this, this.counterPlayer), 15.0F);
+        if (remaining <= COUNTER_SPEED) {
+            Vec3 impact = target.position().add(0, 1.4D, 0);
+            target.hurt(ModDamageTypes.source(server, ModDamageTypes.FROST_SPLASH, this, this.counterPlayer), COUNTER_DAMAGE);
             server.playSound(null, impact.x, impact.y, impact.z, ModSounds.FROST_SHATTER_BURST.get(),
                     SoundSource.PLAYERS, 0.9F, 1.25F);
             FrostPhase2Visuals.onShatterBurst(impact.x, impact.y, impact.z, 2.2F);
@@ -245,10 +251,21 @@ public class FallingIcicleEntity extends Entity {
         }
     }
 
+    private void advanceCounterVisual() {
+        // Plain Entity has no projectile motion between server updates. Keep the renderer
+        // in its airborne pose and point the tip down the actual velocity vector.
+        Vec3 velocity = this.getDeltaMovement();
+        if (velocity.lengthSqr() < 1.0E-6D) return;
+        this.aim(velocity);
+        this.yRotO = this.getYRot();
+        this.xRotO = this.getXRot();
+        this.setPos(this.position().add(velocity));
+    }
+
     private void counterParticles(byte mode) {
         boolean flying = mode == RETURNING;
         if (!flying && this.tickCount % 3 != 0) return;
-        Vec3 base = this.position().add(0, flying ? 0.9D : 0.35D, 0);
+        Vec3 base = this.position().add(0, flying ? PIVOT_Y : 0.35D, 0);
         if (flying) base = base.subtract(this.getDeltaMovement().normalize().scale(0.55D));
         int count = flying ? 4 : 2 + this.random.nextInt(2);
         for (int i = 0; i < count; i++) {
@@ -301,6 +318,7 @@ public class FallingIcicleEntity extends Entity {
         if (this.level().isClientSide()) {
             if (this.isRimefallCore()) this.trail();
             byte mode = this.entityData.get(MODE);
+            if (mode == RETURNING) this.advanceCounterVisual();
             if (mode == READY || mode == RETURNING) this.counterParticles(mode);
             return;
         }
@@ -313,13 +331,6 @@ public class FallingIcicleEntity extends Entity {
             if (!this.isPickable() || ++this.landedTicks >= STAKE_LIFETIME) {
                 this.discard();
                 return;
-            }
-            if (this.landedTicks >= 5) {
-                for (Player player : server.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(1.5D))) {
-                    if (!player.isAlive() || player.isSpectator()) continue;
-                    this.startCounter(server, player);
-                    break;
-                }
             }
             return;
         }
