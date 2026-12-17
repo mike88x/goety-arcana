@@ -5,8 +5,8 @@
     "item": "goety:frost_staff"
   },
   "craftType": "frost",
-  "soulCost": 10,
-  "duration": 16,
+  "soulCost": 1,
+  "duration": 20,
   "ingredients": [
     {
       "item": "goetyarcana:rimecaster_core"
