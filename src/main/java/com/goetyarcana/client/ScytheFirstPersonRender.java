@@ -16,8 +16,8 @@ import net.minecraftforge.fml.common.Mod;
  * - 独立于第三人称，绝不让视角跟着转 360° 晕屏
  * - 配合 3D 重型裂隙战镰挂点，保持准星视野清爽同时保留边缘锋芒质感
  * - 平A：右侧斜扫过屏幕下方再回位，准星区域始终清爽
- * - 蓄力：靠右上抬架刀 + 随进度略前送 + 满蓄瞬间前顶脉冲反馈
- * - 松手前劈：从蓄力位直接干脆斜劈向左下方并短暂顿滞
+ * - 蓄力：沉稳压低后拉斜横架镰，外展 3/4 裂隙弯月面，顶部碎晶稳落安全区内不顶屏
+ * - 松手前劈：从蓄力终点零前摇爆发斜劈向左下方（13 tick：爆发斩落 + 低位顿滞 + 沉稳收回）
  */
 @Mod.EventBusSubscriber(modid = "goetyarcana", value = Dist.CLIENT)
 public final class ScytheFirstPersonRender {
@@ -37,13 +37,23 @@ public final class ScytheFirstPersonRender {
         // 原版 ItemInHandRenderer 已在外层包裹 pushPose/popPose，此处直接施加手部变换即可
         float pt = event.getPartialTick();
 
-        // 松手首 tick 已经累加了 releaseTicks。先处理斩击，避免蓄力淡出吞掉起手。
+        // 松手首 tick 已经累加了 releaseTicks。先处理三段式前劈斩击，避免蓄力淡出吞掉起手。
         if (data.releasing) {
             float t = Mth.clamp((data.releaseTicks - 1.0F + pt)
                     / (ScytheAnimationState.RELEASE_DURATION - 1.0F), 0.0F, 1.0F);
-            float slash = ScytheAnimationState.smoothstep(t / 0.34F);
-            float weight = 1.0F - ScytheAnimationState.smoothstep((t - 0.68F) / 0.32F);
-            applyScythePose(pose, h, weight, data.lastChargeProgress, slash, 0, 0);
+            float slash;
+            float weight;
+            if (t < 0.28F) {
+                slash = ScytheAnimationState.easeOutExpo(t / 0.28F);
+                weight = 1.0F;
+            } else if (t < 0.62F) {
+                slash = 1.0F + 0.07F * ((t - 0.28F) / 0.34F);
+                weight = 1.0F;
+            } else {
+                slash = 1.07F;
+                weight = 1.0F - ScytheAnimationState.smoothstep((t - 0.62F) / 0.38F);
+            }
+            applyScythePose(pose, h, weight, data.lastChargeProgress, slash, 0.0F, 0.0F);
             return;
         }
 
@@ -93,19 +103,19 @@ public final class ScytheFirstPersonRender {
     }
 
     // RenderHandEvent 在原版手部平移之前触发。以手部挂点加上模型偏移为轴，
-    // 避免绕相机旋转把整把镰刀甩到屏幕外。蓄力终点与斩击起点共用同一姿势。
+    // 沉稳压低后拉外展 3/4 裂隙弯月面（防顶部碎晶顶出屏幕上沿），蓄力终点与三段前劈起点精确衔接。
     private static void applyScythePose(PoseStack pose, float h, float weight, float charge,
                                         float slash, float tremor, float pulse) {
         float gripX = (0.56F + 1.6F / 16.0F) * h;
         float gripY = -0.52F + 1.5F / 16.0F;
         float gripZ = -0.72F - 1.2F / 16.0F;
-        float x = Mth.lerp(slash, -0.045F - 0.04F * charge, -0.32F);
-        float y = Mth.lerp(slash, 0.065F + 0.05F * charge + tremor, -0.15F);
-        float z = Mth.lerp(slash, -0.08F - 0.06F * charge - pulse, -0.12F);
+        float x = Mth.lerp(slash, 0.015F + 0.035F * charge, -0.34F);
+        float y = Mth.lerp(slash, -0.025F - 0.030F * charge, -0.22F) + tremor;
+        float z = Mth.lerp(slash, 0.025F + 0.045F * charge, -0.22F) - pulse;
         pose.translate(gripX + x * h * weight, gripY + y * weight, gripZ + z * weight);
-        pose.mulPose(Axis.YP.rotationDegrees(Mth.lerp(slash, 2 + 3 * charge, 24) * h * weight));
-        pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(slash, 1 + 3 * charge, -38) * weight));
-        pose.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(slash, 5 + 5 * charge, 47) * h * weight));
+        pose.mulPose(Axis.YP.rotationDegrees(Mth.lerp(slash, -4.0F - 14.0F * charge, 36.0F) * h * weight));
+        pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(slash, 5.0F + 11.0F * charge, -56.0F) * weight));
+        pose.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(slash, -5.0F - 11.0F * charge, 42.0F) * h * weight));
         pose.translate(-gripX, -gripY, -gripZ);
     }
 }

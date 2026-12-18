@@ -20,9 +20,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 虚空镰刀客户端动作状态机（零第三方库，支持多人同步本地插值）。
- * - 平A回旋斩：独立 10 tick 计时器（脱离原版 6 tick attackAnim 限制），连击自动左右交替
+ * - 平A回旋斩：独立 14 tick 计时器（脱离原版 6 tick attackAnim 限制），连击自动左右交替
  * - 右键蓄力：平滑淡入 + 进度追踪（MIN=5, FULL=30）
- * - 松手前劈：自动捕获蓄力松手瞬间，跑 9 tick 重武器斜劈+低位顿滞
+ * - 松手前劈：自动捕获蓄力松手瞬间，跑 13 tick 重武器斜劈+低位顿滞+沉稳回位
  */
 @Mod.EventBusSubscriber(modid = "goetyarcana", value = Dist.CLIENT)
 public final class ScytheAnimationState {
@@ -30,7 +30,7 @@ public final class ScytheAnimationState {
     public static final ResourceLocation VOID_SCYTHE_ID = new ResourceLocation("goetyarcana", "void_scythe");
 
     public static final float SPIN_DURATION = 14.0F;     // 平A 360° 重武器回旋斩总时长（0.70s，沉稳有力）
-    public static final float RELEASE_DURATION = 10.0F;  // 满蓄松手前劈总时长（0.50s）
+    public static final float RELEASE_DURATION = 13.0F;  // 满蓄松手前劈总时长（0.65s：爆发斜斩+顿滞+回位）
     public static final float MIN_CHARGE_TICKS = 5.0F;
     public static final float FULL_CHARGE_TICKS = 30.0F;
 
