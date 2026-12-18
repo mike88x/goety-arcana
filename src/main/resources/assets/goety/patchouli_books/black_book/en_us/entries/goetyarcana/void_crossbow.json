@@ -6,7 +6,7 @@
     {
       "type": "patchouli:text",
       "title": "Void Crossbow",
-      "text": "A two-handed crossbow that loads the void's hunger into its stock. Hits build Void Eye: each stack shortens the reload and raises bolt velocity, up to 3 stacks; switching away drops them. It prefers Void Bolts but can fire plain arrows when out."
+      "text": "A two-handed crossbow that loads the void's hunger into its stock. Hits build Void Eye: each stack shortens the reload and raises bolt velocity, up to 3 stacks; switching away drops them. It prefers Void Bolts but can fire plain arrows when out. The stock has 2031 durability, matching the Void Scythe."
     },
     {
       "type": "goety:ritual",

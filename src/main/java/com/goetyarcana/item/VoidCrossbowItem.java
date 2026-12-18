@@ -59,7 +59,7 @@ public class VoidCrossbowItem extends CrossbowItem {
     public VoidCrossbowItem() {
         super(new Properties()
                 .stacksTo(1)
-                .durability(465)
+                .durability(2031)
                 .rarity(Rarity.RARE));
     }
 
@@ -158,6 +158,8 @@ public class VoidCrossbowItem extends CrossbowItem {
         super.appendHoverText(stack, level, tooltip, flag);
         tooltip.add(Component.translatable("item.goetyarcana.void_crossbow.lore")
                 .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("tooltip.goetyarcana.durability", stack.getMaxDamage())
+                .withStyle(ChatFormatting.DARK_GRAY));
     }
 
     private static void muzzle(Player player, Level level) {

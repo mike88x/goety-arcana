@@ -279,5 +279,6 @@
   "subtitles.goetyarcana.frost.permafrost_domain_loop": "Domain blizzard howls",
   "subtitles.goetyarcana.frost.everwinter_ward_break": "Everwinter ward unleashes frost",
   "message.goetyarcana.permafrost.cooling": "The Permafrost Domain is still refreezing.",
-  "message.goetyarcana.permafrost.no_soul": "Not enough soul energy to open the Permafrost Domain."
+  "message.goetyarcana.permafrost.no_soul": "Not enough soul energy to open the Permafrost Domain.",
+  "tooltip.goetyarcana.durability": "Durability: %s"
 }

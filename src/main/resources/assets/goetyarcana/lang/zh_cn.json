@@ -279,5 +279,6 @@
   "subtitles.goetyarcana.frost.permafrost_domain_loop": "寒域暴雪呼啸",
   "subtitles.goetyarcana.frost.everwinter_ward_break": "霜心护膜迸发冻环",
   "message.goetyarcana.permafrost.cooling": "永冬寒域尚在冻结中，稍候片刻。",
-  "message.goetyarcana.permafrost.no_soul": "灵魂能量不足以撑开永冬寒域。"
+  "message.goetyarcana.permafrost.no_soul": "灵魂能量不足以撑开永冬寒域。",
+  "tooltip.goetyarcana.durability": "耐久：%s"
 }
