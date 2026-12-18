@@ -4,17 +4,13 @@ import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.VoidScytheBalance;
 import com.goetyarcana.item.VoidScytheItem;
 import com.goetyarcana.registry.ModParticles;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -64,49 +60,6 @@ public final class VoidScytheClientEvents {
         }
 
         emitChargeSpiral(level, player, tick, chargeRatio(player));
-    }
-
-    /**
-     * 第一人称的轻微手部动作：左键挥砍时让镰刀横向甩出，右键蓄力时向身体中线收，
-     * 与第三人称的双臂动作呼应。幅度刻意做小，避免和原版挥击/使用动画打架。
-     */
-    @SubscribeEvent
-    public static void onRenderHand(RenderHandEvent event) {
-        if (event.getHand() != InteractionHand.MAIN_HAND
-                || !(event.getItemStack().getItem() instanceof VoidScytheItem)) {
-            return;
-        }
-
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null) {
-            return;
-        }
-
-        PoseStack poseStack = event.getPoseStack();
-
-        if (player.isUsingItem()
-                && player.getUseItem().getItem() instanceof VoidScytheItem) {
-            float charge = chargeRatio(player, event.getPartialTick());
-            // 明显收向身体中线，配合第三人称的双手蓄力。
-            poseStack.translate(-0.16F * charge, -0.09F * charge, -0.10F * charge);
-            poseStack.mulPose(Axis.YP.rotationDegrees(22.0F * charge));
-            poseStack.mulPose(Axis.XP.rotationDegrees(-14.0F * charge));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(-12.0F * charge));
-            return;
-        }
-
-        float swing = Math.max(event.getSwingProgress(),
-                player.getAttackAnim(event.getPartialTick()));
-        if (swing <= 0.01F) {
-            return;
-        }
-
-        float arc = Mth.sin(Mth.clamp(swing, 0.0F, 1.0F) * Mth.PI);
-        // 第一人称的横向甩镰；幅度比原版短剑挥击更大，但仍然绕着手臂根部旋转。
-        poseStack.translate(-0.12F * arc, -0.06F * arc, -0.10F * arc);
-        poseStack.mulPose(Axis.ZP.rotationDegrees(-38.0F * arc));
-        poseStack.mulPose(Axis.YP.rotationDegrees(22.0F * arc));
-        poseStack.mulPose(Axis.XP.rotationDegrees(-12.0F * arc));
     }
 
     /**

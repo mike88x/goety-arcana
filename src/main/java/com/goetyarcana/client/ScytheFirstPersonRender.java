@@ -14,7 +14,7 @@ import net.minecraftforge.fml.common.Mod;
 /**
  * 虚空镰刀第一人称手持动画（RenderHandEvent）：
  * - 独立于第三人称，绝不让视角跟着转 360° 晕屏
- * - 针对 16×16 平面 item/handheld 图标叠加 ~20° Roll 倾角，防止挥砍时侧对镜头变成 1px 细线
+ * - 配合 3D 重型裂隙战镰挂点，保持准星视野清爽同时保留边缘锋芒质感
  * - 平A：右侧斜扫过屏幕下方再回位，准星区域始终清爽
  * - 蓄力：靠右下压横架 + 随进度微后拉 + 满蓄瞬间脉冲反馈
  * - 松手前劈：从蓄力位直接干脆斜劈向左下方并短暂顿滞
@@ -34,8 +34,7 @@ public final class ScytheFirstPersonRender {
         float h = ScytheAnimationState.getHandSign(player, hand); // +1 右手 / -1 左手
         ScytheAnimationState.PlayerAnimData data = ScytheAnimationState.get(player);
         PoseStack pose = event.getPoseStack();
-        // 防止变换泄漏
-        pose.pushPose();
+        // 原版 ItemInHandRenderer 已在外层包裹 pushPose/popPose，此处直接施加手部变换即可
         float pt = event.getPartialTick();
 
         // 1. 右键蓄力：靠右微抬架刀（让 3D 发光月牙刃稳稳留在右半屏余光里，不再沉出屏幕底部）
@@ -57,7 +56,6 @@ public final class ScytheFirstPersonRender {
             pose.mulPose(Axis.YP.rotationDegrees((-14.0F - 8.0F * c) * h * w));
             pose.mulPose(Axis.XP.rotationDegrees((-8.0F - 6.0F * c) * w));
             pose.mulPose(Axis.ZP.rotationDegrees((-12.0F - 6.0F * c) * h * w));
-            pose.popPose();
             return;
         }
 
@@ -85,7 +83,6 @@ public final class ScytheFirstPersonRender {
             pose.mulPose(Axis.YP.rotationDegrees(Mth.lerp(slash, -22.0F, 48.0F) * h * back));
             pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(slash, -14.0F, -64.0F) * back));
             pose.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(slash, -18.0F, 26.0F) * h * back));
-            pose.popPose();
             return;
         }
 
@@ -119,6 +116,5 @@ public final class ScytheFirstPersonRender {
             pose.mulPose(Axis.XP.rotationDegrees((-14.0F - 22.0F * arc) * fade));
             pose.mulPose(Axis.ZP.rotationDegrees((12.0F + 16.0F * sweep) * dir * fade));
         }
-        pose.popPose();
     }
 }
