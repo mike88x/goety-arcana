@@ -293,6 +293,10 @@ public final class GroundSigilRenderHelper {
             return;
         }
         int safeSegs = Math.max(8, segs);
+        // Densify angular sampling so a strip never spans more than ~0.35 block of arc;
+        // otherwise a 36-seg ring at radius 13 crosses a snow step in 2+ block-long diagonals.
+        safeSegs = Math.max(safeSegs, Mth.ceil((float) (Math.PI * 2.0D * (radius + width * 0.5F)) / 0.35F));
+        safeSegs = Math.min(safeSegs, 192);
         float rIn = Math.max(0.05F, radius - width * 0.5F);
         float rOut = radius + width * 0.5F;
         // Split the band radially (<=0.15 block) so every vertex samples its own ground height;
@@ -366,7 +370,6 @@ public final class GroundSigilRenderHelper {
         if (a <= 2 || radius <= 0.1F) {
             return;
         }
-        int subSegs = radius > 4.5F ? 6 : 4;
         poseStack.pushPose();
         Matrix4f mat = poseStack.last().pose();
         Matrix3f norm = poseStack.last().normal();
@@ -388,6 +391,9 @@ public final class GroundSigilRenderHelper {
                 }
                 float nx = (float) (-dz / len * halfWidth);
                 float nz = (float) (dx / len * halfWidth);
+                // Subdivide each edge to <=0.30 block and sample the ground at ALL four corners of
+                // every strip piece; long 3-block segments used to cut through snow-layer faces.
+                int subSegs = (int) Math.max(4, Math.min(96, Math.ceil(len / 0.30D)));
 
                 for (int s = 0; s < subSegs; s++) {
                     double f0 = s / (double) subSegs;
@@ -396,23 +402,26 @@ public final class GroundSigilRenderHelper {
                     double wz0 = Mth.lerp(f0, sz, ez);
                     double wx1 = Mth.lerp(f1, sx, ex);
                     double wz1 = Mth.lerp(f1, sz, ez);
-                    float y0 = (float) (sampleGroundY(level, wx0, wz0, refY, yLift) - camPos.y);
-                    float y1 = (float) (sampleGroundY(level, wx1, wz1, refY, yLift) - camPos.y);
+
+                    float y0a = (float) (sampleGroundY(level, wx0 - nx, wz0 - nz, refY, yLift) - camPos.y);
+                    float y0b = (float) (sampleGroundY(level, wx0 + nx, wz0 + nz, refY, yLift) - camPos.y);
+                    float y1a = (float) (sampleGroundY(level, wx1 - nx, wz1 - nz, refY, yLift) - camPos.y);
+                    float y1b = (float) (sampleGroundY(level, wx1 + nx, wz1 + nz, refY, yLift) - camPos.y);
 
                     float px0 = (float) (wx0 - camPos.x);
                     float pz0 = (float) (wz0 - camPos.z);
                     float px1 = (float) (wx1 - camPos.x);
                     float pz1 = (float) (wz1 - camPos.z);
 
-                    vc.vertex(mat, px0 - nx, y0, pz0 - nz).color(r, g, b, a).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
-                    vc.vertex(mat, px0 + nx, y0, pz0 + nz).color(r, g, b, a).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
-                    vc.vertex(mat, px1 + nx, y1, pz1 + nz).color(r, g, b, a).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
-                    vc.vertex(mat, px1 - nx, y1, pz1 - nz).color(r, g, b, a).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
+                    vc.vertex(mat, px0 - nx, y0a, pz0 - nz).color(r, g, b, a).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
+                    vc.vertex(mat, px0 + nx, y0b, pz0 + nz).color(r, g, b, a).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
+                    vc.vertex(mat, px1 + nx, y1b, pz1 + nz).color(r, g, b, a).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
+                    vc.vertex(mat, px1 - nx, y1a, pz1 - nz).color(r, g, b, a).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
 
-                    vc.vertex(mat, px0 + nx, y0, pz0 + nz).color(r, g, b, a).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
-                    vc.vertex(mat, px0 - nx, y0, pz0 - nz).color(r, g, b, a).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
-                    vc.vertex(mat, px1 - nx, y1, pz1 - nz).color(r, g, b, a).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
-                    vc.vertex(mat, px1 + nx, y1, pz1 + nz).color(r, g, b, a).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
+                    vc.vertex(mat, px0 + nx, y0b, pz0 + nz).color(r, g, b, a).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
+                    vc.vertex(mat, px0 - nx, y0a, pz0 - nz).color(r, g, b, a).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
+                    vc.vertex(mat, px1 - nx, y1a, pz1 - nz).color(r, g, b, a).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
+                    vc.vertex(mat, px1 + nx, y1b, pz1 + nz).color(r, g, b, a).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
                 }
             }
         }
@@ -436,6 +445,15 @@ public final class GroundSigilRenderHelper {
         int pointCount = (drawSegs == safeTotal) ? safeTotal : (drawSegs + 1);
         int bands = Math.max(2, Mth.ceil(Math.max(0.05F, rOuter - safeIn) / 0.15F));
         bands = Math.min(bands, 16);
+
+        // Angular density based on the actual total angle (respect progress fill).
+        int maxAngles = Math.min(192, Mth.ceil((float) (Math.PI * 2.0D * rOuter) / 0.35F));
+        if (drawSegs == safeTotal && maxAngles > safeTotal) {
+            int newTotal = maxAngles;
+            safeTotal = newTotal;
+            drawSegs = newTotal;
+            pointCount = newTotal;
+        }
 
         float[] cosA = new float[pointCount];
         float[] sinA = new float[pointCount];
