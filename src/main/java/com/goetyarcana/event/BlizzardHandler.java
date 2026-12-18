@@ -120,7 +120,7 @@ public final class BlizzardHandler {
             BlockPos bp = p.blockPosition();
             if (level.getBiome(bp).value().coldEnoughToSnow(bp) && level.canSeeSky(bp)) {
                 p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                        net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 30, 0, false, false, true));
+                        net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 30, 0, false, true, true));
             }
         }
 
