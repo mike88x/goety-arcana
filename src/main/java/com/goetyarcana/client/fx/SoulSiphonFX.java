@@ -1,7 +1,6 @@
 package com.goetyarcana.client.fx;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -202,8 +201,6 @@ public final class SoulSiphonFX {
         // 使用合规自发光半透明 + LIGHTNING 双层管线（COLOR_WRITE + LEQUAL），贴地自适应地形与薄雪
         RenderType transType = GroundSigilRenderHelper.sigilTranslucent(CIRCLE_TEX);
         RenderType lightType = GroundSigilRenderHelper.sigilLightning(CIRCLE_TEX);
-        VertexConsumer transVc = buffers.getBuffer(transType);
-        VertexConsumer lightVc = buffers.getBuffer(lightType);
 
         for (Map.Entry<Integer, CircleState> entry : ACTIVE_CIRCLES.entrySet()) {
             Entity caster = level.getEntity(entry.getKey());
@@ -236,18 +233,18 @@ public final class SoulSiphonFX {
             float r = st.coreRadius * radiusScale;
             float rotRad = tAge * 2.6F * Mth.DEG_TO_RAD;
 
-            GroundSigilRenderHelper.emitTerrainFittedDisc(level, poseStack, camPos, transVc,
-                    ex, ey, ez, r, rotRad, 0.055D,
-                    0.48F, 0.92F, 1.00F, 0.86F * intensity);
-            GroundSigilRenderHelper.emitTerrainFittedDisc(level, poseStack, camPos, lightVc,
-                    ex, ey, ez, r * 1.02F, rotRad, 0.072D,
-                    0.56F, 0.95F, 1.00F, 0.56F * intensity);
+            st.decal.prepare(level, ex, ey, ez, st.coreRadius * 1.02F);
+            st.decal.draw(poseStack.last(), camPos, buffers.getBuffer(transType),
+                    r, rotRad, 0.012, 85, 205, 255, 0.90F * intensity);
+            st.decal.draw(poseStack.last(), camPos, buffers.getBuffer(lightType),
+                    r * 1.02F, rotRad, 0.016, 116, 222, 255, 0.32F * intensity);
         }
         buffers.endBatch(transType);
         buffers.endBatch(lightType);
     }
 
     private static final class CircleState {
+        final SoulSiphonDecal decal = new SoulSiphonDecal();
         static final float FADE_IN_TICKS = 7.0F;
         static final float FADE_OUT_TICKS = 7.0F;
         int durationTicks;
