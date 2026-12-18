@@ -295,49 +295,62 @@ public final class GroundSigilRenderHelper {
         int safeSegs = Math.max(8, segs);
         float rIn = Math.max(0.05F, radius - width * 0.5F);
         float rOut = radius + width * 0.5F;
+        // Split the band radially (<=0.15 block) so every vertex samples its own ground height;
+        // avoids the ring cutting through the vertical faces of snow layers / 1-block steps.
+        int bands = Math.max(2, Mth.ceil(Math.max(0.05F, width) / 0.15F));
+        bands = Math.min(bands, 16);
 
         float[] cosA = new float[safeSegs];
         float[] sinA = new float[safeSegs];
-        double[] yIn = new double[safeSegs];
-        double[] yOut = new double[safeSegs];
+        double[][] yGrid = new double[bands + 1][safeSegs];
         for (int i = 0; i < safeSegs; i++) {
             float ang = i * Mth.TWO_PI / safeSegs;
             cosA[i] = Mth.cos(ang);
             sinA[i] = Mth.sin(ang);
-            yIn[i] = sampleGroundY(level, worldX + cosA[i] * rIn, worldZ + sinA[i] * rIn, refY, yLift);
-            yOut[i] = sampleGroundY(level, worldX + cosA[i] * rOut, worldZ + sinA[i] * rOut, refY, yLift);
+        }
+        for (int sIdx = 0; sIdx <= bands; sIdx++) {
+            float rad = Mth.lerp(sIdx / (float) bands, rIn, rOut);
+            for (int i = 0; i < safeSegs; i++) {
+                yGrid[sIdx][i] = sampleGroundY(level, worldX + cosA[i] * rad,
+                        worldZ + sinA[i] * rad, refY, yLift);
+            }
         }
 
         poseStack.pushPose();
         Matrix4f mat = poseStack.last().pose();
         Matrix3f norm = poseStack.last().normal();
-        for (int i = 0; i < safeSegs; i++) {
-            int n = (i + 1) % safeSegs;
-            float xi0 = (float) (worldX + cosA[i] * rIn - camPos.x);
-            float yi0 = (float) (yIn[i] - camPos.y);
-            float zi0 = (float) (worldZ + sinA[i] * rIn - camPos.z);
+        for (int sIdx = 0; sIdx < bands; sIdx++) {
+            float rad0 = Mth.lerp(sIdx / (float) bands, rIn, rOut);
+            float rad1 = Mth.lerp((sIdx + 1) / (float) bands, rIn, rOut);
+            int a0 = Math.round(a * (1.0F - sIdx / (float) bands));
+            int a1 = Math.round(a * (1.0F - (sIdx + 1) / (float) bands));
+            float v0 = sIdx / (float) bands;
+            float v1 = (sIdx + 1) / (float) bands;
+            for (int i = 0; i < safeSegs; i++) {
+                int n = (i + 1) % safeSegs;
+                float xi0 = (float) (worldX + cosA[i] * rad0 - camPos.x);
+                float yi0 = (float) (yGrid[sIdx][i] - camPos.y);
+                float zi0 = (float) (worldZ + sinA[i] * rad0 - camPos.z);
+                float xi1 = (float) (worldX + cosA[n] * rad0 - camPos.x);
+                float yi1 = (float) (yGrid[sIdx][n] - camPos.y);
+                float zi1 = (float) (worldZ + sinA[n] * rad0 - camPos.z);
+                float xo0 = (float) (worldX + cosA[i] * rad1 - camPos.x);
+                float yo0 = (float) (yGrid[sIdx + 1][i] - camPos.y);
+                float zo0 = (float) (worldZ + sinA[i] * rad1 - camPos.z);
+                float xo1 = (float) (worldX + cosA[n] * rad1 - camPos.x);
+                float yo1 = (float) (yGrid[sIdx + 1][n] - camPos.y);
+                float zo1 = (float) (worldZ + sinA[n] * rad1 - camPos.z);
 
-            float xi1 = (float) (worldX + cosA[n] * rIn - camPos.x);
-            float yi1 = (float) (yIn[n] - camPos.y);
-            float zi1 = (float) (worldZ + sinA[n] * rIn - camPos.z);
+                vc.vertex(mat, xi0, yi0, zi0).color(r, g, b, a0).uv(0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
+                vc.vertex(mat, xi1, yi1, zi1).color(r, g, b, a0).uv(1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
+                vc.vertex(mat, xo1, yo1, zo1).color(r, g, b, a1).uv(1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
+                vc.vertex(mat, xo0, yo0, zo0).color(r, g, b, a1).uv(0, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
 
-            float xo0 = (float) (worldX + cosA[i] * rOut - camPos.x);
-            float yo0 = (float) (yOut[i] - camPos.y);
-            float zo0 = (float) (worldZ + sinA[i] * rOut - camPos.z);
-
-            float xo1 = (float) (worldX + cosA[n] * rOut - camPos.x);
-            float yo1 = (float) (yOut[n] - camPos.y);
-            float zo1 = (float) (worldZ + sinA[n] * rOut - camPos.z);
-
-            vc.vertex(mat, xi0, yi0, zi0).color(r, g, b, a).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
-            vc.vertex(mat, xi1, yi1, zi1).color(r, g, b, a).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
-            vc.vertex(mat, xo1, yo1, zo1).color(r, g, b, 0).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
-            vc.vertex(mat, xo0, yo0, zo0).color(r, g, b, 0).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
-
-            vc.vertex(mat, xi1, yi1, zi1).color(r, g, b, a).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
-            vc.vertex(mat, xi0, yi0, zi0).color(r, g, b, a).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
-            vc.vertex(mat, xo0, yo0, zo0).color(r, g, b, 0).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
-            vc.vertex(mat, xo1, yo1, zo1).color(r, g, b, 0).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
+                vc.vertex(mat, xi1, yi1, zi1).color(r, g, b, a0).uv(1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
+                vc.vertex(mat, xi0, yi0, zi0).color(r, g, b, a0).uv(0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
+                vc.vertex(mat, xo0, yo0, zo0).color(r, g, b, a1).uv(0, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
+                vc.vertex(mat, xo1, yo1, zo1).color(r, g, b, a1).uv(1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
+            }
         }
         poseStack.popPose();
     }
@@ -421,17 +434,23 @@ public final class GroundSigilRenderHelper {
         int drawSegs = Math.max(1, Math.round(safeTotal * Mth.clamp(frac, 0.0F, 1.0F)));
         float safeIn = Math.max(0.02F, Math.min(rInner, rOuter - 0.01F));
         int pointCount = (drawSegs == safeTotal) ? safeTotal : (drawSegs + 1);
+        int bands = Math.max(2, Mth.ceil(Math.max(0.05F, rOuter - safeIn) / 0.15F));
+        bands = Math.min(bands, 16);
 
         float[] cosA = new float[pointCount];
         float[] sinA = new float[pointCount];
-        double[] yIn = new double[pointCount];
-        double[] yOut = new double[pointCount];
+        double[][] yGrid = new double[bands + 1][pointCount];
         for (int i = 0; i < pointCount; i++) {
             float ang = rotRad + i * Mth.TWO_PI / safeTotal;
             cosA[i] = Mth.cos(ang);
             sinA[i] = Mth.sin(ang);
-            yIn[i] = sampleGroundY(level, worldX + cosA[i] * safeIn, worldZ + sinA[i] * safeIn, refY, yLift);
-            yOut[i] = sampleGroundY(level, worldX + cosA[i] * rOuter, worldZ + sinA[i] * rOuter, refY, yLift);
+        }
+        for (int sIdx = 0; sIdx <= bands; sIdx++) {
+            float rad = Mth.lerp(sIdx / (float) bands, safeIn, rOuter);
+            for (int i = 0; i < pointCount; i++) {
+                yGrid[sIdx][i] = sampleGroundY(level, worldX + cosA[i] * rad,
+                        worldZ + sinA[i] * rad, refY, yLift);
+            }
         }
 
         int ir = toByte(r);
@@ -441,28 +460,32 @@ public final class GroundSigilRenderHelper {
 
         poseStack.pushPose();
         Matrix4f mat = poseStack.last().pose();
-        for (int i = 0; i < drawSegs; i++) {
-            int n = (drawSegs == safeTotal) ? ((i + 1) % safeTotal) : (i + 1);
-            float xi0 = (float) (worldX + cosA[i] * safeIn - camPos.x);
-            float yi0 = (float) (yIn[i] - camPos.y);
-            float zi0 = (float) (worldZ + sinA[i] * safeIn - camPos.z);
+        for (int sIdx = 0; sIdx < bands; sIdx++) {
+            float rad0 = Mth.lerp(sIdx / (float) bands, safeIn, rOuter);
+            float rad1 = Mth.lerp((sIdx + 1) / (float) bands, safeIn, rOuter);
+            for (int i = 0; i < drawSegs; i++) {
+                int n = (drawSegs == safeTotal) ? ((i + 1) % safeTotal) : (i + 1);
+                float xi0 = (float) (worldX + cosA[i] * rad0 - camPos.x);
+                float yi0 = (float) (yGrid[sIdx][i] - camPos.y);
+                float zi0 = (float) (worldZ + sinA[i] * rad0 - camPos.z);
 
-            float xo0 = (float) (worldX + cosA[i] * rOuter - camPos.x);
-            float yo0 = (float) (yOut[i] - camPos.y);
-            float zo0 = (float) (worldZ + sinA[i] * rOuter - camPos.z);
+                float xo0 = (float) (worldX + cosA[i] * rad1 - camPos.x);
+                float yo0 = (float) (yGrid[sIdx + 1][i] - camPos.y);
+                float zo0 = (float) (worldZ + sinA[i] * rad1 - camPos.z);
 
-            float xo1 = (float) (worldX + cosA[n] * rOuter - camPos.x);
-            float yo1 = (float) (yOut[n] - camPos.y);
-            float zo1 = (float) (worldZ + sinA[n] * rOuter - camPos.z);
+                float xo1 = (float) (worldX + cosA[n] * rad1 - camPos.x);
+                float yo1 = (float) (yGrid[sIdx + 1][n] - camPos.y);
+                float zo1 = (float) (worldZ + sinA[n] * rad1 - camPos.z);
 
-            float xi1 = (float) (worldX + cosA[n] * safeIn - camPos.x);
-            float yi1 = (float) (yIn[n] - camPos.y);
-            float zi1 = (float) (worldZ + sinA[n] * safeIn - camPos.z);
+                float xi1 = (float) (worldX + cosA[n] * rad0 - camPos.x);
+                float yi1 = (float) (yGrid[sIdx][n] - camPos.y);
+                float zi1 = (float) (worldZ + sinA[n] * rad0 - camPos.z);
 
-            vc.vertex(mat, xi0, yi0, zi0).color(ir, ig, ib, ia).endVertex();
-            vc.vertex(mat, xo0, yo0, zo0).color(ir, ig, ib, ia).endVertex();
-            vc.vertex(mat, xo1, yo1, zo1).color(ir, ig, ib, ia).endVertex();
-            vc.vertex(mat, xi1, yi1, zi1).color(ir, ig, ib, ia).endVertex();
+                vc.vertex(mat, xi0, yi0, zi0).color(ir, ig, ib, ia).endVertex();
+                vc.vertex(mat, xo0, yo0, zo0).color(ir, ig, ib, ia).endVertex();
+                vc.vertex(mat, xo1, yo1, zo1).color(ir, ig, ib, ia).endVertex();
+                vc.vertex(mat, xi1, yi1, zi1).color(ir, ig, ib, ia).endVertex();
+            }
         }
         poseStack.popPose();
     }
