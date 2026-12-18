@@ -932,16 +932,29 @@ public final class ShriekPhase3FX {
             }
         }
 
-        // 0.72~1.00：砸地重震冲击波环 + 核心爆发碎芒
+        // 0.72~1.00：砸地重震冲击波环（暗紫底雾 + 青粉电弧 + 炽白核心 + 贴地旋纹）
         if (p >= 0.70F) {
             float rp = Mth.clamp((p - 0.70F) / 0.30F, 0.0F, 1.0F);
             float ease = 1.0F - (1.0F - rp) * (1.0F - rp);
             float alpha = 1.0F - rp * rp;
+
+            poseStack.pushPose();
+            poseStack.translate(fx.ex, fx.ey + 0.09D, fx.ez);
+            poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+            poseStack.mulPose(Axis.ZP.rotationDegrees((fx.age + pt) * 7.5F));
+            VertexConsumer texVc = buffers.getBuffer(Phase3RenderType.lightning(RIFT_CORE_TEX));
+            emitBillboardQuad(texVc, poseStack.last().pose(), poseStack.last().normal(),
+                    0.85F + ease * 2.15F, 0.52F, 0.90F, 1.0F, alpha * 0.68F);
+            poseStack.popPose();
+
             poseStack.pushPose();
             poseStack.translate(fx.ex, fx.ey + 0.14D, fx.ez);
+            VertexConsumer smokeVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_SOLID_BLADE);
+            emitRing(smokeVc, poseStack.last().pose(), 0.62F + ease * 4.55F, 0.48F, 0.18F, 0.08F, 0.30F, alpha * 0.52F);
             VertexConsumer pureVc = buffers.getBuffer(Phase3RenderType.PURE_COLOR_LIGHTNING);
             emitRing(pureVc, poseStack.last().pose(), 0.55F + ease * 4.20F, 0.28F, 0.32F, 0.94F, 1.0F, alpha * 0.90F);
             emitRing(pureVc, poseStack.last().pose(), 0.35F + ease * 2.80F, 0.22F, 0.78F, 0.42F, 1.0F, alpha * 0.82F);
+            emitRing(pureVc, poseStack.last().pose(), 0.24F + ease * 2.10F, 0.11F, 0.88F, 0.98F, 1.0F, alpha * 0.86F);
             poseStack.popPose();
         }
     }

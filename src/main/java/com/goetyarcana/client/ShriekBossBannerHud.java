@@ -8,6 +8,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
@@ -36,6 +37,7 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
     private static final int DEFAULT_INTRO_TICKS = 60;
     private static final int DEFAULT_DEATH_TICKS = 55;
     private static final int SNAP_DURATION = 16;
+    private static final int SUBTITLE_HOLD_TICKS = 56;
 
     private static final class HudShard {
         float x, y, vx, vy;
@@ -82,11 +84,32 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
     private static int deathDurationTicks = DEFAULT_DEATH_TICKS;
     private static boolean deathShardsFired = false;
 
+    private static int subtitleHoldTicks = 0;
+    private static boolean introSubtitleTriggered = false;
+    private static float smoothTopOffset = -1.0F;
+
     private static int hudTicks = 0;
     private static Boolean topTooltipModLoaded;
     private static final List<HudShard> HUD_SHARDS = new ArrayList<>();
 
     private ShriekBossBannerHud() {
+    }
+
+    private static float computeTargetTopOffset(Minecraft mc, int screenHeight) {
+        if (!hasTopTooltipMod() || screenHeight < 220) {
+            return 0.0F;
+        }
+        float target = 78.0F;
+        if (subtitleHoldTicks > 0) {
+            target = Math.max(target, 92.0F);
+        }
+        if (mc != null && mc.crosshairPickEntity instanceof LivingEntity looked) {
+            int effects = looked.getActiveEffects().size();
+            if (effects > 0) {
+                target = Math.max(target, 90.0F + Math.min(5, effects) * 11.0F);
+            }
+        }
+        return Math.min(target, Math.max(84.0F, screenHeight * 0.36F));
     }
 
     private static boolean hasTopTooltipMod() {
@@ -143,6 +166,8 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
             introRivet33Snapped = false;
             introRivet66Snapped = false;
             introSheenFired = false;
+            subtitleHoldTicks = 0;
+            introSubtitleTriggered = false;
             ttlTicks = Math.max(ttlTicks, introDurationTicks + 40);
         }
     }
@@ -174,6 +199,8 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
         trackedEntityId = entityId;
         dyingState = true;
         introActive = false;
+        subtitleHoldTicks = 0;
+        introSubtitleTriggered = false;
         coreCharging = false;
         shieldRatio = 0.0F;
         hpRatio = 0.0F;
@@ -265,8 +292,24 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
                 introSheenFired = true;
                 sheenTicks = 18;
             }
+            if (!introSubtitleTriggered && p >= 0.72F) {
+                introSubtitleTriggered = true;
+                subtitleHoldTicks = SUBTITLE_HOLD_TICKS;
+            }
             if (introAgeTicks >= introDurationTicks) {
                 introActive = false;
+            }
+        }
+        if (subtitleHoldTicks > 0) {
+            subtitleHoldTicks--;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.getWindow() != null) {
+            float targetOffset = computeTargetTopOffset(mc, mc.getWindow().getGuiScaledHeight());
+            if (smoothTopOffset < 0.0F) {
+                smoothTopOffset = targetOffset;
+            } else {
+                smoothTopOffset = Mth.lerp(0.28F, smoothTopOffset, targetOffset);
             }
         }
         if (dyingState) {
@@ -333,6 +376,9 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
         introRivet33Snapped = false;
         introRivet66Snapped = false;
         introSheenFired = false;
+        subtitleHoldTicks = 0;
+        introSubtitleTriggered = false;
+        smoothTopOffset = -1.0F;
         staggerTicks = 0;
         phaseLockTicks = 0;
         sheenTicks = 0;
@@ -401,8 +447,12 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
             shakeY += Math.round(Mth.cos(animT * 4.3F) * amp * 0.6F);
         }
 
-        // 检测到 Jade / WTHIT / TOP 时平稳下移彻底避让 7 行浮窗
-        int topOffset = (hasTopTooltipMod() && screenHeight >= 220) ? 78 : 0;
+        // 检测到 Jade / WTHIT / TOP 时按准星实体当前状态行数动态平滑避让
+        float targetOffset = computeTargetTopOffset(mc, screenHeight);
+        if (smoothTopOffset < 0.0F) {
+            smoothTopOffset = targetOffset;
+        }
+        int topOffset = Math.round(Mth.lerp(partialTick * 0.28F, smoothTopOffset, targetOffset));
         int cx = screenWidth / 2 + shakeX;
         int baseY = 34 + topOffset + shakeY;
         int frameY = baseY - 9;
@@ -439,10 +489,16 @@ public final class ShriekBossBannerHud implements IGuiOverlay {
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
             drawTitleWithLineageBadge(mc, graphics, cx, frameY - 14 + slideY, title, lineage, labelA);
-            if (introActive) {
-                int subW = mc.font.width(subtitle);
-                graphics.drawString(mc.font, subtitle, cx - subW / 2, frameY - 26 + slideY,
-                        (toByte(0.92F * labelA) << 24) | 0xA0ECFF, true);
+            if (subtitleHoldTicks > 0 && !dyingState) {
+                float elapsed = SUBTITLE_HOLD_TICKS - subtitleHoldTicks + partialTick;
+                float subFadeIn = Mth.clamp(elapsed / 8.0F, 0.0F, 1.0F);
+                float subFadeOut = Mth.clamp((SUBTITLE_HOLD_TICKS - elapsed) / 16.0F, 0.0F, 1.0F);
+                float subA = fade * Math.min(subFadeIn, subFadeOut);
+                if (subA > 0.02F) {
+                    int subW = mc.font.width(subtitle);
+                    graphics.drawString(mc.font, subtitle, cx - subW / 2, frameY - 26 + slideY,
+                            (toByte(0.92F * subA) << 24) | 0xA0ECFF, true);
+                }
             }
         }
 

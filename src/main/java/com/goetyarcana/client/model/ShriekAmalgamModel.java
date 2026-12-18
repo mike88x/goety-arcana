@@ -686,7 +686,13 @@ public class ShriekAmalgamModel<T extends Mob> extends EntityModel<T> {
         float spread1 = 1.0F - easeOutBack(b1);
         this.root.y -= 10.0F * spread1;
         this.legLUpper.x += 12.0F * spread1;
+        this.legLUpper.y -= 5.5F * spread1;
+        this.legLUpper.zRot -= 0.42F * spread1;
+        this.legLLower.xRot += 0.48F * spread1;
         this.legRUpper.x -= 12.0F * spread1;
+        this.legRUpper.y -= 5.5F * spread1;
+        this.legRUpper.zRot += 0.42F * spread1;
+        this.legRLower.xRot += 0.48F * spread1;
         this.ribL1.x += 10.0F * spread1; this.ribL1.yRot -= 0.8F * spread1;
         this.ribL2.x += 12.0F * spread1; this.ribL2.yRot -= 0.9F * spread1;
         this.ribL3.x += 10.0F * spread1; this.ribL3.yRot -= 0.8F * spread1;
@@ -853,15 +859,22 @@ public class ShriekAmalgamModel<T extends Mob> extends EntityModel<T> {
             this.headMain.y += 5.0F; this.headMain.xRot += 0.95F; this.headMain.zRot += 0.38F;
             this.hatMid.xRot += 0.45F; this.hatTip.xRot += 0.52F;
             this.subNeck.x -= 4.5F; this.subNeck.y += 8.0F; this.subNeck.zRot -= 0.65F;
+            this.subJaw.xRot += 0.468F;
             this.leftShoulder.x += 5.5F; this.leftShoulder.y += 9.5F;
             this.leftArm.xRot = 0.32F; this.leftArm.zRot -= 0.95F;
+            this.lanternPole.xRot += 0.65F;
+            this.lanternChain.zRot += 0.85F;
             this.rightArmUpper.x -= 5.0F; this.rightArmUpper.y += 8.5F;
             this.rightArmUpper.xRot += 0.58F; this.rightArmUpper.zRot += 0.88F;
+            this.rightArmFore.xRot += 0.65F;
             this.haloTop.y += 20.0F; this.haloTop.xRot += 1.25F;
             this.haloL.x += 5.0F; this.haloL.y += 18.0F; this.haloL.zRot += 0.95F;
             this.haloR.x -= 5.0F; this.haloR.y += 18.0F; this.haloR.zRot -= 0.95F;
             this.shardL.x += 4.0F; this.shardL.y += 17.0F; this.shardL.zRot += 1.15F;
             this.shardR.x -= 4.0F; this.shardR.y += 17.0F; this.shardR.zRot -= 1.15F;
+            this.tail1.xRot += 0.55F;
+            this.tail2.xRot += 0.42F;
+            this.tail3.xRot += 0.45F;
         }
     }
 

@@ -148,6 +148,10 @@ public class ShriekAmalgamEntity extends Monster {
                 || e instanceof RiftStalkerEntity;
     }
 
+    private static boolean isIgnoredPlayer(Entity e) {
+        return e instanceof Player p && (p.isCreative() || p.isSpectator());
+    }
+
     @Override
     public void aiStep() {
         if (this.isDeadOrDying()) {
@@ -221,7 +225,10 @@ public class ShriekAmalgamEntity extends Monster {
             pickTarget(server);
         }
         LivingEntity target = this.getTarget();
-        if (target == null || !target.isAlive()) {
+        if (target == null || !target.isAlive() || isIgnoredPlayer(target)) {
+            if (target != null && isIgnoredPlayer(target)) {
+                this.setTarget(null);
+            }
             this.getNavigation().stop();
             return;
         }
@@ -315,6 +322,8 @@ public class ShriekAmalgamEntity extends Monster {
         }
         if (best != null) {
             this.setTarget(best);
+        } else if (isIgnoredPlayer(current)) {
+            this.setTarget(null);
         }
     }
 
@@ -500,6 +509,10 @@ public class ShriekAmalgamEntity extends Monster {
         this.actionTick++;
         this.getNavigation().stop();
         LivingEntity target = this.getTarget();
+        if (isIgnoredPlayer(target)) {
+            this.setTarget(null);
+            target = null;
+        }
         if (target != null) {
             this.getLookControl().setLookAt(target, 40.0F, 40.0F);
         }
@@ -542,7 +555,7 @@ public class ShriekAmalgamEntity extends Monster {
                     for (int wave = 0; wave < 3; wave++) {
                         for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class,
                                 this.getBoundingBox().inflate(20.0D),
-                                e -> e.isAlive() && !isShriekAlly(e))) {
+                                e -> e.isAlive() && !isShriekAlly(e) && !isIgnoredPlayer(e))) {
                             Vec3 to = victim.getBoundingBox().getCenter().subtract(from);
                             if (to.length() <= 20.0D && to.normalize().dot(dir) > 0.90D) {
                                 victim.hurt(this.damageSources().magic(), dmg(6.0F));
@@ -575,7 +588,7 @@ public class ShriekAmalgamEntity extends Monster {
         }
         this.coreCharging = false;
         for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class,
-                this.getBoundingBox().inflate(8.0D), e -> e.isAlive() && !isShriekAlly(e))) {
+                this.getBoundingBox().inflate(8.0D), e -> e.isAlive() && !isShriekAlly(e) && !isIgnoredPlayer(e))) {
             victim.hurt(this.damageSources().magic(), dmg(12.0F));
         }
         this.globalCooldown = 40;
@@ -624,7 +637,7 @@ public class ShriekAmalgamEntity extends Monster {
                 : Math.sqrt(hit.getLocation().distanceToSqr(eye));
         if (this.laserSweepTicks % 4 == 0) {
             for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class,
-                    this.getBoundingBox().inflate(24.0D), e -> e.isAlive() && !isShriekAlly(e))) {
+                    this.getBoundingBox().inflate(24.0D), e -> e.isAlive() && !isShriekAlly(e) && !isIgnoredPlayer(e))) {
                 Vec3 to = victim.getBoundingBox().getCenter().subtract(eye);
                 double d = to.length();
                 if (d <= len && d > 0.1D && to.normalize().dot(this.laserDir) > 0.985D) {
@@ -805,7 +818,7 @@ public class ShriekAmalgamEntity extends Monster {
             amount *= 1.35F;
         }
         Entity attacker = source.getEntity();
-        if (attacker instanceof LivingEntity le && !this.isShriekAlly(le)) {
+        if (attacker instanceof LivingEntity le && !this.isShriekAlly(le) && !isIgnoredPlayer(le)) {
             LivingEntity cur = this.getTarget();
             boolean attackerIsPlayer = le instanceof Player hp && !hp.isCreative() && !hp.isSpectator();
             boolean curIsCreeper = isCreeperTaunter(cur);
