@@ -44,6 +44,8 @@ public final class ShriekNightManager {
     private static final int NATURAL_WINDOW_END = 13200;
     private static final float NATURAL_CHANCE = 0.10F;
     private static final int NATURAL_COOLDOWN_DAYS = 4;
+    /** 尖啸之夜结束后悲鸣石碑保留余能的时间：半个游戏日（12000 ticks）。 */
+    public static final int RESIDUAL_TICKS = 12000;
 
     private ShriekNightManager() {
     }
@@ -66,6 +68,7 @@ public final class ShriekNightManager {
         public int altarY;
         public int altarZ;
         public long endedAtDay = -1L;
+        public long residualUntil = 0L;
 
         static Data load(CompoundTag tag) {
             Data d = new Data();
@@ -84,6 +87,8 @@ public final class ShriekNightManager {
             d.altarX = tag.getInt("altarX");
             d.altarY = tag.getInt("altarY");
             d.altarZ = tag.getInt("altarZ");
+            d.endedAtDay = tag.getLong("endedAtDay");
+            d.residualUntil = tag.getLong("residualUntil");
             return d;
         }
 
@@ -104,6 +109,8 @@ public final class ShriekNightManager {
             tag.putInt("altarX", altarX);
             tag.putInt("altarY", altarY);
             tag.putInt("altarZ", altarZ);
+            tag.putLong("endedAtDay", endedAtDay);
+            tag.putLong("residualUntil", residualUntil);
             return tag;
         }
     }
@@ -159,6 +166,96 @@ public final class ShriekNightManager {
         return data(level.getServer()).active;
     }
 
+    /** 余能是否仍在：尖啸之夜已结束，但悲鸣石碑还能维持半个游戏日的月下缝合。 */
+    public static boolean hasResidual(ServerLevel level) {
+        Data data = data(level.getServer());
+        return !data.active && data.residualUntil > level.getServer().overworld().getGameTime();
+    }
+
+    /** 该坐标的悲鸣石碑当前是否可月下缝合（尖啸之夜中，或余能未散且正是那座祭坛）。 */
+    public static boolean canForge(ServerLevel level, BlockPos pos) {
+        Data data = data(level.getServer());
+        if (data.active) {
+            return true;
+        }
+        if (data.residualUntil <= level.getServer().overworld().getGameTime()) {
+            return false;
+        }
+        return data.altarX == pos.getX() && data.altarY == pos.getY() && data.altarZ == pos.getZ();
+    }
+
+    /** 记录玩家最近建成的悲鸣石碑，供自然触发的尖啸之夜自动点亮。 */
+    public static void noteAltar(ServerLevel level, BlockPos center) {
+        if (!level.dimension().equals(Level.OVERWORLD)) {
+            return;
+        }
+        Data data = data(level.getServer());
+        if (data.active || data.residualUntil > level.getServer().overworld().getGameTime()) {
+            return;
+        }
+        if (data.altarX == center.getX() && data.altarY == center.getY()
+                && data.altarZ == center.getZ()) {
+            return;
+        }
+        data.altarX = center.getX();
+        data.altarY = center.getY();
+        data.altarZ = center.getZ();
+        data.setDirty();
+    }
+
+    private static boolean isFormedAltar(ServerLevel level, BlockPos pos) {
+        return level.getBlockState(pos).getBlock() instanceof ShriekAltarBlock
+                && ShriekAltarBlock.missingPart(level, pos) == null;
+    }
+
+    /** 优先用已记录的祭坛；不行就在主世界玩家周围找一座建成的祭坛。 */
+    private static BlockPos findAltarForNight(ServerLevel level, Data data) {
+        if (data.altarX != Integer.MIN_VALUE) {
+            BlockPos known = new BlockPos(data.altarX, data.altarY, data.altarZ);
+            if (isFormedAltar(level, known)) {
+                return known;
+            }
+        }
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (ServerPlayer player : level.players()) {
+            BlockPos basePos = player.blockPosition();
+            for (int dx = -32; dx <= 32; dx++) {
+                for (int dz = -32; dz <= 32; dz++) {
+                    for (int dy = -8; dy <= 8; dy++) {
+                        BlockPos cand = basePos.offset(dx, dy, dz);
+                        if (!(level.getBlockState(cand).getBlock() instanceof ShriekAltarBlock)) {
+                            continue;
+                        }
+                        if (ShriekAltarBlock.missingPart(level, cand) != null) {
+                            continue;
+                        }
+                        double dist = cand.distSqr(basePos);
+                        if (dist < bestDist) {
+                            bestDist = dist;
+                            best = cand.immutable();
+                        }
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /** 尖啸之夜真正开始时：若存在建成的悲鸣石碑，自动点亮它（自然触发也会激活）。 */
+    private static void activateAltarForNight(ServerLevel level, Data data) {
+        ServerLevel overworld = level.getServer().overworld();
+        BlockPos pos = findAltarForNight(overworld, data);
+        if (pos == null) {
+            return;
+        }
+        data.altarX = pos.getX();
+        data.altarY = pos.getY();
+        data.altarZ = pos.getZ();
+        data.setDirty();
+        ShriekAltarBlock.setStage(overworld, pos, com.goetyarcana.block.ShriekAltarStage.ACTIVE);
+    }
+
     /** 玩家用祭坛召唤：立即播仪式特效，40~60 tick 后正式入夜。 */
     public static void startByAltar(ServerLevel level, BlockPos center) {
         Data data = data(level.getServer());
@@ -203,7 +300,9 @@ public final class ShriekNightManager {
         data.amalgamSpawnedThisNight = false;
         data.pendingStartAt = 0L;
         data.expectedDayTime = level.getDayTime();
+        data.residualUntil = 0L;
         data.setDirty();
+        activateAltarForNight(level, data);
         broadcast(level);
         announceStart(level, forcedByDaytimeAltar);
     }
@@ -278,9 +377,21 @@ public final class ShriekNightManager {
         data.expectedDayTime = level.getDayTime();
         data.cooldownUntilDay = day(level) + NATURAL_COOLDOWN_DAYS;
         data.setDirty();
+        ServerLevel overworld = level.getServer().overworld();
         if (data.altarX != Integer.MIN_VALUE) {
-            ShriekAltarBlock.setActive(level,
-                    new BlockPos(data.altarX, data.altarY, data.altarZ), false);
+            BlockPos altarPos = new BlockPos(data.altarX, data.altarY, data.altarZ);
+            if (isFormedAltar(overworld, altarPos)) {
+                data.residualUntil = overworld.getGameTime() + RESIDUAL_TICKS;
+                ShriekAltarBlock.setStage(overworld, altarPos,
+                        com.goetyarcana.block.ShriekAltarStage.ACTIVE);
+                overworld.getServer().getPlayerList().broadcastSystemMessage(
+                        Component.translatable("message.goetyarcana.shriek_night.residual"), false);
+            } else {
+                data.residualUntil = 0L;
+                ShriekAltarBlock.setActive(overworld, altarPos, false);
+            }
+        } else {
+            data.residualUntil = 0L;
         }
         broadcast(level);
         if (announceDawn) {
@@ -473,6 +584,18 @@ public final class ShriekNightManager {
                 stop(overworld);
             }
             return;
+        }
+        // 余能到期：熄灭悲鸣石碑，结束半个游戏日的缝合窗口
+        if (data.residualUntil > 0L
+                && overworld.getGameTime() >= data.residualUntil) {
+            data.residualUntil = 0L;
+            if (data.altarX != Integer.MIN_VALUE) {
+                BlockPos altarPos = new BlockPos(data.altarX, data.altarY, data.altarZ);
+                ShriekAltarBlock.setActive(overworld, altarPos, false);
+            }
+            data.setDirty();
+            overworld.getServer().getPlayerList().broadcastSystemMessage(
+                    Component.translatable("message.goetyarcana.shriek_night.residual_end"), false);
         }
         // 自然触发：入夜窗口内每天判定一次
         long day = day(overworld);

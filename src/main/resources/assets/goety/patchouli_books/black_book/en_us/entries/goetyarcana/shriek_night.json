@@ -94,7 +94,7 @@
     {
       "type": "patchouli:text",
       "title": "Shriekmaw — Moon-Forging",
-      "text": "A breathing bone weapon cannot be assembled on a crafting table.$(br2)Gather $(item)Wraith Vocal Sac$(), $(item)Soul-Cage Ribs$(), $(item)Rift-Stalker Maw$(), and $(item)Amalgam Soul Core$() (in inventory or beside the altar). Beneath a Shriek Night moon, right-click a formed $(item)Shriek Altar$() while holding $(bold)any one$() of the four relics for a 4-second moon-forging."
+      "text": "A breathing bone weapon cannot be assembled on a crafting table.$(br2)Gather $(item)Wraith Vocal Sac$(), $(item)Soul-Cage Ribs$(), $(item)Rift-Stalker Maw$(), and $(item)Amalgam Soul Core$() (in inventory or beside the altar). Beneath a Shriek Night moon, right-click a formed $(item)Shriek Altar$() while holding $(bold)any one$() of the four relics for a 4-second moon-forging. Even if the Amalgam falls and the moon breaks early, a formed Shriek Altar keeps half a game day of residual energy so moon-forging can continue; when a Shriek Night begins naturally, a prepared altar lights itself."
     },
     {
       "type": "patchouli:text",

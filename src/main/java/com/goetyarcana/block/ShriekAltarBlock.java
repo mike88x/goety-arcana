@@ -210,6 +210,7 @@ public class ShriekAltarBlock extends Block {
         ShriekAltarStage prev = altarState.getValue(STAGE);
         boolean valid = missingPart(level, center) == null;
         if (valid) {
+            ShriekNightManager.noteAltar(level, center);
             if (prev == ShriekAltarStage.DORMANT) {
                 setStage(level, center, ShriekAltarStage.READY);
                 emitFormedFeedback(level, center, actor);

@@ -205,12 +205,12 @@
   "subtitles.goetyarcana.resonant_shriek_chain": "Echomark: Chaining Blast",
   "message.goetyarcana.shriek_altar.forge_start": "The Rift Moon pours its gaze—the Shriek Altar begins stitching the relics!",
   "message.goetyarcana.shriek_altar.forge_done": "The jaws lock shut—Shriekmaw rises from the altar!",
-  "message.goetyarcana.shriek_altar.forge_need_night": "Only beneath the Rift Moon of a Shriek Night can these relics be stitched.",
+  "message.goetyarcana.shriek_altar.forge_need_night": "Only during a Shriek Night, or within half a game day while the Rift Moon's residual energy lingers, can these relics be stitched.",
   "message.goetyarcana.shriek_altar.forge_need_organs": "Moon-forging requires Wraith Vocal Sac, Soul-Cage Ribs, Rift-Stalker Maw, and Amalgam Soul Core.",
   "message.goetyarcana.shriek_altar.forge_busy": "The Shriek Altar is already mid-stitching.",
   "subtitles.goetyarcana.resonant_shriek_beam": "Resonant Death Beam: Hum",
   "jei.goetyarcana.shriek_altar_forge.title": "Shriek Altar: Moon-Forge",
-  "jei.goetyarcana.shriek_altar_forge.hint": "Gather all 4 relics & right-click Altar beneath Shriek Night Moonlight",
+  "jei.goetyarcana.shriek_altar_forge.hint": "Gather all 4 relics & right-click the Altar during a Shriek Night (or within half a game day after)",
   "jei.goetyarcana.shriekmaw.info": "Cannot be crafted on a crafting table. During a Shriek Night, gather Wraith Vocal Sac, Soul-Cage Ribs, Rift-Stalker Maw, and Amalgam Soul Core, then right-click a formed Shriek Altar holding any one of them to moon-forge it over 4 seconds.",
   "jei.goetyarcana.shriek_organs.info": "Relic organ used in Shriek Altar Moon-Forging to stitch the living weapon Shriekmaw during a Shriek Night.",
   "item.goetyarcana.nightquell_ward": "Nightquell Ward",
@@ -280,5 +280,7 @@
   "subtitles.goetyarcana.frost.everwinter_ward_break": "Everwinter ward unleashes frost",
   "message.goetyarcana.permafrost.cooling": "The Permafrost Domain is still refreezing.",
   "message.goetyarcana.permafrost.no_soul": "Not enough soul energy to open the Permafrost Domain.",
-  "tooltip.goetyarcana.durability": "Durability: %s"
+  "tooltip.goetyarcana.durability": "Durability: %s",
+  "message.goetyarcana.shriek_night.residual": "The Shriek Altar still holds residual Rift Moon energy - moon-forging remains possible for half a game day.",
+  "message.goetyarcana.shriek_night.residual_end": "The Shriek Altar's residual energy has faded."
 }

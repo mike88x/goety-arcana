@@ -41,7 +41,7 @@ public final class ShriekPhase4Handler {
     /** 悲鸣石碑 · 月下缝合。 */
     public static InteractionResult tryStartForge(ServerLevel server, BlockPos pos,
                                                   Player player, ItemStack heart) {
-        if (!ShriekNightManager.isActive(server)) {
+        if (!ShriekNightManager.canForge(server, pos)) {
             player.displayClientMessage(Component.translatable(
                     "message.goetyarcana.shriek_altar.forge_need_night"), true);
             return InteractionResult.CONSUME;

@@ -205,12 +205,12 @@
   "subtitles.goetyarcana.resonant_shriek_chain": "蚀鸣回声印记：连锁震爆",
   "message.goetyarcana.shriek_altar.forge_start": "裂月垂落幽光——悲鸣石碑正将残骸缝合重铸！",
   "message.goetyarcana.shriek_altar.forge_done": "裂颚归位，骸啸破茧而出！",
-  "message.goetyarcana.shriek_altar.forge_need_night": "唯有在尖啸之夜的裂月之下，残骸方能于石碑缝合。",
+  "message.goetyarcana.shriek_altar.forge_need_night": "唯有在尖啸之夜，或裂月余能未散的半个游戏日内，残骸方能于石碑缝合。",
   "message.goetyarcana.shriek_altar.forge_need_organs": "月下缝合需齐备哀嚎声囊、镇魂铁肋、虚空裂颚与畸变缝合核心（携于背包或置于祭坛旁）。",
   "message.goetyarcana.shriek_altar.forge_busy": "悲鸣石碑正在进行月下缝合，请勿打断。",
   "subtitles.goetyarcana.resonant_shriek_beam": "蚀鸣共振死光：持续共鸣",
   "jei.goetyarcana.shriek_altar_forge.title": "尖啸祭坛 · 月下缝合",
-  "jei.goetyarcana.shriek_altar_forge.hint": "需在尖啸之夜月光下集齐四材（手持任意一件）右键石碑",
+  "jei.goetyarcana.shriek_altar_forge.hint": "尖啸之夜中（或结束后半个游戏日内）集齐四材（手持任意一件）右键悲鸣石碑",
   "jei.goetyarcana.shriekmaw.info": "无法在工作台直接合成。需于「尖啸之夜」期间，集齐哀嚎声囊、镇魂铁肋、虚空裂颚与畸变缝合核心，手持任意一件右键成型的悲鸣石碑触发 4 秒月下缝合重铸。",
   "jei.goetyarcana.shriek_organs.info": "「骸啸裂颚」月下缝合专属素材。可于悲鸣石碑旁在尖啸之夜耗 4 秒重铸为异形活体武器。",
   "item.goetyarcana.nightquell_ward": "静谧镇夜瓶",
@@ -280,5 +280,7 @@
   "subtitles.goetyarcana.frost.everwinter_ward_break": "霜心护膜迸发冻环",
   "message.goetyarcana.permafrost.cooling": "永冬寒域尚在冻结中，稍候片刻。",
   "message.goetyarcana.permafrost.no_soul": "灵魂能量不足以撑开永冬寒域。",
-  "tooltip.goetyarcana.durability": "耐久：%s"
+  "tooltip.goetyarcana.durability": "耐久：%s",
+  "message.goetyarcana.shriek_night.residual": "悲鸣石碑仍留存裂月余能——半个游戏日内仍可进行月下缝合。",
+  "message.goetyarcana.shriek_night.residual_end": "悲鸣石碑的余能散尽了。"
 }
