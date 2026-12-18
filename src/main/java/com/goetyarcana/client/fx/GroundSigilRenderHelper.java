@@ -344,6 +344,18 @@ public final class GroundSigilRenderHelper {
                 float xo1 = (float) (worldX + cosA[n] * rad1 - camPos.x);
                 float yo1 = (float) (yGrid[sIdx + 1][n] - camPos.y);
                 float zo1 = (float) (worldZ + sinA[n] * rad1 - camPos.z);
+                double hMin = Math.min(Math.min(yGrid[sIdx][i], yGrid[sIdx][n]),
+                        Math.min(yGrid[sIdx + 1][i], yGrid[sIdx + 1][n]));
+                double hMax = Math.max(Math.max(yGrid[sIdx][i], yGrid[sIdx][n]),
+                        Math.max(yGrid[sIdx + 1][i], yGrid[sIdx + 1][n]));
+                if (hMax - hMin <= 0.26D && hMax - hMin > 1.0E-5D) {
+                    // Thin snow/carpet steps: keep the whole cell on the higher surface instead of
+                    // letting the diagonal dip into the block's vertical face.
+                    yi0 = (float) (hMax - camPos.y);
+                    yi1 = yi0;
+                    yo0 = yi0;
+                    yo1 = yi0;
+                }
 
                 vc.vertex(mat, xi0, yi0, zi0).color(r, g, b, a0).uv(0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
                 vc.vertex(mat, xi1, yi1, zi1).color(r, g, b, a0).uv(1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
@@ -412,6 +424,14 @@ public final class GroundSigilRenderHelper {
                     float pz0 = (float) (wz0 - camPos.z);
                     float px1 = (float) (wx1 - camPos.x);
                     float pz1 = (float) (wz1 - camPos.z);
+                    float hMin = Math.min(Math.min(y0a, y0b), Math.min(y1a, y1b));
+                    float hMax = Math.max(Math.max(y0a, y0b), Math.max(y1a, y1b));
+                    if (hMax - hMin <= 0.26F && hMax - hMin > 1.0E-5F) {
+                        y0a = hMax;
+                        y0b = hMax;
+                        y1a = hMax;
+                        y1b = hMax;
+                    }
 
                     vc.vertex(mat, px0 - nx, y0a, pz0 - nz).color(r, g, b, a).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
                     vc.vertex(mat, px0 + nx, y0b, pz0 + nz).color(r, g, b, a).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
@@ -498,6 +518,16 @@ public final class GroundSigilRenderHelper {
                 float xi1 = (float) (worldX + cosA[n] * rad0 - camPos.x);
                 float yi1 = (float) (yGrid[sIdx][n] - camPos.y);
                 float zi1 = (float) (worldZ + sinA[n] * rad0 - camPos.z);
+                double hMin = Math.min(Math.min(yGrid[sIdx][i], yGrid[sIdx][n]),
+                        Math.min(yGrid[sIdx + 1][i], yGrid[sIdx + 1][n]));
+                double hMax = Math.max(Math.max(yGrid[sIdx][i], yGrid[sIdx][n]),
+                        Math.max(yGrid[sIdx + 1][i], yGrid[sIdx + 1][n]));
+                if (hMax - hMin <= 0.26D && hMax - hMin > 1.0E-5D) {
+                    yi0 = (float) (hMax - camPos.y);
+                    yi1 = yi0;
+                    yo0 = yi0;
+                    yo1 = yi0;
+                }
 
                 vc.vertex(mat, xi0, yi0, zi0).color(ir, ig, ib, ia).endVertex();
                 vc.vertex(mat, xo0, yo0, zo0).color(ir, ig, ib, ia).endVertex();
