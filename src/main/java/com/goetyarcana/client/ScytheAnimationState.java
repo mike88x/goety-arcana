@@ -118,6 +118,7 @@ public final class ScytheAnimationState {
         InteractionHand scytheHand = getScytheHand(player);
         boolean holding = (scytheHand != null);
         boolean charging = isChargingScythe(player);
+        data.prevChargeBlend = data.chargeBlend;
 
         // 1. 蓄力淡入/淡出与松手检测
         if (charging) {
@@ -223,6 +224,7 @@ public final class ScytheAnimationState {
         public boolean wasCharging = false;
         public boolean wasFullCharge = false;
         public float chargeBlend = 0.0F;
+        public float prevChargeBlend = 0.0F;
         public float chargeProgress = 0.0F;
         public float lastChargeProgress = 0.0F;
         public float lastChargeTicks = 0.0F;
