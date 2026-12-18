@@ -6,7 +6,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -17,7 +16,6 @@ import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 import javax.annotation.Nullable;
@@ -35,7 +33,6 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class GroundSigilRenderHelper {
 
     public static final double DEFAULT_LIFT = 0.055D;
-    private static final int FULL_LIGHT = 0x00F000F0;
 
     private GroundSigilRenderHelper() {
     }
@@ -177,108 +174,15 @@ public final class GroundSigilRenderHelper {
         return Double.NaN;
     }
 
-    /**
-     * 极坐标细分贴地贴图圆盘（传入未经过相机偏移平移的原始 {@code poseStack} 与 {@code camPos}）。
-     * UV 严格锁定在 {@code [0,1]} 单位圆内旋转，零重复鬼影。
-     */
+    /** 以世界坐标裁切贴图圆盘，两个渲染层共用同一批地表采样。 */
     public static void emitTerrainFittedDisc(@Nullable ClientLevel level, PoseStack poseStack, Vec3 camPos,
                                              VertexConsumer vc, double worldX, double refY, double worldZ,
                                              float radius, float rotRad, double yLift,
                                              float r, float g, float b, float alpha) {
-        int ai = toByte(alpha);
-        if (ai <= 1 || radius <= 0.04F) {
-            return;
-        }
-        int ri = toByte(r);
-        int gi = toByte(g);
-        int bi = toByte(b);
-
-        int radialSteps = radius <= 2.4F ? 3 : (radius <= 5.5F ? 4 : 5);
-        int angularSegs = radius <= 2.4F ? 16 : (radius <= 5.5F ? 20 : 24);
-
-        float[] cosA = new float[angularSegs + 1];
-        float[] sinA = new float[angularSegs + 1];
-        float[] uDir = new float[angularSegs + 1];
-        float[] vDir = new float[angularSegs + 1];
-        for (int si = 0; si <= angularSegs; si++) {
-            float theta = si * Mth.TWO_PI / angularSegs;
-            cosA[si] = Mth.cos(theta);
-            sinA[si] = Mth.sin(theta);
-            float texAng = theta - rotRad;
-            uDir[si] = Mth.cos(texAng);
-            vDir[si] = Mth.sin(texAng);
-        }
-
-        double centerY = sampleGroundY(level, worldX, worldZ, refY, yLift);
-        double[][] ringY = new double[radialSteps][angularSegs];
-        for (int step = 0; step < radialSteps; step++) {
-            float rad = radius * ((step + 1) / (float) radialSteps);
-            for (int si = 0; si < angularSegs; si++) {
-                double wx = worldX + cosA[si] * rad;
-                double wz = worldZ + sinA[si] * rad;
-                ringY[step][si] = sampleGroundY(level, wx, wz, refY, yLift);
-            }
-        }
-
-        poseStack.pushPose();
-        Matrix4f mat = poseStack.last().pose();
-        Matrix3f norm = poseStack.last().normal();
-
-        float cx = (float) (worldX - camPos.x);
-        float cy = (float) (centerY - camPos.y);
-        float cz = (float) (worldZ - camPos.z);
-
-        for (int step = 0; step < radialSteps; step++) {
-            float fOut = (step + 1) / (float) radialSteps;
-            float radOut = radius * fOut;
-            float fIn = step / (float) radialSteps;
-            float radIn = radius * fIn;
-
-            for (int si = 0; si < angularSegs; si++) {
-                int sn = (si + 1) % angularSegs;
-
-                float xo0 = (float) (worldX + cosA[si] * radOut - camPos.x);
-                float yo0 = (float) (ringY[step][si] - camPos.y);
-                float zo0 = (float) (worldZ + sinA[si] * radOut - camPos.z);
-                float uo0 = 0.5F + 0.5F * fOut * uDir[si];
-                float vo0 = 0.5F + 0.5F * fOut * vDir[si];
-
-                float xo1 = (float) (worldX + cosA[sn] * radOut - camPos.x);
-                float yo1 = (float) (ringY[step][sn] - camPos.y);
-                float zo1 = (float) (worldZ + sinA[sn] * radOut - camPos.z);
-                float uo1 = 0.5F + 0.5F * fOut * uDir[sn];
-                float vo1 = 0.5F + 0.5F * fOut * vDir[sn];
-
-                if (step == 0) {
-                    emitEntityQuad(vc, mat, norm,
-                            cx, cy, cz, 0.5F, 0.5F,
-                            cx, cy, cz, 0.5F, 0.5F,
-                            xo1, yo1, zo1, uo1, vo1,
-                            xo0, yo0, zo0, uo0, vo0,
-                            ri, gi, bi, ai);
-                } else {
-                    float xi0 = (float) (worldX + cosA[si] * radIn - camPos.x);
-                    float yi0 = (float) (ringY[step - 1][si] - camPos.y);
-                    float zi0 = (float) (worldZ + sinA[si] * radIn - camPos.z);
-                    float ui0 = 0.5F + 0.5F * fIn * uDir[si];
-                    float vi0 = 0.5F + 0.5F * fIn * vDir[si];
-
-                    float xi1 = (float) (worldX + cosA[sn] * radIn - camPos.x);
-                    float yi1 = (float) (ringY[step - 1][sn] - camPos.y);
-                    float zi1 = (float) (worldZ + sinA[sn] * radIn - camPos.z);
-                    float ui1 = 0.5F + 0.5F * fIn * uDir[sn];
-                    float vi1 = 0.5F + 0.5F * fIn * vDir[sn];
-
-                    emitEntityQuad(vc, mat, norm,
-                            xi0, yi0, zi0, ui0, vi0,
-                            xi1, yi1, zi1, ui1, vi1,
-                            xo1, yo1, zo1, uo1, vo1,
-                            xo0, yo0, zo0, uo0, vo0,
-                            ri, gi, bi, ai);
-                }
-            }
-        }
-        poseStack.popPose();
+        if (toByte(alpha) <= 1 || radius <= 0.04F) return;
+        new GroundSigilDecal(level, refY, yLift, poseStack.last(), camPos, vc,
+                GroundSigilDecal.Style.DISC, toByte(r), toByte(g), toByte(b), toByte(alpha))
+                .disc(worldX, worldZ, radius, rotRad);
     }
 
     /**
@@ -299,76 +203,9 @@ public final class GroundSigilRenderHelper {
         safeSegs = Math.min(safeSegs, 192);
         float rIn = Math.max(0.05F, radius - width * 0.5F);
         float rOut = radius + width * 0.5F;
-        // Split the band radially (<=0.15 block) so every vertex samples its own ground height;
-        // avoids the ring cutting through the vertical faces of snow layers / 1-block steps.
-        int bands = Math.max(2, Mth.ceil(Math.max(0.05F, width) / 0.15F));
-        bands = Math.min(bands, 16);
-
-        float[] cosA = new float[safeSegs];
-        float[] sinA = new float[safeSegs];
-        double[][] yGrid = new double[bands + 1][safeSegs];
-        for (int i = 0; i < safeSegs; i++) {
-            float ang = i * Mth.TWO_PI / safeSegs;
-            cosA[i] = Mth.cos(ang);
-            sinA[i] = Mth.sin(ang);
-        }
-        for (int sIdx = 0; sIdx <= bands; sIdx++) {
-            float rad = Mth.lerp(sIdx / (float) bands, rIn, rOut);
-            for (int i = 0; i < safeSegs; i++) {
-                yGrid[sIdx][i] = sampleGroundY(level, worldX + cosA[i] * rad,
-                        worldZ + sinA[i] * rad, refY, yLift);
-            }
-        }
-
-        poseStack.pushPose();
-        Matrix4f mat = poseStack.last().pose();
-        Matrix3f norm = poseStack.last().normal();
-        for (int sIdx = 0; sIdx < bands; sIdx++) {
-            float rad0 = Mth.lerp(sIdx / (float) bands, rIn, rOut);
-            float rad1 = Mth.lerp((sIdx + 1) / (float) bands, rIn, rOut);
-            int a0 = Math.round(a * (1.0F - sIdx / (float) bands));
-            int a1 = Math.round(a * (1.0F - (sIdx + 1) / (float) bands));
-            float v0 = sIdx / (float) bands;
-            float v1 = (sIdx + 1) / (float) bands;
-            for (int i = 0; i < safeSegs; i++) {
-                int n = (i + 1) % safeSegs;
-                float xi0 = (float) (worldX + cosA[i] * rad0 - camPos.x);
-                float yi0 = (float) (yGrid[sIdx][i] - camPos.y);
-                float zi0 = (float) (worldZ + sinA[i] * rad0 - camPos.z);
-                float xi1 = (float) (worldX + cosA[n] * rad0 - camPos.x);
-                float yi1 = (float) (yGrid[sIdx][n] - camPos.y);
-                float zi1 = (float) (worldZ + sinA[n] * rad0 - camPos.z);
-                float xo0 = (float) (worldX + cosA[i] * rad1 - camPos.x);
-                float yo0 = (float) (yGrid[sIdx + 1][i] - camPos.y);
-                float zo0 = (float) (worldZ + sinA[i] * rad1 - camPos.z);
-                float xo1 = (float) (worldX + cosA[n] * rad1 - camPos.x);
-                float yo1 = (float) (yGrid[sIdx + 1][n] - camPos.y);
-                float zo1 = (float) (worldZ + sinA[n] * rad1 - camPos.z);
-                double hMin = Math.min(Math.min(yGrid[sIdx][i], yGrid[sIdx][n]),
-                        Math.min(yGrid[sIdx + 1][i], yGrid[sIdx + 1][n]));
-                double hMax = Math.max(Math.max(yGrid[sIdx][i], yGrid[sIdx][n]),
-                        Math.max(yGrid[sIdx + 1][i], yGrid[sIdx + 1][n]));
-                if (hMax - hMin <= 0.26D && hMax - hMin > 1.0E-5D) {
-                    // Thin snow/carpet steps: keep the whole cell on the higher surface instead of
-                    // letting the diagonal dip into the block's vertical face.
-                    yi0 = (float) (hMax - camPos.y);
-                    yi1 = yi0;
-                    yo0 = yi0;
-                    yo1 = yi0;
-                }
-
-                vc.vertex(mat, xi0, yi0, zi0).color(r, g, b, a0).uv(0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
-                vc.vertex(mat, xi1, yi1, zi1).color(r, g, b, a0).uv(1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
-                vc.vertex(mat, xo1, yo1, zo1).color(r, g, b, a1).uv(1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
-                vc.vertex(mat, xo0, yo0, zo0).color(r, g, b, a1).uv(0, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
-
-                vc.vertex(mat, xi1, yi1, zi1).color(r, g, b, a0).uv(1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
-                vc.vertex(mat, xi0, yi0, zi0).color(r, g, b, a0).uv(0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
-                vc.vertex(mat, xo0, yo0, zo0).color(r, g, b, a1).uv(0, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
-                vc.vertex(mat, xo1, yo1, zo1).color(r, g, b, a1).uv(1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
-            }
-        }
-        poseStack.popPose();
+        GroundSigilDecal decal = new GroundSigilDecal(level, refY, yLift, poseStack.last(), camPos, vc,
+                GroundSigilDecal.Style.RING, r, g, b, a);
+        drawRing(decal, worldX, worldZ, rIn, rOut, safeSegs, safeSegs, 0);
     }
 
     /**
@@ -382,9 +219,8 @@ public final class GroundSigilRenderHelper {
         if (a <= 2 || radius <= 0.1F) {
             return;
         }
-        poseStack.pushPose();
-        Matrix4f mat = poseStack.last().pose();
-        Matrix3f norm = poseStack.last().normal();
+        GroundSigilDecal decal = new GroundSigilDecal(level, refY, yLift, poseStack.last(), camPos, vc,
+                GroundSigilDecal.Style.STAR, r, g, b, a);
 
         for (int tri = 0; tri < 2; tri++) {
             float offset = rotRad + tri * (Mth.PI / 3.0F);
@@ -403,8 +239,6 @@ public final class GroundSigilRenderHelper {
                 }
                 float nx = (float) (-dz / len * halfWidth);
                 float nz = (float) (dx / len * halfWidth);
-                // Subdivide each edge to <=0.30 block and sample the ground at ALL four corners of
-                // every strip piece; long 3-block segments used to cut through snow-layer faces.
                 int subSegs = (int) Math.max(4, Math.min(96, Math.ceil(len / 0.30D)));
 
                 for (int s = 0; s < subSegs; s++) {
@@ -414,38 +248,11 @@ public final class GroundSigilRenderHelper {
                     double wz0 = Mth.lerp(f0, sz, ez);
                     double wx1 = Mth.lerp(f1, sx, ex);
                     double wz1 = Mth.lerp(f1, sz, ez);
-
-                    float y0a = (float) (sampleGroundY(level, wx0 - nx, wz0 - nz, refY, yLift) - camPos.y);
-                    float y0b = (float) (sampleGroundY(level, wx0 + nx, wz0 + nz, refY, yLift) - camPos.y);
-                    float y1a = (float) (sampleGroundY(level, wx1 - nx, wz1 - nz, refY, yLift) - camPos.y);
-                    float y1b = (float) (sampleGroundY(level, wx1 + nx, wz1 + nz, refY, yLift) - camPos.y);
-
-                    float px0 = (float) (wx0 - camPos.x);
-                    float pz0 = (float) (wz0 - camPos.z);
-                    float px1 = (float) (wx1 - camPos.x);
-                    float pz1 = (float) (wz1 - camPos.z);
-                    float hMin = Math.min(Math.min(y0a, y0b), Math.min(y1a, y1b));
-                    float hMax = Math.max(Math.max(y0a, y0b), Math.max(y1a, y1b));
-                    if (hMax - hMin <= 0.26F && hMax - hMin > 1.0E-5F) {
-                        y0a = hMax;
-                        y0b = hMax;
-                        y1a = hMax;
-                        y1b = hMax;
-                    }
-
-                    vc.vertex(mat, px0 - nx, y0a, pz0 - nz).color(r, g, b, a).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
-                    vc.vertex(mat, px0 + nx, y0b, pz0 + nz).color(r, g, b, a).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
-                    vc.vertex(mat, px1 + nx, y1b, pz1 + nz).color(r, g, b, a).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
-                    vc.vertex(mat, px1 - nx, y1a, pz1 - nz).color(r, g, b, a).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, 1, 0).endVertex();
-
-                    vc.vertex(mat, px0 + nx, y0b, pz0 + nz).color(r, g, b, a).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
-                    vc.vertex(mat, px0 - nx, y0a, pz0 - nz).color(r, g, b, a).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
-                    vc.vertex(mat, px1 - nx, y1a, pz1 - nz).color(r, g, b, a).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
-                    vc.vertex(mat, px1 + nx, y1b, pz1 + nz).color(r, g, b, a).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0, -1, 0).endVertex();
+                    decal.strip(wx0 - nx, wz0 - nz, wx0 + nx, wz0 + nz,
+                            wx1 + nx, wz1 + nz, wx1 - nx, wz1 - nz);
                 }
             }
         }
-        poseStack.popPose();
     }
 
     /**
@@ -462,80 +269,26 @@ public final class GroundSigilRenderHelper {
         int safeTotal = Math.max(6, totalSegs);
         int drawSegs = Math.max(1, Math.round(safeTotal * Mth.clamp(frac, 0.0F, 1.0F)));
         float safeIn = Math.max(0.02F, Math.min(rInner, rOuter - 0.01F));
-        int pointCount = (drawSegs == safeTotal) ? safeTotal : (drawSegs + 1);
-        int bands = Math.max(2, Mth.ceil(Math.max(0.05F, rOuter - safeIn) / 0.15F));
-        bands = Math.min(bands, 16);
-
-        // Angular density based on the actual total angle (respect progress fill).
-        int maxAngles = Math.min(192, Mth.ceil((float) (Math.PI * 2.0D * rOuter) / 0.35F));
-        if (drawSegs == safeTotal && maxAngles > safeTotal) {
-            int newTotal = maxAngles;
-            safeTotal = newTotal;
-            drawSegs = newTotal;
-            pointCount = newTotal;
+        if (drawSegs == safeTotal) {
+            safeTotal = Math.max(safeTotal, Math.min(192, Mth.ceil(Mth.TWO_PI * rOuter / 0.35F)));
+            drawSegs = safeTotal;
         }
+        GroundSigilDecal decal = new GroundSigilDecal(level, refY, yLift, poseStack.last(), camPos, vc,
+                GroundSigilDecal.Style.COLOR, toByte(r), toByte(g), toByte(b), toByte(alpha));
+        drawRing(decal, worldX, worldZ, safeIn, rOuter, safeTotal, drawSegs, rotRad);
+    }
 
-        float[] cosA = new float[pointCount];
-        float[] sinA = new float[pointCount];
-        double[][] yGrid = new double[bands + 1][pointCount];
-        for (int i = 0; i < pointCount; i++) {
-            float ang = rotRad + i * Mth.TWO_PI / safeTotal;
-            cosA[i] = Mth.cos(ang);
-            sinA[i] = Mth.sin(ang);
+    private static void drawRing(GroundSigilDecal decal, double x, double z, float inner, float outer,
+                                 int total, int count, float rotation) {
+        float c = Mth.cos(rotation), s = Mth.sin(rotation);
+        for (int i = 1; i <= count; i++) {
+            float angle = i == total ? rotation : rotation + i * Mth.TWO_PI / total;
+            float nc = Mth.cos(angle), ns = Mth.sin(angle);
+            decal.strip(x + c * inner, z + s * inner, x + nc * inner, z + ns * inner,
+                    x + nc * outer, z + ns * outer, x + c * outer, z + s * outer);
+            c = nc;
+            s = ns;
         }
-        for (int sIdx = 0; sIdx <= bands; sIdx++) {
-            float rad = Mth.lerp(sIdx / (float) bands, safeIn, rOuter);
-            for (int i = 0; i < pointCount; i++) {
-                yGrid[sIdx][i] = sampleGroundY(level, worldX + cosA[i] * rad,
-                        worldZ + sinA[i] * rad, refY, yLift);
-            }
-        }
-
-        int ir = toByte(r);
-        int ig = toByte(g);
-        int ib = toByte(b);
-        int ia = toByte(alpha);
-
-        poseStack.pushPose();
-        Matrix4f mat = poseStack.last().pose();
-        for (int sIdx = 0; sIdx < bands; sIdx++) {
-            float rad0 = Mth.lerp(sIdx / (float) bands, safeIn, rOuter);
-            float rad1 = Mth.lerp((sIdx + 1) / (float) bands, safeIn, rOuter);
-            for (int i = 0; i < drawSegs; i++) {
-                int n = (drawSegs == safeTotal) ? ((i + 1) % safeTotal) : (i + 1);
-                float xi0 = (float) (worldX + cosA[i] * rad0 - camPos.x);
-                float yi0 = (float) (yGrid[sIdx][i] - camPos.y);
-                float zi0 = (float) (worldZ + sinA[i] * rad0 - camPos.z);
-
-                float xo0 = (float) (worldX + cosA[i] * rad1 - camPos.x);
-                float yo0 = (float) (yGrid[sIdx + 1][i] - camPos.y);
-                float zo0 = (float) (worldZ + sinA[i] * rad1 - camPos.z);
-
-                float xo1 = (float) (worldX + cosA[n] * rad1 - camPos.x);
-                float yo1 = (float) (yGrid[sIdx + 1][n] - camPos.y);
-                float zo1 = (float) (worldZ + sinA[n] * rad1 - camPos.z);
-
-                float xi1 = (float) (worldX + cosA[n] * rad0 - camPos.x);
-                float yi1 = (float) (yGrid[sIdx][n] - camPos.y);
-                float zi1 = (float) (worldZ + sinA[n] * rad0 - camPos.z);
-                double hMin = Math.min(Math.min(yGrid[sIdx][i], yGrid[sIdx][n]),
-                        Math.min(yGrid[sIdx + 1][i], yGrid[sIdx + 1][n]));
-                double hMax = Math.max(Math.max(yGrid[sIdx][i], yGrid[sIdx][n]),
-                        Math.max(yGrid[sIdx + 1][i], yGrid[sIdx + 1][n]));
-                if (hMax - hMin <= 0.26D && hMax - hMin > 1.0E-5D) {
-                    yi0 = (float) (hMax - camPos.y);
-                    yi1 = yi0;
-                    yo0 = yi0;
-                    yo1 = yi0;
-                }
-
-                vc.vertex(mat, xi0, yi0, zi0).color(ir, ig, ib, ia).endVertex();
-                vc.vertex(mat, xo0, yo0, zo0).color(ir, ig, ib, ia).endVertex();
-                vc.vertex(mat, xo1, yo1, zo1).color(ir, ig, ib, ia).endVertex();
-                vc.vertex(mat, xi1, yi1, zi1).color(ir, ig, ib, ia).endVertex();
-            }
-        }
-        poseStack.popPose();
     }
 
     /**
@@ -594,22 +347,6 @@ public final class GroundSigilRenderHelper {
             vc.vertex(mat, xi1, yi1, zi1).color(ir, ig, ib, ia).endVertex();
         }
         poseStack.popPose();
-    }
-
-    private static void emitEntityQuad(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
-                                       float x0, float y0, float z0, float u0, float v0,
-                                       float x1, float y1, float z1, float u1, float v1,
-                                       float x2, float y2, float z2, float u2, float v2,
-                                       float x3, float y3, float z3, float u3, float v3,
-                                       int r, int g, int b, int a) {
-        vc.vertex(mat, x0, y0, z0).color(r, g, b, a).uv(u0, v0)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-        vc.vertex(mat, x1, y1, z1).color(r, g, b, a).uv(u1, v1)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-        vc.vertex(mat, x2, y2, z2).color(r, g, b, a).uv(u2, v2)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
-        vc.vertex(mat, x3, y3, z3).color(r, g, b, a).uv(u3, v3)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_LIGHT).normal(norm, 0.0F, 1.0F, 0.0F).endVertex();
     }
 
     private static int toByte(float v) {

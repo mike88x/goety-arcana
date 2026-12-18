@@ -233,18 +233,16 @@ public final class SoulSiphonFX {
             float r = st.coreRadius * radiusScale;
             float rotRad = tAge * 2.6F * Mth.DEG_TO_RAD;
 
-            st.decal.prepare(level, ex, ey, ez, st.coreRadius * 1.02F);
-            st.decal.draw(poseStack.last(), camPos, buffers.getBuffer(transType),
-                    r, rotRad, 0.012, 85, 205, 255, 0.90F * intensity);
-            st.decal.draw(poseStack.last(), camPos, buffers.getBuffer(lightType),
-                    r * 1.02F, rotRad, 0.016, 116, 222, 255, 0.32F * intensity);
+            GroundSigilRenderHelper.emitTerrainFittedDisc(level, poseStack, camPos, buffers.getBuffer(transType),
+                    ex, ey, ez, r, rotRad, 0.012, 85 / 255F, 205 / 255F, 1F, 0.90F * intensity);
+            GroundSigilRenderHelper.emitTerrainFittedDisc(level, poseStack, camPos, buffers.getBuffer(lightType),
+                    ex, ey, ez, r * 1.02F, rotRad, 0.016, 116 / 255F, 222 / 255F, 1F, 0.32F * intensity);
         }
         buffers.endBatch(transType);
         buffers.endBatch(lightType);
     }
 
     private static final class CircleState {
-        final SoulSiphonDecal decal = new SoulSiphonDecal();
         static final float FADE_IN_TICKS = 7.0F;
         static final float FADE_OUT_TICKS = 7.0F;
         int durationTicks;
