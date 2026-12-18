@@ -16,7 +16,7 @@ import net.minecraftforge.fml.common.Mod;
  * - 独立于第三人称，绝不让视角跟着转 360° 晕屏
  * - 配合 3D 重型裂隙战镰挂点，保持准星视野清爽同时保留边缘锋芒质感
  * - 平A：右侧斜扫过屏幕下方再回位，准星区域始终清爽
- * - 蓄力：靠右下压横架 + 随进度微后拉 + 满蓄瞬间脉冲反馈
+ * - 蓄力：靠右上抬架刀 + 随进度略前送 + 满蓄瞬间前顶脉冲反馈
  * - 松手前劈：从蓄力位直接干脆斜劈向左下方并短暂顿滞
  */
 @Mod.EventBusSubscriber(modid = "goetyarcana", value = Dist.CLIENT)
@@ -37,7 +37,7 @@ public final class ScytheFirstPersonRender {
         // 原版 ItemInHandRenderer 已在外层包裹 pushPose/popPose，此处直接施加手部变换即可
         float pt = event.getPartialTick();
 
-        // 1. 右键蓄力：靠右微抬架刀（让 3D 发光月牙刃稳稳留在右半屏余光里，不再沉出屏幕底部）
+        // 1. 右键蓄力：靠右微抬架刀并向前送（让 3D 发光月牙刃稳稳留在右半屏余光里，不再沉出屏幕底部）
         if (data.chargeBlend > 0.01F) {
             float w = ScytheAnimationState.smoothstep(data.chargeBlend);
             float c = data.chargeProgress;
@@ -51,7 +51,7 @@ public final class ScytheFirstPersonRender {
             pose.translate(
                     (0.06F + 0.04F * c) * h * w,
                     (0.03F + 0.03F * c + tremor) * w,
-                    (0.04F + 0.06F * c - pulse) * w
+                    (-0.04F - 0.06F * c - pulse) * w
             );
             pose.mulPose(Axis.YP.rotationDegrees((-14.0F - 8.0F * c) * h * w));
             pose.mulPose(Axis.XP.rotationDegrees((-8.0F - 6.0F * c) * w));
@@ -77,7 +77,7 @@ public final class ScytheFirstPersonRender {
 
             float tx = Mth.lerp(slash, 0.10F, -0.32F) * h * back;
             float ty = Mth.lerp(slash, 0.06F, -0.28F) * back;
-            float tz = Mth.lerp(slash, 0.10F, -0.20F) * back;
+            float tz = Mth.lerp(slash, -0.10F, -0.20F) * back;
 
             pose.translate(tx, ty, tz);
             pose.mulPose(Axis.YP.rotationDegrees(Mth.lerp(slash, -22.0F, 48.0F) * h * back));
