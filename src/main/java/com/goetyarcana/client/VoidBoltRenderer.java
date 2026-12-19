@@ -4,6 +4,7 @@ import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.entity.VoidBoltEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.entity.ArrowRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
@@ -31,7 +32,11 @@ public class VoidBoltRenderer extends ArrowRenderer<VoidBoltEntity> {
             float t = entity.tickCount + partialTick;
             pose.translate(Mth.sin(t * 0.9F) * 0.02F, Mth.sin(t * 1.3F) * 0.015F, 0.0F);
         }
-        super.render(entity, yaw, partialTick, pose, buffers, light);
+        super.render(entity, yaw, partialTick, pose, buffers, entity.isInGround() ? light : LightTexture.FULL_BRIGHT);
+        if (entity.isHoming() && !entity.isInGround()) {
+            pose.mulPose(entityRenderDispatcher.cameraOrientation());
+            VoidMissileRenderer.drawCore(pose, buffers, (entity.tickCount + partialTick) * 18, 0.17F, 210);
+        }
         pose.popPose();
     }
 }

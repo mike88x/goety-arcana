@@ -66,6 +66,7 @@ public final class ClientEvents {
                 com.goetyarcana.client.renderer.InfernalFireballRenderer::new);
         event.registerEntityRenderer(ModEntities.SCYTHE_WAVE.get(), ScytheWaveRenderer::new);
         event.registerEntityRenderer(ModEntities.VOID_BOLT.get(), VoidBoltRenderer::new);
+        event.registerEntityRenderer(ModEntities.VOID_MISSILE.get(), VoidMissileRenderer::new);
         event.registerEntityRenderer(ModEntities.VOID_EXPLOSION.get(), VoidExplosionRenderer::new);
         event.registerEntityRenderer(ModEntities.BRAMBLE_SEED.get(), BrambleSeedRenderer::new);
         event.registerEntityRenderer(ModEntities.BRAMBLE_VINES.get(), BrambleVinesRenderer::new);

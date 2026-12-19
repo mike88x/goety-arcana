@@ -1,6 +1,7 @@
 package com.goetyarcana.event;
 
 import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.entity.VoidMissileEntity;
 import com.goetyarcana.log.ArcanaLog;
 import com.goetyarcana.registry.ModDamageTypes;
 import com.goetyarcana.registry.ModEffects;
@@ -304,14 +305,7 @@ public final class VoidArmorEvents {
                 e -> e != player && e != event.getEntity() && e.isAlive());
         java.util.Collections.shuffle(targets, new java.util.Random(player.getRandom().nextLong()));
         for (int i = 0; i < Math.min(count, targets.size()); i++) {
-            LivingEntity target = targets.get(i);
-            float damage = target.getMaxHealth() * 0.42F;
-            var source = ModDamageTypes.source(server, ModDamageTypes.VOID_BLAST, player, player);
-            target.invulnerableTime = 0;
-            target.hurt(source, damage);
-            server.sendParticles(com.goetyarcana.registry.ModParticles.VOID_FLAME.get(),
-                    target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
-                    12, 0.4D, 0.5D, 0.4D, 0.04D);
+            server.addFreshEntity(new VoidMissileEntity(server, player, event.getEntity(), targets.get(i), i));
         }
         server.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.ENDERMAN_TELEPORT,
                 net.minecraft.sounds.SoundSource.PLAYERS, 0.8F, 1.2F);

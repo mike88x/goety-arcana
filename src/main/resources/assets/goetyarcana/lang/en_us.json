@@ -38,6 +38,7 @@
   "effect.goetyarcana.void_blast_curse.description": "The mark left by a void blast that failed to kill: ordinary creatures cling to a single point of life, while bosses only make the next void creeper hit harder.",
   "entity.goetyarcana.enchanted_void_creeper_servant": "Enchanted Void Creeper Servant",
   "entity.goetyarcana.void_creeper": "Void Creeper",
+  "entity.goetyarcana.void_missile": "Void Missile",
   "item.goetyarcana.void_shard": "Void Shard",
   "item.goetyarcana.void_shard.info": "A fragment peeled out of a void creeper. Heavier than it looks and colder than it looks - hold it, and you can still feel a little hunger shifting inside.",
   "message.goetyarcana.void_creeper.stare": "Do not stare back.",

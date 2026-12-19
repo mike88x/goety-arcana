@@ -9,6 +9,7 @@ import com.goetyarcana.entity.SoulBurstEntity;
 import com.goetyarcana.entity.SoulArrowEntity;
 import com.goetyarcana.entity.SoulPhoenixEntity;
 import com.goetyarcana.entity.VoidBoltEntity;
+import com.goetyarcana.entity.VoidMissileEntity;
 import com.goetyarcana.entity.VoidCreeperServant;
 import com.goetyarcana.entity.VoidExplosionEntity;
 import net.minecraft.world.entity.EntityType;
@@ -151,6 +152,13 @@ public final class ModEntities {
                     .clientTrackingRange(16)
                     .updateInterval(1)
                     .build(GoetyArcanaMod.MOD_ID + ":void_explosion"));
+
+    public static final RegistryObject<EntityType<VoidMissileEntity>> VOID_MISSILE =
+            ENTITY_TYPES.register("void_missile", () -> EntityType.Builder
+                    .<VoidMissileEntity>of(VoidMissileEntity::new, MobCategory.MISC)
+                    .sized(0.4F, 0.4F).clientTrackingRange(8).updateInterval(1)
+                    .noSave().noSummon()
+                    .build(GoetyArcanaMod.MOD_ID + ":void_missile"));
 
     /** 处决 debuff 结束时的专属斩击动画 */
 

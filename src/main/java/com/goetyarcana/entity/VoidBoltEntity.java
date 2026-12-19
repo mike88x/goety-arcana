@@ -6,6 +6,9 @@ import com.goetyarcana.registry.ModItems;
 import com.goetyarcana.registry.ModParticles;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -60,12 +63,19 @@ public class VoidBoltEntity extends AbstractArrow {
     private Vec3 stuckHeading = Vec3.ZERO;
 
     /** 追踪 + 穿透模式（虚空长袍）。 */
-    private boolean homing;
+    private static final EntityDataAccessor<Boolean> HOMING =
+            SynchedEntityData.defineId(VoidBoltEntity.class, EntityDataSerializers.BOOLEAN);
     private int pierces;
     private final Set<Integer> piercedIds = new HashSet<>();
     @Nullable
     private LivingEntity trackTarget;
     private int retargetTimer;
+
+    @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(HOMING, false);
+    }
 
     public VoidBoltEntity(EntityType<? extends VoidBoltEntity> type, Level level) {
         super(type, level);
@@ -81,11 +91,11 @@ public class VoidBoltEntity extends AbstractArrow {
 
     /** 由 {@code VoidBoltItem#createArrow} 在射击者穿虚空长袍时调用。 */
     public void enableVoidRobeTracking() {
-        this.homing = true;
+        entityData.set(HOMING, true);
     }
 
     public boolean isHoming() {
-        return this.homing;
+        return entityData.get(HOMING);
     }
 
     public int getPierces() {
@@ -118,7 +128,7 @@ public class VoidBoltEntity extends AbstractArrow {
             }
         }
         if (!this.level().isClientSide
-                && ++this.fuse >= (this.homing ? FUSE_TICKS_HOMING : FUSE_TICKS)) {
+                && ++this.fuse >= (isHoming() ? FUSE_TICKS_HOMING : FUSE_TICKS)) {
             this.explode();
             return;
         }
@@ -134,12 +144,12 @@ public class VoidBoltEntity extends AbstractArrow {
             this.setDeltaMovement(Vec3.ZERO);
             return;
         }
-        if (!this.level().isClientSide && this.homing && !this.inGround) {
+        if (!this.level().isClientSide && isHoming() && !this.inGround) {
             this.steerToTarget();
         }
         Vec3 from = this.position();
         super.tick();
-        if (!this.level().isClientSide && this.homing && !this.inGround && !this.isRemoved()) {
+        if (!this.level().isClientSide && isHoming() && !this.inGround && !this.isRemoved()) {
             this.sweepPierce(from, this.position());
         }
     }
@@ -231,7 +241,7 @@ public class VoidBoltEntity extends AbstractArrow {
     @Override
     protected boolean canHitEntity(Entity candidate) {
         return super.canHitEntity(candidate)
-                && (!this.homing || !this.piercedIds.contains(candidate.getId()));
+                && (!isHoming() || !this.piercedIds.contains(candidate.getId()));
     }
 
     // ------------------------------------------------------------------
@@ -245,7 +255,7 @@ public class VoidBoltEntity extends AbstractArrow {
             super.onHitEntity(result);
             return;
         }
-        if (this.homing) {
+        if (isHoming()) {
             this.pierceThrough(living);
             return;
         }
@@ -360,14 +370,14 @@ public class VoidBoltEntity extends AbstractArrow {
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        tag.putBoolean("Homing", this.homing);
+        tag.putBoolean("Homing", isHoming());
         tag.putInt("Pierces", this.pierces);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        this.homing = tag.getBoolean("Homing");
+        entityData.set(HOMING, tag.getBoolean("Homing"));
         this.pierces = tag.getInt("Pierces");
     }
 

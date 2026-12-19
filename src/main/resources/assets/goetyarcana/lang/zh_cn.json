@@ -38,6 +38,7 @@
   "effect.goetyarcana.void_blast_curse.description": "被虚空爆炸撕过一次却没死的印记：普通怪物命只剩一线；首领则会让下一次虚空苦力怕炸得更狠。",
   "entity.goetyarcana.enchanted_void_creeper_servant": "附魔虚空苦力怕仆从",
   "entity.goetyarcana.void_creeper": "虚空苦力怕",
+  "entity.goetyarcana.void_missile": "虚空飞弹",
   "item.goetyarcana.void_shard": "虚空碎片",
   "item.goetyarcana.void_shard.info": "从虚空苦力怕身体里剥下来的碎片。它比看上去重，也比看上去冷——握住它时，你能感觉到那点饥饿还在轻轻动。",
   "message.goetyarcana.void_creeper.stare": "别盯着它看。",
