@@ -124,9 +124,7 @@ public final class AbyssalCollapseHandler {
                             net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION));
         }
 
-        // 施放反馈：极短微浮空 + 挥手
-        caster.setDeltaMovement(caster.getDeltaMovement().x, 0.25D, caster.getDeltaMovement().z);
-        caster.hurtMarked = true;
+        // 施放反馈：仅挥手（不再给施法者上抛，避免主技能一放就原地跳一下）
         caster.swing(InteractionHand.MAIN_HAND, true);
 
         AbyssalCollapseVisuals.spawnDomain(caster.serverLevel(),
