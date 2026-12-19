@@ -184,6 +184,23 @@ public final class ShriekNightManager {
         return data.altarX == pos.getX() && data.altarY == pos.getY() && data.altarZ == pos.getZ();
     }
 
+    /** 余能只够做一把武器：月下缝合完成时如果之夜已结束，立刻耗尽余能并熄灭石碑。 */
+    public static void consumeResidual(ServerLevel level) {
+        ServerLevel overworld = level.getServer().overworld();
+        Data data = data(level.getServer());
+        if (data.active || data.residualUntil <= overworld.getGameTime()) {
+            return;
+        }
+        data.residualUntil = 0L;
+        if (data.altarX != Integer.MIN_VALUE) {
+            BlockPos altarPos = new BlockPos(data.altarX, data.altarY, data.altarZ);
+            ShriekAltarBlock.setActive(overworld, altarPos, false);
+        }
+        data.setDirty();
+        overworld.getServer().getPlayerList().broadcastSystemMessage(
+                Component.translatable("message.goetyarcana.shriek_night.residual_spent"), false);
+    }
+
     /** 记录玩家最近建成的悲鸣石碑，供自然触发的尖啸之夜自动点亮。 */
     public static void noteAltar(ServerLevel level, BlockPos center) {
         if (!level.dimension().equals(Level.OVERWORLD)) {

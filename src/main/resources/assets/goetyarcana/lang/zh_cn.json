@@ -210,7 +210,7 @@
   "message.goetyarcana.shriek_altar.forge_busy": "悲鸣石碑正在进行月下缝合，请勿打断。",
   "subtitles.goetyarcana.resonant_shriek_beam": "蚀鸣共振死光：持续共鸣",
   "jei.goetyarcana.shriek_altar_forge.title": "尖啸祭坛 · 月下缝合",
-  "jei.goetyarcana.shriek_altar_forge.hint": "尖啸之夜中（或结束后半个游戏日内）集齐四材（手持任意一件）右键悲鸣石碑",
+  "jei.goetyarcana.shriek_altar_forge.hint": "尖啸之夜中或余能未散的半个游戏日内，手持任意一件四材右键悲鸣石碑",
   "jei.goetyarcana.shriekmaw.info": "无法在工作台直接合成。需于「尖啸之夜」期间，集齐哀嚎声囊、镇魂铁肋、虚空裂颚与畸变缝合核心，手持任意一件右键成型的悲鸣石碑触发 4 秒月下缝合重铸。",
   "jei.goetyarcana.shriek_organs.info": "「骸啸裂颚」月下缝合专属素材。可于悲鸣石碑旁在尖啸之夜耗 4 秒重铸为异形活体武器。",
   "item.goetyarcana.nightquell_ward": "静谧镇夜瓶",
@@ -282,5 +282,6 @@
   "message.goetyarcana.permafrost.no_soul": "灵魂能量不足以撑开永冬寒域。",
   "tooltip.goetyarcana.durability": "耐久：%s",
   "message.goetyarcana.shriek_night.residual": "悲鸣石碑仍留存裂月余能——半个游戏日内仍可进行月下缝合。",
-  "message.goetyarcana.shriek_night.residual_end": "悲鸣石碑的余能散尽了。"
+  "message.goetyarcana.shriek_night.residual_end": "悲鸣石碑的余能散尽了。",
+  "message.goetyarcana.shriek_night.residual_spent": "悲鸣石碑的余能已随这一次月下缝合耗尽。"
 }

@@ -210,7 +210,7 @@
   "message.goetyarcana.shriek_altar.forge_busy": "The Shriek Altar is already mid-stitching.",
   "subtitles.goetyarcana.resonant_shriek_beam": "Resonant Death Beam: Hum",
   "jei.goetyarcana.shriek_altar_forge.title": "Shriek Altar: Moon-Forge",
-  "jei.goetyarcana.shriek_altar_forge.hint": "Gather all 4 relics & right-click the Altar during a Shriek Night (or within half a game day after)",
+  "jei.goetyarcana.shriek_altar_forge.hint": "In a Shriek Night (or within half a game day after), right-click the Altar holding any one relic",
   "jei.goetyarcana.shriekmaw.info": "Cannot be crafted on a crafting table. During a Shriek Night, gather Wraith Vocal Sac, Soul-Cage Ribs, Rift-Stalker Maw, and Amalgam Soul Core, then right-click a formed Shriek Altar holding any one of them to moon-forge it over 4 seconds.",
   "jei.goetyarcana.shriek_organs.info": "Relic organ used in Shriek Altar Moon-Forging to stitch the living weapon Shriekmaw during a Shriek Night.",
   "item.goetyarcana.nightquell_ward": "Nightquell Ward",
@@ -282,5 +282,6 @@
   "message.goetyarcana.permafrost.no_soul": "Not enough soul energy to open the Permafrost Domain.",
   "tooltip.goetyarcana.durability": "Durability: %s",
   "message.goetyarcana.shriek_night.residual": "The Shriek Altar still holds residual Rift Moon energy - moon-forging remains possible for half a game day.",
-  "message.goetyarcana.shriek_night.residual_end": "The Shriek Altar's residual energy has faded."
+  "message.goetyarcana.shriek_night.residual_end": "The Shriek Altar's residual energy has faded.",
+  "message.goetyarcana.shriek_night.residual_spent": "The Shriek Altar's residual energy is spent on this moon-forging."
 }

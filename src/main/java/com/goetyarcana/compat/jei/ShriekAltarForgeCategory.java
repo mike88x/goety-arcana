@@ -33,7 +33,7 @@ public class ShriekAltarForgeCategory implements IRecipeCategory<ShriekAltarForg
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/gui/jei_shriek_altar_forge.png");
 
     private static final int WIDTH = 156;
-    private static final int HEIGHT = 84;
+    private static final int HEIGHT = 132;
     private static final int[][] ORGAN_SLOTS = {{9, 13}, {9, 34}, {9, 55}};
 
     private final IDrawable background;
@@ -87,7 +87,16 @@ public class ShriekAltarForgeCategory implements IRecipeCategory<ShriekAltarForg
                      GuiGraphics guiGraphics, double mouseX, double mouseY) {
         Component hint = recipe.conditionHint();
         if (hint != null) {
-            guiGraphics.drawCenteredString(Minecraft.getInstance().font, hint, WIDTH / 2, 72, 0x76ECFF);
+            var font = Minecraft.getInstance().font;
+            // Keep the condition hint inside the recipe panel: wrap at the panel width, draw
+            // centered in the extra lower band added to the background texture.
+            var lines = font.getSplitter().splitLines(hint, WIDTH - 12, net.minecraft.network.chat.Style.EMPTY);
+            int lineHeight = 10;
+            int maxLines = (HEIGHT - 82) / lineHeight;
+            for (int i = 0; i < lines.size() && i < maxLines; i++) {
+                guiGraphics.drawCenteredString(font, lines.get(i).getString(),
+                        WIDTH / 2, 82 + i * lineHeight, 0x76ECFF);
+            }
         }
     }
 }

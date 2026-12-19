@@ -142,6 +142,7 @@ public final class ShriekPhase4Handler {
                 level.addFreshEntity(entity);
                 level.playSound(null, pos, ModSounds.SHRIEKMAW_SHIELD_OPEN.get(),
                         net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 0.8F);
+                ShriekNightManager.consumeResidual(level);
                 level.getServer().getPlayerList().broadcastSystemMessage(
                         Component.translatable("message.goetyarcana.shriek_altar.forge_done"), false);
                 it.remove();
