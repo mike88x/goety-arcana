@@ -41,16 +41,15 @@ public class VoidBoltRenderer extends ArrowRenderer<VoidBoltEntity> {
             Vec3 dir = delta.lengthSqr() > 1.0E-5D ? delta.normalize() : Vec3.ZERO;
             float age = entity.tickCount + partialTick;
             boolean homing = entity.isHoming();
-            int trail = homing ? 4 : 3;
+            int trail = homing ? 9 : 7;
             for (int i = trail; i >= 0; i--) {
                 pose.pushPose();
-                pose.translate(-dir.x * i * 0.34D, -dir.y * i * 0.34D, -dir.z * i * 0.34D);
+                pose.translate(-dir.x * i * 0.26D, -dir.y * i * 0.26D, -dir.z * i * 0.26D);
                 pose.mulPose(entityRenderDispatcher.cameraOrientation());
-                float size = homing ? 0.17F - i * 0.022F : 0.115F - i * 0.018F;
-                int alpha = i == 0 ? (homing ? 235 : 190)
-                        : Math.max(30, (homing ? 150 : 115) - i * 32);
+                float size = homing ? 0.20F - i * 0.015F : 0.16F - i * 0.013F;
+                int alpha = i == 0 ? 255 : Math.max(45, 215 - i * 22);
                 VoidMissileRenderer.drawCore(pose, buffers, age * (homing ? 18 : 14),
-                        Math.max(0.045F, size), alpha);
+                        Math.max(0.055F, size), alpha);
                 pose.popPose();
             }
         }

@@ -108,7 +108,10 @@ public class VoidBoltEntity extends AbstractArrow {
             ServerLevel server = (ServerLevel) this.level();
             if (this.fuse % 2 == 0) {
                 server.sendParticles(ModParticles.VOID_FLAME.get(),
-                        this.getX(), this.getY(), this.getZ(), 2, 0.04D, 0.04D, 0.04D, 0.01D);
+                        this.getX(), this.getY(), this.getZ(), 4, 0.05D, 0.05D, 0.05D, 0.01D);
+                Vec3 tail = this.position().subtract(this.getDeltaMovement().scale(0.5D));
+                server.sendParticles(ModParticles.VOID_FLAME.get(),
+                        tail.x, tail.y, tail.z, 2, 0.03D, 0.03D, 0.03D, 0.0D);
                 double angle = this.fuse * 0.45D;
                 server.sendParticles(ModParticles.VOID_FLAME.get(),
                         this.getX() + Math.cos(angle) * 0.28D,
