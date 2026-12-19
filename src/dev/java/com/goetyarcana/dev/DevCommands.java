@@ -155,18 +155,13 @@ public final class DevCommands {
                                     return msg(ctx.getSource(), "blizzard=on");
                                 }))
                         .then(Commands.literal("frost_lich")
-                                .executes(ctx -> {
-                                    var src = ctx.getSource();
-                                    var player = src.getPlayer();
-                                    if (player == null) return fail(src, "需要玩家执行");
-                                    var level = (net.minecraft.server.level.ServerLevel) player.level();
-                                    var pos = player.blockPosition().relative(player.getDirection(), 8);
-                                    var lich = com.goetyarcana.registry.ModEntities.RIMECASTER_LICH.get().create(level);
-                                    if (lich == null) return fail(src, "create failed");
-                                    lich.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
-                                    level.addFreshEntity(lich);
-                                    return msg(src, "rimecaster spawned");
-                                }))
+                                .executes(ctx -> spawnFrostLich(ctx.getSource(), false))
+                                .then(Commands.literal("p2")
+                                        .executes(ctx -> spawnFrostLich(ctx.getSource(), true))))
+                        .then(Commands.literal("shriek_clear_cd")
+                                .executes(ctx -> msg(ctx.getSource(),
+                                        com.goetyarcana.event.ShriekNightManager.devClearCooldown(
+                                                ctx.getSource().getServer().overworld()))))
                         .then(Commands.literal("locate_cold")
                                 .then(Commands.argument("radius", IntegerArgumentType.integer(1000, 40000))
                                         .executes(ctx -> locateCold(ctx.getSource(),
@@ -483,8 +478,24 @@ public final class DevCommands {
                 inv.add(new ItemStack(com.goetyarcana.registry.ModItems.STALKER_VOID_MAW.get()));
                 inv.add(new ItemStack(com.goetyarcana.registry.ModItems.AMALGAM_HEART.get()));
             }
+            case "frost" -> {
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.RIMECASTER_CORE.get(), 8));
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.RIMEFALL_FOCUS.get()));
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.RIMECASTER_STAFF.get()));
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.EVERWINTER_PENDANT.get()));
+                inv.add(new ItemStack(com.goetyarcana.registry.ModItems.RIME_CALLER.get(), 4));
+                var f = new ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK);
+                f.enchant(com.goetyarcana.registry.ModEnchantments.FROSTBRAND.get(), 3);
+                inv.add(f);
+                var s = new ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK);
+                s.enchant(com.goetyarcana.registry.ModEnchantments.SHATTERSTRIKE.get(), 3);
+                inv.add(s);
+                var b = new ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK);
+                b.enchant(com.goetyarcana.registry.ModEnchantments.SNOWSTRIDER.get(), 2);
+                inv.add(b);
+            }
             default -> {
-                return fail(source, "kind: void/soul/shriekmaw");
+                return fail(source, "kind: void/soul/shriekmaw/frost");
             }
         }
         com.goetyarcana.combat.SoulArmor.setSoul(player, 50000);
@@ -536,7 +547,37 @@ public final class DevCommands {
                 + " tier=" + com.goetyarcana.event.ShriekNightManager.getDifficultyTier(level)
                 + " rifts=" + rifts + " special=" + special
                 + " elites=" + elites + " echoes=" + echoes;
+        var blizzardData = com.goetyarcana.event.BlizzardSavedData.get(level);
+        var frostLevel = source.getLevel();
+        var liches = frostLevel.getEntitiesOfClass(com.goetyarcana.entity.RimecasterLichEntity.class,
+                new AABB(center, center).inflate(64.0D));
+        String lichInfo = "0";
+        if (!liches.isEmpty()) {
+            var l = liches.get(0);
+            lichInfo = liches.size() + " hp=" + Math.round(l.getHealth())
+                    + " shield=" + (l.hasShield() ? String.valueOf(Math.round(l.getShieldHp())) : "off")
+                    + "/" + Math.round(l.getMaxShieldHp())
+                    + " act=" + l.getActionId() + " p2=" + l.isPhase2();
+        }
+        text += " blizzard=" + blizzardData.active + " lock=" + blizzardData.bossLocked
+                + " lich=" + lichInfo;
         return msg(source, text);
+    }
+
+    private static int spawnFrostLich(CommandSourceStack src, boolean phase2) {
+        var player = src.getPlayer();
+        if (player == null) return fail(src, "需要玩家执行");
+        var level = (net.minecraft.server.level.ServerLevel) player.level();
+        var pos = player.blockPosition().relative(player.getDirection(), 8);
+        var lich = com.goetyarcana.registry.ModEntities.RIMECASTER_LICH.get().create(level);
+        if (lich == null) return fail(src, "create failed");
+        lich.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
+        if (phase2) {
+            lich.setHealth(lich.getMaxHealth() * 0.45F);
+            lich.setAction(com.goetyarcana.entity.RimecasterLichEntity.ACTION_PHASE2_ASCEND, 70);
+        }
+        level.addFreshEntity(lich);
+        return msg(src, phase2 ? "rimecaster spawned (ascend)" : "rimecaster spawned");
     }
 
     private static int shriekTime(CommandSourceStack source, String phase) {

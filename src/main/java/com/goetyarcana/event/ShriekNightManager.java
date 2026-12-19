@@ -649,6 +649,16 @@ public final class ShriekNightManager {
         }
     }
 
+    /** dev：清除自然触发冷却，并允许下一次 13000~13200 窗口立即开始判定。 */
+    public static String devClearCooldown(ServerLevel level) {
+        Data data = data(level.getServer());
+        long day = day(level);
+        data.cooldownUntilDay = 0L;
+        data.lastRolledDay = day - 1L;
+        data.setDirty();
+        return "cooldown cleared (day=" + day + ", next natural roll at 13000-13200)";
+    }
+
     /** 供 dev 命令使用。 */
     public static String devToggle(ServerLevel level, boolean on) {
         if (on) {
