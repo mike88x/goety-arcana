@@ -150,3 +150,4 @@
 - [ ] 黑书补「爱既是恨 / 恨既是爱」与两个催化剂的条目
 - [ ] 给凛冬霜巫制作专属战斗曲目 BGM 与客户端淡入淡出播放控制（低优先级，后续再补）
 - [x] 尖啸 Boss 血条与 Jade 浮窗避让：已由 `computeTargetTopOffset` 按药水状态行数动态下移（2026-12-18 拼骸精修）
+> 寻渊魂盘 `goetyarcana:soul_wayfinder` 已接入：`SoulWayfinderItem` 右键（60t 冷却，仅主世界）按 `goetyarcana:soul_sanctum_locator` 标签定位最近圣所，动作栏提示八向/距离与三档文案，并从手心放出约 14 格青白引魂星轨（<40 格斜指地下）；配方/模型/贴图/语言键已合入。

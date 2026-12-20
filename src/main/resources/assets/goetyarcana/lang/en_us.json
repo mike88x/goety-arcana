@@ -292,5 +292,20 @@
   "entity.goetyarcana.soul_cantor": "Soul Cantor",
   "tooltip.goetyarcana.soul_rift_key.desc": "Forged of obsidian iron and proof against flame. Used to awaken the keystone deep within the Soul Sanctum.",
   "message.goetyarcana.soul_rift_keystone.dormant": "The keystone resonates dimly, awaiting an obsidian-forged key...",
-  "message.goetyarcana.soul_rift_keystone.not_ready": "The key answers the lock, yet the far shore has not yet awakened."
+  "message.goetyarcana.soul_rift_keystone.not_ready": "The key answers the lock, yet the far shore has not yet awakened.",
+  "item.goetyarcana.soul_wayfinder": "Soul Wayfinder",
+  "tooltip.goetyarcana.soul_wayfinder.desc": "Right-click to cast a soul trail toward the nearest Soul Sanctum (Overworld only).",
+  "message.goetyarcana.soul_wayfinder.wrong_dim": "The wayfinder falls silent beyond the Overworld.",
+  "message.goetyarcana.soul_wayfinder.not_found": "No Soul Sanctum echoes within range.",
+  "message.goetyarcana.soul_wayfinder.far": "The needle points %s (~%s blocks away)...",
+  "message.goetyarcana.soul_wayfinder.near": "The needle trembles! %s, ~%s blocks away!",
+  "message.goetyarcana.soul_wayfinder.here": "The needle plunges downward — the sanctum lies right beneath your feet!",
+  "message.goetyarcana.soul_wayfinder.dir.east": "east",
+  "message.goetyarcana.soul_wayfinder.dir.south_east": "southeast",
+  "message.goetyarcana.soul_wayfinder.dir.south": "south",
+  "message.goetyarcana.soul_wayfinder.dir.south_west": "southwest",
+  "message.goetyarcana.soul_wayfinder.dir.west": "west",
+  "message.goetyarcana.soul_wayfinder.dir.north_west": "northwest",
+  "message.goetyarcana.soul_wayfinder.dir.north": "north",
+  "message.goetyarcana.soul_wayfinder.dir.north_east": "northeast"
 }

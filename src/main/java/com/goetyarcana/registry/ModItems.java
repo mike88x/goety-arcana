@@ -3,6 +3,7 @@ package com.goetyarcana.registry;
 import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.item.SoulBurstFocus;
 import com.goetyarcana.item.SoulRiftKeyItem;
+import com.goetyarcana.item.SoulWayfinderItem;
 import net.minecraft.world.item.BlockItem;
 import com.goetyarcana.item.VoidBoltItem;
 import com.goetyarcana.item.VoidCrossbowItem;
@@ -30,6 +31,7 @@ public final class ModItems {
     public static final RegistryObject<Item> SOUL_RIFT_KEYSTONE = ITEMS.register("soul_rift_keystone",
             () -> new BlockItem(ModBlocks.SOUL_RIFT_KEYSTONE.get(), new Item.Properties()));
     public static final RegistryObject<Item> SOUL_RIFT_KEY = ITEMS.register("soul_rift_key", SoulRiftKeyItem::new);
+    public static final RegistryObject<Item> SOUL_WAYFINDER = ITEMS.register("soul_wayfinder", SoulWayfinderItem::new);
 
     /** 虚空合金：虚空套的合成材料。 */
     public static final RegistryObject<Item> VOID_ALLOY_INGOT =

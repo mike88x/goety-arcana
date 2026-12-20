@@ -292,5 +292,20 @@
   "entity.goetyarcana.soul_cantor": "蚀魂咏者",
   "tooltip.goetyarcana.soul_rift_key.desc": "以暗曜玄铁淬炼的界钥，纵坠烈火亦不损毁。用于唤醒魂渊古圣所深处的裂隙锁眼。",
   "message.goetyarcana.soul_rift_keystone.dormant": "锁眼核心发出低沉的共鸣，似乎等待着某种暗曜界钥……",
-  "message.goetyarcana.soul_rift_keystone.not_ready": "界钥与锁眼骤然共鸣，但彼岸的通道尚未苏醒。"
+  "message.goetyarcana.soul_rift_keystone.not_ready": "界钥与锁眼骤然共鸣，但彼岸的通道尚未苏醒。",
+  "item.goetyarcana.soul_wayfinder": "寻渊魂盘",
+  "tooltip.goetyarcana.soul_wayfinder.desc": "右键释放引魂星轨，指引最近的魂渊古圣所（仅主世界）。",
+  "message.goetyarcana.soul_wayfinder.wrong_dim": "魂盘在异界失去了共鸣，请在主世界中使用。",
+  "message.goetyarcana.soul_wayfinder.not_found": "四周百余区块内未感应到魂渊古圣所的波动。",
+  "message.goetyarcana.soul_wayfinder.far": "魂盘指向%s（约 %s 格外），彼处隐约传来寒寂回响……",
+  "message.goetyarcana.soul_wayfinder.near": "魂盘剧烈震颤：%s方向约 %s 格处藏有古圣所！",
+  "message.goetyarcana.soul_wayfinder.here": "魂盘指针陡然垂落——圣所就在脚下深处！",
+  "message.goetyarcana.soul_wayfinder.dir.east": "东",
+  "message.goetyarcana.soul_wayfinder.dir.south_east": "东南",
+  "message.goetyarcana.soul_wayfinder.dir.south": "南",
+  "message.goetyarcana.soul_wayfinder.dir.south_west": "西南",
+  "message.goetyarcana.soul_wayfinder.dir.west": "西",
+  "message.goetyarcana.soul_wayfinder.dir.north_west": "西北",
+  "message.goetyarcana.soul_wayfinder.dir.north": "北",
+  "message.goetyarcana.soul_wayfinder.dir.north_east": "东北"
 }
