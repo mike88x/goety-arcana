@@ -50,6 +50,8 @@ public final class ClientEvents {
                 com.goetyarcana.client.renderer.IceBarrierPillarRenderer::new);
         event.registerEntityRenderer(ModEntities.FROST_ORB.get(),
                 com.goetyarcana.client.renderer.FrostOrbRenderer::new);
+        event.registerEntityRenderer(ModEntities.SOUL_BULWARK.get(), com.goetyarcana.client.renderer.SoulBulwarkRenderer::new);
+        event.registerEntityRenderer(ModEntities.SOUL_CANTOR.get(), com.goetyarcana.client.renderer.SoulCantorRenderer::new);
         event.registerEntityRenderer(ModEntities.SHRIEK_AMALGAM.get(),
                 com.goetyarcana.client.renderer.ShriekAmalgamRenderer::new);
         event.registerEntityRenderer(ModEntities.SHRIEK_WRAITH.get(),
@@ -82,6 +84,10 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void registerLayerDefinitions(
             net.minecraftforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(com.goetyarcana.client.model.SoulBulwarkModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.SoulBulwarkModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.SoulCantorModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.SoulCantorModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.RimecasterStaffModel.LAYER_LOCATION,
                 com.goetyarcana.client.model.RimecasterStaffModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.RimecasterLichModel.LAYER_LOCATION,

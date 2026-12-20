@@ -1,6 +1,7 @@
 package com.goetyarcana.registry;
 
 import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.block.SoulRiftKeystoneBlock;
 import com.goetyarcana.block.VoidCreeperHeadBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
@@ -15,6 +16,15 @@ public final class ModBlocks {
 
     public static final DeferredRegister<Block> BLOCKS =
             DeferredRegister.create(ForgeRegistries.BLOCKS, GoetyArcanaMod.MOD_ID);
+
+    public static final RegistryObject<Block> SOUL_RIFT_STONE = BLOCKS.register("soul_rift_stone",
+            () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.DEEPSLATE)
+                    .sound(SoundType.DEEPSLATE).strength(6.0F, 1200.0F)
+                    .requiresCorrectToolForDrops().lightLevel(state -> 6)));
+    public static final RegistryObject<Block> SOUL_RIFT_KEYSTONE = BLOCKS.register("soul_rift_keystone",
+            () -> new SoulRiftKeystoneBlock(BlockBehaviour.Properties.of().mapColor(MapColor.DEEPSLATE)
+                    .sound(SoundType.DEEPSLATE).strength(10.0F, 1200.0F).requiresCorrectToolForDrops()
+                    .lightLevel(state -> state.getValue(SoulRiftKeystoneBlock.LIT) ? 15 : 4)));
 
     /** 虚空苦力怕头颅 */
     public static final RegistryObject<Block> VOID_CREEPER_HEAD =

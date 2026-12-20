@@ -49,6 +49,9 @@ public final class ModCreativeTabs {
         output.accept(ModItems.SHRIEK_WRAITH_SPAWN_EGG.get());
         output.accept(ModItems.SHRIEK_LANTERNBEARER_SPAWN_EGG.get());
         output.accept(ModItems.RIFT_STALKER_SPAWN_EGG.get());
+        output.accept(ModItems.SOUL_RIFT_STONE.get());
+        output.accept(ModItems.SOUL_RIFT_KEYSTONE.get());
+        output.accept(ModItems.SOUL_RIFT_KEY.get());
         output.accept(ModItems.SHRIEK_ALTAR.get());
         output.accept(ModItems.SHRIEK_PILLAR.get());
         output.accept(ModItems.SHRIEK_BRAZIER.get());

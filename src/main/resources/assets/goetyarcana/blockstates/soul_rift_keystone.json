@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "goetyarcana:block/soul_rift_keystone"
+    },
+    "lit=true": {
+      "model": "goetyarcana:block/soul_rift_keystone_lit"
+    }
+  }
+}

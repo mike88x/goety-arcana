@@ -1,0 +1,14 @@
+{
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "goetyarcana:soul_sanctum",
+        "processors": "goetyarcana:soul_sanctum_weathering",
+        "projection": "rigid"
+      }
+    }
+  ]
+}

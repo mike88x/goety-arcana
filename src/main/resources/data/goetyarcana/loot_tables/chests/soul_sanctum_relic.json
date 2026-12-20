@@ -1,0 +1,123 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{title:\"守门人残卷\",author:\"无名守门人\",generation:1,resolved:1b,pages:['{\"text\": \"【守门人残卷 · 其一】\\\\n\\\\n我等在荒林深处凿开岩层，以黑曜石盲墙遮蔽圣池。\\\\n\\\\n凡只求浮财而误入残塔者，止步于玄碑前便会转身离去；唯有循着暗廊绕行至此之人，方得见此残卷。\"}','{\"text\": \"【守门人残卷 · 其二】\\\\n\\\\n门后并非普通的祭坛，而是通往魂渊彼岸的八角裂隙圣池。\\\\n\\\\n四根刻符魂柱向内收束，正中嵌着一枚菱形锁眼核心——它沉睡已久，仍在等待与它相契的界钥。\"}','{\"text\": \"【守门人残卷 · 其三】\\\\n\\\\n两位黑魂守卫自古共契：\\\\n重卫持盾立于前，替咏者承受六成伤害；\\\\n咏者隐于后方，优先引导青火为重卫续魂回血。\\\\n\\\\n若拉开距离断其羁绊，或击破重盾、打断吟唱，便能破此铁阵。\"}','{\"text\": \"【守门人残卷 · 终】\\\\n\\\\n二卫尽数陨落之时，以暗曜玄铁与幽紫耐火边淬炼的「魂渊界钥」便会显现——纵坠烈火与岩浆亦不会焚毁。\\\\n\\\\n将界钥嵌入裂隙圣池中央的锁眼，便能唤醒彼岸的低语。\"}']}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.15
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "goetyarcana:soul_rift_key"
+        }
+      ]
+    },
+    {
+      "rolls": {
+        "min": 3,
+        "max": 5
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "goetyarcana:soul_iron_ingot",
+          "weight": 6,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 2,
+                "max": 5
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "goetyarcana:void_shard",
+          "weight": 4,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 1,
+                "max": 3
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "goetyarcana:void_alloy_ingot",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:echo_shard",
+          "weight": 4,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 1,
+                "max": 3
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:crying_obsidian",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 2,
+                "max": 4
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:book",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:enchant_randomly"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

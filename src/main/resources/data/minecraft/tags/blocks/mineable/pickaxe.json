@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
+    "goetyarcana:soul_rift_stone",
+    "goetyarcana:soul_rift_keystone",
     "goetyarcana:shriek_altar",
     "goetyarcana:shriek_pillar",
     "goetyarcana:shriek_brazier"

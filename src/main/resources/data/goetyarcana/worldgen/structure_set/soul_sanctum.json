@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "goetyarcana:soul_sanctum",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 64,
+    "separation": 28,
+    "salt": 592841731
+  }
+}

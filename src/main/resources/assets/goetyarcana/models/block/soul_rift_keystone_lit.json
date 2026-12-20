@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "goetyarcana:block/soul_rift_keystone_top_lit",
+    "side": "goetyarcana:block/soul_rift_keystone_side_lit"
+  }
+}

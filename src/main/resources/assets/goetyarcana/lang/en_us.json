@@ -284,5 +284,13 @@
   "tooltip.goetyarcana.durability": "Durability: %s",
   "message.goetyarcana.shriek_night.residual": "The Shriek Altar still holds residual Rift Moon energy - moon-forging remains possible for half a game day.",
   "message.goetyarcana.shriek_night.residual_end": "The Shriek Altar's residual energy has faded.",
-  "message.goetyarcana.shriek_night.residual_spent": "The Shriek Altar's residual energy is spent on this moon-forging."
+  "message.goetyarcana.shriek_night.residual_spent": "The Shriek Altar's residual energy is spent on this moon-forging.",
+  "block.goetyarcana.soul_rift_stone": "Soul Rift Stone",
+  "block.goetyarcana.soul_rift_keystone": "Soul Rift Keystone",
+  "item.goetyarcana.soul_rift_key": "Soul Rift Key",
+  "entity.goetyarcana.soul_bulwark": "Soul Bulwark",
+  "entity.goetyarcana.soul_cantor": "Soul Cantor",
+  "tooltip.goetyarcana.soul_rift_key.desc": "Forged of obsidian iron and proof against flame. Used to awaken the keystone deep within the Soul Sanctum.",
+  "message.goetyarcana.soul_rift_keystone.dormant": "The keystone resonates dimly, awaiting an obsidian-forged key...",
+  "message.goetyarcana.soul_rift_keystone.not_ready": "The key answers the lock, yet the far shore has not yet awakened."
 }

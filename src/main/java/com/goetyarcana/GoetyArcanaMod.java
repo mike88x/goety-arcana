@@ -57,6 +57,10 @@ public class GoetyArcanaMod {
                         net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                         com.goetyarcana.entity.VoidCreeper::checkSpawnRules)));
         com.goetyarcana.registry.ModEnchantments.ENCHANTMENTS.register(modBus);
+        modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) -> {
+            event.put(ModEntities.SOUL_BULWARK.get(), com.goetyarcana.entity.SoulBulwarkEntity.createAttributes().build());
+            event.put(ModEntities.SOUL_CANTOR.get(), com.goetyarcana.entity.SoulCantorEntity.createAttributes().build());
+        });
 
         modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) ->
                 event.put(com.goetyarcana.registry.ModEntities.SHRIEK_AMALGAM.get(),

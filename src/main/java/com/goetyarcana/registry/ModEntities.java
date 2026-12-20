@@ -6,6 +6,8 @@ import com.goetyarcana.entity.BrimstoneRainEntity;
 import com.goetyarcana.entity.InfernalFireballEntity;
 import com.goetyarcana.entity.InfernalPillarEntity;
 import com.goetyarcana.entity.SoulBurstEntity;
+import com.goetyarcana.entity.SoulBulwarkEntity;
+import com.goetyarcana.entity.SoulCantorEntity;
 import com.goetyarcana.entity.SoulArrowEntity;
 import com.goetyarcana.entity.SoulPhoenixEntity;
 import com.goetyarcana.entity.VoidBoltEntity;
@@ -23,6 +25,15 @@ public final class ModEntities {
 
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, GoetyArcanaMod.MOD_ID);
+
+    public static final RegistryObject<EntityType<SoulBulwarkEntity>> SOUL_BULWARK =
+            ENTITY_TYPES.register("soul_bulwark", () -> EntityType.Builder
+                    .of(SoulBulwarkEntity::new, MobCategory.MONSTER).sized(1.1F, 2.5F)
+                    .build(GoetyArcanaMod.MOD_ID + ":soul_bulwark"));
+    public static final RegistryObject<EntityType<SoulCantorEntity>> SOUL_CANTOR =
+            ENTITY_TYPES.register("soul_cantor", () -> EntityType.Builder
+                    .of(SoulCantorEntity::new, MobCategory.MONSTER).sized(0.85F, 2.55F)
+                    .build(GoetyArcanaMod.MOD_ID + ":soul_cantor"));
 
     public static final RegistryObject<EntityType<com.goetyarcana.entity.RimecasterLichEntity>> RIMECASTER_LICH =
             ENTITY_TYPES.register("rimecaster_lich", () -> EntityType.Builder

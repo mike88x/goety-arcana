@@ -2,6 +2,8 @@ package com.goetyarcana.registry;
 
 import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.item.SoulBurstFocus;
+import com.goetyarcana.item.SoulRiftKeyItem;
+import net.minecraft.world.item.BlockItem;
 import com.goetyarcana.item.VoidBoltItem;
 import com.goetyarcana.item.VoidCrossbowItem;
 import com.goetyarcana.item.VoidScytheItem;
@@ -22,6 +24,12 @@ public final class ModItems {
 
     public static final DeferredRegister<Item> ITEMS =
             DeferredRegister.create(ForgeRegistries.ITEMS, GoetyArcanaMod.MOD_ID);
+
+    public static final RegistryObject<Item> SOUL_RIFT_STONE = ITEMS.register("soul_rift_stone",
+            () -> new BlockItem(ModBlocks.SOUL_RIFT_STONE.get(), new Item.Properties()));
+    public static final RegistryObject<Item> SOUL_RIFT_KEYSTONE = ITEMS.register("soul_rift_keystone",
+            () -> new BlockItem(ModBlocks.SOUL_RIFT_KEYSTONE.get(), new Item.Properties()));
+    public static final RegistryObject<Item> SOUL_RIFT_KEY = ITEMS.register("soul_rift_key", SoulRiftKeyItem::new);
 
     /** 虚空合金：虚空套的合成材料。 */
     public static final RegistryObject<Item> VOID_ALLOY_INGOT =

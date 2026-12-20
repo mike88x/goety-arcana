@@ -284,5 +284,13 @@
   "tooltip.goetyarcana.durability": "耐久：%s",
   "message.goetyarcana.shriek_night.residual": "悲鸣石碑仍留存裂月余能——半个游戏日内仍可进行月下缝合。",
   "message.goetyarcana.shriek_night.residual_end": "悲鸣石碑的余能散尽了。",
-  "message.goetyarcana.shriek_night.residual_spent": "悲鸣石碑的余能已随这一次月下缝合耗尽。"
+  "message.goetyarcana.shriek_night.residual_spent": "悲鸣石碑的余能已随这一次月下缝合耗尽。",
+  "block.goetyarcana.soul_rift_stone": "蚀魂符石",
+  "block.goetyarcana.soul_rift_keystone": "魂渊锁眼核心",
+  "item.goetyarcana.soul_rift_key": "魂渊界钥",
+  "entity.goetyarcana.soul_bulwark": "蚀魂重卫",
+  "entity.goetyarcana.soul_cantor": "蚀魂咏者",
+  "tooltip.goetyarcana.soul_rift_key.desc": "以暗曜玄铁淬炼的界钥，纵坠烈火亦不损毁。用于唤醒魂渊古圣所深处的裂隙锁眼。",
+  "message.goetyarcana.soul_rift_keystone.dormant": "锁眼核心发出低沉的共鸣，似乎等待着某种暗曜界钥……",
+  "message.goetyarcana.soul_rift_keystone.not_ready": "界钥与锁眼骤然共鸣，但彼岸的通道尚未苏醒。"
 }
