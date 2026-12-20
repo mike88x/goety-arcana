@@ -189,15 +189,15 @@ public class SoulCantorModel extends EntityModel<SoulCantorEntity> {
         PartDefinition grimoire = left_arm.addOrReplaceChild("grimoire",
                 CubeListBuilder.create()
                         .texOffs(22, 44).addBox(-1.0F, -3.0F, -1.0F, 2.0F, 7.0F, 1.0F)
-                , PartPose.offsetAndRotation(2.2F, 4.6F, -6.8F, 1.22F, 0.18F, 0.0F));
+                , PartPose.offsetAndRotation(2.2F, 4.6F, -6.8F, 1.22F, -0.22F, 0.0F));
         grimoire.addOrReplaceChild("book_page_l",
                 CubeListBuilder.create()
                         .texOffs(78, 44).addBox(-4.0F, -3.0F, -1.0F, 4.0F, 6.0F, 1.0F)
-                , PartPose.offsetAndRotation(-1.0F, 0.0F, 0.0F, 0.0F, -0.42F, 0.0F));
+                , PartPose.offsetAndRotation(-1.0F, 0.0F, 0.0F, 0.0F, 0.42F, 0.0F));
         grimoire.addOrReplaceChild("book_page_r",
                 CubeListBuilder.create()
                         .texOffs(89, 44).addBox(0.0F, -3.0F, -1.0F, 4.0F, 6.0F, 1.0F)
-                , PartPose.offsetAndRotation(1.0F, 0.0F, 0.0F, 0.0F, 0.42F, 0.0F));
+                , PartPose.offsetAndRotation(1.0F, 0.0F, 0.0F, 0.0F, -0.42F, 0.0F));
 
         return LayerDefinition.create(mesh, 128, 128);
     }
@@ -257,12 +257,14 @@ public class SoulCantorModel extends EntityModel<SoulCantorEntity> {
         this.spiritTail.xRot = 0.35F + Mth.sin(ageInTicks * (tempo * 1.4F)) * 0.24F;
         this.spiritTail.zRot = Mth.cos(ageInTicks * tempo) * 0.14F;
 
-        // 默认复位手臂与香炉杆
+        // 默认复位手臂、香炉杆与圣典倾角
         this.rightArm.yRot = 0.0F;
         this.rightArm.zRot = 0.08F;
         this.censerRod.xRot = 0.52F;
         this.leftArm.yRot = 0.0F;
         this.leftArm.zRot = -0.10F;
+        this.grimoire.xRot = 1.22F;
+        this.grimoire.yRot = -0.22F;
 
         // 1. 殉情狂暴变身演出（24 -> 0）：浮高仰首悲鸣、双臂外展、飘带狂舞、书页剧烈翻动
         if (enrageAnim > 0) {
@@ -277,9 +279,10 @@ public class SoulCantorModel extends EntityModel<SoulCantorEntity> {
             this.leftArm.xRot = -1.52F * p - 0.35F;
             this.leftArm.zRot = -0.48F * p;
             this.grimoire.y = 2.4F + Mth.sin(ageInTicks * 0.55F) * 0.85F;
+            this.grimoire.xRot = 1.22F + 1.15F * p;
             float flap = 0.28F + Mth.sin(ageInTicks * 0.72F) * 0.32F;
-            this.bookPageL.yRot = -flap;
-            this.bookPageR.yRot = flap;
+            this.bookPageL.yRot = flap;
+            this.bookPageR.yRot = -flap;
             this.ribbonLUpper.xRot += 0.42F * p;
             this.ribbonRUpper.xRot += 0.42F * p;
             this.veilBack.xRot += 0.35F * p;
@@ -299,9 +302,10 @@ public class SoulCantorModel extends EntityModel<SoulCantorEntity> {
             this.censerChain.zRot = Mth.cos(ageInTicks * 0.38F) * 0.24F;
             this.leftArm.xRot = -0.92F - 0.22F * arc;
             this.grimoire.y = 3.2F - 0.65F * arc;
+            this.grimoire.xRot = 1.48F + 0.16F * arc;
             float flap = 0.18F + Mth.sin(ageInTicks * 0.48F) * 0.24F;
-            this.bookPageL.yRot = -flap;
-            this.bookPageR.yRot = flap;
+            this.bookPageL.yRot = flap;
+            this.bookPageR.yRot = -flap;
             return;
         }
 
@@ -314,9 +318,10 @@ public class SoulCantorModel extends EntityModel<SoulCantorEntity> {
             this.censerChain.zRot = Mth.cos(ageInTicks * 0.22F) * 0.26F;
             this.leftArm.xRot = -1.10F + Mth.cos(ageInTicks * 0.16F) * 0.08F;
             this.grimoire.y = 2.8F + Mth.sin(ageInTicks * 0.24F) * 0.75F;
+            this.grimoire.xRot = 1.58F;
             float flap = 0.22F + Mth.sin(ageInTicks * 0.28F) * 0.22F;
-            this.bookPageL.yRot = -flap;
-            this.bookPageR.yRot = flap;
+            this.bookPageL.yRot = flap;
+            this.bookPageR.yRot = -flap;
             return;
         }
 
@@ -329,8 +334,8 @@ public class SoulCantorModel extends EntityModel<SoulCantorEntity> {
         this.leftArm.xRot = (enraged ? -0.82F : -0.62F) + Mth.cos(ageInTicks * idleSpd) * (enraged ? 0.12F : 0.07F);
         this.grimoire.y = (enraged ? 3.7F : 4.5F) + Mth.sin(ageInTicks * idleSpd) * (enraged ? 0.65F : 0.40F);
         float flap = (enraged ? 0.28F : 0.42F) + Mth.sin(ageInTicks * (idleSpd * 0.9F)) * (enraged ? 0.18F : 0.08F);
-        this.bookPageL.yRot = -flap;
-        this.bookPageR.yRot = flap;
+        this.bookPageL.yRot = flap;
+        this.bookPageR.yRot = -flap;
     }
 
     @Override
