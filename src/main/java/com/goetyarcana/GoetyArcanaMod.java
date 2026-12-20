@@ -42,6 +42,7 @@ public class GoetyArcanaMod {
         }
         ModItems.register(modBus);
         ModBlocks.register(modBus);
+        com.goetyarcana.registry.ModStructurePoolElements.POOL_ELEMENTS.register(modBus);
         ModEntities.register(modBus);
         ModEffects.register(modBus);
         ModParticles.register(modBus);

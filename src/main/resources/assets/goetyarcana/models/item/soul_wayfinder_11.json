@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "goetyarcana:item/soul_wayfinder_base",
+    "layer1": "goetyarcana:item/soul_wayfinder_ring",
+    "layer2": "goetyarcana:item/soul_wayfinder_needle_11"
+  }
+}

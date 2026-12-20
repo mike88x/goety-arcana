@@ -2,9 +2,12 @@ package com.goetyarcana.client;
 
 import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.VoidScytheBalance;
+import com.goetyarcana.item.SoulWayfinderItem;
 import com.goetyarcana.registry.ModEntities;
 import com.goetyarcana.registry.ModItems;
 import com.goetyarcana.registry.ModParticles;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.item.CompassItemPropertyFunction;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.renderer.item.ItemPropertyFunction;
 import net.minecraft.resources.ResourceLocation;
@@ -14,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
+import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
@@ -26,6 +30,37 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ClientEvents {
+    @SubscribeEvent
+    public static void onItemColors(RegisterColorHandlersEvent.Item event) {
+        event.register((stack, tint) -> {
+            if (tint != 1 && tint != 2) return 0xFFFFFF;
+            Minecraft mc = Minecraft.getInstance();
+            int idle = tint == 1 ? 0x7040B2 : 0xA876E4;
+            if (mc.level == null || mc.player == null) return idle;
+            double distance = SoulWayfinderItem.distanceToTarget(mc.level, stack, mc.player);
+            long time = mc.level.getGameTime();
+            if (distance < 0) return scaleRgb(idle, 0.72F + 0.28F * (float) Math.sin(time * 0.08D));
+            if (distance < SoulWayfinderItem.ARRIVAL_RADIUS) return 0xFFFFFF;
+            float near = (float) Mth.clamp((300.0D - distance) / (300.0D - SoulWayfinderItem.ARRIVAL_RADIUS), 0, 1);
+            double speed = distance >= 300 ? 0.16D : distance >= 100 ? 0.39D : 1.25D;
+            float pulse = 0.825F + 0.175F * (float) Math.sin(time * speed);
+            int color = tint == 2 ? lerpRgb(0x40A8C8, 0xF2FFFF, near) : lerpRgb(0x1C7694, 0x9CF4FF, near);
+            return scaleRgb(color, pulse);
+        }, ModItems.SOUL_WAYFINDER.get());
+    }
+
+    private static int scaleRgb(int rgb, float scale) {
+        return lerpRgb(0, rgb, scale);
+    }
+
+    private static int lerpRgb(int start, int end, float t) {
+        int rgb = 0;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            rgb |= Math.round(Mth.lerp(t, (start >> shift) & 255, (end >> shift) & 255)) << shift;
+        }
+        return rgb;
+    }
+
 
     /** 全局客户端动画计时，用来切换镰刀的 8 张静态帧模型。 */
     private static int animationTick;
@@ -201,6 +236,14 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void clientSetup(FMLClientSetupEvent event) {
+        ItemProperties.register(ModItems.SOUL_WAYFINDER.get(), new ResourceLocation(GoetyArcanaMod.MOD_ID, "angle"),
+                new CompassItemPropertyFunction((level, stack, entity) -> SoulWayfinderItem.getGlobalTarget(level, stack)));
+        ItemProperties.register(ModItems.SOUL_WAYFINDER.get(), new ResourceLocation(GoetyArcanaMod.MOD_ID, "arrived"),
+                (stack, level, entity, seed) -> {
+                    if (level == null || entity == null) return 0.0F;
+                    double d = SoulWayfinderItem.distanceToTarget(level, stack, entity);
+                    return d >= 0 && d < SoulWayfinderItem.ARRIVAL_RADIUS ? 1.0F : 0.0F;
+                });
         // ItemProperties 必须在模型烘焙前注册；放进 enqueueWork 会晚于烘焙，override 永远不生效。
         ItemProperties.register(
                 ModItems.VOID_SCYTHE.get(),

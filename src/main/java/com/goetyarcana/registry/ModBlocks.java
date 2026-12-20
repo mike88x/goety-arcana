@@ -24,6 +24,7 @@ public final class ModBlocks {
     public static final RegistryObject<Block> SOUL_RIFT_KEYSTONE = BLOCKS.register("soul_rift_keystone",
             () -> new SoulRiftKeystoneBlock(BlockBehaviour.Properties.of().mapColor(MapColor.DEEPSLATE)
                     .sound(SoundType.DEEPSLATE).strength(10.0F, 1200.0F).requiresCorrectToolForDrops()
+                    .noOcclusion()
                     .lightLevel(state -> state.getValue(SoulRiftKeystoneBlock.LIT) ? 15 : 4)));
 
     /** 虚空苦力怕头颅 */

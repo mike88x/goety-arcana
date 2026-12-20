@@ -3,7 +3,10 @@ package com.goetyarcana.item;
 import com.goetyarcana.GoetyArcanaMod;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -14,6 +17,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -23,6 +27,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.phys.Vec3;
 
+import javax.annotation.Nullable;
 import java.util.List;
 
 /** 寻渊魂盘：右键放出青白引魂星轨，指向最近的魂渊古圣所（仅主世界）。 */
@@ -30,6 +35,7 @@ public final class SoulWayfinderItem extends Item {
     public static final TagKey<Structure> SOUL_SANCTUM_LOCATOR = TagKey.create(Registries.STRUCTURE,
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "soul_sanctum_locator"));
     private static final int COOLDOWN = 60;
+    public static final double ARRIVAL_RADIUS = 32.0D;
     private static final int TRAIL_TICKS = 50;
     private static final double TRAIL_LENGTH = 14.0D;
     private static final String[] DIR_KEYS = {
@@ -39,6 +45,23 @@ public final class SoulWayfinderItem extends Item {
 
     public SoulWayfinderItem() {
         super(new Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
+    }
+
+    @Nullable
+    public static GlobalPos getGlobalTarget(Level level, ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        if (tag == null || !tag.contains("TargetX", Tag.TAG_INT) || !tag.contains("TargetZ", Tag.TAG_INT)
+                || !level.dimension().location().equals(ResourceLocation.tryParse(tag.getString("TargetDim")))) {
+            return null;
+        }
+        return GlobalPos.of(level.dimension(), new BlockPos(tag.getInt("TargetX"), 64, tag.getInt("TargetZ")));
+    }
+
+    public static double distanceToTarget(Level level, ItemStack stack, @Nullable Entity entity) {
+        if (entity == null) return -1.0D;
+        GlobalPos target = getGlobalTarget(level, stack);
+        if (target == null) return -1.0D;
+        return Math.hypot(target.pos().getX() + 0.5D - entity.getX(), target.pos().getZ() + 0.5D - entity.getZ());
     }
 
     @Override
@@ -69,8 +92,13 @@ public final class SoulWayfinderItem extends Item {
             return InteractionResultHolder.success(stack);
         }
 
-        double dx = target.getX() - player.getX();
-        double dz = target.getZ() - player.getZ();
+        CompoundTag tag = stack.getOrCreateTag();
+        tag.putInt("TargetX", target.getX());
+        tag.putInt("TargetZ", target.getZ());
+        tag.putString("TargetDim", level.dimension().location().toString());
+
+        double dx = target.getX() + 0.5D - player.getX();
+        double dz = target.getZ() + 0.5D - player.getZ();
         double distance = Math.sqrt(dx * dx + dz * dz);
         Vec3 dir = new Vec3(dx, 0.0D, dz);
         if (dir.lengthSqr() < 0.25D) {
@@ -81,7 +109,7 @@ public final class SoulWayfinderItem extends Item {
         }
         dir = dir.normalize();
 
-        boolean underground = distance < 40.0D;
+        boolean underground = distance < ARRIVAL_RADIUS;
         if (underground) {
             player.displayClientMessage(
                     Component.translatable("message.goetyarcana.soul_wayfinder.here").withStyle(ChatFormatting.AQUA), true);

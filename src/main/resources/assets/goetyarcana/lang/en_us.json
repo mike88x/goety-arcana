@@ -294,7 +294,7 @@
   "message.goetyarcana.soul_rift_keystone.dormant": "The keystone resonates dimly, awaiting an obsidian-forged key...",
   "message.goetyarcana.soul_rift_keystone.not_ready": "The key answers the lock, yet the far shore has not yet awakened.",
   "item.goetyarcana.soul_wayfinder": "Soul Wayfinder",
-  "tooltip.goetyarcana.soul_wayfinder.desc": "Right-click to cast a soul trail toward the nearest Soul Sanctum (Overworld only).",
+  "tooltip.goetyarcana.soul_wayfinder.desc": "Right-click to calibrate and cast a soul trail toward the nearest Soul Sanctum (Overworld only).",
   "message.goetyarcana.soul_wayfinder.wrong_dim": "The wayfinder falls silent beyond the Overworld.",
   "message.goetyarcana.soul_wayfinder.not_found": "No Soul Sanctum echoes within range.",
   "message.goetyarcana.soul_wayfinder.far": "The needle points %s (~%s blocks away)...",
