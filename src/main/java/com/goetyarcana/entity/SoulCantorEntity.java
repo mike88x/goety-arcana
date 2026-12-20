@@ -113,7 +113,7 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
         if (!level().isClientSide && isAlive() && isEnraged() && getEnrageAnimTicks() == 0
                 && ++enrageRegenTicks >= 20) {
             enrageRegenTicks = 0;
-            if (getHealth() < getMaxHealth()) heal(2.0F);
+            if (getHealth() < getMaxHealth()) heal(1.0F);
         }
         if (level().isClientSide && isAlive() && !stoneBound() && !isEnraged()) showBond();
     }
@@ -281,7 +281,7 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
                 if (range < 3.5 * 3.5 && stepCooldown == 0 && stepBack(server, target)) return;
                 if (visible && burstCooldown == 0 && getCastTicks() == 0) {
                     burstPoint = target.position();
-                    warningTicks = 20;
+                    warningTicks = 24;
                     burstCooldown = 100;
                     entityData.set(CAST_TICKS, 14);
                     ring(server, burstPoint, 2.6, 26);
@@ -306,14 +306,14 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
                 shootArrow(target, 10);
             }
             playSound(SoundEvents.SKELETON_SHOOT, 0.8F, 0.8F);
-            shotCooldown = isEnraged() ? 22 : 40;
+            shotCooldown = isEnraged() ? 30 : 40;
         }
 
         private void shootArrow(LivingEntity target, int degrees) {
             SoulArrowEntity arrow = new SoulArrowEntity(level(), SoulCantorEntity.this);
             arrow.setPos(arrow.position().add(0, 0.35, 0));
             arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
-            arrow.setBaseDamage(5);
+            arrow.setBaseDamage(3.0D);
             Vec3 delta = target.getBoundingBox().getCenter().subtract(arrow.position()).yRot(degrees * Mth.DEG_TO_RAD);
             arrow.shoot(delta.x, delta.y + delta.horizontalDistance() * 0.12, delta.z, 1.5F, isEnraged() ? 0 : 3);
             level().addFreshEntity(arrow);
@@ -350,7 +350,7 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
         burstPoint = null;
         for (var victim : server.getEntitiesOfClass(LivingEntity.class, new AABB(p, p).inflate(2.6),
                 e -> !isAlliedTo(e) && canAttack(e) && e.distanceToSqr(p) <= 2.6 * 2.6)) {
-            victim.hurt(ModDamageTypes.source(server, ModDamageTypes.SOUL, this, this), 9);
+            victim.hurt(ModDamageTypes.source(server, ModDamageTypes.SOUL, this, this), 5.5F);
         }
         server.sendParticles(CRIMSON, p.x, p.y + 1.6, p.z, 52, 0.55, 1.1, 0.55, 0.12);
         server.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.x, p.y + 1.2, p.z, 30, 0.7, 0.9, 0.7, 0.06);
