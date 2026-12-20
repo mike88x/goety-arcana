@@ -259,17 +259,17 @@
               "type": "minecraft:min",
               "argument1": {
                 "type": "minecraft:y_clamped_gradient",
-                "from_y": 90,
-                "to_y": 110,
-                "from_value": -1.2,
-                "to_value": 0.26
+                "from_y": 92,
+                "to_y": 108,
+                "from_value": -1.25,
+                "to_value": 0.16
               },
               "argument2": {
                 "type": "minecraft:y_clamped_gradient",
-                "from_y": 118,
-                "to_y": 138,
-                "from_value": 0.26,
-                "to_value": -1.2
+                "from_y": 114,
+                "to_y": 132,
+                "from_value": 0.16,
+                "to_value": -1.25
               }
             },
             "argument2": {
@@ -281,20 +281,20 @@
                   "argument1": {
                     "type": "minecraft:noise",
                     "noise": "minecraft:spaghetti_3d_1",
-                    "xz_scale": 1.45,
-                    "y_scale": 1.35
+                    "xz_scale": 2.2,
+                    "y_scale": 1.8
                   },
-                  "argument2": 0.78
+                  "argument2": 0.76
                 },
                 "argument2": {
                   "type": "minecraft:mul",
                   "argument1": {
                     "type": "minecraft:noise",
                     "noise": "minecraft:surface",
-                    "xz_scale": 1.2,
-                    "y_scale": 0.6
+                    "xz_scale": 1.8,
+                    "y_scale": 0.8
                   },
-                  "argument2": 0.2
+                  "argument2": 0.18
                 }
               },
               "argument2": {
@@ -318,12 +318,12 @@
                           "shift_z": 0.0
                         }
                       },
-                      "argument2": 0.15
+                      "argument2": -0.1
                     }
                   },
-                  "argument2": 0.28
+                  "argument2": 0.24
                 },
-                "argument2": -0.34
+                "argument2": -0.44
               }
             }
           }

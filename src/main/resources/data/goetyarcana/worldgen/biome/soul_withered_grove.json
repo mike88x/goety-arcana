@@ -3,12 +3,12 @@
   "temperature": 0.4,
   "downfall": 0.0,
   "effects": {
-    "sky_color": 2960464,
-    "fog_color": 4736874,
-    "water_color": 2251372,
-    "water_fog_color": 1060412,
-    "grass_color": 7770258,
-    "foliage_color": 7057566,
+    "sky_color": 7168667,
+    "fog_color": 9076392,
+    "water_color": 4488862,
+    "water_fog_color": 2641512,
+    "grass_color": 9540024,
+    "foliage_color": 8948144,
     "mood_sound": {
       "sound": "minecraft:ambient.soul_sand_valley.mood",
       "tick_delay": 5200,
@@ -17,9 +17,9 @@
     },
     "particle": {
       "options": {
-        "type": "minecraft:soul_fire_flame"
+        "type": "minecraft:end_rod"
       },
-      "probability": 0.0018
+      "probability": 0.0016
     }
   },
   "spawners": {

@@ -88,8 +88,8 @@ public final class DreamAbyssSkyFX {
         float time = clientTick + event.getPartialTick();
 
         // 1.20.1 has no per-RenderType fog shard. Scope the override to these four draws.
-        float start = RenderSystem.getShaderFogStart();
-        float end = RenderSystem.getShaderFogEnd();
+        float fogStart = RenderSystem.getShaderFogStart();
+        float fogEnd = RenderSystem.getShaderFogEnd();
         pose.pushPose();
         try {
             RenderSystem.setShaderFogStart(512.0F);
@@ -97,13 +97,14 @@ public final class DreamAbyssSkyFX {
             renderDreamSkyDome(pose, buffers, alpha);
             renderDreamAurora(pose, buffers, time, alpha);
             renderHollowTwinMoon(pose, buffers, time, alpha);
+            // 在 AFTER_SKY 内立刻落盘，确保后续浮岛、树木、孤门自然遮挡天穹与苍月
             buffers.endBatch(DreamSkyRenderType.SKY_DOME);
             buffers.endBatch(DreamSkyRenderType.SKY_AURORA);
             buffers.endBatch(DreamSkyRenderType.skyMoonTranslucent(MOON_TEX));
             buffers.endBatch(DreamSkyRenderType.skyMoonGlow(CORONA_TEX));
         } finally {
-            RenderSystem.setShaderFogStart(start);
-            RenderSystem.setShaderFogEnd(end);
+            RenderSystem.setShaderFogStart(fogStart);
+            RenderSystem.setShaderFogEnd(fogEnd);
             pose.popPose();
         }
     }
@@ -135,25 +136,30 @@ public final class DreamAbyssSkyFX {
 
     private static void emitDreamSkyVertex(VertexConsumer vc, Matrix4f mat, float radius,
                                            float nx, float ny, float nz, float alpha) {
-        // 地平线 #48476A 与 onComputeFogColor 严格一致，消除地平线断层色带
+        // 方案 A：永暮薰衣草雾梦（地平线 #8A7EA8 与 onComputeFogColor 严格一致）
         float r;
         float g;
         float b;
         if (ny < 0.0F) {
             float below = Mth.clamp(-ny, 0.0F, 1.0F);
-            r = Mth.lerp(below, 0.282F, 0.071F);
-            g = Mth.lerp(below, 0.278F, 0.094F);
-            b = Mth.lerp(below, 0.416F, 0.165F);
-        } else if (ny < 0.35F) {
-            float k = ny / 0.35F;
-            r = Mth.lerp(k, 0.282F, 0.165F);
-            g = Mth.lerp(k, 0.278F, 0.173F);
-            b = Mth.lerp(k, 0.416F, 0.329F);
+            r = Mth.lerp(below, 0.541F, 0.212F);
+            g = Mth.lerp(below, 0.494F, 0.220F);
+            b = Mth.lerp(below, 0.659F, 0.345F);
+        } else if (ny < 0.12F) {
+            float k = ny / 0.12F;
+            r = Mth.lerp(k, 0.541F, 0.596F);
+            g = Mth.lerp(k, 0.494F, 0.533F);
+            b = Mth.lerp(k, 0.659F, 0.706F);
+        } else if (ny < 0.42F) {
+            float k = (ny - 0.12F) / 0.30F;
+            r = Mth.lerp(k, 0.596F, 0.345F);
+            g = Mth.lerp(k, 0.533F, 0.322F);
+            b = Mth.lerp(k, 0.706F, 0.549F);
         } else {
-            float k = Mth.clamp((ny - 0.35F) / 0.65F, 0.0F, 1.0F);
-            r = Mth.lerp(k, 0.165F, 0.078F);
-            g = Mth.lerp(k, 0.173F, 0.094F);
-            b = Mth.lerp(k, 0.329F, 0.204F);
+            float k = Mth.clamp((ny - 0.42F) / 0.58F, 0.0F, 1.0F);
+            r = Mth.lerp(k, 0.345F, 0.157F);
+            g = Mth.lerp(k, 0.322F, 0.141F);
+            b = Mth.lerp(k, 0.549F, 0.322F);
         }
         int a = Mth.clamp((int) (alpha * 255.0F), 0, 255);
         vc.vertex(mat, nx * radius, ny * radius, nz * radius)
@@ -166,11 +172,11 @@ public final class DreamAbyssSkyFX {
     private static void renderDreamAurora(PoseStack pose, MultiBufferSource buffers, float time, float alpha) {
         VertexConsumer vc = buffers.getBuffer(DreamSkyRenderType.SKY_AURORA);
         Matrix4f mat = pose.last().pose();
-        // 严格对齐 ShriekNightFX 双边归零极光带（下缘 alpha=0 -> 中腰峰值 -> 上缘 alpha=0），消除锯齿与地平线漏缝
-        renderAuroraBand(vc, mat, 45.5F, 0.24F, 0.56F, time * 0.004F,
-                0.384F, 0.863F, 0.918F, 0.145F * alpha, time);
-        renderAuroraBand(vc, mat, 45.0F, 0.42F, 0.74F, -time * 0.0032F + 1.8F,
-                0.565F, 0.455F, 0.863F, 0.115F * alpha, time + 22.0F);
+        // 梦核粉紫薄纱 + 月银淡蓝双边归零极光带，低仰角平视抬头即可见柔和流光
+        renderAuroraBand(vc, mat, 45.5F, 0.16F, 0.48F, time * 0.004F,
+                0.847F, 0.620F, 0.910F, 0.180F * alpha, time);
+        renderAuroraBand(vc, mat, 45.0F, 0.32F, 0.66F, -time * 0.0032F + 1.8F,
+                0.659F, 0.784F, 0.965F, 0.150F * alpha, time + 22.0F);
         renderDreamStars(vc, mat, 44.5F, alpha, time);
     }
 
@@ -225,7 +231,7 @@ public final class DreamAbyssSkyFX {
     }
 
     private static void renderDreamStars(VertexConsumer vc, Matrix4f mat, float radius, float alpha, float time) {
-        final int starCount = 44;
+        final int starCount = 64;
         for (int i = 0; i < starCount; i++) {
             float seed = i * 1.6180339F;
             float theta = (float) ((seed * 2.399963F) % (Math.PI * 2.0));
@@ -235,9 +241,11 @@ public final class DreamAbyssSkyFX {
             float sy = Mth.sin(phi) * radius;
             float sz = cp * Mth.sin(theta) * radius;
             float twinkle = 0.55F + 0.45F * Mth.sin(time * 0.045F + seed * 7.1F);
-            int sa = Mth.clamp((int) (alpha * twinkle * (i % 3 == 0 ? 190.0F : 125.0F)), 0, 255);
-            int r = (i % 4 == 0) ? 210 : 185;
-            int g = (i % 3 == 0) ? 245 : 225;
+            int sa = Mth.clamp((int) (alpha * twinkle * (i % 3 == 0 ? 195.0F : 135.0F)), 0, 255);
+            // 暖珍珠白与淡薰衣草星尘
+            boolean warm = (i % 2 == 0);
+            int r = warm ? 255 : 226;
+            int g = warm ? 246 : 206;
             int b = 255;
             float half = (i % 5 == 0) ? 0.36F : 0.24F;
             // 简洁面向原点的十字小星片
@@ -265,17 +273,17 @@ public final class DreamAbyssSkyFX {
         float coronaSize = 15.5F * (0.96F + 0.06F * Mth.sin(time * 0.025F));
 
         int mA = Mth.clamp((int) (alpha * 255.0F), 0, 255);
-        int cA = Mth.clamp((int) (alpha * 210.0F * pulse), 0, 255);
+        int cA = Mth.clamp((int) (alpha * 185.0F * pulse), 0, 255);
 
         pose.pushPose();
         pose.translate(0.0F, 0.0F, moonDist + 0.6F);
         pose.mulPose(Axis.ZP.rotation(time * 0.006F));
         VertexConsumer coronaVc = buffers.getBuffer(DreamSkyRenderType.skyMoonGlow(CORONA_TEX));
-        drawTexturedQuad(coronaVc, pose.last().pose(), coronaSize, 0.0F, 220, 240, 255, cA);
+        drawTexturedQuad(coronaVc, pose.last().pose(), coronaSize, 0.0F, 242, 224, 255, cA);
         pose.popPose();
 
         VertexConsumer moonVc = buffers.getBuffer(DreamSkyRenderType.skyMoonTranslucent(MOON_TEX));
-        drawTexturedQuad(moonVc, pose.last().pose(), moonSize, moonDist, 255, 255, 255, mA);
+        drawTexturedQuad(moonVc, pose.last().pose(), moonSize, moonDist, 255, 248, 255, mA);
 
         pose.popPose();
     }
@@ -298,10 +306,10 @@ public final class DreamAbyssSkyFX {
             return;
         }
         float t = activeAlpha;
-        // 梦核冷青紫柔雾（#48476A，与天穹地平线完全一致）
-        event.setRed(Mth.lerp(t, event.getRed(), 0.282F));
-        event.setGreen(Mth.lerp(t, event.getGreen(), 0.278F));
-        event.setBlue(Mth.lerp(t, event.getBlue(), 0.416F));
+        // 方案 A：温柔乳雾薰衣草（#8A7EA8，与天穹地平线完全一致）
+        event.setRed(Mth.lerp(t, event.getRed(), 0.541F));
+        event.setGreen(Mth.lerp(t, event.getGreen(), 0.494F));
+        event.setBlue(Mth.lerp(t, event.getBlue(), 0.659F));
     }
 
     @SubscribeEvent
@@ -314,8 +322,8 @@ public final class DreamAbyssSkyFX {
             return;
         }
         float far = event.getFarPlaneDistance();
-        float targetStart = Math.min(far * 0.30F, 56.0F);
-        float targetEnd = Math.min(far * 0.96F, 210.0F);
+        float targetStart = Math.min(far * 0.28F, 52.0F);
+        float targetEnd = Math.min(far * 0.94F, 195.0F);
         event.setNearPlaneDistance(Mth.lerp(activeAlpha, event.getNearPlaneDistance(), targetStart));
         event.setFarPlaneDistance(Mth.lerp(activeAlpha, far, targetEnd));
         event.setCanceled(true);
