@@ -7,8 +7,13 @@
   ],
   "placement": {
     "type": "minecraft:random_spread",
-    "spacing": 24,
-    "separation": 10,
+    "spacing": 96,
+    "separation": 48,
+    "frequency": 0.35,
+    "exclusion_zone": {
+      "other_set": "goetyarcana:soul_sanctum",
+      "chunk_count": 10
+    },
     "salt": 184729513
   }
 }
