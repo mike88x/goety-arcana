@@ -17,9 +17,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 /**
- * 蚀魂重卫（goetyarcana:soul_bulwark）V5 雕塑级原生 1.20.1 模型。
- * 贴图：soul_bulwark.png + soul_bulwark_glow.png + soul_bulwark_glow_enraged.png (128x128，零 UV 重叠)
- * 支持：沉重踏步、滞空收腿、挡刀盾震、挥锤蓄力斜劈、裂地重锤砸地、殉情狂暴怒吼变身。
+ * 蚀魂重卫（goetyarcana:soul_bulwark）V6 雕塑级原生 1.20.1 模型。
+ * 贴图：soul_bulwark.png + soul_bulwark_statue.png + soul_bulwark_glow.png + soul_bulwark_glow_enraged.png (128x128)
+ * 支持：石眠雕像态、36t 裂石苏醒、沉重踏步、滞空收腿、挡刀盾震、挥锤斜劈、裂地重锤、32t 狂暴怒吼、常态跪盾/狂暴焚躯双死亡动画。
  */
 public class SoulBulwarkModel extends EntityModel<SoulBulwarkEntity> {
 
@@ -185,27 +185,35 @@ public class SoulBulwarkModel extends EntityModel<SoulBulwarkEntity> {
     @Override
     public void setupAnim(SoulBulwarkEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
-        this.head.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
-        this.head.xRot = headPitch * ((float) Math.PI / 180.0F);
-
+        boolean dormant = entity.isDormant();
+        int awakenTicks = entity.getAwakenTicks();
+        int deathTicks = entity.getDeathAnimTicks();
         boolean broken = entity.shieldBroken();
         boolean enraged = entity.isEnraged();
         int enrageAnim = entity.getEnrageAnimTicks();
         int guardFlash = entity.getGuardFlashTicks();
         int slamTicks = entity.getSlamTicks();
 
-        float walkAmt = Math.min(1.0F, limbSwingAmount);
-        float gait = Mth.cos(limbSwing * 0.6662F);
-        float stomp = Math.abs(Mth.sin(limbSwing * 0.6662F)) * walkAmt;
-        float breathSpeed = enraged ? 0.17F : 0.085F;
-        float breath = Mth.sin(ageInTicks * breathSpeed) * (enraged ? 0.55F : 0.35F);
-
-        // 基础复位，避免状态切换残留
+        // 基础复位，避免任何状态切换残留
         this.body.yRot = 0.0F;
-        this.body.zRot = gait * 0.065F * walkAmt;
-        this.body.y = 11.0F + breath + stomp * 1.15F;
+        this.body.zRot = 0.0F;
+        this.body.xRot = 0.0F;
+        this.body.y = 11.0F;
+        this.head.xRot = 0.0F;
+        this.head.yRot = 0.0F;
+        this.rightLeg.xRot = 0.0F;
+        this.leftLeg.xRot = 0.0F;
+        this.tassetFront.xRot = -0.10F;
+        this.tassetBack.xRot = 0.14F;
+        this.tassetLeft.zRot = -0.14F;
+        this.tassetRight.zRot = 0.14F;
+        this.rightShoulder.zRot = 0.16F;
+        this.leftShoulder.zRot = -0.16F;
+        this.cape.xRot = 0.16F;
+        this.rightArm.xRot = 0.0F;
         this.rightArm.yRot = 0.0F;
         this.rightArm.zRot = 0.0F;
+        this.leftArm.xRot = 0.0F;
         this.leftArm.yRot = 0.0F;
         this.leftArm.zRot = 0.0F;
         this.shield.xRot = 0.0F;
@@ -214,6 +222,135 @@ public class SoulBulwarkModel extends EntityModel<SoulBulwarkEntity> {
         this.hammer.xRot = 0.72F;
         this.hammer.yRot = 0.0F;
         this.hammer.zRot = 0.0F;
+
+        // 1. 专属死亡演出（常态 36t「跪盾托妻」 / 狂暴 48t「焚躯立逝 · 碎盾燃尽」）
+        if (deathTicks > 0 || entity.isDeadOrDying()) {
+            if (enraged) {
+                float p = Mth.clamp(deathTicks / 48.0F, 0.0F, 1.0F);
+                if (p < 0.50F) {
+                    float k = p / 0.50F;
+                    float shake = Mth.sin(ageInTicks * 2.1F) * 0.05F * (1.0F - k * 0.35F);
+                    this.body.y = 10.6F - 0.5F * k;
+                    this.body.xRot = -0.22F * k;
+                    this.body.zRot = shake;
+                    this.head.xRot = -0.52F * k;
+                    this.rightArm.xRot = -0.35F - 1.95F * k;
+                    this.rightArm.zRot = 0.28F * k;
+                    this.hammer.xRot = 0.28F;
+                    this.leftArm.xRot = -0.45F - 1.15F * k;
+                    this.leftArm.zRot = -0.48F * k;
+                    this.shield.yRot = -0.55F * k;
+                    this.cape.xRot = 0.35F + 0.45F * k;
+                } else if (p < 0.80F) {
+                    float k = (p - 0.50F) / 0.30F;
+                    float e = k * k;
+                    this.body.y = 10.1F + 1.2F * e;
+                    this.body.xRot = -0.22F + 0.36F * e;
+                    this.head.xRot = -0.52F + 0.22F * e;
+                    this.rightArm.xRot = -2.30F + 2.55F * e;
+                    this.rightArm.zRot = 0.28F * (1.0F - e);
+                    this.hammer.xRot = 0.28F + 0.65F * e;
+                    this.leftArm.xRot = -1.60F + 1.88F * e;
+                    this.leftArm.zRot = -0.48F + 0.24F * e;
+                    this.shield.yRot = -0.55F + 0.80F * e;
+                    this.cape.xRot = 0.80F - 0.58F * e;
+                } else {
+                    float k = (p - 0.80F) / 0.20F;
+                    this.body.y = 11.3F + 1.1F * k;
+                    this.body.xRot = 0.14F + 0.18F * k;
+                    this.head.xRot = -0.30F + 0.48F * k;
+                    this.rightArm.xRot = 0.25F + 0.12F * k;
+                    this.leftArm.xRot = 0.28F + 0.10F * k;
+                    this.leftArm.zRot = -0.24F;
+                    this.shield.yRot = 0.25F;
+                    this.hammer.xRot = 0.93F;
+                    this.cape.xRot = 0.22F;
+                }
+            } else {
+                float p = Mth.clamp(deathTicks / 36.0F, 0.0F, 1.0F);
+                float k = Mth.sin(Math.min(1.0F, p / 0.45F) * Mth.PI * 0.5F);
+                this.body.y = 11.0F + 6.5F * k;
+                this.body.xRot = 0.28F * k;
+                this.body.yRot = 0.12F * k;
+                this.head.xRot = 0.42F * k;
+                this.head.yRot = -0.18F * k;
+                this.rightLeg.xRot = -0.82F * k;
+                this.leftLeg.xRot = 0.56F * k;
+                this.leftArm.xRot = -0.36F * k;
+                this.leftArm.zRot = 0.14F * k;
+                this.shield.yRot = -0.35F * k;
+                this.shield.xRot = 0.22F * k;
+                this.rightArm.xRot = 0.42F * k;
+                this.hammer.xRot = 0.72F - 0.36F * k;
+                this.tassetFront.xRot = -0.10F - 0.32F * k;
+                this.tassetBack.xRot = 0.14F + 0.26F * k;
+                this.cape.xRot = 0.16F + 0.40F * k;
+            }
+            return;
+        }
+
+        // 2. 石眠雕像态：完全静止、零呼吸、零转头
+        if (dormant) {
+            this.head.xRot = 0.26F;
+            this.body.y = 11.35F;
+            this.body.xRot = 0.04F;
+            this.leftArm.xRot = -0.52F;
+            this.leftArm.zRot = 0.24F;
+            this.shield.yRot = -0.46F;
+            this.shield.xRot = -0.06F;
+            this.rightArm.xRot = 0.18F;
+            this.rightArm.zRot = 0.08F;
+            this.hammer.xRot = 0.52F;
+            this.cape.xRot = 0.12F;
+            return;
+        }
+
+        // 3. 裂石苏醒演出（36 -> 0）：前 35% 保持石像高频微颤，后 65% 平滑挺身展盾振锤
+        if (awakenTicks > 0) {
+            float p = Mth.clamp(1.0F - awakenTicks / 36.0F, 0.0F, 1.0F);
+            if (p < 0.35F) {
+                float shake = Mth.sin(ageInTicks * 2.8F) * 0.045F * (p / 0.35F);
+                this.body.y = 11.35F;
+                this.body.zRot = shake;
+                this.body.xRot = 0.04F;
+                this.head.xRot = 0.26F;
+                this.leftArm.xRot = -0.52F;
+                this.leftArm.zRot = 0.24F;
+                this.shield.yRot = -0.46F;
+                this.shield.xRot = -0.06F;
+                this.rightArm.xRot = 0.18F;
+                this.rightArm.zRot = 0.08F;
+                this.hammer.xRot = 0.52F;
+                this.cape.xRot = 0.12F;
+            } else {
+                float k = Mth.sin(((p - 0.35F) / 0.65F) * Mth.PI * 0.5F);
+                float burst = Mth.sin(((p - 0.35F) / 0.65F) * Mth.PI);
+                this.body.y = Mth.lerp(k, 11.35F, 11.0F) - 0.5F * burst;
+                this.body.xRot = Mth.lerp(k, 0.04F, 0.06F) - 0.16F * burst;
+                this.head.xRot = Mth.lerp(k, 0.26F, 0.0F) - 0.22F * burst;
+                this.leftArm.xRot = Mth.lerp(k, -0.52F, -0.34F) - 0.28F * burst;
+                this.leftArm.zRot = Mth.lerp(k, 0.24F, 0.06F) - 0.20F * burst;
+                this.shield.yRot = Mth.lerp(k, -0.46F, -0.22F);
+                this.rightArm.xRot = Mth.lerp(k, 0.18F, -0.20F) - 0.65F * burst;
+                this.rightArm.zRot = Mth.lerp(k, 0.08F, 0.0F) + 0.18F * burst;
+                this.hammer.xRot = Mth.lerp(k, 0.52F, 0.72F) - 0.25F * burst;
+                this.cape.xRot = Mth.lerp(k, 0.12F, 0.18F) + 0.36F * burst;
+            }
+            return;
+        }
+
+        // 正常战斗状态恢复头部追踪
+        this.head.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
+        this.head.xRot = headPitch * ((float) Math.PI / 180.0F);
+
+        float walkAmt = Math.min(1.0F, limbSwingAmount);
+        float gait = Mth.cos(limbSwing * 0.6662F);
+        float stomp = Math.abs(Mth.sin(limbSwing * 0.6662F)) * walkAmt;
+        float breathSpeed = enraged ? 0.17F : 0.085F;
+        float breath = Mth.sin(ageInTicks * breathSpeed) * (enraged ? 0.55F : 0.35F);
+
+        this.body.zRot = gait * 0.065F * walkAmt;
+        this.body.y = 11.0F + breath + stomp * 1.15F;
 
         // 沉重踏步 & 滞空收腿（消除悬空立正）
         if (!entity.onGround()) {
@@ -237,18 +374,20 @@ public class SoulBulwarkModel extends EntityModel<SoulBulwarkEntity> {
         this.cape.xRot = 0.18F + walkAmt * 0.46F + Mth.sin(ageInTicks * (enraged ? 0.18F : 0.08F)) * (enraged ? 0.10F : 0.055F);
 
         if (enrageAnim > 0) {
-            // 殉情狂暴变身演出（24 -> 0）：仰首怒吼、双臂外展高举重锤
-            float p = Mth.sin((1.0F - enrageAnim / 24.0F) * Mth.PI);
-            this.body.xRot = -0.24F * p;
-            this.body.y = 10.6F - 0.8F * p;
-            this.head.xRot = -0.45F * p;
-            this.rightArm.xRot = -0.25F - 2.15F * p;
-            this.rightArm.zRot = 0.26F * p;
-            this.hammer.xRot = 0.35F;
-            this.leftArm.xRot = -0.42F - 0.65F * p;
-            this.leftArm.zRot = -0.52F * p;
-            this.shield.yRot = -0.48F * p;
-            this.cape.xRot = 0.36F + 0.52F * p + Mth.sin(ageInTicks * 0.65F) * 0.12F;
+            // 4. 殉情狂暴变身演出（三段式，按 32t 归一化并兼容 24t）：蓄力屈膝 → 仰天咆哮振锤 → 落回狂暴战姿
+            float ep = Mth.clamp(1.0F - enrageAnim / 32.0F, 0.0F, 1.0F);
+            float p = Mth.sin(ep * Mth.PI);
+            float crouch = ep < 0.26F ? Mth.sin((ep / 0.26F) * Mth.PI) : 0.0F;
+            this.body.xRot = 0.22F * crouch - 0.30F * p;
+            this.body.y = 11.0F + 1.2F * crouch - 1.1F * p;
+            this.head.xRot = 0.25F * crouch - 0.52F * p;
+            this.rightArm.xRot = -0.25F - 2.25F * p;
+            this.rightArm.zRot = 0.32F * p;
+            this.hammer.xRot = 0.32F;
+            this.leftArm.xRot = -0.42F - 0.72F * p;
+            this.leftArm.zRot = -0.56F * p;
+            this.shield.yRot = -0.52F * p;
+            this.cape.xRot = 0.38F + 0.58F * p + Mth.sin(ageInTicks * 0.68F) * 0.12F;
             return;
         }
 

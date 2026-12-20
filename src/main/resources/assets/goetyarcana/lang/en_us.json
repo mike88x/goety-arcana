@@ -289,6 +289,7 @@
   "block.goetyarcana.soul_rift_keystone": "Soul Rift Keystone",
   "item.goetyarcana.soul_rift_key": "Soul Rift Key",
   "entity.goetyarcana.soul_bulwark": "Soul Bulwark",
+  "entity.goetyarcana.sanctum_gate": "Sanctum Seal",
   "entity.goetyarcana.soul_cantor": "Soul Cantor",
   "tooltip.goetyarcana.soul_rift_key.desc": "Forged of obsidian iron and proof against flame. Used to awaken the keystone deep within the Soul Sanctum.",
   "message.goetyarcana.soul_rift_keystone.dormant": "The keystone resonates dimly, awaiting an obsidian-forged key...",
@@ -317,5 +318,6 @@
   "hud.goetyarcana.sanctum_duo.enraged_cantor": "Enraged Soul Cantor",
   "hud.goetyarcana.sanctum_duo.shield_broken": "Broken",
   "hud.goetyarcana.sanctum_duo.chanting": "Chanting",
-  "hud.goetyarcana.sanctum_duo.fallen": "Fallen"
+  "hud.goetyarcana.sanctum_duo.fallen": "Fallen",
+  "message.goetyarcana.sanctum.awaken": "Stone fractures — the Soul Sanctum Guardians awaken from slumber!"
 }

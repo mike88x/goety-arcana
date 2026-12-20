@@ -100,7 +100,7 @@ public class DevToolScreen extends Screen {
                 a("特效 slash", "goetyarcana dev fx slash", ACT_FX),
                 a("特效 rift", "goetyarcana dev fx rift", ACT_FX),
                 a("特效 execution", "goetyarcana dev fx execution", ACT_FX),
-                a("虚空之蚀 2 层", "goetyarcana dev erosion 2", ACT_EROSION),
+                a("复活 雕像夫妻", "goetyarcana dev sanctum_pair statue", ACT_SOUL_FORM),
                 a("测试 触发女狂暴", "goetyarcana dev sanctum_pair enrage_cantor", ACT_FX),
                 a("测试 触发男狂暴", "goetyarcana dev sanctum_pair enrage_bulwark", ACT_FX),
                 a("日志 DEBUG 开关", "goetyarcana log level debug", ACT_LOG)));

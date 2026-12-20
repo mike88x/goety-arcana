@@ -85,6 +85,7 @@ public final class ClientEvents {
                 com.goetyarcana.client.renderer.IceBarrierPillarRenderer::new);
         event.registerEntityRenderer(ModEntities.FROST_ORB.get(),
                 com.goetyarcana.client.renderer.FrostOrbRenderer::new);
+        event.registerEntityRenderer(ModEntities.SANCTUM_GATE.get(), com.goetyarcana.client.renderer.SanctumGateRenderer::new);
         event.registerEntityRenderer(ModEntities.SOUL_BULWARK.get(), com.goetyarcana.client.renderer.SoulBulwarkRenderer::new);
         event.registerEntityRenderer(ModEntities.SOUL_CANTOR.get(), com.goetyarcana.client.renderer.SoulCantorRenderer::new);
         event.registerEntityRenderer(ModEntities.SHRIEK_AMALGAM.get(),

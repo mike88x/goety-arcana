@@ -12,16 +12,25 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 
 /**
  * 仅 dev 构建存在（`src/dev/java`，由 `-Pdev=true` 打入 jar）。
@@ -48,11 +57,13 @@ public final class DevCommands {
                 .then(Commands.literal("dev")
                         .requires(src -> src.hasPermission(2))
                         .then(Commands.literal("sanctum_pair")
-                                .executes(ctx -> sanctumPair(ctx.getSource(), null))
+                                .executes(ctx -> sanctumPair(ctx.getSource(), null, false))
+                                .then(Commands.literal("statue")
+                                        .executes(ctx -> sanctumPair(ctx.getSource(), null, true)))
                                 .then(Commands.literal("enrage_bulwark")
-                                        .executes(ctx -> sanctumPair(ctx.getSource(), SoulBulwarkEntity.class)))
+                                        .executes(ctx -> sanctumPair(ctx.getSource(), SoulBulwarkEntity.class, false)))
                                 .then(Commands.literal("enrage_cantor")
-                                        .executes(ctx -> sanctumPair(ctx.getSource(), SoulCantorEntity.class))))
+                                        .executes(ctx -> sanctumPair(ctx.getSource(), SoulCantorEntity.class, false))))
                         .then(Commands.literal("shriek_night")
                                 .then(Commands.literal("on").executes(ctx ->
                                         msg(ctx.getSource(), com.goetyarcana.event.ShriekNightManager.devToggle(
@@ -192,7 +203,7 @@ public final class DevCommands {
                                                 IntegerArgumentType.getInteger(ctx, "stage")))))));
     }
 
-    private static int sanctumPair(CommandSourceStack source, Class<? extends SanctumGuardianEntity> type)
+    private static int sanctumPair(CommandSourceStack source, Class<? extends SanctumGuardianEntity> type, boolean statue)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         var player = source.getPlayerOrException();
         var level = source.getLevel();
@@ -208,21 +219,77 @@ public final class DevCommands {
         var cantor = ModEntities.SOUL_CANTOR.get().create(level);
         if (bulwark == null || cantor == null) return fail(source, "[ARCA] 守卫创建失败");
         Vec3 forward = Vec3.directionFromRotation(0, player.getYRot());
-        Vec3 center = player.position().add(forward.scale(4.5));
-        Vec3 side = new Vec3(-forward.z, 0, forward.x).scale(2.2);
-        Vec3 left = center.add(side);
-        Vec3 right = center.subtract(side);
+        Vec3 center = player.position().add(forward.scale(statue ? 7.5 : 4.5));
+        Vec3 side = new Vec3(-forward.z, 0, forward.x).scale(statue ? 2.5 : 2.2);
+        var leftSpots = guardianSpots(level, player, bulwark, center.add(side));
+        var rightSpots = guardianSpots(level, player, cantor, center.subtract(side));
+        Vec3 left = null, right = null;
+        // Reserve both positions before replacing the existing pair.
+        outer:
+        for (Vec3 a : leftSpots) {
+            for (Vec3 b : rightSpots) {
+                if (a.subtract(b).horizontalDistanceSqr() < 1.5 * 1.5 || a.distanceToSqr(b) > 14 * 14) continue;
+                left = a;
+                right = b;
+                break outer;
+            }
+        }
+        if (left == null) return fail(source, "[ARCA] 附近没有两处安全落点，请到开阔处重试。原守卫已保留");
         bulwark.moveTo(left.x, left.y, left.z, player.getYRot() + 180, 0);
         cantor.moveTo(right.x, right.y, right.z, player.getYRot() + 180, 0);
+        bulwark.setDormant(statue);
+        cantor.setDormant(statue);
+        if (!level.addFreshEntity(bulwark)) return fail(source, "[ARCA] 重卫生成失败");
+        if (!level.addFreshEntity(cantor)) {
+            bulwark.discard();
+            return fail(source, "[ARCA] 咏者生成失败");
+        }
         nearby.forEach(SanctumGuardianEntity::discard);
-        level.addFreshEntity(bulwark);
-        level.addFreshEntity(cantor);
         bulwark.bind(cantor);
+        if (statue) return msg(source, "[ARCA] 已重生魂渊雕像夫妻");
         if (!player.isCreative() && !player.isSpectator()) {
             bulwark.setTarget(player);
             cantor.setTarget(player);
         }
         return msg(source, "[ARCA] 已重生魂渊夫妻守卫（男 130 / 女 90）");
+    }
+
+    private static List<Vec3> guardianSpots(ServerLevel level, Player player, SanctumGuardianEntity guardian,
+                                             Vec3 preferred) {
+        List<Vec3> columns = new ArrayList<>();
+        columns.add(preferred);
+        BlockPos origin = player.blockPosition();
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
+                Vec3 point = Vec3.atBottomCenterOf(origin.offset(dx, 0, dz));
+                double distance = point.subtract(player.position()).horizontalDistanceSqr();
+                if (distance >= 4 && distance <= 36) columns.add(point);
+            }
+        }
+        columns.sort(Comparator.comparingDouble(p -> p.distanceToSqr(preferred)));
+        List<Vec3> spots = new ArrayList<>();
+        for (Vec3 point : columns) {
+            BlockPos column = BlockPos.containing(point);
+            if (!level.hasChunksAt(column.offset(-1, -3, -1), column.offset(1, 4, 1))) continue;
+            for (int dy : new int[]{0, -1, 1, -2}) {
+                BlockPos feet = column.above(dy);
+                BlockPos floor = feet.below();
+                var state = level.getBlockState(floor);
+                if (!state.isFaceSturdy(level, floor, Direction.UP) || !state.getFluidState().isEmpty()) continue;
+                Vec3 pos = new Vec3(point.x, feet.getY(), point.z);
+                AABB box = guardian.getBoundingBox().move(pos.subtract(guardian.position()));
+                if (!level.getWorldBorder().isWithinBounds(feet) || !level.noCollision(guardian, box)
+                        || level.containsAnyLiquid(box) || box.intersects(player.getBoundingBox())) continue;
+                if (!level.getEntitiesOfClass(LivingEntity.class, box,
+                        e -> e.isAlive() && !(e instanceof SanctumGuardianEntity)).isEmpty()) continue;
+                if (level.clip(new ClipContext(player.getEyePosition(), box.getCenter(),
+                        ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() != HitResult.Type.MISS)
+                    continue;
+                spots.add(pos);
+                break;
+            }
+        }
+        return spots;
     }
 
     private static int soulForm(CommandSourceStack source) {

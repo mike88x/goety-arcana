@@ -41,6 +41,7 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
     private int burstCooldown, stepCooldown, warningTicks;
     private Vec3 burstPoint;
     private int healCooldown;
+    private int enrageRegenTicks;
     private int shotCooldown;
     private boolean sharing;
 
@@ -85,7 +86,7 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
 
     @Override
     public void tick() {
-        if (level() instanceof ServerLevel server && isAlive()) {
+        if (level() instanceof ServerLevel server && isAlive() && !stoneBound()) {
             countDown(CAST_TICKS);
             if (burstCooldown > 0) burstCooldown--;
             if (stepCooldown > 0) stepCooldown--;
@@ -102,13 +103,19 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
                 unlink();
                 finishChant();
                 level().getEntitiesOfClass(SoulBulwarkEntity.class, getBoundingBox().inflate(RANGE),
-                        b -> b.isAlive() && !b.isEnraged() && !b.shieldBroken() && distanceToSqr(b) <= RANGE * RANGE
+                        b -> b.isAlive() && !b.stoneBound() && !b.isEnraged() && !b.shieldBroken()
+                                && distanceToSqr(b) <= RANGE * RANGE
                                 && b.partner() == null)
                         .stream().min(Comparator.comparingDouble(this::distanceToSqr)).ifPresent(this::bind);
             }
         }
         super.tick();
-        if (level().isClientSide && isAlive() && !isEnraged()) showBond();
+        if (!level().isClientSide && isAlive() && isEnraged() && getEnrageAnimTicks() == 0
+                && ++enrageRegenTicks >= 20) {
+            enrageRegenTicks = 0;
+            if (getHealth() < getMaxHealth()) heal(2.0F);
+        }
+        if (level().isClientSide && isAlive() && !stoneBound() && !isEnraged()) showBond();
     }
 
     private void showBond() {

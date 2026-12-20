@@ -289,6 +289,7 @@
   "block.goetyarcana.soul_rift_keystone": "魂渊锁眼核心",
   "item.goetyarcana.soul_rift_key": "魂渊界钥",
   "entity.goetyarcana.soul_bulwark": "蚀魂重卫",
+  "entity.goetyarcana.sanctum_gate": "魂渊封印",
   "entity.goetyarcana.soul_cantor": "蚀魂咏者",
   "tooltip.goetyarcana.soul_rift_key.desc": "以暗曜玄铁淬炼的界钥，纵坠烈火亦不损毁。用于唤醒魂渊古圣所深处的裂隙锁眼。",
   "message.goetyarcana.soul_rift_keystone.dormant": "锁眼核心发出低沉的共鸣，似乎等待着某种暗曜界钥……",
@@ -317,5 +318,6 @@
   "hud.goetyarcana.sanctum_duo.enraged_cantor": "殉魂悲鸣 · 蚀魂咏者",
   "hud.goetyarcana.sanctum_duo.shield_broken": "破盾",
   "hud.goetyarcana.sanctum_duo.chanting": "吟唱",
-  "hud.goetyarcana.sanctum_duo.fallen": "已陨落"
+  "hud.goetyarcana.sanctum_duo.fallen": "已陨落",
+  "message.goetyarcana.sanctum.awaken": "石像龟裂，魂渊双卫自沉眠中苏醒！"
 }

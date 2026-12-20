@@ -1,6 +1,13 @@
 package com.goetyarcana.entity;
 
 import com.goetyarcana.registry.ModItems;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -41,6 +48,21 @@ public abstract class SanctumGuardianEntity extends Monster {
     private static final EntityDataAccessor<Integer> PARTNER =
             SynchedEntityData.defineId(SanctumGuardianEntity.class, EntityDataSerializers.INT);
     static final double RANGE = 14.0;
+    private static final EntityDataAccessor<Boolean> DORMANT =
+            SynchedEntityData.defineId(SanctumGuardianEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> AWAKEN_TICKS =
+            SynchedEntityData.defineId(SanctumGuardianEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DEATH_ANIM =
+            SynchedEntityData.defineId(SanctumGuardianEntity.class, EntityDataSerializers.INT);
+    private long awakenStartedAt = Long.MIN_VALUE;
+    private SanctumRoom room;
+    private boolean checkedRoom;
+
+    private void locateRoom(ServerLevel server) {
+        if (checkedRoom) return;
+        room = SanctumRoom.find(server, this);
+        checkedRoom = true;
+    }
     private static final EntityDataAccessor<Boolean> ENRAGED =
             SynchedEntityData.defineId(SanctumGuardianEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> ENRAGE_ANIM =
@@ -60,11 +82,93 @@ public abstract class SanctumGuardianEntity extends Monster {
     protected void defineSynchedData() {
         super.defineSynchedData();
         entityData.define(PARTNER, -1);
+        entityData.define(DORMANT, false);
+        entityData.define(AWAKEN_TICKS, 0);
+        entityData.define(DEATH_ANIM, 0);
         entityData.define(ENRAGED, false);
         entityData.define(ENRAGE_ANIM, 0);
     }
 
     public boolean isEnraged() { return entityData.get(ENRAGED); }
+    public boolean isDormant() { return entityData.get(DORMANT); }
+    public int getAwakenTicks() { return entityData.get(AWAKEN_TICKS); }
+    public int getDeathAnimTicks() { return entityData.get(DEATH_ANIM); }
+    protected boolean stoneBound() { return isDormant() || getAwakenTicks() > 0; }
+
+    public void setDormant(boolean dormant) {
+        entityData.set(DORMANT, dormant);
+        entityData.set(AWAKEN_TICKS, 0);
+    }
+
+    @Override
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
+                                        MobSpawnType reason, SpawnGroupData data, CompoundTag tag) {
+        SpawnGroupData result = super.finalizeSpawn(level, difficulty, reason, data, tag);
+        if (reason == MobSpawnType.STRUCTURE) setDormant(true);
+        return result;
+    }
+
+    private void awakenWithPartner(ServerLevel server) {
+        if (!isDormant() || !isAlive()) return;
+        awaken(server);
+        for (var other : companions()) {
+            if (!other.isDormant()) continue;
+            other.locateRoom(server);
+            if (java.util.Objects.equals(room, other.room)) other.awaken(server);
+        }
+        if (room != null) room.seal(server, false);
+        playSound(SoundEvents.WITHER_SPAWN, 0.7F, 0.6F);
+        announce(server, "message.goetyarcana.sanctum.awaken");
+    }
+
+    private void awaken(ServerLevel server) {
+        entityData.set(DORMANT, false);
+        entityData.set(AWAKEN_TICKS, 36);
+        awakenStartedAt = server.getGameTime();
+        playSound(SoundEvents.DEEPSLATE_BREAK, 1, 0.7F);
+        server.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEEPSLATE_BRICKS.defaultBlockState()),
+                getX(), getY() + 1.2, getZ(), 48, 0.45, 0.75, 0.45, 0.12);
+    }
+
+    private void tickStatue(ServerLevel server) {
+        if (isDormant()) {
+            locateRoom(server);
+            boolean entered = room != null ? room.occupied(server, true)
+                    : server.getNearestPlayer(getX(), getY(), getZ(), 11.5,
+                    e -> e.isAlive() && !isProtectedPlayer(e)) != null;
+            if (entered) awakenWithPartner(server);
+        } else if (server.getGameTime() != awakenStartedAt) {
+            // The other guardian may tick later in the same server frame.
+            countDown(AWAKEN_TICKS);
+            if (getAwakenTicks() == 22) {
+                for (int i = 0; i < 24; i++) {
+                    double angle = i * Math.PI / 12;
+                    server.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, getX() + Math.cos(angle),
+                            getY() + 0.8, getZ() + Math.sin(angle), 2, 0.05, 0.2, 0.05, 0.07);
+                }
+            }
+        }
+    }
+
+    @Override
+    public boolean isEffectiveAi() {
+        return super.isEffectiveAi() && !stoneBound();
+    }
+
+    @Override
+    public boolean isPushable() {
+        return !stoneBound() && super.isPushable();
+    }
+
+    @Override
+    public void push(Entity other) {
+        if (!stoneBound()) super.push(other);
+    }
+
+    @Override
+    public void push(double x, double y, double z) {
+        if (!stoneBound()) super.push(x, y, z);
+    }
     public int getEnrageAnimTicks() { return entityData.get(ENRAGE_ANIM); }
 
     protected void countDown(EntityDataAccessor<Integer> timer) {
@@ -78,26 +182,34 @@ public abstract class SanctumGuardianEntity extends Monster {
 
     @Override
     public boolean canAttack(LivingEntity target) {
-        return !isProtectedPlayer(target) && super.canAttack(target);
+        return !stoneBound() && !outsideBattle(target) && super.canAttack(target);
+    }
+
+    private boolean outsideBattle(Entity target) {
+        return isProtectedPlayer(target) || (room != null && target instanceof Player p && !room.inBattle(p));
     }
 
     @Override
     public void setTarget(LivingEntity target) {
-        if (!isProtectedPlayer(target)) super.setTarget(target);
+        if (target == null || (!stoneBound() && !outsideBattle(target))) super.setTarget(target);
     }
 
     @Override
     public void tick() {
         // A mode change can invalidate a target between goal selector updates.
-        if (!level().isClientSide && isProtectedPlayer(getTarget())) {
-            setTarget(null);
+        if (!level().isClientSide && (stoneBound() || outsideBattle(getTarget()))) {
+            if (getTarget() != null) setTarget(null);
             getNavigation().stop();
         }
+        if (stoneBound()) setDeltaMovement(0, getDeltaMovement().y, 0);
         super.tick();
+        if (stoneBound() && isAlive() && level() instanceof ServerLevel server) tickStatue(server);
+        if (room != null && !isDormant() && isAlive() && level() instanceof ServerLevel server
+                && room.occupied(server, false)) room.seal(server, isEnraged());
         if (!isAlive() || !isEnraged()) return;
         if (level() instanceof ServerLevel server) {
             countDown(ENRAGE_ANIM);
-            int elapsed = 24 - getEnrageAnimTicks();
+            int elapsed = 32 - getEnrageAnimTicks();
             if (elapsed <= 8 && elapsed % 2 == 0) ring(server, position(), elapsed * 0.5, 28);
         } else if (tickCount % 3 == 0) {
             for (double y : new double[]{0.15, getBbHeight() * 0.77}) {
@@ -136,12 +248,23 @@ public abstract class SanctumGuardianEntity extends Monster {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putBoolean("Enraged", isEnraged());
+        tag.putBoolean("Dormant", isDormant());
+        if (room != null) {
+            tag.putLong("SanctumKey", room.key().asLong());
+            tag.putBoolean("SanctumDoorsX", room.doorsAlongX());
+        }
+        tag.putInt("AwakenTicks", getAwakenTicks());
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         entityData.set(ENRAGED, tag.getBoolean("Enraged"));
+        setDormant(tag.getBoolean("Dormant"));
+        room = tag.contains("SanctumKey") ? new SanctumRoom(BlockPos.of(tag.getLong("SanctumKey")),
+                tag.getBoolean("SanctumDoorsX")) : null;
+        checkedRoom = room != null;
+        if (!isDormant()) entityData.set(AWAKEN_TICKS, Math.min(36, Math.max(0, tag.getInt("AwakenTicks"))));
         updateModifiers();
     }
 
@@ -150,7 +273,8 @@ public abstract class SanctumGuardianEntity extends Monster {
     public void triggerEnrage() {
         if (!(level() instanceof ServerLevel server) || !isAlive() || isEnraged()) return;
         entityData.set(ENRAGED, true);
-        entityData.set(ENRAGE_ANIM, 24);
+        setDormant(false);
+        entityData.set(ENRAGE_ANIM, 32);
         for (var effect : List.copyOf(getActiveEffects()))
             if (!effect.getEffect().isBeneficial()) removeEffect(effect.getEffect());
         setHealth(getMaxHealth());
@@ -265,6 +389,14 @@ public abstract class SanctumGuardianEntity extends Monster {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
+        if (stoneBound()) {
+            if (isDormant() && source.getEntity() instanceof Player player && !isProtectedPlayer(player)
+                    && level() instanceof ServerLevel server) {
+                locateRoom(server);
+                if (room == null || room.inside(player)) awakenWithPartner(server);
+            }
+            if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
+        }
         boolean hit = super.hurt(source, amount);
         if (hit && !level().isClientSide && amount >= 8.0F && source.getDirectEntity() instanceof Player player
                 && player.getMainHandItem().canPerformAction(ToolActions.AXE_DIG)) interrupt();
@@ -273,11 +405,30 @@ public abstract class SanctumGuardianEntity extends Monster {
 
     @Override
     public void knockback(double strength, double x, double z) {
+        if (stoneBound()) return;
         super.knockback(strength, x, z);
         if (!level().isClientSide && strength >= 0.5D) interrupt();
     }
 
     protected abstract void interrupt();
+
+    @Override
+    protected void tickDeath() {
+        if (!(level() instanceof ServerLevel server)) return;
+        int age = getDeathAnimTicks() + 1;
+        entityData.set(DEATH_ANIM, age);
+        if (!isEnraged()) {
+            server.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, getX(), getY() + 0.3 + age * 0.05,
+                    getZ(), 3, 0.32, 0.25, 0.32, 0.015);
+        } else if (age <= 24) {
+            server.sendParticles(CRIMSON, getX(), getY() + 1.1, getZ(), 9, 0.45, 0.7, 0.45, 0.08);
+        } else if (age == 38) {
+            ring(server, position(), 2.4, 40);
+            server.sendParticles(CRIMSON, getX(), getY() + 1, getZ(), 48, 0.6, 0.65, 0.6, 0.18);
+            playSound(SoundEvents.DEEPSLATE_BREAK, 1, 0.55F);
+        }
+        if (age >= (isEnraged() ? 48 : 36)) remove(Entity.RemovalReason.KILLED);
+    }
 
     @Override
     protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {

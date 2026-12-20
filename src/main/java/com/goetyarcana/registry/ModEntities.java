@@ -7,6 +7,7 @@ import com.goetyarcana.entity.InfernalFireballEntity;
 import com.goetyarcana.entity.InfernalPillarEntity;
 import com.goetyarcana.entity.SoulBurstEntity;
 import com.goetyarcana.entity.SoulBulwarkEntity;
+import com.goetyarcana.entity.SanctumGateEntity;
 import com.goetyarcana.entity.SoulCantorEntity;
 import com.goetyarcana.entity.SoulArrowEntity;
 import com.goetyarcana.entity.SoulPhoenixEntity;
@@ -25,6 +26,11 @@ public final class ModEntities {
 
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, GoetyArcanaMod.MOD_ID);
+
+    public static final RegistryObject<EntityType<SanctumGateEntity>> SANCTUM_GATE =
+            ENTITY_TYPES.register("sanctum_gate", () -> EntityType.Builder
+                    .of(SanctumGateEntity::new, MobCategory.MISC).sized(3, 3).noSave().noSummon()
+                    .build(GoetyArcanaMod.MOD_ID + ":sanctum_gate"));
 
     public static final RegistryObject<EntityType<SoulBulwarkEntity>> SOUL_BULWARK =
             ENTITY_TYPES.register("soul_bulwark", () -> EntityType.Builder

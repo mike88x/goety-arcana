@@ -17,9 +17,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 /**
- * 蚀魂咏者（goetyarcana:soul_cantor）V5「垂纱古祭司 · 提炉颂典者」原生 1.20.1 模型。
- * 贴图：soul_cantor.png + soul_cantor_glow.png + soul_cantor_glow_enraged.png (128x128，零 UV 重叠，0 撞脸凛冬霜巫)
- * 支持：S 形悬浮律动、二阶波浪飘带、挥炉施法、吟唱回血、狂暴悲鸣变身。
+ * 蚀魂咏者（goetyarcana:soul_cantor）V6「垂纱古祭司 · 提炉颂典者」原生 1.20.1 模型。
+ * 贴图：soul_cantor.png + soul_cantor_statue.png + soul_cantor_glow.png + soul_cantor_glow_enraged.png (128x128)
+ * 支持：石眠合典雕像态、36t 裂石苏醒、S 形悬浮、二阶波浪飘带、挥炉施法、吟唱回血、32t 狂暴悲鸣、常态阖典/狂暴焚典双死亡动画。
  */
 public class SoulCantorModel extends EntityModel<SoulCantorEntity> {
 
@@ -205,13 +205,189 @@ public class SoulCantorModel extends EntityModel<SoulCantorEntity> {
     @Override
     public void setupAnim(SoulCantorEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
-        this.head.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
-        this.head.xRot = headPitch * ((float) Math.PI / 180.0F);
-
+        boolean dormant = entity.isDormant();
+        int awakenTicks = entity.getAwakenTicks();
+        int deathTicks = entity.getDeathAnimTicks();
         boolean chanting = entity.isChanting();
         boolean enraged = entity.isEnraged();
         int enrageAnim = entity.getEnrageAnimTicks();
         int castTicks = entity.getCastTicks();
+
+        // 统一复位，避免任何状态切换残留
+        this.body.y = 10.0F;
+        this.body.xRot = 0.0F;
+        this.body.yRot = 0.0F;
+        this.body.zRot = 0.0F;
+        this.head.xRot = 0.0F;
+        this.head.yRot = 0.0F;
+        this.shawlLeft.zRot = -0.28F;
+        this.shawlRight.zRot = 0.28F;
+        this.veilBack.xRot = 0.20F;
+        this.veilBack.zRot = 0.0F;
+        this.veilLeft.zRot = -0.16F;
+        this.veilRight.zRot = 0.16F;
+        this.ribbonLUpper.xRot = 0.28F;
+        this.ribbonLUpper.yRot = -0.18F;
+        this.ribbonLUpper.zRot = -0.16F;
+        this.ribbonLLower.xRot = 0.18F;
+        this.ribbonLLower.zRot = 0.0F;
+        this.ribbonRUpper.xRot = 0.28F;
+        this.ribbonRUpper.yRot = 0.18F;
+        this.ribbonRUpper.zRot = 0.16F;
+        this.ribbonRLower.xRot = 0.18F;
+        this.ribbonRLower.zRot = 0.0F;
+        this.skirtFront.xRot = -0.06F;
+        this.skirtBack.xRot = 0.16F;
+        this.skirtLeft.zRot = -0.10F;
+        this.skirtRight.zRot = 0.10F;
+        this.spiritTail.xRot = 0.35F;
+        this.spiritTail.zRot = 0.0F;
+        this.rightArm.xRot = -0.52F;
+        this.rightArm.yRot = 0.0F;
+        this.rightArm.zRot = 0.08F;
+        this.censerRod.xRot = 0.52F;
+        this.censerChain.xRot = 0.0F;
+        this.censerChain.zRot = 0.0F;
+        this.leftArm.xRot = -0.62F;
+        this.leftArm.yRot = 0.0F;
+        this.leftArm.zRot = -0.10F;
+        this.grimoire.y = 4.5F;
+        this.grimoire.xRot = 1.22F;
+        this.grimoire.yRot = -0.22F;
+
+        // 1. 专属死亡演出（常态 36t「阖典归渊」 / 狂暴 48t「禁典焚毁 · 浮空坠散」）
+        if (deathTicks > 0 || entity.isDeadOrDying()) {
+            if (enraged) {
+                float p = Mth.clamp(deathTicks / 48.0F, 0.0F, 1.0F);
+                if (p < 0.55F) {
+                    float k = p / 0.55F;
+                    float shake = Mth.sin(ageInTicks * 2.2F) * 0.06F;
+                    this.body.y = 9.0F - 3.2F * k;
+                    this.body.xRot = -0.28F * k;
+                    this.body.zRot = shake;
+                    this.head.xRot = -0.56F * k;
+                    this.rightArm.xRot = -1.75F * k - 0.35F;
+                    this.rightArm.zRot = 0.62F * k;
+                    this.censerChain.xRot = 0.32F + Mth.sin(ageInTicks * 0.95F) * 0.62F;
+                    this.censerChain.zRot = Mth.cos(ageInTicks * 0.85F) * 0.48F;
+                    this.leftArm.xRot = -1.65F * k - 0.35F;
+                    this.leftArm.zRot = -0.62F * k;
+                    this.grimoire.y = 2.0F + Mth.sin(ageInTicks * 0.8F) * 1.1F;
+                    this.grimoire.xRot = 1.22F + 1.25F * k;
+                    float wildFlap = 0.30F + Mth.sin(ageInTicks * 1.25F) * 0.55F;
+                    this.bookPageL.yRot = wildFlap;
+                    this.bookPageR.yRot = -wildFlap;
+                    this.ribbonLUpper.xRot = 0.72F + Mth.sin(ageInTicks * 0.9F) * 0.38F;
+                    this.ribbonRUpper.xRot = 0.72F + Mth.cos(ageInTicks * 0.9F) * 0.38F;
+                    this.veilBack.xRot = 0.58F + Mth.sin(ageInTicks * 0.75F) * 0.25F;
+                } else {
+                    float k = Mth.sin(((p - 0.55F) / 0.45F) * Mth.PI * 0.5F);
+                    this.body.y = 5.8F + 7.2F * k;
+                    this.body.xRot = -0.28F + 0.58F * k;
+                    this.head.xRot = -0.56F + 1.02F * k;
+                    this.rightArm.xRot = -2.10F + 2.45F * k;
+                    this.rightArm.zRot = 0.62F * (1.0F - k);
+                    this.censerChain.xRot = 0.12F * (1.0F - k);
+                    this.leftArm.xRot = -2.00F + 2.25F * k;
+                    this.leftArm.zRot = -0.62F * (1.0F - k);
+                    this.grimoire.y = Mth.lerp(k, 2.0F, 5.2F);
+                    this.grimoire.xRot = Mth.lerp(k, 2.47F, 0.92F);
+                    float closeFlap = Mth.lerp(k, 0.42F, 1.25F);
+                    this.bookPageL.yRot = closeFlap;
+                    this.bookPageR.yRot = -closeFlap;
+                    this.ribbonLUpper.xRot = Mth.lerp(k, 0.72F, 0.08F);
+                    this.ribbonRUpper.xRot = Mth.lerp(k, 0.72F, 0.08F);
+                    this.veilBack.xRot = Mth.lerp(k, 0.58F, 0.06F);
+                }
+            } else {
+                float p = Mth.clamp(deathTicks / 36.0F, 0.0F, 1.0F);
+                float k = Mth.sin(Math.min(1.0F, p / 0.50F) * Mth.PI * 0.5F);
+                this.body.y = 10.0F + 2.5F * k;
+                this.body.xRot = 0.14F * k;
+                this.head.xRot = 0.42F * k;
+                this.rightArm.xRot = Mth.lerp(k, -0.52F, 0.08F);
+                this.censerChain.xRot = 0.0F;
+                this.censerChain.zRot = 0.0F;
+                this.leftArm.xRot = Mth.lerp(k, -0.62F, -0.22F);
+                this.leftArm.zRot = Mth.lerp(k, -0.10F, 0.18F);
+                this.grimoire.y = Mth.lerp(k, 4.5F, 5.1F);
+                this.grimoire.xRot = Mth.lerp(k, 1.22F, 0.78F);
+                float closeFlap = Mth.lerp(k, 0.42F, 1.26F);
+                this.bookPageL.yRot = closeFlap;
+                this.bookPageR.yRot = -closeFlap;
+                this.ribbonLUpper.xRot = Mth.lerp(k, 0.28F, 0.06F);
+                this.ribbonRUpper.xRot = Mth.lerp(k, 0.28F, 0.06F);
+                this.ribbonLLower.xRot = Mth.lerp(k, 0.18F, 0.02F);
+                this.ribbonRLower.xRot = Mth.lerp(k, 0.18F, 0.02F);
+                this.veilBack.xRot = Mth.lerp(k, 0.20F, 0.06F);
+            }
+            return;
+        }
+
+        // 2. 石眠雕像态：落足静立、低首闭目、怀抱合拢圣典、零呼吸飘动
+        if (dormant) {
+            this.body.y = 12.2F;
+            this.head.xRot = 0.28F;
+            this.rightArm.xRot = 0.06F;
+            this.rightArm.zRot = 0.04F;
+            this.leftArm.xRot = -0.34F;
+            this.leftArm.zRot = 0.14F;
+            this.grimoire.y = 4.9F;
+            this.grimoire.xRot = 0.85F;
+            this.bookPageL.yRot = 1.28F;
+            this.bookPageR.yRot = -1.28F;
+            this.veilBack.xRot = 0.06F;
+            this.ribbonLUpper.xRot = 0.08F;
+            this.ribbonLLower.xRot = 0.02F;
+            this.ribbonRUpper.xRot = 0.08F;
+            this.ribbonRLower.xRot = 0.02F;
+            this.skirtBack.xRot = 0.06F;
+            this.spiritTail.xRot = 0.12F;
+            return;
+        }
+
+        // 3. 裂石苏醒演出（36 -> 0）：前 35% 石像高频微颤，后 65% 缓升舒臂、合拢圣典轰然摊开
+        if (awakenTicks > 0) {
+            float p = Mth.clamp(1.0F - awakenTicks / 36.0F, 0.0F, 1.0F);
+            if (p < 0.35F) {
+                float shake = Mth.sin(ageInTicks * 2.8F) * 0.045F * (p / 0.35F);
+                this.body.y = 12.2F;
+                this.body.zRot = shake;
+                this.head.xRot = 0.28F;
+                this.rightArm.xRot = 0.06F;
+                this.leftArm.xRot = -0.34F;
+                this.leftArm.zRot = 0.14F;
+                this.grimoire.y = 4.9F;
+                this.grimoire.xRot = 0.85F;
+                this.bookPageL.yRot = 1.28F;
+                this.bookPageR.yRot = -1.28F;
+                this.veilBack.xRot = 0.06F;
+                this.ribbonLUpper.xRot = 0.08F;
+                this.ribbonRUpper.xRot = 0.08F;
+            } else {
+                float k = Mth.sin(((p - 0.35F) / 0.65F) * Mth.PI * 0.5F);
+                float burst = Mth.sin(((p - 0.35F) / 0.65F) * Mth.PI);
+                this.body.y = Mth.lerp(k, 12.2F, 10.0F) - 0.8F * burst;
+                this.head.xRot = Mth.lerp(k, 0.28F, 0.0F) - 0.22F * burst;
+                this.rightArm.xRot = Mth.lerp(k, 0.06F, -0.52F) - 0.38F * burst;
+                this.rightArm.zRot = Mth.lerp(k, 0.04F, 0.08F) + 0.22F * burst;
+                this.leftArm.xRot = Mth.lerp(k, -0.34F, -0.62F) - 0.30F * burst;
+                this.leftArm.zRot = Mth.lerp(k, 0.14F, -0.10F) - 0.18F * burst;
+                this.grimoire.y = Mth.lerp(k, 4.9F, 4.5F) - 0.6F * burst;
+                this.grimoire.xRot = Mth.lerp(k, 0.85F, 1.22F);
+                float openFlap = Mth.lerp(k, 1.28F, 0.42F);
+                this.bookPageL.yRot = openFlap;
+                this.bookPageR.yRot = -openFlap;
+                this.veilBack.xRot = Mth.lerp(k, 0.06F, 0.22F) + 0.28F * burst;
+                this.ribbonLUpper.xRot = Mth.lerp(k, 0.08F, 0.28F) + 0.34F * burst;
+                this.ribbonRUpper.xRot = Mth.lerp(k, 0.08F, 0.28F) + 0.34F * burst;
+            }
+            return;
+        }
+
+        // 正常战斗状态恢复头部追踪
+        this.head.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
+        this.head.xRot = headPitch * ((float) Math.PI / 180.0F);
 
         float walkAmt = Math.min(1.0F, limbSwingAmount);
         float tempo = enraged ? 0.22F : 0.11F;
@@ -257,35 +433,28 @@ public class SoulCantorModel extends EntityModel<SoulCantorEntity> {
         this.spiritTail.xRot = 0.35F + Mth.sin(ageInTicks * (tempo * 1.4F)) * 0.24F;
         this.spiritTail.zRot = Mth.cos(ageInTicks * tempo) * 0.14F;
 
-        // 默认复位手臂、香炉杆与圣典倾角
-        this.rightArm.yRot = 0.0F;
-        this.rightArm.zRot = 0.08F;
-        this.censerRod.xRot = 0.52F;
-        this.leftArm.yRot = 0.0F;
-        this.leftArm.zRot = -0.10F;
-        this.grimoire.xRot = 1.22F;
-        this.grimoire.yRot = -0.22F;
-
-        // 1. 殉情狂暴变身演出（24 -> 0）：浮高仰首悲鸣、双臂外展、飘带狂舞、书页剧烈翻动
+        // 4. 殉情狂暴变身演出（三段式，按 32t 归一化并兼容 24t）：蓄力收拢 → 浮高仰首悲鸣展臂 → 落回狂暴战姿
         if (enrageAnim > 0) {
-            float p = Mth.sin((1.0F - enrageAnim / 24.0F) * Mth.PI);
-            this.body.y = 9.0F - 2.2F * p;
-            this.body.xRot = -0.22F * p;
-            this.head.xRot = -0.48F * p;
-            this.rightArm.xRot = -1.65F * p - 0.35F;
-            this.rightArm.zRot = 0.48F * p;
-            this.censerChain.xRot = 0.35F + Mth.sin(ageInTicks * 0.65F) * 0.48F;
-            this.censerChain.zRot = Mth.cos(ageInTicks * 0.58F) * 0.36F;
-            this.leftArm.xRot = -1.52F * p - 0.35F;
-            this.leftArm.zRot = -0.48F * p;
-            this.grimoire.y = 2.4F + Mth.sin(ageInTicks * 0.55F) * 0.85F;
-            this.grimoire.xRot = 1.22F + 1.15F * p;
-            float flap = 0.28F + Mth.sin(ageInTicks * 0.72F) * 0.32F;
+            float ep = Mth.clamp(1.0F - enrageAnim / 32.0F, 0.0F, 1.0F);
+            float p = Mth.sin(ep * Mth.PI);
+            float crouch = ep < 0.26F ? Mth.sin((ep / 0.26F) * Mth.PI) : 0.0F;
+            this.body.y = 9.0F + 1.1F * crouch - 2.6F * p;
+            this.body.xRot = 0.16F * crouch - 0.26F * p;
+            this.head.xRot = 0.24F * crouch - 0.54F * p;
+            this.rightArm.xRot = -1.75F * p - 0.35F;
+            this.rightArm.zRot = 0.56F * p;
+            this.censerChain.xRot = 0.38F + Mth.sin(ageInTicks * 0.72F) * 0.52F;
+            this.censerChain.zRot = Mth.cos(ageInTicks * 0.62F) * 0.40F;
+            this.leftArm.xRot = -1.62F * p - 0.35F;
+            this.leftArm.zRot = -0.56F * p;
+            this.grimoire.y = 2.2F + Mth.sin(ageInTicks * 0.58F) * 0.90F;
+            this.grimoire.xRot = 1.22F + 1.20F * p;
+            float flap = 0.28F + Mth.sin(ageInTicks * 0.80F) * 0.38F;
             this.bookPageL.yRot = flap;
             this.bookPageR.yRot = -flap;
-            this.ribbonLUpper.xRot += 0.42F * p;
-            this.ribbonRUpper.xRot += 0.42F * p;
-            this.veilBack.xRot += 0.35F * p;
+            this.ribbonLUpper.xRot += 0.48F * p;
+            this.ribbonRUpper.xRot += 0.48F * p;
+            this.veilBack.xRot += 0.40F * p;
             return;
         }
 

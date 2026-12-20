@@ -53,7 +53,7 @@ public final class SanctumDuoBossBannerHud implements IGuiOverlay {
 
     private static final double SCAN_RADIUS = 28.0D;
     private static final double BOND_RANGE_SQR = 14.0D * 14.0D;
-    private static final int INTRO_DURATION = 32;
+    private static final int INTRO_DURATION = 36;
     private static final int DEATH_DURATION = 42;
 
     private static final ResourceLocation BAR_TEX =
@@ -164,14 +164,14 @@ public final class SanctumDuoBossBannerHud implements IGuiOverlay {
         if (!hasTopTooltipMod() || screenHeight < 220) {
             return 0.0F;
         }
-        float target = 78.0F;
+        float target = 84.0F;
         if (mc != null && mc.crosshairPickEntity instanceof LivingEntity looked) {
             int effects = looked.getActiveEffects().size();
             if (effects > 0) {
-                target = Math.max(target, 90.0F + Math.min(5, effects) * 11.0F);
+                target = Math.max(target, 102.0F + Math.min(5, effects) * 12.0F);
             }
         }
-        return Math.min(target, Math.max(84.0F, screenHeight * 0.36F));
+        return Math.min(target, Math.max(96.0F, screenHeight * 0.40F));
     }
 
     public static void tickClient() {
@@ -187,10 +187,12 @@ public final class SanctumDuoBossBannerHud implements IGuiOverlay {
             return;
         }
 
-        // 扫描 28 格内最近的男（重卫）与女（咏者）
+        // 扫描 28 格内最近的活跃男（重卫）与女（咏者）：雕像沉睡期隐藏血条，进入死亡动画即视为已陨落
         AABB box = mc.player.getBoundingBox().inflate(SCAN_RADIUS);
-        List<SoulBulwarkEntity> bulwarks = mc.level.getEntitiesOfClass(SoulBulwarkEntity.class, box, LivingEntity::isAlive);
-        List<SoulCantorEntity> cantors = mc.level.getEntitiesOfClass(SoulCantorEntity.class, box, LivingEntity::isAlive);
+        List<SoulBulwarkEntity> bulwarks = mc.level.getEntitiesOfClass(SoulBulwarkEntity.class, box,
+                e -> e.isAlive() && !e.isDormant() && e.getDeathAnimTicks() == 0);
+        List<SoulCantorEntity> cantors = mc.level.getEntitiesOfClass(SoulCantorEntity.class, box,
+                e -> e.isAlive() && !e.isDormant() && e.getDeathAnimTicks() == 0);
         SoulBulwarkEntity nearestB = bulwarks.stream()
                 .min(Comparator.comparingDouble(mc.player::distanceToSqr)).orElse(null);
         SoulCantorEntity nearestC = cantors.stream()
@@ -575,8 +577,8 @@ public final class SanctumDuoBossBannerHud implements IGuiOverlay {
                     int brkU = SLOT_W - bFillW;
                     graphics.blit(BAR_TEX, leftSlotX + brkU, slotY, brkU, 64, bFillW, SLOT_H, ATLAS_W, ATLAS_H);
                 }
-                if (bulwarkEnraged || sheenTicks > 0 || (hudTicks % 64 < 18)) {
-                    drawSweepGlint(graphics, leftSlotX, slotY, SLOT_W, alpha * (bulwarkEnraged ? 0.72F : 0.42F));
+                if (bFillW > 0 && (bulwarkEnraged || sheenTicks > 0 || (hudTicks % 64 < 18))) {
+                    drawSweepGlint(graphics, leftSlotX, slotY, leftSlotX + SLOT_W - bFillW, bFillW, alpha * (bulwarkEnraged ? 0.72F : 0.42F));
                 }
             }
 
@@ -604,8 +606,8 @@ public final class SanctumDuoBossBannerHud implements IGuiOverlay {
                         drawScrollSheen(graphics, rightSlotX, slotY, cFillW, 96, 52, true, alpha * 0.72F);
                     }
                 }
-                if (cantorEnraged || sheenTicks > 0 || (hudTicks % 64 < 18)) {
-                    drawSweepGlint(graphics, rightSlotX, slotY, SLOT_W, alpha * (cantorEnraged ? 0.72F : 0.42F));
+                if (cFillW > 0 && (cantorEnraged || sheenTicks > 0 || (hudTicks % 64 < 18))) {
+                    drawSweepGlint(graphics, rightSlotX, slotY, rightSlotX, cFillW, alpha * (cantorEnraged ? 0.72F : 0.42F));
                 }
             }
         }
@@ -704,12 +706,22 @@ public final class SanctumDuoBossBannerHud implements IGuiOverlay {
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
-    private static void drawSweepGlint(GuiGraphics graphics, int x, int y, int width, float alpha) {
-        int cycle = (hudTicks * 2) % 92;
-        int drawW = Math.min(width, 28);
-        int offsetX = Math.max(0, Math.min(width - drawW, cycle - 14));
+    private static void drawSweepGlint(GuiGraphics graphics, int slotX, int y,
+                                       int fillX, int fillW, float alpha) {
+        if (fillW <= 0) return;
+        int glintW = 28;
+        // 扫光在整条槽位 [0, SLOT_W) 内平滑滑过，再与当前有效血量段求严格交集，绝不溢出空槽
+        int sweepStart = ((hudTicks * 2) % (SLOT_W + glintW)) - glintW;
+        int sweepEnd = sweepStart + glintW;
+        int fillStart = fillX - slotX;
+        int fillEnd = fillStart + fillW;
+        int drawStart = Math.max(sweepStart, fillStart);
+        int drawEnd = Math.min(sweepEnd, fillEnd);
+        int drawW = drawEnd - drawStart;
+        if (drawW <= 0) return;
+        int texOffset = drawStart - sweepStart;
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
-        graphics.blit(BAR_TEX, x + offsetX, y, 96 + 32, 64, drawW, SLOT_H, ATLAS_W, ATLAS_H);
+        graphics.blit(BAR_TEX, slotX + drawStart, y, 96 + 32 + texOffset, 64, drawW, SLOT_H, ATLAS_W, ATLAS_H);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
