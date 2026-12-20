@@ -33,6 +33,8 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
@@ -194,6 +196,16 @@ public abstract class SanctumGuardianEntity extends Monster {
         if (target == null || (!stoneBound() && !outsideBattle(target))) super.setTarget(target);
     }
 
+    protected boolean fitsRoom(AABB box) {
+        return room == null || room.fits(box);
+    }
+
+    @Override
+    public void move(MoverType type, Vec3 delta) {
+        if (room != null && isAlive()) delta = room.limitMovement(getBoundingBox(), delta);
+        super.move(type, delta);
+    }
+
     @Override
     public void tick() {
         // A mode change can invalidate a target between goal selector updates.
@@ -204,8 +216,10 @@ public abstract class SanctumGuardianEntity extends Monster {
         if (stoneBound()) setDeltaMovement(0, getDeltaMovement().y, 0);
         super.tick();
         if (stoneBound() && isAlive() && level() instanceof ServerLevel server) tickStatue(server);
-        if (room != null && !isDormant() && isAlive() && level() instanceof ServerLevel server
-                && room.occupied(server, false)) room.seal(server, isEnraged());
+        if (room != null && !isDormant() && isAlive() && level() instanceof ServerLevel server) {
+            if (!room.fits(getBoundingBox())) room.returnToFloor(server, this);
+            if (room.occupied(server, false)) room.seal(server, isEnraged());
+        }
         if (!isAlive() || !isEnraged()) return;
         if (level() instanceof ServerLevel server) {
             countDown(ENRAGE_ANIM);

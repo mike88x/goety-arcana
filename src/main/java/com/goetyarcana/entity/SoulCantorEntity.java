@@ -260,6 +260,7 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
             double shoulder = lateral < 0 ? -1.35 : 1.35;
             for (double shift : new double[]{shoulder, -shoulder, 0}) {
                 Vec3 point = rear.add(side.scale(shift));
+                if (!fitsRoom(getBoundingBox().move(point.subtract(position())))) continue;
                 if (point.distanceToSqr(enemy.position()) > 12 * 12) continue;
                 if (!visible && distanceToSqr(point) < 2.25) continue;
                 var path = getNavigation().createPath(point.x, point.y, point.z, 0);
@@ -329,7 +330,7 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
                     || !server.getBlockState(feet.below()).isCollisionShapeFullBlock(server, feet.below())
                     || server.getBlockState(feet).is(Blocks.POWDER_SNOW)) continue;
             AABB box = getBoundingBox().move(destination.x - getX(), feet.getY() - getY(), destination.z - getZ());
-            if (!server.noCollision(this, box) || server.containsAnyLiquid(box)) continue;
+            if (!fitsRoom(box) || !server.noCollision(this, box) || server.containsAnyLiquid(box)) continue;
             server.sendParticles(CRIMSON, getX(), getY() + 1, getZ(), 22, 0.4, 0.7, 0.4, 0.06);
             server.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 1, getZ(), 12, 0.3, 0.6, 0.3, 0.03);
             getNavigation().stop();
