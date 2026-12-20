@@ -109,7 +109,7 @@
 ## 9. 多个结构（高度实验性）
 > 正式结构一「魂渊古圣所」(`goetyarcana:soul_sanctum`) 已接入，待实机验收。测试世界可用 `/place structure goetyarcana:soul_sanctum ~ ~ ~` 和 `/locate structure goetyarcana:soul_sanctum` 验证。重点检查双守卫 14 格断链、重击打断、治疗反转、24 格内最后一名守卫掉钥匙及遗物箱四页残卷。界钥现阶段只触发共鸣，开启裂隙留到 TODO 8。
 
-> 进行中：1 号试水结构「魂火残坛」(`goetyarcana:soul_wayshrine`) 数据包已接入（11×12×11 NBT 蓝图 + 风化处理器 + 模板池 + 群系标签 + 战利品箱 + 2 只常驻流浪者守卫），用 `/place structure goetyarcana:soul_wayshrine` 或 `/locate structure` 实机验证后再决定是否转为正式结构。
+> 彩蛋结构「魂火残坛」(`goetyarcana:soul_wayshrine`)：11×12×11 NBT 蓝图 + 风化处理器 + 模板池 + 群系标签 + 战利品箱 + 2 只常驻流浪者守卫；稀有生成（spacing 96 / separation 48 / frequency 0.35，距 soul_sanctum 10 chunk 互斥），`/place structure goetyarcana:soul_wayshrine` 可手动摆放验收。
 - 一组结构：不同群系/维度各一套，共用战利品与守卫模板。
 - 每套定义：生成群系/维度、大小、Jigsaw 连接、战利品表、守卫、是否作为维度入口。
 - 先做 1 个小结构验证流程，再复制。
