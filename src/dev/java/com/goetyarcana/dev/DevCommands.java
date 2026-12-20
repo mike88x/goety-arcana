@@ -1,6 +1,9 @@
 package com.goetyarcana.dev;
 
 import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.event.DreamAbyssTravel;
+import com.goetyarcana.network.DreamAbyssFxPacket;
+import com.goetyarcana.registry.ModBlocks;
 import com.goetyarcana.entity.SanctumGuardianEntity;
 import com.goetyarcana.entity.SoulBulwarkEntity;
 import com.goetyarcana.entity.SoulCantorEntity;
@@ -56,6 +59,26 @@ public final class DevCommands {
         dispatcher.register(Commands.literal("goetyarcana")
                 .then(Commands.literal("dev")
                         .requires(src -> src.hasPermission(2))
+                        .then(Commands.literal("tp_dream_abyss").executes(ctx ->
+                                DreamAbyssTravel.devEnter(ctx.getSource().getPlayerOrException()) ? 1
+                                        : fail(ctx.getSource(), "[ARCA] 请检查寂梦魂渊维度与归返台落点")))
+                        .then(Commands.literal("rift_cutscene").executes(ctx -> {
+                            var player = ctx.getSource().getPlayerOrException();
+                            var origin = player.blockPosition();
+                            BlockPos closest = null;
+                            double best = 24 * 24;
+                            for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-24, -24, -24), origin.offset(24, 24, 24))) {
+                                double distance = pos.distToCenterSqr(player.position());
+                                if (distance <= best && player.level().hasChunkAt(pos)
+                                        && player.level().getBlockState(pos).is(ModBlocks.SOUL_RIFT_KEYSTONE.get())) {
+                                    closest = pos.immutable();
+                                    best = distance;
+                                }
+                            }
+                            if (closest == null) return fail(ctx.getSource(), "[ARCA] 24 格内没有锁眼核心");
+                            new DreamAbyssFxPacket(0, closest, false).send(player);
+                            return 1;
+                        }))
                         .then(Commands.literal("sanctum_pair")
                                 .executes(ctx -> sanctumPair(ctx.getSource(), null, false))
                                 .then(Commands.literal("statue")

@@ -319,5 +319,22 @@
   "hud.goetyarcana.sanctum_duo.shield_broken": "Broken",
   "hud.goetyarcana.sanctum_duo.chanting": "Chanting",
   "hud.goetyarcana.sanctum_duo.fallen": "Fallen",
-  "message.goetyarcana.sanctum.awaken": "Stone fractures — the Soul Sanctum Guardians awaken from slumber!"
+  "message.goetyarcana.sanctum.awaken": "Stone fractures — the Soul Sanctum Guardians awaken from slumber!",
+  "dimension.goetyarcana.dream_abyss": "Dream Abyss",
+  "biome.goetyarcana.soul_dream_sea": "Still Dream Sea",
+  "biome.goetyarcana.soul_withered_grove": "Eternal Soul Grove",
+  "biome.goetyarcana.soul_floating_spires": "Suspended Dream Isles",
+  "block.goetyarcana.dream_stone": "Dreamstone",
+  "block.goetyarcana.dream_turf": "Soul Moss Turf",
+  "block.goetyarcana.dream_log": "Pale Dream Log",
+  "block.goetyarcana.dream_leaves": "Luminant Soul Leaves",
+  "block.goetyarcana.dream_tile": "Liminal Checker Tile",
+  "block.goetyarcana.dream_bloom": "Hushed Dream Bloom",
+  "hud.goetyarcana.dream_abyss.open_title": "RIFT UNSEALED",
+  "hud.goetyarcana.dream_abyss.open_subtitle": "- The Dream Abyss Awaits -",
+  "hud.goetyarcana.dream_abyss.no_fly": "Abyssal gravity binds your wings here...",
+  "message.goetyarcana.soul_rift_keystone.opened": "The Rift Key sinks inward — a seam tears open toward the Dream Abyss!",
+  "message.goetyarcana.soul_rift_keystone.return_overworld": "The pale mist recedes; you step back into the Overworld.",
+  "message.goetyarcana.soul_rift_keystone.enter_dream": "Beyond the seam, twilight holds its breath...",
+  "message.goetyarcana.soul_rift_keystone.unavailable": "No safe landing found. Check the rift and its return platform."
 }

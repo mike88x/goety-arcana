@@ -26,6 +26,19 @@ public final class ModItems {
     public static final DeferredRegister<Item> ITEMS =
             DeferredRegister.create(ForgeRegistries.ITEMS, GoetyArcanaMod.MOD_ID);
 
+    public static final RegistryObject<Item> DREAM_STONE = ITEMS.register("dream_stone",
+            () -> new BlockItem(ModBlocks.DREAM_STONE.get(), new Item.Properties()));
+    public static final RegistryObject<Item> DREAM_TURF = ITEMS.register("dream_turf",
+            () -> new BlockItem(ModBlocks.DREAM_TURF.get(), new Item.Properties()));
+    public static final RegistryObject<Item> DREAM_LOG = ITEMS.register("dream_log",
+            () -> new BlockItem(ModBlocks.DREAM_LOG.get(), new Item.Properties()));
+    public static final RegistryObject<Item> DREAM_LEAVES = ITEMS.register("dream_leaves",
+            () -> new BlockItem(ModBlocks.DREAM_LEAVES.get(), new Item.Properties()));
+    public static final RegistryObject<Item> DREAM_TILE = ITEMS.register("dream_tile",
+            () -> new BlockItem(ModBlocks.DREAM_TILE.get(), new Item.Properties()));
+    public static final RegistryObject<Item> DREAM_BLOOM = ITEMS.register("dream_bloom",
+            () -> new BlockItem(ModBlocks.DREAM_BLOOM.get(), new Item.Properties()));
+
     public static final RegistryObject<Item> SOUL_RIFT_STONE = ITEMS.register("soul_rift_stone",
             () -> new BlockItem(ModBlocks.SOUL_RIFT_STONE.get(), new Item.Properties()));
     public static final RegistryObject<Item> SOUL_RIFT_KEYSTONE = ITEMS.register("soul_rift_keystone",

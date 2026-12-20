@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "goetyarcana:block/dream_log_top",
+    "side": "goetyarcana:block/dream_log"
+  }
+}

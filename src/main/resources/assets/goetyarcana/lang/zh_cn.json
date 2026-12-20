@@ -319,5 +319,22 @@
   "hud.goetyarcana.sanctum_duo.shield_broken": "破盾",
   "hud.goetyarcana.sanctum_duo.chanting": "吟唱",
   "hud.goetyarcana.sanctum_duo.fallen": "已陨落",
-  "message.goetyarcana.sanctum.awaken": "石像龟裂，魂渊双卫自沉眠中苏醒！"
+  "message.goetyarcana.sanctum.awaken": "石像龟裂，魂渊双卫自沉眠中苏醒！",
+  "dimension.goetyarcana.dream_abyss": "寂梦魂渊",
+  "biome.goetyarcana.soul_dream_sea": "寂梦冥海",
+  "biome.goetyarcana.soul_withered_grove": "永夜魂林",
+  "biome.goetyarcana.soul_floating_spires": "悬梦浮岛群",
+  "block.goetyarcana.dream_stone": "寂梦苍石",
+  "block.goetyarcana.dream_turf": "苍苔魂土",
+  "block.goetyarcana.dream_log": "苍梦枯木",
+  "block.goetyarcana.dream_leaves": "垂光魂叶",
+  "block.goetyarcana.dream_tile": "阈限棋纹石砖",
+  "block.goetyarcana.dream_bloom": "幽梦灵花",
+  "hud.goetyarcana.dream_abyss.open_title": "寂 梦 启 扉",
+  "hud.goetyarcana.dream_abyss.open_subtitle": "— 寂梦魂渊 · 彼岸已开 —",
+  "hud.goetyarcana.dream_abyss.no_fly": "梦渊重压笼罩此地，翼翅无法舒展……",
+  "message.goetyarcana.soul_rift_keystone.opened": "魂渊界钥沉入锁眼，寂梦裂隙自虚空中撕开！",
+  "message.goetyarcana.soul_rift_keystone.return_overworld": "魂雾退散，你循着归返裂隙重回主世界。",
+  "message.goetyarcana.soul_rift_keystone.enter_dream": "穿过寂梦裂隙，时间停驻在永暮之前……",
+  "message.goetyarcana.soul_rift_keystone.unavailable": "裂隙无法连接安全落点，请检查通道与归返台。"
 }

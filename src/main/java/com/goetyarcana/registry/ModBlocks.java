@@ -4,6 +4,12 @@ import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.block.SoulRiftKeystoneBlock;
 import com.goetyarcana.block.VoidCreeperHeadBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BushBlock;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -16,6 +22,29 @@ public final class ModBlocks {
 
     public static final DeferredRegister<Block> BLOCKS =
             DeferredRegister.create(ForgeRegistries.BLOCKS, GoetyArcanaMod.MOD_ID);
+
+    public static final RegistryObject<Block> DREAM_STONE = BLOCKS.register("dream_stone",
+            () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.DEEPSLATE).strength(2, 6)
+                    .sound(SoundType.DEEPSLATE).requiresCorrectToolForDrops()));
+    public static final RegistryObject<Block> DREAM_TURF = BLOCKS.register("dream_turf",
+            () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_CYAN).strength(0.8F).sound(SoundType.MOSS)));
+    public static final RegistryObject<Block> DREAM_LOG = BLOCKS.register("dream_log",
+            () -> new RotatedPillarBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2).sound(SoundType.WOOD)));
+    public static final RegistryObject<Block> DREAM_LEAVES = BLOCKS.register("dream_leaves",
+            () -> new LeavesBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_PURPLE).strength(0.2F)
+                    .sound(SoundType.GRASS).randomTicks().noOcclusion()
+                    .isSuffocating((state, level, pos) -> false).isViewBlocking((state, level, pos) -> false)));
+    public static final RegistryObject<Block> DREAM_TILE = BLOCKS.register("dream_tile",
+            () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.DEEPSLATE).strength(2.5F, 6)
+                    .sound(SoundType.DEEPSLATE_TILES).requiresCorrectToolForDrops()));
+    public static final RegistryObject<Block> DREAM_BLOOM = BLOCKS.register("dream_bloom",
+            () -> new BushBlock(BlockBehaviour.Properties.of().noCollission().instabreak()
+                    .sound(SoundType.GRASS).lightLevel(state -> 9)) {
+                @Override
+                protected boolean mayPlaceOn(BlockState state, BlockGetter level, BlockPos pos) {
+                    return state.is(DREAM_TURF.get()) || state.is(DREAM_STONE.get()) || super.mayPlaceOn(state, level, pos);
+                }
+            });
 
     public static final RegistryObject<Block> SOUL_RIFT_STONE = BLOCKS.register("soul_rift_stone",
             () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.DEEPSLATE)

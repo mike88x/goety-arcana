@@ -2,7 +2,9 @@ package com.goetyarcana.block;
 
 import com.goetyarcana.registry.ModItems;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
+import com.goetyarcana.event.DreamAbyssTravel;
+import com.goetyarcana.registry.ModDimensions;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -34,17 +36,26 @@ public final class SoulRiftKeystoneBlock extends Block {
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
                                  InteractionHand hand, BlockHitResult hit) {
-        boolean hasKey = player.isHolding(ModItems.SOUL_RIFT_KEY.get());
-        if (!hasKey && state.getValue(LIT)) return InteractionResult.PASS;
-        if (level instanceof ServerLevel server) {
-            if (hasKey) {
-                // TODO 8: activate the soul rift here once the destination dimension exists.
-                server.playSound(null, pos, SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.BLOCKS, 0.8F, 0.55F);
-                server.sendParticles(ParticleTypes.SOUL, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5,
-                        12, 0.3, 0.15, 0.3, 0.025);
-            }
-            player.displayClientMessage(Component.translatable("message.goetyarcana.soul_rift_keystone."
-                    + (hasKey ? "not_ready" : "dormant")), true);
+        boolean overworld = level.dimension() == Level.OVERWORLD;
+        if (!overworld && level.dimension() != ModDimensions.DREAM_ABYSS) return InteractionResult.PASS;
+        if (level instanceof ServerLevel server && player instanceof ServerPlayer sp && !player.isSpectator()) {
+            if (state.getValue(LIT)) {
+                DreamAbyssTravel.request(sp, pos);
+            } else if (overworld && player.isHolding(ModItems.SOUL_RIFT_KEY.get())) {
+                if (server.getServer().getLevel(ModDimensions.DREAM_ABYSS) == null) {
+                    DreamAbyssTravel.unavailable(sp);
+                } else if (server.setBlockAndUpdate(pos, state.setValue(LIT, true))) {
+                    var key = player.getMainHandItem().is(ModItems.SOUL_RIFT_KEY.get())
+                            ? player.getMainHandItem() : player.getOffhandItem();
+                    if (!player.isCreative()) key.shrink(1);
+                    server.playSound(null, pos, SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 0.8F, 0.7F);
+                    server.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1, 0.8F);
+                    DreamAbyssTravel.activate(server, pos);
+                    player.displayClientMessage(Component.translatable("message.goetyarcana.soul_rift_keystone.opened"), true);
+                }
+            } else if (overworld) {
+                player.displayClientMessage(Component.translatable("message.goetyarcana.soul_rift_keystone.dormant"), true);
+            } else DreamAbyssTravel.unavailable(sp);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

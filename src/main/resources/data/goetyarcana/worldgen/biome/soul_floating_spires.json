@@ -1,0 +1,53 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.25,
+  "downfall": 0.0,
+  "effects": {
+    "sky_color": 2370122,
+    "fog_color": 4477554,
+    "water_color": 1723484,
+    "water_fog_color": 993334,
+    "grass_color": 8229018,
+    "foliage_color": 7582124,
+    "mood_sound": {
+      "sound": "minecraft:ambient.soul_sand_valley.mood",
+      "tick_delay": 6400,
+      "block_search_extent": 8,
+      "offset": 2.0
+    },
+    "particle": {
+      "options": {
+        "type": "minecraft:end_rod"
+      },
+      "probability": 0.0012
+    }
+  },
+  "spawners": {
+    "ambient": [],
+    "axolotls": [],
+    "creature": [],
+    "misc": [],
+    "monster": [],
+    "underground_water_creature": [],
+    "water_ambient": [],
+    "water_creature": []
+  },
+  "spawn_costs": {},
+  "carvers": {},
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "goetyarcana:dream_withered_tree",
+      "goetyarcana:dream_bloom_patch"
+    ],
+    []
+  ]
+}

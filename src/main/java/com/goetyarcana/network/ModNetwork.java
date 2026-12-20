@@ -228,6 +228,9 @@ public final class ModNetwork {
                 .decoder(VoidCursePacket::decode)
                 .consumerMainThread(VoidCursePacket::handle)
                 .add();
+        CHANNEL.messageBuilder(DreamAbyssFxPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(DreamAbyssFxPacket::encode).decoder(DreamAbyssFxPacket::decode)
+                .consumerMainThread(DreamAbyssFxPacket::handle).add();
     }
 
     /** 臂炮轰爆特效广播。 */
