@@ -92,7 +92,7 @@ public class DevToolScreen extends Screen {
                 a("清空自身效果", "effect clear @s", ACT_EROSION),
                 a("追踪目标", "goetyarcana dev homing", ACT_HOMING)));
         pages.add(List.of(
-                a("状态诊断", "goetyarcana dev status", ACT_LOG),
+                a("复活 夫妻守卫", "goetyarcana dev sanctum_pair", ACT_SOUL_FORM),
                 a("时间 正午", "goetyarcana dev shriek_time noon", ACT_HOMING),
                 a("时间 黄昏", "goetyarcana dev shriek_time dusk", ACT_HOMING),
                 a("时间 午夜", "goetyarcana dev shriek_time midnight", ACT_HOMING),
@@ -101,8 +101,8 @@ public class DevToolScreen extends Screen {
                 a("特效 rift", "goetyarcana dev fx rift", ACT_FX),
                 a("特效 execution", "goetyarcana dev fx execution", ACT_FX),
                 a("虚空之蚀 2 层", "goetyarcana dev erosion 2", ACT_EROSION),
-                a("蓄力 0", "goetyarcana dev charge 0", ACT_CHARGE),
-                a("再生 10 颗", "goetyarcana dev shield 10", ACT_SHIELD),
+                a("测试 触发女狂暴", "goetyarcana dev sanctum_pair enrage_cantor", ACT_FX),
+                a("测试 触发男狂暴", "goetyarcana dev sanctum_pair enrage_bulwark", ACT_FX),
                 a("日志 DEBUG 开关", "goetyarcana log level debug", ACT_LOG)));
     }
 

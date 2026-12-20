@@ -307,5 +307,9 @@
   "message.goetyarcana.soul_wayfinder.dir.west": "west",
   "message.goetyarcana.soul_wayfinder.dir.north_west": "northwest",
   "message.goetyarcana.soul_wayfinder.dir.north": "north",
-  "message.goetyarcana.soul_wayfinder.dir.north_east": "northeast"
+  "message.goetyarcana.soul_wayfinder.dir.north_east": "northeast",
+  "entity.goetyarcana.soul_arrow": "Soul Arrow",
+  "message.goetyarcana.soul_bulwark.enrage": "The Soul Bulwark lets out a furious roar — Crimson flames mend its wounds!",
+  "message.goetyarcana.soul_cantor.enrage": "The Soul Cantor wails in despair — Forbidden scarlet light restores her strength!",
+  "message.goetyarcana.sanctum.key_drop": "Both guardians have fallen — the Soul Rift Key appears!"
 }

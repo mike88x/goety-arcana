@@ -111,6 +111,13 @@ public class SoulArrowEntity extends Arrow {
     @Override
     public void tick() {
         super.tick();
+        if (inGround && inGroundTime >= 15 && level() instanceof net.minecraft.server.level.ServerLevel server
+                && getOwner() instanceof SoulCantorEntity) {
+            server.sendParticles(net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME,
+                    getX(), getY(), getZ(), 3, 0.08, 0.08, 0.08, 0.01);
+            discard();
+            return;
+        }
         if (this.level().isClientSide && this.tickCount % 2 == 0) {
             this.level().addParticle(net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME,
                     this.getX(), this.getY() + 0.1D, this.getZ(), 0.0D, 0.0D, 0.0D);

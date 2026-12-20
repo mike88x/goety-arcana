@@ -17,8 +17,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 /**
- * 蚀魂咏者（goetyarcana:soul_cantor）V4「垂纱古祭司 · 提炉颂典者」原生 1.20.1 模型。
- * 贴图：soul_cantor.png + soul_cantor_glow.png (128x128，零 UV 重叠，0 撞脸凛冬霜巫)
+ * 蚀魂咏者（goetyarcana:soul_cantor）V5「垂纱古祭司 · 提炉颂典者」原生 1.20.1 模型。
+ * 贴图：soul_cantor.png + soul_cantor_glow.png + soul_cantor_glow_enraged.png (128x128，零 UV 重叠，0 撞脸凛冬霜巫)
+ * 支持：S 形悬浮律动、二阶波浪飘带、挥炉施法、吟唱回血、狂暴悲鸣变身。
  */
 public class SoulCantorModel extends EntityModel<SoulCantorEntity> {
 
@@ -27,6 +28,8 @@ public class SoulCantorModel extends EntityModel<SoulCantorEntity> {
 
     private final ModelPart root;
     private final ModelPart body;
+    private final ModelPart shawlLeft;
+    private final ModelPart shawlRight;
     private final ModelPart head;
     private final ModelPart veilBack;
     private final ModelPart veilLeft;
@@ -41,6 +44,7 @@ public class SoulCantorModel extends EntityModel<SoulCantorEntity> {
     private final ModelPart skirtRight;
     private final ModelPart spiritTail;
     private final ModelPart rightArm;
+    private final ModelPart censerRod;
     private final ModelPart censerChain;
     private final ModelPart leftArm;
     private final ModelPart grimoire;
@@ -50,6 +54,8 @@ public class SoulCantorModel extends EntityModel<SoulCantorEntity> {
     public SoulCantorModel(ModelPart root) {
         this.root = root;
         this.body = root.getChild("body");
+        this.shawlLeft = this.body.getChild("shawl_left");
+        this.shawlRight = this.body.getChild("shawl_right");
         this.head = this.body.getChild("head");
         this.veilBack = this.head.getChild("veil_back");
         this.veilLeft = this.head.getChild("veil_left");
@@ -64,7 +70,8 @@ public class SoulCantorModel extends EntityModel<SoulCantorEntity> {
         this.skirtRight = this.body.getChild("skirt_right");
         this.spiritTail = this.body.getChild("spirit_tail");
         this.rightArm = this.body.getChild("right_arm");
-        this.censerChain = this.rightArm.getChild("censer_rod").getChild("censer_chain");
+        this.censerRod = this.rightArm.getChild("censer_rod");
+        this.censerChain = this.censerRod.getChild("censer_chain");
         this.leftArm = this.body.getChild("left_arm");
         this.grimoire = this.leftArm.getChild("grimoire");
         this.bookPageL = this.grimoire.getChild("book_page_l");
@@ -200,53 +207,130 @@ public class SoulCantorModel extends EntityModel<SoulCantorEntity> {
                           float ageInTicks, float netHeadYaw, float headPitch) {
         this.head.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
         this.head.xRot = headPitch * ((float) Math.PI / 180.0F);
-        boolean chanting = entity.isChanting();
 
-        float hover = Mth.sin(ageInTicks * 0.1F) * 0.9F + (chanting ? -1.1F : 0.0F);
+        boolean chanting = entity.isChanting();
+        boolean enraged = entity.isEnraged();
+        int enrageAnim = entity.getEnrageAnimTicks();
+        int castTicks = entity.getCastTicks();
+
+        float walkAmt = Math.min(1.0F, limbSwingAmount);
+        float tempo = enraged ? 0.22F : 0.11F;
+        float hover = Mth.sin(ageInTicks * tempo) * (enraged ? 1.45F : 1.15F)
+                + (enraged ? -1.0F : 0.0F) + (chanting ? -1.2F : 0.0F);
+
+        // 优雅 S 形悬浮 + 轻微侧倾 + 移动前倾
         this.body.y = 10.0F + hover;
+        this.body.yRot = Mth.sin(ageInTicks * (tempo * 0.65F)) * 0.07F;
+        this.body.zRot = Mth.cos(ageInTicks * (tempo * 0.85F)) * (enraged ? 0.085F : 0.055F);
+        this.body.xRot = walkAmt * 0.16F + (enraged ? 0.06F : 0.0F);
+        this.shawlLeft.zRot = -0.28F - Mth.sin(ageInTicks * tempo) * 0.08F;
+        this.shawlRight.zRot = 0.28F + Mth.sin(ageInTicks * tempo) * 0.08F;
 
         // 垂纱头巾轻盈后飘
-        float sway = Mth.sin(ageInTicks * 0.11F) * 0.07F + limbSwingAmount * 0.22F;
-        this.veilBack.xRot = 0.20F + sway + (chanting ? 0.18F : 0.0F);
-        this.veilLeft.zRot = -0.16F - sway * 0.5F;
-        this.veilRight.zRot = 0.16F + sway * 0.5F;
+        float swayAmp = enraged ? 0.16F : 0.10F;
+        float sway = Mth.sin(ageInTicks * (tempo * 1.15F)) * swayAmp + walkAmt * 0.28F;
+        this.veilBack.xRot = 0.22F + sway + (chanting || enraged ? 0.22F : 0.0F);
+        this.veilBack.zRot = Mth.cos(ageInTicks * tempo) * 0.09F;
+        this.veilLeft.zRot = -0.16F - Math.abs(sway) * 0.65F;
+        this.veilRight.zRot = 0.16F + Math.abs(sway) * 0.65F;
 
-        // 双肩祭司经幡长飘带：波浪拂动，吟唱时后扬
-        float ribWave = Mth.sin(ageInTicks * 0.13F);
-        float ribLift = chanting ? 0.34F : 0.0F;
-        this.ribbonLUpper.xRot = 0.28F + ribLift + ribWave * 0.09F + limbSwingAmount * 0.28F;
-        this.ribbonLLower.xRot = 0.18F + Mth.cos(ageInTicks * 0.13F) * 0.14F;
-        this.ribbonRUpper.xRot = 0.28F + ribLift - ribWave * 0.09F + limbSwingAmount * 0.28F;
-        this.ribbonRLower.xRot = 0.18F + Mth.sin(ageInTicks * 0.13F + 1.0F) * 0.14F;
+        // 二阶波浪祭司经幡飘带：加大上下段相位差与侧摆，彻底消除硬板感
+        float rt = ageInTicks * (enraged ? 0.26F : 0.15F);
+        float ribLift = (enraged ? 0.28F : 0.0F) + (chanting ? 0.34F : 0.0F) + walkAmt * 0.34F;
+        this.ribbonLUpper.xRot = 0.28F + ribLift + Mth.sin(rt) * (enraged ? 0.24F : 0.17F);
+        this.ribbonLUpper.yRot = -0.18F + Mth.cos(rt * 0.75F) * 0.18F;
+        this.ribbonLUpper.zRot = -0.16F - Mth.sin(rt * 0.9F) * 0.14F;
+        this.ribbonLLower.xRot = 0.18F + Mth.sin(rt - 1.35F) * (enraged ? 0.38F : 0.28F);
+        this.ribbonLLower.zRot = Mth.cos(rt - 1.35F) * 0.18F;
+
+        this.ribbonRUpper.xRot = 0.28F + ribLift + Mth.sin(rt + 0.9F) * (enraged ? 0.24F : 0.17F);
+        this.ribbonRUpper.yRot = 0.18F - Mth.cos(rt * 0.75F + 0.9F) * 0.18F;
+        this.ribbonRUpper.zRot = 0.16F + Mth.sin(rt * 0.9F + 0.9F) * 0.14F;
+        this.ribbonRLower.xRot = 0.18F + Mth.sin(rt + 0.9F - 1.35F) * (enraged ? 0.38F : 0.28F);
+        this.ribbonRLower.zRot = -Mth.cos(rt + 0.9F - 1.35F) * 0.18F;
 
         // 收尖幽灵长裙摆与尾雾轻摆
-        this.skirtFront.xRot = -0.06F + sway * 0.35F;
-        this.skirtBack.xRot = 0.16F + sway;
-        this.skirtLeft.zRot = -0.10F - sway * 0.45F;
-        this.skirtRight.zRot = 0.10F + sway * 0.45F;
-        this.spiritTail.xRot = 0.35F + Mth.sin(ageInTicks * 0.14F) * 0.16F;
+        this.skirtFront.xRot = -0.06F + sway * 0.45F - walkAmt * 0.08F;
+        this.skirtBack.xRot = 0.16F + sway * 1.15F + walkAmt * 0.16F;
+        this.skirtLeft.zRot = -0.10F - Math.abs(sway) * 0.55F;
+        this.skirtRight.zRot = 0.10F + Math.abs(sway) * 0.55F;
+        this.spiritTail.xRot = 0.35F + Mth.sin(ageInTicks * (tempo * 1.4F)) * 0.24F;
+        this.spiritTail.zRot = Mth.cos(ageInTicks * tempo) * 0.14F;
 
-        // 右手魂火香炉：平时柔和钟摆晃动，吟唱时高举大幅摆动
-        if (chanting) {
-            this.rightArm.xRot = -1.18F + Mth.sin(ageInTicks * 0.16F) * 0.08F;
-            this.censerChain.xRot = 0.45F + Mth.sin(ageInTicks * 0.24F) * 0.28F;
-            this.censerChain.zRot = Mth.cos(ageInTicks * 0.20F) * 0.22F;
-            // 左手颂魂圣典上浮并扇动书页
-            this.leftArm.xRot = -1.05F + Mth.cos(ageInTicks * 0.15F) * 0.06F;
-            this.grimoire.y = 3.0F + Mth.sin(ageInTicks * 0.22F) * 0.65F;
-            float flap = 0.22F + Mth.sin(ageInTicks * 0.26F) * 0.18F;
+        // 默认复位手臂与香炉杆
+        this.rightArm.yRot = 0.0F;
+        this.rightArm.zRot = 0.08F;
+        this.censerRod.xRot = 0.52F;
+        this.leftArm.yRot = 0.0F;
+        this.leftArm.zRot = -0.10F;
+
+        // 1. 殉情狂暴变身演出（24 -> 0）：浮高仰首悲鸣、双臂外展、飘带狂舞、书页剧烈翻动
+        if (enrageAnim > 0) {
+            float p = Mth.sin((1.0F - enrageAnim / 24.0F) * Mth.PI);
+            this.body.y = 9.0F - 2.2F * p;
+            this.body.xRot = -0.22F * p;
+            this.head.xRot = -0.48F * p;
+            this.rightArm.xRot = -1.65F * p - 0.35F;
+            this.rightArm.zRot = 0.48F * p;
+            this.censerChain.xRot = 0.35F + Mth.sin(ageInTicks * 0.65F) * 0.48F;
+            this.censerChain.zRot = Mth.cos(ageInTicks * 0.58F) * 0.36F;
+            this.leftArm.xRot = -1.52F * p - 0.35F;
+            this.leftArm.zRot = -0.48F * p;
+            this.grimoire.y = 2.4F + Mth.sin(ageInTicks * 0.55F) * 0.85F;
+            float flap = 0.28F + Mth.sin(ageInTicks * 0.72F) * 0.32F;
             this.bookPageL.yRot = -flap;
             this.bookPageR.yRot = flap;
-        } else {
-            this.rightArm.xRot = -0.52F + Mth.sin(ageInTicks * 0.08F) * 0.06F;
-            this.censerChain.xRot = 0.06F + Mth.sin(ageInTicks * 0.12F) * 0.12F;
-            this.censerChain.zRot = Mth.cos(ageInTicks * 0.10F) * 0.08F;
-            this.leftArm.xRot = -0.62F + Mth.cos(ageInTicks * 0.08F) * 0.06F;
-            this.grimoire.y = 4.6F + Mth.sin(ageInTicks * 0.12F) * 0.35F;
-            float flap = 0.42F + Mth.sin(ageInTicks * 0.10F) * 0.06F;
-            this.bookPageL.yRot = -flap;
-            this.bookPageR.yRot = flap;
+            this.ribbonLUpper.xRot += 0.42F * p;
+            this.ribbonRUpper.xRot += 0.42F * p;
+            this.veilBack.xRot += 0.35F * p;
+            return;
         }
+
+        // 2. 挥炉施法（14 -> 0）：发射蚀魂矢 / 香炉爆
+        if (castTicks > 0) {
+            float ct = castTicks / 14.0F;
+            float arc = Mth.sin(ct * Mth.PI);
+            this.body.yRot += -0.22F * arc;
+            this.body.xRot += 0.14F * arc;
+            this.rightArm.xRot = -0.52F - 1.12F * arc;
+            this.rightArm.yRot = -0.18F * arc;
+            this.censerRod.xRot = 0.52F + 0.36F * arc;
+            this.censerChain.xRot = 0.55F * arc + Mth.sin(ageInTicks * 0.45F) * 0.28F;
+            this.censerChain.zRot = Mth.cos(ageInTicks * 0.38F) * 0.24F;
+            this.leftArm.xRot = -0.92F - 0.22F * arc;
+            this.grimoire.y = 3.2F - 0.65F * arc;
+            float flap = 0.18F + Mth.sin(ageInTicks * 0.48F) * 0.24F;
+            this.bookPageL.yRot = -flap;
+            this.bookPageR.yRot = flap;
+            return;
+        }
+
+        // 3. 吟唱回血：升空仰首、高举香炉与展开悬浮圣典
+        if (chanting) {
+            this.body.xRot = -0.08F;
+            this.head.xRot -= 0.14F;
+            this.rightArm.xRot = -1.24F + Mth.sin(ageInTicks * 0.18F) * 0.11F;
+            this.censerChain.xRot = 0.42F + Mth.sin(ageInTicks * 0.26F) * 0.34F;
+            this.censerChain.zRot = Mth.cos(ageInTicks * 0.22F) * 0.26F;
+            this.leftArm.xRot = -1.10F + Mth.cos(ageInTicks * 0.16F) * 0.08F;
+            this.grimoire.y = 2.8F + Mth.sin(ageInTicks * 0.24F) * 0.75F;
+            float flap = 0.22F + Mth.sin(ageInTicks * 0.28F) * 0.22F;
+            this.bookPageL.yRot = -flap;
+            this.bookPageR.yRot = flap;
+            return;
+        }
+
+        // 4. 常态 / 狂暴待机：狂暴时香炉与圣典躁动不安
+        float idleSpd = enraged ? 0.28F : 0.13F;
+        float idleAmp = enraged ? 0.26F : 0.16F;
+        this.rightArm.xRot = (enraged ? -0.78F : -0.52F) + Mth.sin(ageInTicks * idleSpd) * (enraged ? 0.14F : 0.08F);
+        this.censerChain.xRot = 0.08F + Mth.sin(ageInTicks * (idleSpd * 1.1F)) * idleAmp;
+        this.censerChain.zRot = Mth.cos(ageInTicks * idleSpd) * (idleAmp * 0.75F);
+        this.leftArm.xRot = (enraged ? -0.82F : -0.62F) + Mth.cos(ageInTicks * idleSpd) * (enraged ? 0.12F : 0.07F);
+        this.grimoire.y = (enraged ? 3.7F : 4.5F) + Mth.sin(ageInTicks * idleSpd) * (enraged ? 0.65F : 0.40F);
+        float flap = (enraged ? 0.28F : 0.42F) + Mth.sin(ageInTicks * (idleSpd * 0.9F)) * (enraged ? 0.18F : 0.08F);
+        this.bookPageL.yRot = -flap;
+        this.bookPageR.yRot = flap;
     }
 
     @Override

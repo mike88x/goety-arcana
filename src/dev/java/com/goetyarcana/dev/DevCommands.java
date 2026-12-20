@@ -1,6 +1,10 @@
 package com.goetyarcana.dev;
 
 import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.entity.SanctumGuardianEntity;
+import com.goetyarcana.entity.SoulBulwarkEntity;
+import com.goetyarcana.entity.SoulCantorEntity;
+import com.goetyarcana.registry.ModEntities;
 import com.goetyarcana.combat.SoulArmor;
 import com.goetyarcana.log.ArcanaLog;
 import com.goetyarcana.registry.ModEffects;
@@ -43,6 +47,12 @@ public final class DevCommands {
         dispatcher.register(Commands.literal("goetyarcana")
                 .then(Commands.literal("dev")
                         .requires(src -> src.hasPermission(2))
+                        .then(Commands.literal("sanctum_pair")
+                                .executes(ctx -> sanctumPair(ctx.getSource(), null))
+                                .then(Commands.literal("enrage_bulwark")
+                                        .executes(ctx -> sanctumPair(ctx.getSource(), SoulBulwarkEntity.class)))
+                                .then(Commands.literal("enrage_cantor")
+                                        .executes(ctx -> sanctumPair(ctx.getSource(), SoulCantorEntity.class))))
                         .then(Commands.literal("shriek_night")
                                 .then(Commands.literal("on").executes(ctx ->
                                         msg(ctx.getSource(), com.goetyarcana.event.ShriekNightManager.devToggle(
@@ -180,6 +190,37 @@ public final class DevCommands {
                                 .then(Commands.argument("stage", IntegerArgumentType.integer(0, 3))
                                         .executes(ctx -> charge(ctx.getSource(),
                                                 IntegerArgumentType.getInteger(ctx, "stage")))))));
+    }
+
+    private static int sanctumPair(CommandSourceStack source, Class<? extends SanctumGuardianEntity> type)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var level = source.getLevel();
+        var nearby = level.getEntitiesOfClass(SanctumGuardianEntity.class, player.getBoundingBox().inflate(32),
+                e -> e.distanceToSqr(player) <= 32 * 32);
+        if (type != null) {
+            var matches = nearby.stream().filter(type::isInstance).filter(LivingEntity::isAlive).toList();
+            if (matches.isEmpty()) return fail(source, "[ARCA] 附近没有对应的存活守卫，请先复活夫妻守卫");
+            matches.forEach(SanctumGuardianEntity::triggerEnrage);
+            return msg(source, type == SoulBulwarkEntity.class ? "[ARCA] 重卫已狂暴" : "[ARCA] 咏者已狂暴");
+        }
+        var bulwark = ModEntities.SOUL_BULWARK.get().create(level);
+        var cantor = ModEntities.SOUL_CANTOR.get().create(level);
+        if (bulwark == null || cantor == null) return fail(source, "[ARCA] 守卫创建失败");
+        Vec3 forward = Vec3.directionFromRotation(0, player.getYRot());
+        Vec3 center = player.position().add(forward.scale(4.5));
+        Vec3 side = new Vec3(-forward.z, 0, forward.x).scale(2.2);
+        Vec3 left = center.add(side);
+        Vec3 right = center.subtract(side);
+        bulwark.moveTo(left.x, left.y, left.z, player.getYRot() + 180, 0);
+        cantor.moveTo(right.x, right.y, right.z, player.getYRot() + 180, 0);
+        nearby.forEach(SanctumGuardianEntity::discard);
+        level.addFreshEntity(bulwark);
+        level.addFreshEntity(cantor);
+        bulwark.bind(cantor);
+        bulwark.setTarget(player);
+        cantor.setTarget(player);
+        return msg(source, "[ARCA] 已重生魂渊夫妻守卫（男 130 / 女 90）");
     }
 
     private static int soulForm(CommandSourceStack source) {

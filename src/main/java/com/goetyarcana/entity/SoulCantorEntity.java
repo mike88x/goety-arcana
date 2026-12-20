@@ -1,6 +1,11 @@
 package com.goetyarcana.entity;
 
 import net.minecraft.core.particles.DustParticleOptions;
+import com.goetyarcana.registry.ModDamageTypes;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -30,7 +35,11 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
     private static final EntityDataAccessor<Boolean> CHANTING =
             SynchedEntityData.defineId(SoulCantorEntity.class, EntityDataSerializers.BOOLEAN);
     private static final DustParticleOptions LINK = new DustParticleOptions(new Vector3f(0.25F, 0.91F, 1), 0.45F);
-    private static final DustParticleOptions HEAL = new DustParticleOptions(new Vector3f(0.68F, 1, 1), 0.8F);
+    private static final DustParticleOptions HEAL = new DustParticleOptions(new Vector3f(0.70F, 1, 1), 0.95F);
+    private static final EntityDataAccessor<Integer> CAST_TICKS =
+            SynchedEntityData.defineId(SoulCantorEntity.class, EntityDataSerializers.INT);
+    private int burstCooldown, stepCooldown, warningTicks;
+    private Vec3 burstPoint;
     private int healCooldown;
     private int shotCooldown;
     private boolean sharing;
@@ -40,7 +49,7 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 75)
+        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 90).add(Attributes.ARMOR_TOUGHNESS, 0)
                 .add(Attributes.ARMOR, 4).add(Attributes.KNOCKBACK_RESISTANCE, 0.2)
                 .add(Attributes.MOVEMENT_SPEED, 0.26).add(Attributes.FOLLOW_RANGE, 28);
     }
@@ -54,6 +63,16 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
     protected void defineSynchedData() {
         super.defineSynchedData();
         entityData.define(CHANTING, false);
+        entityData.define(CAST_TICKS, 0);
+    }
+
+    public int getCastTicks() { return entityData.get(CAST_TICKS); }
+
+    @Override
+    protected void onEnrage() {
+        finishChant();
+        entityData.set(CAST_TICKS, 0);
+        shotCooldown = 0;
     }
 
     public boolean isChanting() {
@@ -66,20 +85,24 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
 
     @Override
     public void tick() {
-        if (!level().isClientSide && isAlive()) {
+        if (level() instanceof ServerLevel server && isAlive()) {
+            countDown(CAST_TICKS);
+            if (burstCooldown > 0) burstCooldown--;
+            if (stepCooldown > 0) stepCooldown--;
+            if (warningTicks > 0) tickBurst(server);
             if (healCooldown > 0) healCooldown--;
             if (shotCooldown > 0) shotCooldown--;
-            if (guard() == null) {
+            if (!isEnraged() && guard() == null) {
                 unlink();
                 finishChant();
                 level().getEntitiesOfClass(SoulBulwarkEntity.class, getBoundingBox().inflate(RANGE),
-                        b -> b.isAlive() && !b.shieldBroken() && distanceToSqr(b) <= RANGE * RANGE
+                        b -> b.isAlive() && !b.isEnraged() && !b.shieldBroken() && distanceToSqr(b) <= RANGE * RANGE
                                 && b.partner() == null)
                         .stream().min(Comparator.comparingDouble(this::distanceToSqr)).ifPresent(this::bind);
             }
         }
         super.tick();
-        if (level().isClientSide && isAlive()) showBond();
+        if (level().isClientSide && isAlive() && !isEnraged()) showBond();
     }
 
     private void showBond() {
@@ -89,10 +112,16 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
         if (b == null || (!isChanting() && tickCount % 5 != 0)) return;
         Vec3 from = position().add(0, 1.45, 0);
         Vec3 to = b.position().add(0, 1.4, 0);
-        int count = isChanting() ? 18 : 5;
+        double length = from.distanceTo(to);
+        if (length < 0.8) return;
+        int count = isChanting() ? Mth.clamp((int) (length * 4), 10, 42) : 5;
         for (int i = 0; i < count; i++) {
-            Vec3 p = from.lerp(to, (i + tickCount % 10 * 0.1) / count);
+            double t = (i + tickCount % 10 * 0.1) / count;
+            Vec3 p = from.lerp(to, Mth.lerp(t, 0.7 / length, 1.0));
             level().addParticle(isChanting() ? HEAL : LINK, p.x, p.y, p.z, 0, 0, 0);
+            if (isChanting() && (i + tickCount) % 13 == 0)
+                level().addParticle(i % 2 == 0 ? ParticleTypes.END_ROD : ParticleTypes.SOUL_FIRE_FLAME,
+                        p.x, p.y, p.z, 0, 0.015, 0);
         }
     }
 
@@ -111,7 +140,7 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
             int previous = b.invulnerableTime;
             b.invulnerableTime = 0;
             try {
-                b.hurt(source, amount * 0.6F);
+                if (b.hurt(source, amount * 0.6F)) b.triggerGuardFlash();
             } finally {
                 b.invulnerableTime = previous;
             }
@@ -171,7 +200,8 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
             getNavigation().stop();
             getLookControl().setLookAt(patient, 30, 30);
             if (++elapsed % 20 == 0) {
-                patient.heal(5.0F);
+                float missing = Mth.clamp(1 - patient.getHealth() / patient.getMaxHealth(), 0, 1);
+                patient.heal(4 + missing * 10);
                 if (patient.isAlive()) patient.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 25, 0));
             }
             if (elapsed >= 60) finishChant();
@@ -187,25 +217,84 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
         @Override
         public void tick() {
             LivingEntity target = getTarget();
-            if (target == null || !target.isAlive()) return;
+            if (target == null || !target.isAlive() || getEnrageAnimTicks() > 0) return;
             getLookControl().setLookAt(target, 30, 30);
             double range = distanceToSqr(target);
-            if (range > 12 * 12 || !hasLineOfSight(target)) {
+            boolean visible = hasLineOfSight(target);
+            if (isEnraged() && level() instanceof ServerLevel server) {
+                if (range < 3.5 * 3.5 && stepCooldown == 0 && stepBack(server, target)) return;
+                if (visible && burstCooldown == 0 && getCastTicks() == 0) {
+                    burstPoint = target.position();
+                    warningTicks = 20;
+                    burstCooldown = 100;
+                    entityData.set(CAST_TICKS, 14);
+                    ring(server, burstPoint, 2.6, 26);
+                    return;
+                }
+            }
+            if (range > 12 * 12 || !visible) {
                 if (tickCount % 8 == 0) getNavigation().moveTo(target, 1);
                 return;
             }
             getNavigation().stop();
             if (range < 6 * 6) getMoveControl().strafe(-0.65F, 0);
-            if (shotCooldown > 0) return;
+            if (shotCooldown > 0 || getCastTicks() > 0) return;
+            entityData.set(CAST_TICKS, 14);
+            shootArrow(target, 0);
+            if (isEnraged()) {
+                shootArrow(target, -10);
+                shootArrow(target, 10);
+            }
+            playSound(SoundEvents.SKELETON_SHOOT, 0.8F, 0.8F);
+            shotCooldown = isEnraged() ? 22 : 40;
+        }
+
+        private void shootArrow(LivingEntity target, int degrees) {
             SoulArrowEntity arrow = new SoulArrowEntity(level(), SoulCantorEntity.this);
+            arrow.setPos(arrow.position().add(0, 0.35, 0));
             arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
             arrow.setBaseDamage(5);
-            Vec3 delta = target.getBoundingBox().getCenter().subtract(arrow.position());
-            arrow.shoot(delta.x, delta.y + delta.horizontalDistance() * 0.12, delta.z, 1.5F, 3);
+            Vec3 delta = target.getBoundingBox().getCenter().subtract(arrow.position()).yRot(degrees * Mth.DEG_TO_RAD);
+            arrow.shoot(delta.x, delta.y + delta.horizontalDistance() * 0.12, delta.z, 1.5F, isEnraged() ? 0 : 3);
             level().addFreshEntity(arrow);
-            playSound(SoundEvents.SKELETON_SHOOT, 0.8F, 0.8F);
-            shotCooldown = 40;
         }
+    }
+
+    private boolean stepBack(ServerLevel server, LivingEntity target) {
+        Vec3 away = position().subtract(target.position()).multiply(1, 0, 1).normalize();
+        if (away.lengthSqr() == 0) away = Vec3.directionFromRotation(0, getYRot()).reverse();
+        Vec3 destination = position().add(away.scale(4.5));
+        for (int dy : new int[]{0, 1, -1}) {
+            BlockPos feet = BlockPos.containing(destination).above(dy);
+            if (!server.hasChunkAt(feet) || !server.getWorldBorder().isWithinBounds(feet)
+                    || !server.getBlockState(feet.below()).isCollisionShapeFullBlock(server, feet.below())
+                    || server.getBlockState(feet).is(Blocks.POWDER_SNOW)) continue;
+            AABB box = getBoundingBox().move(destination.x - getX(), feet.getY() - getY(), destination.z - getZ());
+            if (!server.noCollision(this, box) || server.containsAnyLiquid(box)) continue;
+            server.sendParticles(CRIMSON, getX(), getY() + 1, getZ(), 22, 0.4, 0.7, 0.4, 0.06);
+            server.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 1, getZ(), 12, 0.3, 0.6, 0.3, 0.03);
+            getNavigation().stop();
+            teleportTo(destination.x, feet.getY(), destination.z);
+            stepCooldown = 70;
+            return true;
+        }
+        return false;
+    }
+
+    private void tickBurst(ServerLevel server) {
+        if (--warningTicks > 0) {
+            if (warningTicks % 4 == 0) ring(server, burstPoint, 2.6, 26);
+            return;
+        }
+        Vec3 p = burstPoint;
+        burstPoint = null;
+        for (var victim : server.getEntitiesOfClass(LivingEntity.class, new AABB(p, p).inflate(2.6),
+                e -> !isAlliedTo(e) && canAttack(e) && e.distanceToSqr(p) <= 2.6 * 2.6)) {
+            victim.hurt(ModDamageTypes.source(server, ModDamageTypes.SOUL, this, this), 9);
+        }
+        server.sendParticles(CRIMSON, p.x, p.y + 1.6, p.z, 52, 0.55, 1.1, 0.55, 0.12);
+        server.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.x, p.y + 1.2, p.z, 30, 0.7, 0.9, 0.7, 0.06);
+        server.playSound(null, BlockPos.containing(p), SoundEvents.GENERIC_EXPLODE, getSoundSource(), 0.8F, 1.3F);
     }
 
     @Override

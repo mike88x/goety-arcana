@@ -13,9 +13,11 @@ import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 
 /**
- * 蚀魂重卫（goetyarcana:soul_bulwark）V3 渲染器（128x128 + 独立全亮发光层，零 RenderType.eyes / 零 ADDITIVE）。
+ * 蚀魂重卫（goetyarcana:soul_bulwark）V5 渲染器：
+ * 128x128 + 常态青蓝呼吸发光层 + 狂暴炽烈绯紫/暗红脉冲发光层（零 RenderType.eyes / 零 ADDITIVE）。
  */
 public final class SoulBulwarkRenderer extends MobRenderer<SoulBulwarkEntity, SoulBulwarkModel> {
 
@@ -23,6 +25,8 @@ public final class SoulBulwarkRenderer extends MobRenderer<SoulBulwarkEntity, So
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/soul_bulwark.png");
     private static final ResourceLocation GLOW =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/soul_bulwark_glow.png");
+    private static final ResourceLocation GLOW_ENRAGED =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/soul_bulwark_glow_enraged.png");
 
     public SoulBulwarkRenderer(EntityRendererProvider.Context context) {
         super(context, new SoulBulwarkModel(context.bakeLayer(SoulBulwarkModel.LAYER_LOCATION)), 0.68F);
@@ -31,16 +35,43 @@ public final class SoulBulwarkRenderer extends MobRenderer<SoulBulwarkEntity, So
             public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight,
                                SoulBulwarkEntity entity, float limbSwing, float limbSwingAmount,
                                float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-                VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentEmissive(GLOW));
+                int enrageAnim = entity.getEnrageAnimTicks();
+                if (enrageAnim > 0) {
+                    float t = Mth.clamp(1.0F - enrageAnim / 24.0F, 0.0F, 1.0F);
+                    renderGlow(poseStack, buffer, GLOW, 1.0F - t);
+                    renderGlow(poseStack, buffer, GLOW_ENRAGED, t);
+                    return;
+                }
+                if (entity.isEnraged()) {
+                    float pulse = 0.78F + 0.22F * (0.5F + 0.5F * Mth.sin(ageInTicks * 0.35F));
+                    float alpha = entity.shieldBroken() ? 0.58F : pulse;
+                    renderGlow(poseStack, buffer, GLOW_ENRAGED, alpha);
+                    return;
+                }
+                float alpha;
+                if (entity.shieldBroken()) {
+                    alpha = 0.42F;
+                } else if (entity.getGuardFlashTicks() > 0 || entity.getSlamTicks() > 0) {
+                    alpha = 1.0F;
+                } else {
+                    alpha = 0.78F + 0.16F * Mth.sin(ageInTicks * 0.10F);
+                }
+                renderGlow(poseStack, buffer, GLOW, Mth.clamp(alpha, 0.0F, 1.0F));
+            }
+
+            private void renderGlow(PoseStack poseStack, MultiBufferSource buffer, ResourceLocation tex, float alpha) {
+                if (alpha <= 0.02F) return;
+                VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentEmissive(tex));
                 this.getParentModel().renderToBuffer(poseStack, vc, LightTexture.FULL_BRIGHT,
-                        OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, entity.shieldBroken() ? 0.45F : 1.0F);
+                        OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, alpha);
             }
         });
     }
 
     @Override
     protected void scale(SoulBulwarkEntity entity, PoseStack poseStack, float partialTick) {
-        poseStack.scale(1.08F, 1.08F, 1.08F);
+        float s = entity.isEnraged() ? 1.14F : 1.08F;
+        poseStack.scale(s, s, s);
     }
 
     @Override

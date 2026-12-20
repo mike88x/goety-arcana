@@ -307,5 +307,9 @@
   "message.goetyarcana.soul_wayfinder.dir.west": "西",
   "message.goetyarcana.soul_wayfinder.dir.north_west": "西北",
   "message.goetyarcana.soul_wayfinder.dir.north": "北",
-  "message.goetyarcana.soul_wayfinder.dir.north_east": "东北"
+  "message.goetyarcana.soul_wayfinder.dir.north_east": "东北",
+  "entity.goetyarcana.soul_arrow": "蚀魂矢",
+  "message.goetyarcana.soul_bulwark.enrage": "蚀魂重卫发出凄厉怒吼——殉魂之焰燃起，伤势尽复！",
+  "message.goetyarcana.soul_cantor.enrage": "蚀魂咏者悲鸣失控——禁典绯光暴涌，伤势尽复！",
+  "message.goetyarcana.sanctum.key_drop": "双守卫已陨落，魂渊界钥现世！"
 }
