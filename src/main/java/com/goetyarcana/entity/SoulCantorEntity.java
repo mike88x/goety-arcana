@@ -90,9 +90,15 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
             if (burstCooldown > 0) burstCooldown--;
             if (stepCooldown > 0) stepCooldown--;
             if (warningTicks > 0) tickBurst(server);
-            if (healCooldown > 0) healCooldown--;
+            SoulBulwarkEntity patient = guard();
+            if (healCooldown > 0) {
+                healCooldown--;
+                // Recover one extra tick every four ticks while the bonded guard is below 40% HP.
+                if (healCooldown > 0 && tickCount % 4 == 0 && patient != null
+                        && patient.getHealth() < patient.getMaxHealth() * 0.4F) healCooldown--;
+            }
             if (shotCooldown > 0) shotCooldown--;
-            if (!isEnraged() && guard() == null) {
+            if (!isEnraged() && patient == null) {
                 unlink();
                 finishChant();
                 level().getEntitiesOfClass(SoulBulwarkEntity.class, getBoundingBox().inflate(RANGE),

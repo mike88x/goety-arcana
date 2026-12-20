@@ -311,5 +311,11 @@
   "entity.goetyarcana.soul_arrow": "蚀魂矢",
   "message.goetyarcana.soul_bulwark.enrage": "蚀魂重卫发出凄厉怒吼——殉魂之焰燃起，伤势尽复！",
   "message.goetyarcana.soul_cantor.enrage": "蚀魂咏者悲鸣失控——禁典绯光暴涌，伤势尽复！",
-  "message.goetyarcana.sanctum.key_drop": "双守卫已陨落，魂渊界钥现世！"
+  "message.goetyarcana.sanctum.key_drop": "双守卫已陨落，魂渊界钥现世！",
+  "hud.goetyarcana.sanctum_duo.title": "魂渊双卫",
+  "hud.goetyarcana.sanctum_duo.enraged_bulwark": "殉魂狂怒 · 蚀魂重卫",
+  "hud.goetyarcana.sanctum_duo.enraged_cantor": "殉魂悲鸣 · 蚀魂咏者",
+  "hud.goetyarcana.sanctum_duo.shield_broken": "破盾",
+  "hud.goetyarcana.sanctum_duo.chanting": "吟唱",
+  "hud.goetyarcana.sanctum_duo.fallen": "已陨落"
 }

@@ -311,5 +311,11 @@
   "entity.goetyarcana.soul_arrow": "Soul Arrow",
   "message.goetyarcana.soul_bulwark.enrage": "The Soul Bulwark lets out a furious roar — Crimson flames mend its wounds!",
   "message.goetyarcana.soul_cantor.enrage": "The Soul Cantor wails in despair — Forbidden scarlet light restores her strength!",
-  "message.goetyarcana.sanctum.key_drop": "Both guardians have fallen — the Soul Rift Key appears!"
+  "message.goetyarcana.sanctum.key_drop": "Both guardians have fallen — the Soul Rift Key appears!",
+  "hud.goetyarcana.sanctum_duo.title": "Soul Sanctum Guardians",
+  "hud.goetyarcana.sanctum_duo.enraged_bulwark": "Enraged Soul Bulwark",
+  "hud.goetyarcana.sanctum_duo.enraged_cantor": "Enraged Soul Cantor",
+  "hud.goetyarcana.sanctum_duo.shield_broken": "Broken",
+  "hud.goetyarcana.sanctum_duo.chanting": "Chanting",
+  "hud.goetyarcana.sanctum_duo.fallen": "Fallen"
 }
