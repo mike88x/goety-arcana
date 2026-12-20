@@ -1,197 +1,197 @@
 {
-  "parent": "goetyarcana:item/soul_wayfinder_00",
+  "parent": "goetyarcana:item/soul_wayfinder_16",
   "overrides": [
     {
       "predicate": {
         "goetyarcana:angle": 0.015625
       },
-      "model": "goetyarcana:item/soul_wayfinder_01"
+      "model": "goetyarcana:item/soul_wayfinder_17"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.046875
       },
-      "model": "goetyarcana:item/soul_wayfinder_02"
+      "model": "goetyarcana:item/soul_wayfinder_18"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.078125
       },
-      "model": "goetyarcana:item/soul_wayfinder_03"
+      "model": "goetyarcana:item/soul_wayfinder_19"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.109375
       },
-      "model": "goetyarcana:item/soul_wayfinder_04"
+      "model": "goetyarcana:item/soul_wayfinder_20"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.140625
       },
-      "model": "goetyarcana:item/soul_wayfinder_05"
+      "model": "goetyarcana:item/soul_wayfinder_21"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.171875
       },
-      "model": "goetyarcana:item/soul_wayfinder_06"
+      "model": "goetyarcana:item/soul_wayfinder_22"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.203125
       },
-      "model": "goetyarcana:item/soul_wayfinder_07"
+      "model": "goetyarcana:item/soul_wayfinder_23"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.234375
       },
-      "model": "goetyarcana:item/soul_wayfinder_08"
+      "model": "goetyarcana:item/soul_wayfinder_24"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.265625
       },
-      "model": "goetyarcana:item/soul_wayfinder_09"
+      "model": "goetyarcana:item/soul_wayfinder_25"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.296875
       },
-      "model": "goetyarcana:item/soul_wayfinder_10"
+      "model": "goetyarcana:item/soul_wayfinder_26"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.328125
       },
-      "model": "goetyarcana:item/soul_wayfinder_11"
+      "model": "goetyarcana:item/soul_wayfinder_27"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.359375
       },
-      "model": "goetyarcana:item/soul_wayfinder_12"
+      "model": "goetyarcana:item/soul_wayfinder_28"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.390625
       },
-      "model": "goetyarcana:item/soul_wayfinder_13"
+      "model": "goetyarcana:item/soul_wayfinder_29"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.421875
       },
-      "model": "goetyarcana:item/soul_wayfinder_14"
+      "model": "goetyarcana:item/soul_wayfinder_30"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.453125
       },
-      "model": "goetyarcana:item/soul_wayfinder_15"
+      "model": "goetyarcana:item/soul_wayfinder_31"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.484375
       },
-      "model": "goetyarcana:item/soul_wayfinder_16"
+      "model": "goetyarcana:item/soul_wayfinder_00"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.515625
       },
-      "model": "goetyarcana:item/soul_wayfinder_17"
+      "model": "goetyarcana:item/soul_wayfinder_01"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.546875
       },
-      "model": "goetyarcana:item/soul_wayfinder_18"
+      "model": "goetyarcana:item/soul_wayfinder_02"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.578125
       },
-      "model": "goetyarcana:item/soul_wayfinder_19"
+      "model": "goetyarcana:item/soul_wayfinder_03"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.609375
       },
-      "model": "goetyarcana:item/soul_wayfinder_20"
+      "model": "goetyarcana:item/soul_wayfinder_04"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.640625
       },
-      "model": "goetyarcana:item/soul_wayfinder_21"
+      "model": "goetyarcana:item/soul_wayfinder_05"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.671875
       },
-      "model": "goetyarcana:item/soul_wayfinder_22"
+      "model": "goetyarcana:item/soul_wayfinder_06"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.703125
       },
-      "model": "goetyarcana:item/soul_wayfinder_23"
+      "model": "goetyarcana:item/soul_wayfinder_07"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.734375
       },
-      "model": "goetyarcana:item/soul_wayfinder_24"
+      "model": "goetyarcana:item/soul_wayfinder_08"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.765625
       },
-      "model": "goetyarcana:item/soul_wayfinder_25"
+      "model": "goetyarcana:item/soul_wayfinder_09"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.796875
       },
-      "model": "goetyarcana:item/soul_wayfinder_26"
+      "model": "goetyarcana:item/soul_wayfinder_10"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.828125
       },
-      "model": "goetyarcana:item/soul_wayfinder_27"
+      "model": "goetyarcana:item/soul_wayfinder_11"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.859375
       },
-      "model": "goetyarcana:item/soul_wayfinder_28"
+      "model": "goetyarcana:item/soul_wayfinder_12"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.890625
       },
-      "model": "goetyarcana:item/soul_wayfinder_29"
+      "model": "goetyarcana:item/soul_wayfinder_13"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.921875
       },
-      "model": "goetyarcana:item/soul_wayfinder_30"
+      "model": "goetyarcana:item/soul_wayfinder_14"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.953125
       },
-      "model": "goetyarcana:item/soul_wayfinder_31"
+      "model": "goetyarcana:item/soul_wayfinder_15"
     },
     {
       "predicate": {
         "goetyarcana:angle": 0.984375
       },
-      "model": "goetyarcana:item/soul_wayfinder_00"
+      "model": "goetyarcana:item/soul_wayfinder_16"
     },
     {
       "predicate": {
