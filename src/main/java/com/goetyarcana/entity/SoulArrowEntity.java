@@ -34,7 +34,8 @@ public class SoulArrowEntity extends Arrow {
 
     @Override
     protected boolean canHitEntity(Entity entity) {
-        if (getOwner() instanceof SoulCantorEntity && entity instanceof SanctumGuardianEntity) return false;
+        if (getOwner() instanceof SoulCantorEntity && (entity instanceof SanctumGuardianEntity
+                || SanctumGuardianEntity.isProtectedPlayer(entity))) return false;
         return super.canHitEntity(entity)
                 && entity != this.getOwner()
                 && !this.piercedIds.contains(entity.getId());

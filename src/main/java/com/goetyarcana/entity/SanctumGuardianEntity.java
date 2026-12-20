@@ -14,6 +14,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -24,10 +25,13 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.TargetGoal;
+import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -68,8 +72,27 @@ public abstract class SanctumGuardianEntity extends Monster {
         if (ticks > 0) entityData.set(timer, ticks - 1);
     }
 
+    static boolean isProtectedPlayer(Entity entity) {
+        return entity instanceof Player player && (player.isCreative() || player.isSpectator());
+    }
+
+    @Override
+    public boolean canAttack(LivingEntity target) {
+        return !isProtectedPlayer(target) && super.canAttack(target);
+    }
+
+    @Override
+    public void setTarget(LivingEntity target) {
+        if (!isProtectedPlayer(target)) super.setTarget(target);
+    }
+
     @Override
     public void tick() {
+        // A mode change can invalidate a target between goal selector updates.
+        if (!level().isClientSide && isProtectedPlayer(getTarget())) {
+            setTarget(null);
+            getNavigation().stop();
+        }
         super.tick();
         if (!isAlive() || !isEnraged()) return;
         if (level() instanceof ServerLevel server) {
@@ -164,7 +187,35 @@ public abstract class SanctumGuardianEntity extends Monster {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 12));
         targetSelector.addGoal(1, new HurtByTargetGoal(this, SanctumGuardianEntity.class));
-        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+        targetSelector.addGoal(2, new PartnerTargetGoal());
+        targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Player.class, true));
+    }
+
+    // One guardian can alert the other across the altar. Do not relay stale targets back and forth.
+    private final class PartnerTargetGoal extends TargetGoal {
+        private final TargetingConditions shared = TargetingConditions.forCombat().ignoreLineOfSight();
+
+        PartnerTargetGoal() {
+            super(SanctumGuardianEntity.this, true);
+            setFlags(EnumSet.of(Flag.TARGET));
+        }
+
+        @Override
+        public boolean canUse() {
+            SanctumGuardianEntity ally = partner();
+            if (ally == null || mob.getTarget() != null) return false;
+            LivingEntity threat = ally.getTarget();
+            if (threat == null || !ally.getSensing().hasLineOfSight(threat)
+                    || !canAttack(threat, shared.range(getFollowDistance()))) return false;
+            targetMob = threat;
+            return true;
+        }
+
+        @Override
+        public void start() {
+            mob.setTarget(targetMob);
+            super.start();
+        }
     }
 
     @Override

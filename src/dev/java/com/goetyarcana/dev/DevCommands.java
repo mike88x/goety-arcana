@@ -218,8 +218,10 @@ public final class DevCommands {
         level.addFreshEntity(bulwark);
         level.addFreshEntity(cantor);
         bulwark.bind(cantor);
-        bulwark.setTarget(player);
-        cantor.setTarget(player);
+        if (!player.isCreative() && !player.isSpectator()) {
+            bulwark.setTarget(player);
+            cantor.setTarget(player);
+        }
         return msg(source, "[ARCA] 已重生魂渊夫妻守卫（男 130 / 女 90）");
     }
 

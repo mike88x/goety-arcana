@@ -17,6 +17,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 public final class SoulBulwarkEntity extends SanctumGuardianEntity {
     private static final EntityDataAccessor<Boolean> BROKEN =
@@ -91,14 +92,43 @@ public final class SoulBulwarkEntity extends SanctumGuardianEntity {
     protected void registerGoals() {
         super.registerGoals();
         goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.05, true) {
+            private int nextIntercept;
+
             @Override public boolean canUse() { return canMelee() && super.canUse(); }
             @Override public boolean canContinueToUse() { return canMelee() && super.canContinueToUse(); }
+
+            @Override
+            public void tick() {
+                LivingEntity enemy = getTarget();
+                SanctumGuardianEntity cantor = partner();
+                // Leave room for path nodes snapping to the block grid near hammer range.
+                if (enemy != null && cantor != null && distanceToSqr(enemy) > 3 * 3) {
+                    Vec3 towardCantor = cantor.position().subtract(enemy.position()).multiply(1, 0, 1);
+                    Vec3 offset = position().subtract(enemy.position()).multiply(1, 0, 1);
+                    Vec3 axis = towardCantor.normalize();
+                    double depth = offset.dot(axis);
+                    // Cut in front if she is exposed, then hand pursuit and swing timing back to vanilla.
+                    if (depth < 0 || depth + 1.5 > towardCantor.length()
+                            || offset.subtract(axis.scale(depth)).lengthSqr() > 2.5 * 2.5) {
+                        getLookControl().setLookAt(enemy, 35, 30);
+                        if (tickCount >= nextIntercept) {
+                            nextIntercept = tickCount + 8;
+                            Vec3 point = enemy.position().add(axis.scale(Math.min(1.8, towardCantor.length() * 0.5)));
+                            var path = getNavigation().createPath(point.x, point.y, point.z, 0);
+                            if (path == null || !path.canReach() || !getNavigation().moveTo(path, 1.35))
+                                getNavigation().moveTo(enemy, 1.35);
+                        }
+                        return;
+                    }
+                }
+                super.tick();
+            }
         });
     }
 
     @Override
     public boolean doHurtTarget(Entity target) {
-        return canMelee() && super.doHurtTarget(target);
+        return canMelee() && !isProtectedPlayer(target) && super.doHurtTarget(target);
     }
 
     @Override

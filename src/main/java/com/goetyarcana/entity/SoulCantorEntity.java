@@ -209,10 +209,52 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
     }
 
     private class HarassGoal extends Goal {
+        private int nextReposition;
+        private boolean takingCover;
+
         HarassGoal() { setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK)); }
         @Override public boolean requiresUpdateEveryTick() { return true; }
         @Override public boolean canUse() { return getTarget() != null && getTarget().isAlive(); }
-        @Override public void stop() { getNavigation().stop(); }
+        @Override public void stop() {
+            getNavigation().stop();
+            takingCover = false;
+            nextReposition = 0;
+        }
+
+        private boolean takeCover(SoulBulwarkEntity guard, LivingEntity enemy, boolean visible) {
+            if (tickCount < nextReposition) return takingCover;
+            nextReposition = tickCount + 8;
+            takingCover = findCover(guard, enemy, visible);
+            return takingCover;
+        }
+
+        private boolean findCover(SoulBulwarkEntity guard, LivingEntity enemy, boolean visible) {
+            Vec3 axis = guard.position().subtract(enemy.position()).multiply(1, 0, 1);
+            double distance = axis.length();
+            if (distance < 0.5 || distance > 9.5) return false;
+            axis = axis.normalize();
+            Vec3 side = new Vec3(-axis.z, 0, axis.x);
+            Vec3 offset = position().subtract(guard.position());
+            double lateral = offset.dot(side);
+            double behind = offset.dot(axis);
+            if (visible && behind >= 2 && behind <= 6 && Math.abs(lateral) <= 2.2
+                    && distanceToSqr(enemy) <= 12 * 12) {
+                getNavigation().stop();
+                return true;
+            }
+            // Keep a shooting lane on the nearer shoulder. Try the opposite side around pillars.
+            Vec3 rear = guard.position().add(axis.scale(Mth.clamp(8 - distance, 2.5, 5)));
+            double shoulder = lateral < 0 ? -1.35 : 1.35;
+            for (double shift : new double[]{shoulder, -shoulder, 0}) {
+                Vec3 point = rear.add(side.scale(shift));
+                if (point.distanceToSqr(enemy.position()) > 12 * 12) continue;
+                if (!visible && distanceToSqr(point) < 2.25) continue;
+                var path = getNavigation().createPath(point.x, point.y, point.z, 0);
+                if (path != null && path.canReach() && getNavigation().moveTo(path, 1.15))
+                    return true;
+            }
+            return false;
+        }
 
         @Override
         public void tick() {
@@ -232,12 +274,16 @@ public final class SoulCantorEntity extends SanctumGuardianEntity {
                     return;
                 }
             }
-            if (range > 12 * 12 || !visible) {
+            SoulBulwarkEntity protector = guard();
+            if (protector != null && takeCover(protector, target, visible)) {
+                if (!visible || range > 12 * 12) return;
+            } else if (range > 12 * 12 || !visible) {
                 if (tickCount % 8 == 0) getNavigation().moveTo(target, 1);
                 return;
+            } else {
+                getNavigation().stop();
+                if (range < 6 * 6) getMoveControl().strafe(-0.65F, 0);
             }
-            getNavigation().stop();
-            if (range < 6 * 6) getMoveControl().strafe(-0.65F, 0);
             if (shotCooldown > 0 || getCastTicks() > 0) return;
             entityData.set(CAST_TICKS, 14);
             shootArrow(target, 0);
