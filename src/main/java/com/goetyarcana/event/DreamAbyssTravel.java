@@ -127,14 +127,9 @@ public final class DreamAbyssTravel {
         if (data.platform() != null) return lit(level, data.platform()) ? data.platform() : null;
         var template = level.getStructureManager().get(PLATFORM).orElse(null);
         if (template == null) return null;
-        // Ignore the floating islands above the lower terrain. The deck is template layer 2.
-        int y = Math.min(107, 1 + level.getChunk(0, 0).getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, 0, 0));
-        while (y > 63) {
-            BlockPos below = new BlockPos(0, y - 1, 0);
-            if (level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)) break;
-            y--;
-        }
-        BlockPos start = new BlockPos(-4, Math.max(63, y) - 2, -4);
+        // The deck is template layer 2. Only use the sea platform if no land was found.
+        BlockPos land = findLandOrigin(level, 24, 16);
+        BlockPos start = (land == null ? new BlockPos(0, 63, 0) : land).offset(-4, -2, -4);
         BlockPos core = start.offset(4, 3, 4);
         if (!level.getWorldBorder().isWithinBounds(start) || !level.getWorldBorder().isWithinBounds(start.offset(8, 0, 8)))
             return null;
@@ -148,6 +143,45 @@ public final class DreamAbyssTravel {
         }
         data.setPlatform(core);
         return core;
+    }
+
+    private static BlockPos findLandOrigin(ServerLevel level, int maxSteps, int step) {
+        var chunks = level.getChunkSource();
+        BlockPos alternate = null;
+        int ring = 0;
+        for (BlockPos offset : BlockPos.spiralAround(BlockPos.ZERO, maxSteps, Direction.EAST, Direction.SOUTH)) {
+            int radius = Math.max(Math.abs(offset.getX()), Math.abs(offset.getZ()));
+            if (radius > ring && alternate != null) return alternate;
+            ring = radius;
+            int x = offset.getX() * step;
+            int z = offset.getZ() * step;
+            if (!level.getWorldBorder().isWithinBounds(new BlockPos(x - 4, 64, z - 4))
+                    || !level.getWorldBorder().isWithinBounds(new BlockPos(x + 4, 64, z + 4))) continue;
+
+            // Reject open ocean from the terrain column without generating up to 2401 full chunks.
+            if (!level.hasChunkAt(new BlockPos(x, 64, z))) {
+                var column = chunks.getGenerator().getBaseColumn(x, z, level, chunks.randomState());
+                int y = 92;
+                while (y >= 64 && (column.getBlock(y).isAir() || !column.getBlock(y).getFluidState().isEmpty())) y--;
+                if (y < 64) continue;
+            }
+            var chunk = level.getChunk(x >> 4, z >> 4);
+            int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15);
+            for (int y = Math.min(92, top); y >= 64; y--) {
+                BlockPos floor = new BlockPos(x, y, z);
+                var block = chunk.getBlockState(floor);
+                if (!block.getFluidState().isEmpty() || block.is(Blocks.MAGMA_BLOCK) || block.is(Blocks.CACTUS)
+                        || !block.isFaceSturdy(level, floor, Direction.UP)) continue;
+                var feet = chunk.getBlockState(floor.above());
+                var head = chunk.getBlockState(floor.above(2));
+                if (!feet.canBeReplaced() || !head.canBeReplaced()
+                        || !feet.getFluidState().isEmpty() || !head.getFluidState().isEmpty()) continue;
+                if (block.is(ModBlocks.DREAM_TURF.get()) || block.is(ModBlocks.DREAM_STONE.get())) return floor;
+                if (alternate == null) alternate = floor;
+                break;
+            }
+        }
+        return alternate;
     }
 
     private static Vec3 safeNear(ServerLevel level, ServerPlayer player, BlockPos center, int radius) {

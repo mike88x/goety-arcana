@@ -1,16 +1,19 @@
 package com.goetyarcana.client.fx;
 
 import com.goetyarcana.GoetyArcanaMod;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.material.FogType;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.ViewportEvent;
@@ -28,9 +31,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>严格沿用 {@link ShriekNightFX} 已实机验证的渲染范式：
  * <ul>
  *   <li>仅在玩家身处 {@code goetyarcana:dream_abyss} 时激活，绝不污染主世界/下界/末地；</li>
- *   <li>{@code AFTER_SKY} 阶段绘制永暮青紫渐变天穹、星尘极光带、静止南天 42° 的双环空心苍月与脉动外冕；</li>
+ *   <li>{@code AFTER_SKY} 阶段绘制永暮青紫平滑天穹球壳（48 格半径 + {@code NO_FOG}）、双边淡出极光带、梦核星尘及低仰角双环空心苍月；</li>
  *   <li>末尾当场 {@code endBatch(...)} 落盘，确保浮岛/地形/孤门自然遮挡苍月；</li>
- *   <li>全图层显式 {@code COLOR_WRITE}，发光层严格使用 {@code LIGHTNING_TRANSPARENCY}。</li>
+ *   <li>空气雾与水下雾严格分离（仅 {@code FogType.NONE} 接管梦核薄雾）；发光层严格使用 {@code LIGHTNING_TRANSPARENCY}。</li>
  * </ul>
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT)
@@ -76,7 +79,7 @@ public final class DreamAbyssSkyFX {
             return;
         }
         float alpha = Mth.lerp(event.getPartialTick(), prevAlpha, activeAlpha);
-        if (alpha <= 0.01F || !isInDreamAbyss()) {
+        if (alpha <= 0.01F || !isInDreamAbyss() || event.getCamera().getFluidInCamera() != FogType.NONE) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -84,126 +87,195 @@ public final class DreamAbyssSkyFX {
         PoseStack pose = event.getPoseStack();
         float time = clientTick + event.getPartialTick();
 
+        // 1.20.1 has no per-RenderType fog shard. Scope the override to these four draws.
+        float start = RenderSystem.getShaderFogStart();
+        float end = RenderSystem.getShaderFogEnd();
         pose.pushPose();
-        renderDreamSkyDome(pose, buffers, alpha);
-        renderDreamAurora(pose, buffers, time, alpha);
-        renderHollowTwinMoon(pose, buffers, time, alpha);
-        pose.popPose();
-
-        // 在 AFTER_SKY 内立刻落盘，确保后续浮岛、树木、孤门自然遮挡天穹与苍月
-        buffers.endBatch(DreamSkyRenderType.SKY_DOME);
-        buffers.endBatch(DreamSkyRenderType.SKY_AURORA);
-        buffers.endBatch(DreamSkyRenderType.skyMoonTranslucent(MOON_TEX));
-        buffers.endBatch(DreamSkyRenderType.skyMoonGlow(CORONA_TEX));
+        try {
+            RenderSystem.setShaderFogStart(512.0F);
+            RenderSystem.setShaderFogEnd(1024.0F);
+            renderDreamSkyDome(pose, buffers, alpha);
+            renderDreamAurora(pose, buffers, time, alpha);
+            renderHollowTwinMoon(pose, buffers, time, alpha);
+            buffers.endBatch(DreamSkyRenderType.SKY_DOME);
+            buffers.endBatch(DreamSkyRenderType.SKY_AURORA);
+            buffers.endBatch(DreamSkyRenderType.skyMoonTranslucent(MOON_TEX));
+            buffers.endBatch(DreamSkyRenderType.skyMoonGlow(CORONA_TEX));
+        } finally {
+            RenderSystem.setShaderFogStart(start);
+            RenderSystem.setShaderFogEnd(end);
+            pose.popPose();
+        }
     }
 
     private static void renderDreamSkyDome(PoseStack pose, MultiBufferSource buffers, float alpha) {
         VertexConsumer vc = buffers.getBuffer(DreamSkyRenderType.SKY_DOME);
         Matrix4f mat = pose.last().pose();
-        final float radius = 140.0F;
-        final int segs = 24;
-        // 顶空冷靛蓝 #161B38，中空藕荷靛 #2E3058，地平线苍紫雾光 #4A4E74，天底深渊青 #141E30
-        int[] topRgb = {0x16, 0x1B, 0x38};
-        int[] midRgb = {0x2E, 0x30, 0x58};
-        int[] horRgb = {0x4A, 0x4E, 0x74};
-        int[] botRgb = {0x14, 0x1E, 0x30};
-        int a = Mth.clamp((int) (alpha * 255.0F), 0, 255);
+        final float radius = 48.0F;
+        final int stacks = 18;
+        final int slices = 36;
 
-        float[] el = {-1.0F, -0.18F, 0.02F, 0.42F, 1.0F};
-        int[][] cols = {botRgb, botRgb, horRgb, midRgb, topRgb};
-
-        for (int band = 0; band < el.length - 1; band++) {
-            float sin0 = el[band];
-            float sin1 = el[band + 1];
-            float cos0 = Mth.sqrt(Math.max(0.0F, 1.0F - sin0 * sin0));
-            float cos1 = Mth.sqrt(Math.max(0.0F, 1.0F - sin1 * sin1));
-            int[] c0 = cols[band];
-            int[] c1 = cols[band + 1];
-
-            for (int i = 0; i < segs; i++) {
-                float a0 = (i / (float) segs) * Mth.TWO_PI;
-                float a1 = ((i + 1) / (float) segs) * Mth.TWO_PI;
-                float x00 = Mth.cos(a0) * cos0 * radius;
-                float z00 = Mth.sin(a0) * cos0 * radius;
-                float x10 = Mth.cos(a1) * cos0 * radius;
-                float z10 = Mth.sin(a1) * cos0 * radius;
-                float x11 = Mth.cos(a1) * cos1 * radius;
-                float z11 = Mth.sin(a1) * cos1 * radius;
-                float x01 = Mth.cos(a0) * cos1 * radius;
-                float z01 = Mth.sin(a0) * cos1 * radius;
-                float y0 = sin0 * radius;
-                float y1 = sin1 * radius;
-
-                vc.vertex(mat, x00, y0, z00).color(c0[0], c0[1], c0[2], a).endVertex();
-                vc.vertex(mat, x10, y0, z10).color(c0[0], c0[1], c0[2], a).endVertex();
-                vc.vertex(mat, x11, y1, z11).color(c1[0], c1[1], c1[2], a).endVertex();
-                vc.vertex(mat, x01, y1, z01).color(c1[0], c1[1], c1[2], a).endVertex();
+        for (int s = 0; s < stacks; s++) {
+            float phi0 = (float) (-Math.PI * 0.5 + s * Math.PI / stacks);
+            float phi1 = (float) (-Math.PI * 0.5 + (s + 1) * Math.PI / stacks);
+            float sin0 = Mth.sin(phi0);
+            float cos0 = Mth.cos(phi0);
+            float sin1 = Mth.sin(phi1);
+            float cos1 = Mth.cos(phi1);
+            for (int i = 0; i < slices; i++) {
+                float th0 = (float) (i * 2.0 * Math.PI / slices);
+                float th1 = (float) ((i + 1) * 2.0 * Math.PI / slices);
+                emitDreamSkyVertex(vc, mat, radius, cos0 * Mth.cos(th0), sin0, cos0 * Mth.sin(th0), alpha);
+                emitDreamSkyVertex(vc, mat, radius, cos0 * Mth.cos(th1), sin0, cos0 * Mth.sin(th1), alpha);
+                emitDreamSkyVertex(vc, mat, radius, cos1 * Mth.cos(th1), sin1, cos1 * Mth.sin(th1), alpha);
+                emitDreamSkyVertex(vc, mat, radius, cos1 * Mth.cos(th0), sin1, cos1 * Mth.sin(th0), alpha);
             }
         }
+    }
+
+    private static void emitDreamSkyVertex(VertexConsumer vc, Matrix4f mat, float radius,
+                                           float nx, float ny, float nz, float alpha) {
+        // 地平线 #48476A 与 onComputeFogColor 严格一致，消除地平线断层色带
+        float r;
+        float g;
+        float b;
+        if (ny < 0.0F) {
+            float below = Mth.clamp(-ny, 0.0F, 1.0F);
+            r = Mth.lerp(below, 0.282F, 0.071F);
+            g = Mth.lerp(below, 0.278F, 0.094F);
+            b = Mth.lerp(below, 0.416F, 0.165F);
+        } else if (ny < 0.35F) {
+            float k = ny / 0.35F;
+            r = Mth.lerp(k, 0.282F, 0.165F);
+            g = Mth.lerp(k, 0.278F, 0.173F);
+            b = Mth.lerp(k, 0.416F, 0.329F);
+        } else {
+            float k = Mth.clamp((ny - 0.35F) / 0.65F, 0.0F, 1.0F);
+            r = Mth.lerp(k, 0.165F, 0.078F);
+            g = Mth.lerp(k, 0.173F, 0.094F);
+            b = Mth.lerp(k, 0.329F, 0.204F);
+        }
+        int a = Mth.clamp((int) (alpha * 255.0F), 0, 255);
+        vc.vertex(mat, nx * radius, ny * radius, nz * radius)
+                .color(Mth.clamp((int) (r * 255.0F), 0, 255),
+                        Mth.clamp((int) (g * 255.0F), 0, 255),
+                        Mth.clamp((int) (b * 255.0F), 0, 255), a)
+                .endVertex();
     }
 
     private static void renderDreamAurora(PoseStack pose, MultiBufferSource buffers, float time, float alpha) {
         VertexConsumer vc = buffers.getBuffer(DreamSkyRenderType.SKY_AURORA);
         Matrix4f mat = pose.last().pose();
-        final float radius = 128.0F;
-        final int segs = 32;
-        float drift = time * 0.004F;
+        // 严格对齐 ShriekNightFX 双边归零极光带（下缘 alpha=0 -> 中腰峰值 -> 上缘 alpha=0），消除锯齿与地平线漏缝
+        renderAuroraBand(vc, mat, 45.5F, 0.24F, 0.56F, time * 0.004F,
+                0.384F, 0.863F, 0.918F, 0.145F * alpha, time);
+        renderAuroraBand(vc, mat, 45.0F, 0.42F, 0.74F, -time * 0.0032F + 1.8F,
+                0.565F, 0.455F, 0.863F, 0.115F * alpha, time + 22.0F);
+        renderDreamStars(vc, mat, 44.5F, alpha, time);
+    }
 
-        for (int i = 0; i < segs; i++) {
-            float t0 = i / (float) segs;
-            float t1 = (i + 1) / (float) segs;
-            float a0 = t0 * Mth.TWO_PI;
-            float a1 = t1 * Mth.TWO_PI;
-            float w0 = 0.5F + 0.5F * Mth.sin(a0 * 3.0F + drift);
-            float w1 = 0.5F + 0.5F * Mth.sin(a1 * 3.0F + drift);
+    private static void renderAuroraBand(VertexConsumer vc, Matrix4f mat, float radius,
+                                         float phiLow, float phiHigh, float rotOffset,
+                                         float r, float g, float b, float maxAlpha, float time) {
+        if (maxAlpha <= 0.004F) {
+            return;
+        }
+        final int segs = 36;
+        float phiMid = (phiLow + phiHigh) * 0.5F;
+        int ri = Mth.clamp((int) (r * 255.0F), 0, 255);
+        int gi = Mth.clamp((int) (g * 255.0F), 0, 255);
+        int bi = Mth.clamp((int) (b * 255.0F), 0, 255);
+        for (int s = 0; s < segs; s++) {
+            float a0 = (float) (s * 2.0 * Math.PI / segs) + rotOffset;
+            float a1 = (float) ((s + 1) * 2.0 * Math.PI / segs) + rotOffset;
+            float w0 = 0.52F + 0.48F * Mth.sin(a0 * 3.0F + time * 0.018F);
+            float w1 = 0.52F + 0.48F * Mth.sin(a1 * 3.0F + time * 0.018F);
+            int am0 = Mth.clamp((int) (maxAlpha * w0 * 255.0F), 0, 255);
+            int am1 = Mth.clamp((int) (maxAlpha * w1 * 255.0F), 0, 255);
 
-            float yLow0 = 32.0F + 10.0F * Mth.sin(a0 * 2.0F - drift * 0.7F);
-            float yLow1 = 32.0F + 10.0F * Mth.sin(a1 * 2.0F - drift * 0.7F);
-            float yHigh0 = yLow0 + 26.0F;
-            float yHigh1 = yLow1 + 26.0F;
+            float tilt0 = 0.055F * Mth.sin(a0 * 2.0F - rotOffset);
+            float tilt1 = 0.055F * Mth.sin(a1 * 2.0F - rotOffset);
+            float pL0 = phiLow + tilt0;
+            float pL1 = phiLow + tilt1;
+            float pM0 = phiMid + tilt0;
+            float pM1 = phiMid + tilt1;
+            float pH0 = phiHigh + tilt0;
+            float pH1 = phiHigh + tilt1;
 
-            float x0 = Mth.cos(a0) * radius;
-            float z0 = Mth.sin(a0) * radius;
-            float x1 = Mth.cos(a1) * radius;
-            float z1 = Mth.sin(a1) * radius;
+            // 下半带：下缘 alpha=0 -> 中腰峰值
+            emitAuroraVert(vc, mat, radius, pL0, a0, ri, gi, bi, 0);
+            emitAuroraVert(vc, mat, radius, pL1, a1, ri, gi, bi, 0);
+            emitAuroraVert(vc, mat, radius, pM1, a1, ri, gi, bi, am1);
+            emitAuroraVert(vc, mat, radius, pM0, a0, ri, gi, bi, am0);
 
-            int r0 = (int) Mth.lerp(w0, 0x8C, 0x62);
-            int g0 = (int) Mth.lerp(w0, 0x72, 0xDC);
-            int b0 = (int) Mth.lerp(w0, 0xD8, 0xEA);
-            int r1 = (int) Mth.lerp(w1, 0x8C, 0x62);
-            int g1 = (int) Mth.lerp(w1, 0x72, 0xDC);
-            int b1 = (int) Mth.lerp(w1, 0xD8, 0xEA);
+            // 上半带：中腰峰值 -> 上缘 alpha=0
+            emitAuroraVert(vc, mat, radius, pM0, a0, ri, gi, bi, am0);
+            emitAuroraVert(vc, mat, radius, pM1, a1, ri, gi, bi, am1);
+            emitAuroraVert(vc, mat, radius, pH1, a1, ri, gi, bi, 0);
+            emitAuroraVert(vc, mat, radius, pH0, a0, ri, gi, bi, 0);
+        }
+    }
 
-            int aLow0 = Mth.clamp((int) (alpha * 42.0F * w0), 0, 255);
-            int aLow1 = Mth.clamp((int) (alpha * 42.0F * w1), 0, 255);
+    private static void emitAuroraVert(VertexConsumer vc, Matrix4f mat, float radius, float phi, float theta,
+                                       int r, int g, int b, int a) {
+        float cp = Mth.cos(phi);
+        vc.vertex(mat, cp * Mth.cos(theta) * radius, Mth.sin(phi) * radius, cp * Mth.sin(theta) * radius)
+                .color(r, g, b, a)
+                .endVertex();
+    }
 
-            vc.vertex(mat, x0, yLow0, z0).color(r0, g0, b0, aLow0).endVertex();
-            vc.vertex(mat, x1, yLow1, z1).color(r1, g1, b1, aLow1).endVertex();
-            vc.vertex(mat, x1, yHigh1, z1).color(r1, g1, b1, 0).endVertex();
-            vc.vertex(mat, x0, yHigh0, z0).color(r0, g0, b0, 0).endVertex();
+    private static void renderDreamStars(VertexConsumer vc, Matrix4f mat, float radius, float alpha, float time) {
+        final int starCount = 44;
+        for (int i = 0; i < starCount; i++) {
+            float seed = i * 1.6180339F;
+            float theta = (float) ((seed * 2.399963F) % (Math.PI * 2.0));
+            float phi = 0.14F + 1.15F * ((i * 0.7548776F) % 1.0F);
+            float cp = Mth.cos(phi);
+            float sx = cp * Mth.cos(theta) * radius;
+            float sy = Mth.sin(phi) * radius;
+            float sz = cp * Mth.sin(theta) * radius;
+            float twinkle = 0.55F + 0.45F * Mth.sin(time * 0.045F + seed * 7.1F);
+            int sa = Mth.clamp((int) (alpha * twinkle * (i % 3 == 0 ? 190.0F : 125.0F)), 0, 255);
+            int r = (i % 4 == 0) ? 210 : 185;
+            int g = (i % 3 == 0) ? 245 : 225;
+            int b = 255;
+            float half = (i % 5 == 0) ? 0.36F : 0.24F;
+            // 简洁面向原点的十字小星片
+            float tx = -Mth.sin(theta) * half;
+            float tz = Mth.cos(theta) * half;
+            float ux = -Mth.sin(phi) * Mth.cos(theta) * half;
+            float uy = Mth.cos(phi) * half;
+            float uz = -Mth.sin(phi) * Mth.sin(theta) * half;
+            vc.vertex(mat, sx - tx - ux, sy - uy, sz - tz - uz).color(r, g, b, sa).endVertex();
+            vc.vertex(mat, sx + tx - ux, sy - uy, sz + tz - uz).color(r, g, b, sa).endVertex();
+            vc.vertex(mat, sx + tx + ux, sy + uy, sz + tz + uz).color(r, g, b, sa).endVertex();
+            vc.vertex(mat, sx - tx + ux, sy + uy, sz - tz + uz).color(r, g, b, sa).endVertex();
         }
     }
 
     private static void renderHollowTwinMoon(PoseStack pose, MultiBufferSource buffers, float time, float alpha) {
         pose.pushPose();
-        // 永恒静止于南天仰角 42°，宛如梦醒前凝固的时间
-        pose.mulPose(Axis.YP.rotationDegrees(18.0F));
-        pose.mulPose(Axis.XP.rotationDegrees(-42.0F));
+        // 永恒静止于偏南天仰角 28°，平视略抬头即可清晰看见双环空心苍月
+        pose.mulPose(Axis.YP.rotationDegrees(25.0F));
+        pose.mulPose(Axis.XP.rotationDegrees(-28.0F));
 
         float pulse = 0.90F + 0.10F * Mth.sin(time * 0.032F);
-        float moonDist = 112.0F;
-        float moonSize = 23.0F;
-        float coronaSize = 36.0F * (0.96F + 0.06F * Mth.sin(time * 0.025F));
+        float moonDist = 42.0F;
+        float moonSize = 9.2F;
+        float coronaSize = 15.5F * (0.96F + 0.06F * Mth.sin(time * 0.025F));
 
-        Matrix4f mat = pose.last().pose();
         int mA = Mth.clamp((int) (alpha * 255.0F), 0, 255);
-        int cA = Mth.clamp((int) (alpha * 195.0F * pulse), 0, 255);
+        int cA = Mth.clamp((int) (alpha * 210.0F * pulse), 0, 255);
 
+        pose.pushPose();
+        pose.translate(0.0F, 0.0F, moonDist + 0.6F);
+        pose.mulPose(Axis.ZP.rotation(time * 0.006F));
         VertexConsumer coronaVc = buffers.getBuffer(DreamSkyRenderType.skyMoonGlow(CORONA_TEX));
-        drawTexturedQuad(coronaVc, mat, coronaSize, moonDist + 1.0F, 220, 240, 255, cA);
+        drawTexturedQuad(coronaVc, pose.last().pose(), coronaSize, 0.0F, 220, 240, 255, cA);
+        pose.popPose();
 
         VertexConsumer moonVc = buffers.getBuffer(DreamSkyRenderType.skyMoonTranslucent(MOON_TEX));
-        drawTexturedQuad(moonVc, mat, moonSize, moonDist, 255, 255, 255, mA);
+        drawTexturedQuad(moonVc, pose.last().pose(), moonSize, moonDist, 255, 255, 255, mA);
 
         pose.popPose();
     }
@@ -221,11 +293,15 @@ public final class DreamAbyssSkyFX {
         if (!isInDreamAbyss() || activeAlpha <= 0.01F) {
             return;
         }
+        // 水下/熔岩等液体内交回群系原生深青水雾，避免亮紫空气雾造成硬切割断层
+        if (event.getCamera().getFluidInCamera() != FogType.NONE) {
+            return;
+        }
         float t = activeAlpha;
-        // 梦核冷青紫柔雾（#48476A 偏亮，远景浮岛与水中孤门呈温柔剪影）
-        event.setRed(Mth.lerp(t, event.getRed(), 0.285F));
-        event.setGreen(Mth.lerp(t, event.getGreen(), 0.280F));
-        event.setBlue(Mth.lerp(t, event.getBlue(), 0.425F));
+        // 梦核冷青紫柔雾（#48476A，与天穹地平线完全一致）
+        event.setRed(Mth.lerp(t, event.getRed(), 0.282F));
+        event.setGreen(Mth.lerp(t, event.getGreen(), 0.278F));
+        event.setBlue(Mth.lerp(t, event.getBlue(), 0.416F));
     }
 
     @SubscribeEvent
@@ -233,9 +309,13 @@ public final class DreamAbyssSkyFX {
         if (!isInDreamAbyss() || activeAlpha <= 0.01F) {
             return;
         }
+        if (event.getCamera().getFluidInCamera() != FogType.NONE
+                || event.getMode() != FogRenderer.FogMode.FOG_TERRAIN) {
+            return;
+        }
         float far = event.getFarPlaneDistance();
-        float targetStart = Math.min(far * 0.26F, 48.0F);
-        float targetEnd = Math.min(far * 0.92F, 185.0F);
+        float targetStart = Math.min(far * 0.30F, 56.0F);
+        float targetEnd = Math.min(far * 0.96F, 210.0F);
         event.setNearPlaneDistance(Mth.lerp(activeAlpha, event.getNearPlaneDistance(), targetStart));
         event.setFarPlaneDistance(Mth.lerp(activeAlpha, far, targetEnd));
         event.setCanceled(true);

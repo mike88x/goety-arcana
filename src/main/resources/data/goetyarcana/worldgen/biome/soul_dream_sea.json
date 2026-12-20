@@ -4,9 +4,9 @@
   "downfall": 0.0,
   "effects": {
     "sky_color": 2632264,
-    "fog_color": 4079712,
-    "water_color": 1656912,
-    "water_fog_color": 926768,
+    "fog_color": 4736874,
+    "water_color": 1987686,
+    "water_fog_color": 1060412,
     "grass_color": 7047044,
     "foliage_color": 6391936,
     "mood_sound": {
@@ -44,7 +44,9 @@
     [],
     [],
     [],
-    [],
+    [
+      "goetyarcana:dream_bloom_patch"
+    ],
     []
   ]
 }

@@ -45,7 +45,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>公开钩子 {@link #triggerActivationCutscene(BlockPos)} 供网络包调用，播放电影黑边/聚焦推镜/界钥光柱/裂隙撕开与大字标题；</li>
  *   <li>公开钩子 {@link #triggerTransitFade(boolean)} 用于后续快速穿梭 1.5s 梦核冷雾失重转场；</li>
  *   <li>公开钩子 {@link #showNoFlyWarning(int)} 预留给 Phase 3 最终圣殿禁飞结界顶部提示；</li>
- *   <li>客户端每 10t 自动扫描周围 20 格内已激活 {@link SoulRiftKeystoneBlock}（含主世界圣所与寂梦魂渊归返台），持续绘制 3D 非方框悬空裂隙。</li>
+ *   <li>客户端每 10t 扫描周围 20 格发现新激活 {@link SoulRiftKeystoneBlock}，并对已记录核心在 96 格内保持常驻复核渲染（含主世界圣所与寂梦魂渊归返台）。</li>
  * </ul>
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT)
@@ -60,8 +60,10 @@ public final class SoulRiftCutsceneFX {
     private static final int TRANSIT_DURATION = 30;
     private static final int SCAN_INTERVAL = 10;
     private static final int SCAN_RADIUS = 20;
+    private static final int RENDER_RADIUS_SQ = 96 * 96;
 
     private static final List<BlockPos> ACTIVE_KEYSTONES = new ArrayList<>();
+    private static ResourceLocation lastDimId = null;
     private static int scanTimer = 0;
     private static long clientTick = 0L;
 
@@ -102,6 +104,7 @@ public final class SoulRiftCutsceneFX {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ACTIVE_KEYSTONES.clear();
+        lastDimId = null;
         cutscenePos = null;
         cutsceneTicks = 0;
         transitTicks = 0;
@@ -132,7 +135,14 @@ public final class SoulRiftCutsceneFX {
         Level level = mc.level;
         if (level == null || mc.player == null) {
             ACTIVE_KEYSTONES.clear();
+            lastDimId = null;
             return;
+        }
+        ResourceLocation dimId = level.dimension().location();
+        if (!dimId.equals(lastDimId)) {
+            ACTIVE_KEYSTONES.clear();
+            lastDimId = dimId;
+            scanTimer = SCAN_INTERVAL;
         }
         if (++scanTimer >= SCAN_INTERVAL) {
             scanTimer = 0;
@@ -140,8 +150,20 @@ public final class SoulRiftCutsceneFX {
         }
     }
 
+    private static boolean isLitKeystone(Level level, BlockPos pos) {
+        if (!level.isLoaded(pos)) {
+            return false;
+        }
+        BlockState state = level.getBlockState(pos);
+        return state.getBlock() instanceof SoulRiftKeystoneBlock
+                && state.hasProperty(SoulRiftKeystoneBlock.LIT)
+                && state.getValue(SoulRiftKeystoneBlock.LIT);
+    }
+
     private static void rescanKeystones(Level level, BlockPos center) {
-        ACTIVE_KEYSTONES.clear();
+        // 1) 已知核心在 96 格且区块已加载时保留（远程归航信标），否则剔除
+        ACTIVE_KEYSTONES.removeIf(p -> p.distSqr(center) > RENDER_RADIUS_SQ || !isLitKeystone(level, p));
+        // 2) 扫描周围 20 格发现新激活的核心并去重加入
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int minY = Math.max(level.getMinBuildHeight(), center.getY() - 12);
         int maxY = Math.min(level.getMaxBuildHeight() - 1, center.getY() + 12);
@@ -154,10 +176,7 @@ public final class SoulRiftCutsceneFX {
                 int z = center.getZ() + dz;
                 for (int y = minY; y <= maxY; y++) {
                     cursor.set(x, y, z);
-                    BlockState state = level.getBlockState(cursor);
-                    if (state.getBlock() instanceof SoulRiftKeystoneBlock
-                            && state.hasProperty(SoulRiftKeystoneBlock.LIT)
-                            && state.getValue(SoulRiftKeystoneBlock.LIT)) {
+                    if (isLitKeystone(level, cursor) && !ACTIVE_KEYSTONES.contains(cursor)) {
                         ACTIVE_KEYSTONES.add(cursor.immutable());
                     }
                 }
@@ -392,12 +411,18 @@ public final class SoulRiftCutsceneFX {
             graphics.fill(0, 0, width, height, (bgA << 24) | bgRgb);
 
             if (transitEnteringDream && fade > 0.25F) {
-                int ta = Mth.clamp((int) (fade * 240.0F), 4, 255);
+                int ta = Mth.clamp((int) (fade * 245.0F), 4, 255);
+                int lineA = Mth.clamp((int) (fade * 145.0F), 0, 145);
                 Component label = Component.translatable("dimension.goetyarcana.dream_abyss");
+                int lineHalf = Math.min(110, (int) (font.width(label) * 1.4F));
+                int midX = width / 2;
+                int midY = (int) (height * 0.46F);
+                graphics.fill(midX - lineHalf, midY - 8, midX + lineHalf, midY - 7, (lineA << 24) | 0x8ACFE8);
+                graphics.fill(midX - lineHalf, midY + 23, midX + lineHalf, midY + 24, (lineA << 24) | 0x9F8CE8);
                 graphics.pose().pushPose();
-                graphics.pose().translate(width * 0.5F, height * 0.48F, 0.0F);
-                graphics.pose().scale(1.5F, 1.5F, 1.0F);
-                graphics.drawString(font, label, -font.width(label) / 2, 0, (ta << 24) | 0xD2F4FA, true);
+                graphics.pose().translate(width * 0.5F, midY, 0.0F);
+                graphics.pose().scale(2.0F, 2.0F, 1.0F);
+                graphics.drawString(font, label, -font.width(label) / 2, 0, (ta << 24) | 0xD8F6FF, true);
                 graphics.pose().popPose();
             }
         }
