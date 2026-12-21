@@ -336,5 +336,6 @@
   "message.goetyarcana.soul_rift_keystone.opened": "The Rift Key sinks inward — a seam tears open toward the Dream Abyss!",
   "message.goetyarcana.soul_rift_keystone.return_overworld": "The pale mist recedes; you step back into the Overworld.",
   "message.goetyarcana.soul_rift_keystone.enter_dream": "Beyond the seam, twilight holds its breath...",
-  "message.goetyarcana.soul_rift_keystone.unavailable": "No safe landing found. Check the rift and its return platform."
+  "message.goetyarcana.soul_rift_keystone.unavailable": "No safe landing found. Check the rift and its return platform.",
+  "subtitles.goetyarcana.dream_abyss_ambient": "Ethereal echoes of the Dream Abyss"
 }

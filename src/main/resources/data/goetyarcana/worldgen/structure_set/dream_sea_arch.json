@@ -1,0 +1,15 @@
+{
+  "structures": [
+    {
+      "structure": "goetyarcana:dream_sea_arch",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 14,
+    "separation": 7,
+    "frequency": 0.78,
+    "salt": 519283741
+  }
+}

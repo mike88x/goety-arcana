@@ -1,0 +1,15 @@
+{
+  "structures": [
+    {
+      "structure": "goetyarcana:dream_liminal_colonnade",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 16,
+    "separation": 8,
+    "frequency": 0.72,
+    "salt": 738491027
+  }
+}

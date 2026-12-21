@@ -10,7 +10,7 @@
     "grass_color": 9540024,
     "foliage_color": 8948144,
     "mood_sound": {
-      "sound": "minecraft:ambient.soul_sand_valley.mood",
+      "sound": "goetyarcana:dream_abyss_ambient",
       "tick_delay": 5200,
       "block_search_extent": 8,
       "offset": 2.0

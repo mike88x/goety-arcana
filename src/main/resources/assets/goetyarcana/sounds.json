@@ -588,5 +588,39 @@
         "stream": false
       }
     ]
+  },
+  "dream_abyss_bgm": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "goetyarcana:dream_abyss_bgm",
+        "stream": true,
+        "volume": 0.85
+      }
+    ]
+  },
+  "dream_abyss_ambient": {
+    "category": "ambient",
+    "subtitle": "subtitles.goetyarcana.dream_abyss_ambient",
+    "sounds": [
+      {
+        "name": "goetyarcana:dream_abyss_ambient_1",
+        "stream": false,
+        "attenuation_distance": 48,
+        "volume": 0.72
+      },
+      {
+        "name": "goetyarcana:dream_abyss_ambient_2",
+        "stream": false,
+        "attenuation_distance": 48,
+        "volume": 0.7
+      },
+      {
+        "name": "goetyarcana:dream_abyss_ambient_3",
+        "stream": false,
+        "attenuation_distance": 48,
+        "volume": 0.74
+      }
+    ]
   }
 }

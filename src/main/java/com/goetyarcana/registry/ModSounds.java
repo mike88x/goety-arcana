@@ -150,6 +150,9 @@ public final class ModSounds {
     /** 骸啸裂颚举盾左键尖锥冲撞：魂盾破风突进与闷雷撞击爆震。 */
     public static final RegistryObject<SoundEvent> SHRIEKMAW_SHIELD_BASH = register("shriekmaw_shield_bash");
 
+    public static final RegistryObject<SoundEvent> DREAM_ABYSS_BGM = register("dream_abyss_bgm");
+    public static final RegistryObject<SoundEvent> DREAM_ABYSS_AMBIENT = register("dream_abyss_ambient");
+
     private ModSounds() {
     }
 

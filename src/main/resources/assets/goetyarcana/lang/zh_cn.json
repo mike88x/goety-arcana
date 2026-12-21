@@ -336,5 +336,6 @@
   "message.goetyarcana.soul_rift_keystone.opened": "魂渊界钥沉入锁眼，寂梦裂隙自虚空中撕开！",
   "message.goetyarcana.soul_rift_keystone.return_overworld": "魂雾退散，你循着归返裂隙重回主世界。",
   "message.goetyarcana.soul_rift_keystone.enter_dream": "穿过寂梦裂隙，时间停驻在永暮之前……",
-  "message.goetyarcana.soul_rift_keystone.unavailable": "裂隙无法连接安全落点，请检查通道与归返台。"
+  "message.goetyarcana.soul_rift_keystone.unavailable": "裂隙无法连接安全落点，请检查通道与归返台。",
+  "subtitles.goetyarcana.dream_abyss_ambient": "空灵的梦渊回响"
 }

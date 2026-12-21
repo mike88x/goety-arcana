@@ -2,16 +2,23 @@ package com.goetyarcana.client.fx;
 
 import com.goetyarcana.GoetyArcanaMod;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.goetyarcana.registry.ModSounds;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.material.FogType;
 import net.minecraftforge.api.distmarker.Dist;
@@ -50,6 +57,8 @@ public final class DreamAbyssSkyFX {
     private static float activeAlpha = 0.0F;
     private static float prevAlpha = 0.0F;
     private static long clientTick = 0L;
+    private static DreamAbyssMusicInstance bgmInstance = null;
+    private static int nextAmbientDelay = 260;
 
     private DreamAbyssSkyFX() {
     }
@@ -70,6 +79,115 @@ public final class DreamAbyssSkyFX {
         activeAlpha = Mth.lerp(0.12F, activeAlpha, target);
         if (Math.abs(activeAlpha - target) < 0.005F) {
             activeAlpha = target;
+        }
+        tickDreamAudio(Minecraft.getInstance());
+    }
+
+    private static void tickDreamAudio(Minecraft mc) {
+        ClientLevel level = mc.level;
+        if (level == null) {
+            if (bgmInstance != null) {
+                bgmInstance.stopImmediately();
+                bgmInstance = null;
+            }
+            nextAmbientDelay = 260;
+            return;
+        }
+        if (mc.isPaused()) {
+            return;
+        }
+        if (isInDreamAbyss()) {
+            // 每 40t 压制原版末地音乐防止串台
+            if (clientTick % 40L == 0L) {
+                mc.getMusicManager().stopPlaying();
+            }
+            if (bgmInstance == null || bgmInstance.isStopped()) {
+                bgmInstance = new DreamAbyssMusicInstance(ModSounds.DREAM_ABYSS_BGM.get());
+                bgmInstance.setTargetVolume(0.58F);
+                mc.getSoundManager().play(bgmInstance);
+            } else {
+                bgmInstance.setTargetVolume(0.58F);
+            }
+            // 每 22~40 秒在玩家周围随机方位播放空灵梦渊环境音
+            if (--nextAmbientDelay <= 0) {
+                nextAmbientDelay = 440 + level.random.nextInt(360);
+                LocalPlayer player = mc.player;
+                if (player != null) {
+                    double angle = level.random.nextDouble() * Math.PI * 2.0D;
+                    double dist = 16.0D + level.random.nextDouble() * 12.0D;
+                    double ax = player.getX() + Math.cos(angle) * dist;
+                    double ay = player.getY() + 3.0D + level.random.nextDouble() * 7.0D;
+                    double az = player.getZ() + Math.sin(angle) * dist;
+                    float pitch = 0.94F + level.random.nextFloat() * 0.12F;
+                    level.playLocalSound(ax, ay, az, ModSounds.DREAM_ABYSS_AMBIENT.get(),
+                            SoundSource.AMBIENT, 0.65F, pitch, false);
+                }
+            }
+        } else if (bgmInstance != null) {
+            if (!bgmInstance.isFadingOut()) {
+                bgmInstance.beginFadeOut();
+            }
+            if (bgmInstance.isStopped()) {
+                bgmInstance = null;
+            }
+        }
+    }
+
+    /** 寂梦魂渊专属无缝循环梦核 BGM 实例（纯原生 SoundSource.MUSIC）。 */
+    private static final class DreamAbyssMusicInstance extends AbstractTickableSoundInstance {
+        private float targetVolume = 0.58F;
+        private boolean fadingOut = false;
+
+        private DreamAbyssMusicInstance(SoundEvent event) {
+            super(event, SoundSource.MUSIC, SoundInstance.createUnseededRandom());
+            this.looping = true;
+            this.delay = 0;
+            this.volume = 0.02F;
+            this.pitch = 1.0F;
+            this.relative = true;
+            this.attenuation = Attenuation.NONE;
+            this.x = 0.0D;
+            this.y = 0.0D;
+            this.z = 0.0D;
+        }
+
+        @Override
+        public boolean canStartSilent() {
+            return true;
+        }
+
+        private void setTargetVolume(float target) {
+            this.targetVolume = Mth.clamp(target, 0.0F, 1.0F);
+            if (this.targetVolume > 0.01F) {
+                this.fadingOut = false;
+            }
+        }
+
+        private void beginFadeOut() {
+            this.fadingOut = true;
+            this.targetVolume = 0.0F;
+        }
+
+        private boolean isFadingOut() {
+            return fadingOut;
+        }
+
+        private void stopImmediately() {
+            this.volume = 0.0F;
+            this.stop();
+        }
+
+        @Override
+        public void tick() {
+            float step = fadingOut ? 0.020F : 0.012F;
+            if (this.volume < this.targetVolume) {
+                this.volume = Math.min(this.targetVolume, this.volume + step);
+            } else if (this.volume > this.targetVolume) {
+                this.volume = Math.max(this.targetVolume, this.volume - step);
+            }
+            if (fadingOut && this.volume <= 0.005F) {
+                this.stop();
+            }
         }
     }
 
@@ -399,7 +517,7 @@ public final class DreamAbyssSkyFX {
                     true,
                     RenderType.CompositeState.builder()
                             .setShaderState(POSITION_COLOR_TEX_SHADER)
-                            .setTextureState(new TextureStateShard(t, false, false))
+                            .setTextureState(new TextureStateShard(t, true, false))
                             .setTransparencyState(LIGHTNING_TRANSPARENCY)
                             .setCullState(NO_CULL)
                             .setDepthTestState(NO_DEPTH_TEST)
