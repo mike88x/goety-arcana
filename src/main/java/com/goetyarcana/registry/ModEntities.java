@@ -27,6 +27,41 @@ public final class ModEntities {
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, GoetyArcanaMod.MOD_ID);
 
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.DreamGazerEntity>> DREAM_GAZER =
+            ENTITY_TYPES.register("dream_gazer", () -> EntityType.Builder
+                    .of(com.goetyarcana.entity.DreamGazerEntity::new, MobCategory.MONSTER).sized(1.1F, 1.5F)
+                    .build(GoetyArcanaMod.MOD_ID + ":dream_gazer"));
+
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.SoulTricksterEntity>> SOUL_TRICKSTER =
+            ENTITY_TYPES.register("soul_trickster", () -> EntityType.Builder
+                    .of(com.goetyarcana.entity.SoulTricksterEntity::new, MobCategory.MONSTER).sized(0.65F, 0.95F)
+                    .build(GoetyArcanaMod.MOD_ID + ":soul_trickster"));
+
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.MossFawnEntity>> MOSS_FAWN =
+            ENTITY_TYPES.register("moss_fawn", () -> EntityType.Builder
+                    .of(com.goetyarcana.entity.MossFawnEntity::new, MobCategory.CREATURE).sized(0.8F, 1.25F)
+                    .build(GoetyArcanaMod.MOD_ID + ":moss_fawn"));
+
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.LunarHareEntity>> LUNAR_HARE =
+            ENTITY_TYPES.register("lunar_hare", () -> EntityType.Builder
+                    .of(com.goetyarcana.entity.LunarHareEntity::new, MobCategory.CREATURE).sized(0.5F, 0.6F)
+                    .build(GoetyArcanaMod.MOD_ID + ":lunar_hare"));
+
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.LunarSnailEntity>> LUNAR_SNAIL =
+            ENTITY_TYPES.register("lunar_snail", () -> EntityType.Builder
+                    .of(com.goetyarcana.entity.LunarSnailEntity::new, MobCategory.CREATURE).sized(0.6F, 0.45F)
+                    .build(GoetyArcanaMod.MOD_ID + ":lunar_snail"));
+
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.DreamJellyEntity>> DREAM_JELLY =
+            ENTITY_TYPES.register("dream_jelly", () -> EntityType.Builder
+                    .of(com.goetyarcana.entity.DreamJellyEntity::new, MobCategory.AMBIENT).sized(0.85F, 1F)
+                    .build(GoetyArcanaMod.MOD_ID + ":dream_jelly"));
+
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.DreamMantaEntity>> DREAM_MANTA =
+            ENTITY_TYPES.register("dream_manta", () -> EntityType.Builder
+                    .of(com.goetyarcana.entity.DreamMantaEntity::new, MobCategory.CREATURE).sized(1.9F, 0.85F)
+                    .build(GoetyArcanaMod.MOD_ID + ":dream_manta"));
+
     public static final RegistryObject<EntityType<SanctumGateEntity>> SANCTUM_GATE =
             ENTITY_TYPES.register("sanctum_gate", () -> EntityType.Builder
                     .of(SanctumGateEntity::new, MobCategory.MISC).sized(3, 3).noSave().noSummon()

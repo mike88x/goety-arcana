@@ -152,6 +152,16 @@ public final class ModSounds {
 
     public static final RegistryObject<SoundEvent> DREAM_ABYSS_BGM = register("dream_abyss_bgm");
     public static final RegistryObject<SoundEvent> DREAM_ABYSS_AMBIENT = register("dream_abyss_ambient");
+    public static final RegistryObject<SoundEvent> DREAM_GAZER_STARE = register("dream_gazer_stare");
+    public static final RegistryObject<SoundEvent> DREAM_GAZER_VANISH = register("dream_gazer_vanish");
+    public static final RegistryObject<SoundEvent> SOUL_TRICKSTER_GIGGLE = register("soul_trickster_giggle");
+    public static final RegistryObject<SoundEvent> SOUL_TRICKSTER_FLEE = register("soul_trickster_flee");
+    public static final RegistryObject<SoundEvent> DREAM_MANTA_CALL = register("dream_manta_call");
+    public static final RegistryObject<SoundEvent> DREAM_MANTA_FLAP = register("dream_manta_flap");
+    public static final RegistryObject<SoundEvent> DREAM_JELLY_PULSE = register("dream_jelly_pulse");
+    public static final RegistryObject<SoundEvent> MOSS_FAWN_AMBIENT = register("moss_fawn_ambient");
+    public static final RegistryObject<SoundEvent> LUNAR_HARE_HOP = register("lunar_hare_hop");
+    public static final RegistryObject<SoundEvent> LUNAR_SNAIL_CHIME = register("lunar_snail_chime");
 
     private ModSounds() {
     }

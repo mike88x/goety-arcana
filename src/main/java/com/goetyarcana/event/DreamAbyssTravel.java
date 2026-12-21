@@ -207,7 +207,9 @@ public final class DreamAbyssTravel {
     // Phase 3 calls this from the temple tick with the actual boundary. Free exploration stays unrestricted.
     public static void enforceTempleBoundary(ServerPlayer player, AABB temple) {
         if (player.level().dimension() != ModDimensions.DREAM_ABYSS || player.isCreative() || player.isSpectator()
-                || !temple.contains(player.position()) || (!player.isFallFlying() && !player.getAbilities().flying)) return;
+                || !temple.contains(player.position())) return;
+        if (player.getVehicle() instanceof com.goetyarcana.entity.DreamMantaEntity manta) manta.requireLanding();
+        if (!player.isFallFlying() && !player.getAbilities().flying) return;
         if (player.isFallFlying()) player.stopFallFlying();
         if (player.getAbilities().flying) {
             player.getAbilities().flying = false;

@@ -622,5 +622,125 @@
         "volume": 0.74
       }
     ]
+  },
+  "dream_gazer_stare": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.dream_gazer_stare",
+    "sounds": [
+      {
+        "name": "goetyarcana:dream_gazer_stare",
+        "stream": false,
+        "attenuation_distance": 16,
+        "volume": 0.78
+      }
+    ]
+  },
+  "dream_gazer_vanish": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.dream_gazer_vanish",
+    "sounds": [
+      {
+        "name": "goetyarcana:dream_gazer_vanish",
+        "stream": false,
+        "attenuation_distance": 16,
+        "volume": 0.78
+      }
+    ]
+  },
+  "soul_trickster_giggle": {
+    "category": "neutral",
+    "subtitle": "subtitles.goetyarcana.soul_trickster_giggle",
+    "sounds": [
+      {
+        "name": "goetyarcana:soul_trickster_giggle",
+        "stream": false,
+        "attenuation_distance": 16,
+        "volume": 0.78
+      }
+    ]
+  },
+  "soul_trickster_flee": {
+    "category": "neutral",
+    "subtitle": "subtitles.goetyarcana.soul_trickster_flee",
+    "sounds": [
+      {
+        "name": "goetyarcana:soul_trickster_flee",
+        "stream": false,
+        "attenuation_distance": 16,
+        "volume": 0.78
+      }
+    ]
+  },
+  "dream_manta_call": {
+    "category": "passive",
+    "subtitle": "subtitles.goetyarcana.dream_manta_call",
+    "sounds": [
+      {
+        "name": "goetyarcana:dream_manta_call",
+        "stream": false,
+        "attenuation_distance": 24,
+        "volume": 0.78
+      }
+    ]
+  },
+  "dream_manta_flap": {
+    "category": "passive",
+    "subtitle": "subtitles.goetyarcana.dream_manta_flap",
+    "sounds": [
+      {
+        "name": "goetyarcana:dream_manta_flap",
+        "stream": false,
+        "attenuation_distance": 16,
+        "volume": 0.78
+      }
+    ]
+  },
+  "dream_jelly_pulse": {
+    "category": "passive",
+    "subtitle": "subtitles.goetyarcana.dream_jelly_pulse",
+    "sounds": [
+      {
+        "name": "goetyarcana:dream_jelly_pulse",
+        "stream": false,
+        "attenuation_distance": 16,
+        "volume": 0.78
+      }
+    ]
+  },
+  "moss_fawn_ambient": {
+    "category": "passive",
+    "subtitle": "subtitles.goetyarcana.moss_fawn_ambient",
+    "sounds": [
+      {
+        "name": "goetyarcana:moss_fawn_ambient",
+        "stream": false,
+        "attenuation_distance": 16,
+        "volume": 0.78
+      }
+    ]
+  },
+  "lunar_hare_hop": {
+    "category": "passive",
+    "subtitle": "subtitles.goetyarcana.lunar_hare_hop",
+    "sounds": [
+      {
+        "name": "goetyarcana:lunar_hare_hop",
+        "stream": false,
+        "attenuation_distance": 16,
+        "volume": 0.78
+      }
+    ]
+  },
+  "lunar_snail_chime": {
+    "category": "passive",
+    "subtitle": "subtitles.goetyarcana.lunar_snail_chime",
+    "sounds": [
+      {
+        "name": "goetyarcana:lunar_snail_chime",
+        "stream": false,
+        "attenuation_distance": 16,
+        "volume": 0.78
+      }
+    ]
   }
 }

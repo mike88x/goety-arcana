@@ -57,6 +57,13 @@ public final class ModCreativeTabs {
         output.accept(ModItems.DREAM_LEAVES.get());
         output.accept(ModItems.DREAM_TILE.get());
         output.accept(ModItems.DREAM_BLOOM.get());
+        output.accept(ModItems.DREAM_GAZER_SPAWN_EGG.get());
+        output.accept(ModItems.SOUL_TRICKSTER_SPAWN_EGG.get());
+        output.accept(ModItems.MOSS_FAWN_SPAWN_EGG.get());
+        output.accept(ModItems.LUNAR_HARE_SPAWN_EGG.get());
+        output.accept(ModItems.LUNAR_SNAIL_SPAWN_EGG.get());
+        output.accept(ModItems.DREAM_JELLY_SPAWN_EGG.get());
+        output.accept(ModItems.DREAM_MANTA_SPAWN_EGG.get());
         output.accept(ModItems.SOUL_RIFT_KEY.get());
         output.accept(ModItems.SOUL_WAYFINDER.get());
         output.accept(ModItems.SHRIEK_ALTAR.get());

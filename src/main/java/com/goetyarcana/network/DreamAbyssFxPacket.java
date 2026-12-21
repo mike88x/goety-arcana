@@ -32,6 +32,7 @@ public record DreamAbyssFxPacket(int mode, BlockPos pos, boolean flag) {
                 case 0 -> SoulRiftCutsceneFX.triggerActivationCutscene(packet.pos);
                 case 1 -> SoulRiftCutsceneFX.triggerTransitFade(packet.flag);
                 case 2 -> SoulRiftCutsceneFX.showNoFlyWarning(packet.pos.getX());
+                case 3 -> com.goetyarcana.client.fx.DreamGazerClientFX.onStarePulse(1F);
             }
         });
         context.get().setPacketHandled(true);

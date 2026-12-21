@@ -30,6 +30,10 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ClientEvents {
+    public static boolean mantaAscending() {
+        return Minecraft.getInstance().options.keyJump.isDown();
+    }
+
     @SubscribeEvent
     public static void onItemColors(RegisterColorHandlersEvent.Item event) {
         event.register((stack, tint) -> {
@@ -70,6 +74,13 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(ModEntities.DREAM_GAZER.get(), com.goetyarcana.client.renderer.DreamGazerRenderer::new);
+        event.registerEntityRenderer(ModEntities.SOUL_TRICKSTER.get(), com.goetyarcana.client.renderer.SoulTricksterRenderer::new);
+        event.registerEntityRenderer(ModEntities.MOSS_FAWN.get(), com.goetyarcana.client.renderer.MossFawnRenderer::new);
+        event.registerEntityRenderer(ModEntities.LUNAR_HARE.get(), com.goetyarcana.client.renderer.LunarHareRenderer::new);
+        event.registerEntityRenderer(ModEntities.LUNAR_SNAIL.get(), com.goetyarcana.client.renderer.LunarSnailRenderer::new);
+        event.registerEntityRenderer(ModEntities.DREAM_JELLY.get(), com.goetyarcana.client.renderer.DreamJellyRenderer::new);
+        event.registerEntityRenderer(ModEntities.DREAM_MANTA.get(), com.goetyarcana.client.renderer.DreamMantaRenderer::new);
         event.registerEntityRenderer(ModEntities.SOUL_BURST.get(), SoulBurstRenderer::new);
         event.registerEntityRenderer(ModEntities.BRIMSTONE_RAIN.get(),
                 net.minecraft.client.renderer.entity.NoopRenderer::new);
@@ -120,6 +131,20 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void registerLayerDefinitions(
             net.minecraftforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(com.goetyarcana.client.model.DreamGazerModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.DreamGazerModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.SoulTricksterModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.SoulTricksterModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.MossFawnModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.MossFawnModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.LunarHareModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.LunarHareModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.LunarSnailModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.LunarSnailModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.DreamJellyModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.DreamJellyModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.DreamMantaModel.LAYER_LOCATION,
+                com.goetyarcana.client.model.DreamMantaModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.SoulBulwarkModel.LAYER_LOCATION,
                 com.goetyarcana.client.model.SoulBulwarkModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.SoulCantorModel.LAYER_LOCATION,

@@ -26,6 +26,34 @@ public final class ModItems {
     public static final DeferredRegister<Item> ITEMS =
             DeferredRegister.create(ForgeRegistries.ITEMS, GoetyArcanaMod.MOD_ID);
 
+    public static final RegistryObject<Item> DREAM_GAZER_SPAWN_EGG =
+            ITEMS.register("dream_gazer_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+                    ModEntities.DREAM_GAZER, 0x201D40, 0xF0C2F8, new Item.Properties()));
+
+    public static final RegistryObject<Item> SOUL_TRICKSTER_SPAWN_EGG =
+            ITEMS.register("soul_trickster_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+                    ModEntities.SOUL_TRICKSTER, 0xE8EAF6, 0x92E8FA, new Item.Properties()));
+
+    public static final RegistryObject<Item> MOSS_FAWN_SPAWN_EGG =
+            ITEMS.register("moss_fawn_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+                    ModEntities.MOSS_FAWN, 0x5E747A, 0xF0C2F8, new Item.Properties()));
+
+    public static final RegistryObject<Item> LUNAR_HARE_SPAWN_EGG =
+            ITEMS.register("lunar_hare_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+                    ModEntities.LUNAR_HARE, 0xE8EAF6, 0xCA86D6, new Item.Properties()));
+
+    public static final RegistryObject<Item> LUNAR_SNAIL_SPAWN_EGG =
+            ITEMS.register("lunar_snail_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+                    ModEntities.LUNAR_SNAIL, 0x766AA8, 0x92E8FA, new Item.Properties()));
+
+    public static final RegistryObject<Item> DREAM_JELLY_SPAWN_EGG =
+            ITEMS.register("dream_jelly_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+                    ModEntities.DREAM_JELLY, 0xCCC2EC, 0x92E8FA, new Item.Properties()));
+
+    public static final RegistryObject<Item> DREAM_MANTA_SPAWN_EGG =
+            ITEMS.register("dream_manta_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+                    ModEntities.DREAM_MANTA, 0x766AA8, 0x92E8FA, new Item.Properties()));
+
     public static final RegistryObject<Item> DREAM_STONE = ITEMS.register("dream_stone",
             () -> new BlockItem(ModBlocks.DREAM_STONE.get(), new Item.Properties()));
     public static final RegistryObject<Item> DREAM_TURF = ITEMS.register("dream_turf",

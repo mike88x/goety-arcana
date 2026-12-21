@@ -43,6 +43,7 @@ public final class ArcanaJadePlugin implements IWailaPlugin {
 
     @Override
     public void registerClient(IWailaClientRegistration registration) {
+        registration.hideTarget(com.goetyarcana.registry.ModEntities.DREAM_GAZER.get());
         registration.registerEntityComponent(new CurseClientComponent(), LivingEntity.class);
         registration.registerEntityComponent(new PoisonClientComponent(), LivingEntity.class);
     }

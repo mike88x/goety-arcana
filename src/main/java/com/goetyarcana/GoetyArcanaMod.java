@@ -58,7 +58,15 @@ public class GoetyArcanaMod {
                         net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                         com.goetyarcana.entity.VoidCreeper::checkSpawnRules)));
         com.goetyarcana.registry.ModEnchantments.ENCHANTMENTS.register(modBus);
+        modBus.addListener(com.goetyarcana.registry.DreamSpawns::register);
         modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) -> {
+            event.put(ModEntities.DREAM_GAZER.get(), com.goetyarcana.entity.DreamGazerEntity.createAttributes().build());
+            event.put(ModEntities.SOUL_TRICKSTER.get(), com.goetyarcana.entity.SoulTricksterEntity.createAttributes().build());
+            event.put(ModEntities.MOSS_FAWN.get(), com.goetyarcana.entity.MossFawnEntity.createAttributes().build());
+            event.put(ModEntities.LUNAR_HARE.get(), com.goetyarcana.entity.LunarHareEntity.createAttributes().build());
+            event.put(ModEntities.LUNAR_SNAIL.get(), com.goetyarcana.entity.LunarSnailEntity.createAttributes().build());
+            event.put(ModEntities.DREAM_JELLY.get(), com.goetyarcana.entity.DreamJellyEntity.createAttributes().build());
+            event.put(ModEntities.DREAM_MANTA.get(), com.goetyarcana.entity.DreamMantaEntity.createAttributes().build());
             event.put(ModEntities.SOUL_BULWARK.get(), com.goetyarcana.entity.SoulBulwarkEntity.createAttributes().build());
             event.put(ModEntities.SOUL_CANTOR.get(), com.goetyarcana.entity.SoulCantorEntity.createAttributes().build());
         });

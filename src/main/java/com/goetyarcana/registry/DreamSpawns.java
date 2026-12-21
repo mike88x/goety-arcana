@@ -1,0 +1,69 @@
+package com.goetyarcana.registry;
+
+import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.entity.DreamGazerEntity;
+import com.goetyarcana.entity.DreamJellyEntity;
+import com.goetyarcana.entity.SoulTricksterEntity;
+import com.goetyarcana.entity.DreamLandMob;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
+import net.minecraftforge.event.entity.living.MobSpawnEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+@Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID)
+public final class DreamSpawns {
+    private DreamSpawns() {}
+
+    public static void register(SpawnPlacementRegisterEvent event) {
+        var surface = Heightmap.Types.MOTION_BLOCKING_NO_LEAVES;
+        var ground = SpawnPlacements.Type.ON_GROUND;
+        var air = SpawnPlacements.Type.NO_RESTRICTIONS;
+        var replace = SpawnPlacementRegisterEvent.Operation.REPLACE;
+        event.register(ModEntities.MOSS_FAWN.get(), ground, surface, DreamLandMob::canSpawn, replace);
+        event.register(ModEntities.LUNAR_HARE.get(), ground, surface, DreamLandMob::canSpawn, replace);
+        event.register(ModEntities.LUNAR_SNAIL.get(), ground, surface, DreamLandMob::canSpawn, replace);
+        event.register(ModEntities.DREAM_JELLY.get(), air, surface, DreamJellyEntity::canSpawn, replace);
+        event.register(ModEntities.DREAM_GAZER.get(), air, surface, DreamSpawns::aboveGround, replace);
+        event.register(ModEntities.SOUL_TRICKSTER.get(), air, surface, DreamSpawns::aboveGround, replace);
+        event.register(ModEntities.DREAM_MANTA.get(), air, surface, (type, level, reason, pos, rng) ->
+                level.isEmptyBlock(pos) && pos.getY() >= level.getSeaLevel()
+                        && pos.getY() >= level.getHeight(surface, pos.getX(), pos.getZ())
+                        && pos.getY() <= level.getHeight(surface, pos.getX(), pos.getZ()) + 5, replace);
+    }
+
+    private static boolean aboveGround(EntityType<?> type, ServerLevelAccessor level, MobSpawnType reason,
+                                       BlockPos pos, RandomSource rng) {
+        int gap = pos.getY() - level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ());
+        return gap >= 0 && gap <= 6 && level.isEmptyBlock(pos) && level.isEmptyBlock(pos.above());
+    }
+
+    // Vanilla samples only up to the surface on flat terrain. Raise natural spawns before they enter the world.
+    @SubscribeEvent
+    public static void liftSpawn(MobSpawnEvent.FinalizeSpawn event) {
+        if (event.getSpawnType() != MobSpawnType.NATURAL) return;
+        var mob = event.getEntity();
+        var level = event.getLevel();
+        int lift;
+        if (mob instanceof DreamJellyEntity && mob.getBlockY() == level.getSeaLevel()) {
+            lift = 2 + mob.getRandom().nextInt(9);
+            if (!DreamJellyEntity.canSpawn(ModEntities.DREAM_JELLY.get(), level, MobSpawnType.NATURAL,
+                    mob.blockPosition().above(lift), mob.getRandom())) {
+                event.setSpawnCancelled(true);
+                return;
+            }
+        } else if (mob instanceof DreamGazerEntity || mob instanceof SoulTricksterEntity) {
+            lift = 1 + mob.getRandom().nextInt(3);
+        } else return;
+        var box = mob.getBoundingBox().move(0, lift, 0);
+        if (level.noCollision(mob, box) && !level.containsAnyLiquid(box))
+            mob.setPos(mob.getX(), mob.getY() + lift, mob.getZ());
+        else event.setSpawnCancelled(true);
+    }
+}
