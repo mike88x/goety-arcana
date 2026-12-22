@@ -25,6 +25,10 @@ import net.minecraftforge.registries.ForgeRegistries;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
 /**
  * 徊梦凝视者（dream_gazer）V3.2 客户端模拟恐怖引擎（零 Mixin / 零 Shader / 零镜头摇晃 / 零第三方库）。
  *
@@ -32,8 +36,8 @@ import org.lwjgl.opengl.GL30;
  *   <li>真实低分辨率像素化：在 {@code AFTER_LEVEL} 用原生 {@link TextureTarget} + {@code glBlitFramebuffer}
  *       对 3D 游戏世界降采样并以最近邻放大，并叠加轻量 VHS 水平切片错位，绝不糊 HUD/小地图/Jade；</li>
  *   <li>无边框恐怖文字：彻底移除矩形暗底框，仅保留纯字形阴影 + 红青微色差，修复 stage=2 交替轮播；</li>
- *   <li>3.2 秒黑屏演出，依次呈现纯黑、人脸逼近和闪断。</li>
- *   <li>锁定期随恐惧度渐增视角拉扯，仍可反抗。</li>
+ *   <li>2.5s 满屏大裂瞳跳杀：前 1.7s 保持满亮度压迫，配心跳抖动与两侧重影裂瞳；</li>
+ *   <li>强制掰头/锁视：锁定期随恐惧度渐增拉扯（可反抗），跳杀瞬间强锁视角 1.1s；</li>
  *   <li>HUD 状态隔离：不调用 {@code disableBlend()}，杜绝污染 Jade/小地图混合态。</li>
  * </ol>
  */
@@ -49,6 +53,27 @@ public final class DreamGazerClientFX {
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "dream_glitch");
 
     private static final int BURST_MAX_TICKS = 64; // 3.2 秒全黑人脸跳杀时长
+    private static final int MAX_ACTIVE_TEXTS = 6;
+
+    private static final class TextStamp {
+        final int row;
+        final float nx;
+        final float ny;
+        final float scale;
+        final int maxLife;
+        final int seed;
+        int life;
+
+        TextStamp(int row, float nx, float ny, float scale, int life, int seed) {
+            this.row = row;
+            this.nx = nx;
+            this.ny = ny;
+            this.scale = scale;
+            this.life = life;
+            this.maxLife = life;
+            this.seed = seed;
+        }
+    }
 
     private static MobEffect cachedGlitchEffect;
     private static boolean effectLookedUp = false;
@@ -58,10 +83,14 @@ public final class DreamGazerClientFX {
     private static int holdTicks = 0;
     private static int burstTicks = 0;
     private static int tickCounter = 0;
-    private static int textRow = -1;
-    private static int textHoldTicks = 0;
     private static int currentStage = 0;
+    private static int stage0Seq = 0;
+    private static int stage1Seq = 0;
     private static int stage2Toggle = 0;
+    private static int textRngSeq = 0;
+    private static int jumpWaveMask = 0;
+
+    private static final List<TextStamp> ACTIVE_TEXTS = new ArrayList<>();
 
     // 强制拉扯视角 / 跳杀硬锁视
     private static BlockPos pullTargetPos = null;
@@ -105,13 +134,36 @@ public final class DreamGazerClientFX {
 
         if (burst) {
             burstTicks = BURST_MAX_TICKS;
-            textRow = 4 + Math.floorMod(tickCounter, 3); // 4..6: 找到你了 / 【勿视】 / 它在身后
-            textHoldTicks = 60; // 配合 3.2s 全黑跳杀演出
+            ACTIVE_TEXTS.clear();
+            jumpWaveMask = 0;
         } else if (currentStage == 3) {
-            textHoldTicks = 0;
-        } else if (textHoldTicks <= 4) {
-            textRow = pickRowForStage(currentStage);
-            textHoldTicks = currentStage == 0 ? 42 : 34;
+            // 静默渗透模式：保持无文字，只靠降分辨率和扫描线渗入恐惧
+            ACTIVE_TEXTS.clear();
+        } else {
+            int spawnCount;
+            float minScale;
+            float maxScale;
+            int life;
+            if (clamped >= 0.78F) {
+                spawnCount = 2 + (nextRandInt(2)); // 2..3 条同时浮现
+                minScale = 1.55F;
+                maxScale = 2.20F;
+                life = 40 + nextRandInt(15);
+            } else if (clamped >= 0.55F) {
+                spawnCount = 1 + (nextRandInt(2)); // 1..2 条
+                minScale = 1.50F;
+                maxScale = 2.05F;
+                life = 42 + nextRandInt(15);
+            } else {
+                spawnCount = (nextRandInt(4) == 0) ? 2 : 1; // 偶尔 2 条
+                minScale = 1.45F;
+                maxScale = 1.85F;
+                life = 44 + nextRandInt(15);
+            }
+            for (int i = 0; i < spawnCount; i++) {
+                int row = pickRowForStage(currentStage);
+                spawnRandomText(row, life + i * 4, minScale, maxScale, false);
+            }
         }
     }
 
@@ -132,12 +184,12 @@ public final class DreamGazerClientFX {
         pullHardLock = false;
         pullTicksLeft = 0;
         burstTicks = 0;
-        textHoldTicks = 0;
         holdTicks = 0;
         targetIntensity = 0.0F;
         glitchIntensity = 0.0F;
         currentStage = 0;
-        textRow = -1;
+        jumpWaveMask = 0;
+        ACTIVE_TEXTS.clear();
     }
 
     private static void releaseLowResTarget() {
@@ -154,14 +206,73 @@ public final class DreamGazerClientFX {
         }
     }
 
+    private static int nextRandInt(int bound) {
+        textRngSeq++;
+        return Math.floorMod(hash(tickCounter * 131 + textRngSeq * 977 + ACTIVE_TEXTS.size() * 53), Math.max(1, bound));
+    }
+
+    private static float nextRandFloat() {
+        textRngSeq++;
+        return (hash(tickCounter * 211 + textRngSeq * 1597) & 0x7FFF) / 32767.0F;
+    }
+
+    private static void spawnAnchoredText(int row, float nx, float ny, int life, float scale) {
+        if (ACTIVE_TEXTS.size() >= MAX_ACTIVE_TEXTS) {
+            ACTIVE_TEXTS.remove(0);
+        }
+        int seed = hash(tickCounter * 79 + textRngSeq * 313 + row * 17);
+        ACTIVE_TEXTS.add(new TextStamp(Mth.clamp(row, 0, 8), nx, ny, scale, Math.max(8, life), seed));
+    }
+
+    private static void spawnRandomText(int row, int life, float minScale, float maxScale, boolean cornerOnly) {
+        if (ACTIVE_TEXTS.size() >= MAX_ACTIVE_TEXTS) {
+            ACTIVE_TEXTS.remove(0);
+        }
+        float bestNx = cornerOnly ? 0.22F : 0.28F;
+        float bestNy = cornerOnly ? 0.20F : 0.24F;
+        for (int attempt = 0; attempt < 8; attempt++) {
+            float cx;
+            float cy;
+            if (cornerOnly) {
+                int corner = nextRandInt(4);
+                boolean right = (corner & 1) != 0;
+                boolean bottom = (corner & 2) != 0;
+                cx = right ? (0.72F + nextRandFloat() * 0.12F) : (0.16F + nextRandFloat() * 0.12F);
+                cy = bottom ? (0.64F + nextRandFloat() * 0.20F) : (0.12F + nextRandFloat() * 0.22F);
+            } else {
+                cx = 0.16F + nextRandFloat() * 0.68F;
+                cy = 0.10F + nextRandFloat() * 0.72F;
+                // 避开正中央准星小圈
+                if (Math.abs(cx - 0.50F) < 0.11F && Math.abs(cy - 0.50F) < 0.11F) {
+                    continue;
+                }
+            }
+            boolean crowded = false;
+            for (TextStamp other : ACTIVE_TEXTS) {
+                if (Math.abs(cx - other.nx) < 0.22F && Math.abs(cy - other.ny) < 0.13F) {
+                    crowded = true;
+                    break;
+                }
+            }
+            bestNx = cx;
+            bestNy = cy;
+            if (!crowded) {
+                break;
+            }
+        }
+        float scale = minScale + nextRandFloat() * Math.max(0.0F, maxScale - minScale);
+        int seed = hash(tickCounter * 97 + textRngSeq * 467 + row * 29);
+        ACTIVE_TEXTS.add(new TextStamp(Mth.clamp(row, 0, 8), bestNx, bestNy, scale, Math.max(8, life), seed));
+    }
+
     private static int pickRowForStage(int stage) {
         if (stage == 1) {
-            return 4 + Math.floorMod(tickCounter, 3);
+            return 4 + (stage1Seq++ % 3);
         }
         if (stage == 2) {
             return 7 + (stage2Toggle++ & 1); // 7..8 交替轮播，杜绝卡死在同一句
         }
-        return Math.floorMod(textRow + 1, 4); // 0..3 轮播追问
+        return (stage0Seq++ % 4); // 0..3 顺序轮播追问
     }
 
     private static boolean hasDreamGlitchDebuff(Player player) {
@@ -204,9 +315,36 @@ public final class DreamGazerClientFX {
 
         if (burstTicks > 0) {
             burstTicks--;
+            int elapsed = BURST_MAX_TICKS - burstTicks;
+            if (elapsed == 11 && (jumpWaveMask & 1) == 0) {
+                jumpWaveMask |= 1;
+                spawnAnchoredText(pickRowForStage(1), 0.50F, 0.86F, 48, 2.35F);
+            } else if (elapsed == 22 && (jumpWaveMask & 2) == 0) {
+                jumpWaveMask |= 2;
+                spawnRandomText(pickRowForStage(0), 38, 1.55F, 2.00F, true);
+            } else if (elapsed == 32 && (jumpWaveMask & 4) == 0) {
+                jumpWaveMask |= 4;
+                int c = 1 + nextRandInt(2);
+                for (int i = 0; i < c; i++) {
+                    int r = (i == 0) ? pickRowForStage(1) : pickRowForStage(0);
+                    spawnRandomText(r, 30, 1.55F, 2.05F, true);
+                }
+            } else if (elapsed == 42 && (jumpWaveMask & 8) == 0) {
+                jumpWaveMask |= 8;
+                int c = 1 + nextRandInt(2);
+                for (int i = 0; i < c; i++) {
+                    int r = (i == 0) ? pickRowForStage(0) : pickRowForStage(1);
+                    spawnRandomText(r, 22, 1.55F, 2.05F, true);
+                }
+            }
         }
-        if (textHoldTicks > 0) {
-            textHoldTicks--;
+        Iterator<TextStamp> textIt = ACTIVE_TEXTS.iterator();
+        while (textIt.hasNext()) {
+            TextStamp st = textIt.next();
+            st.life--;
+            if (st.life <= 0) {
+                textIt.remove();
+            }
         }
         if (holdTicks > 0) {
             holdTicks--;
@@ -241,9 +379,11 @@ public final class DreamGazerClientFX {
             }
         }
 
-        if (hasDreamGlitchDebuff(player) && textHoldTicks <= 0 && tickCounter % 110 == 0) {
-            textRow = 7 + (stage2Toggle++ & 1);
-            textHoldTicks = 34;
+        if (burstTicks == 0 && hasDreamGlitchDebuff(player) && tickCounter % 95 == 0) {
+            int count = (nextRandInt(3) == 0) ? 2 : 1;
+            for (int i = 0; i < count; i++) {
+                spawnRandomText(pickRowForStage(2), 36 + nextRandInt(13), 1.40F, 1.80F, false);
+            }
         }
     }
 
@@ -356,7 +496,7 @@ public final class DreamGazerClientFX {
         }
     }
 
-    /** 屏幕覆盖层，含扫描线、暗角、3.2 秒人脸演出与无边框文字。 */
+    /** 2) 屏幕覆盖层：克制扫描线/暗角 + 2.5s 满屏大裂瞳跳杀 + 彻底无边框文字。 */
     @SubscribeEvent
     public static void onRenderOverlay(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
@@ -365,7 +505,7 @@ public final class DreamGazerClientFX {
             return;
         }
         float power = Mth.clamp(effectivePower(player), 0.0F, 1.0F);
-        if (power <= 0.02F && burstTicks <= 0 && textHoldTicks <= 0) {
+        if (power <= 0.02F && burstTicks <= 0 && ACTIVE_TEXTS.isEmpty()) {
             return;
         }
         GuiGraphics g = event.getGuiGraphics();
@@ -401,14 +541,10 @@ public final class DreamGazerClientFX {
                         g.fill(0, y, w, y + 1, 0x2605060A);
                     }
 
-                    if (elapsed >= 11 && textRow >= 0) {
+                    if (elapsed >= 11 && !ACTIVE_TEXTS.isEmpty()) {
                         boolean isZh = mc.options.languageCode != null && mc.options.languageCode.startsWith("zh");
-                        int row = Mth.clamp(textRow, 0, 8);
-                        int ty = Math.min(h - 34, fy + faceSize - 12);
-                        if (isZh) {
-                            drawRetroZhRow(g, w, ty, row, true);
-                        } else {
-                            drawStretchedEnRow(g, mc.font, w, ty, row, true);
+                        for (TextStamp st : ACTIVE_TEXTS) {
+                            drawTextStamp(g, mc.font, w, h, st, isZh);
                         }
                     }
                     return;
@@ -473,15 +609,11 @@ public final class DreamGazerClientFX {
                 g.fill(nx, ny, Math.min(w, nx + 2), Math.min(h, ny + 2), (na << 24) | rgb);
             }
 
-            // 彻底无边框恐怖文字（纯字形阴影 + 红青微色差）
-            if (textHoldTicks > 0 && textRow >= 0) {
+            // 彻底无边框多条随机位置恐怖文字（纯字形阴影 + 红青微色差）
+            if (!ACTIVE_TEXTS.isEmpty()) {
                 boolean isZh = mc.options.languageCode != null && mc.options.languageCode.startsWith("zh");
-                int row = Mth.clamp(textRow, 0, 8);
-                int ty = Math.max(24, h / 6);
-                if (isZh) {
-                    drawRetroZhRow(g, w, ty, row, false);
-                } else {
-                    drawStretchedEnRow(g, mc.font, w, ty, row, false);
+                for (TextStamp st : ACTIVE_TEXTS) {
+                    drawTextStamp(g, mc.font, w, h, st, isZh);
                 }
             }
         } finally {
@@ -490,78 +622,101 @@ public final class DreamGazerClientFX {
         }
     }
 
-    private static void drawRetroZhRow(GuiGraphics g, int screenW, int screenY, int row, boolean burst) {
-        float sc = burst ? 2.4F : 2.0F;
+    private static void drawTextStamp(GuiGraphics g, Font font, int screenW, int screenH, TextStamp st, boolean isZh) {
+        float fade = st.life < 6 ? Mth.clamp(st.life / 6.0F, 0.0F, 1.0F) : 1.0F;
+        if (fade <= 0.04F) {
+            return;
+        }
+        int cx = Math.round(screenW * st.nx);
+        int cy = Math.round(screenH * st.ny);
+        int jitter = (Math.floorMod(tickCounter + st.seed, 3)) - 1;
+        if (isZh) {
+            drawRetroZhStamp(g, screenW, screenH, cx, cy, st.row, st.scale, jitter, fade);
+        } else {
+            drawStretchedEnStamp(g, font, screenW, screenH, cx, cy, st.row, st.scale, jitter, fade);
+        }
+    }
+
+    private static void drawRetroZhStamp(GuiGraphics g, int screenW, int screenH, int cx, int cy,
+                                         int row, float sc, int jitter, float fade) {
         int drawW = Math.round(256 * sc);
-        int x = (screenW - drawW) / 2;
-        int jitter = (tickCounter % 3) - 1;
+        int drawH = Math.round(24 * sc);
+        int x = Mth.clamp(cx - drawW / 2, -Math.round(drawW * 0.25F), Math.max(0, screenW - Math.round(drawW * 0.75F)));
+        int y = Mth.clamp(cy - drawH / 2, 6, Math.max(6, screenH - drawH - 6));
 
         PoseStack pose = g.pose();
         // 纯字形偏移暗影，提升浅色天空可读性且无矩形边框
         pose.pushPose();
-        pose.translate(x + 1.5F, screenY + 1.5F, 0.0F);
+        pose.translate(x + 1.5F, y + 1.5F, 0.0F);
         pose.scale(sc, sc, 1.0F);
-        RenderSystem.setShaderColor(0.03F, 0.03F, 0.06F, 0.85F);
+        RenderSystem.setShaderColor(0.03F, 0.03F, 0.06F, 0.85F * fade);
         g.blit(RETRO_ZH_TEX, 0, 0, 0, row * 24, 256, 24, 256, 256);
         pose.popPose();
 
         // 轻量暗红/冷青色差重影
         pose.pushPose();
-        pose.translate(x + jitter + 1.8F, screenY, 0.0F);
+        pose.translate(x + jitter + 1.8F, y, 0.0F);
         pose.scale(sc, sc, 1.0F);
-        RenderSystem.setShaderColor(0.95F, 0.22F, 0.35F, 0.42F);
+        RenderSystem.setShaderColor(0.95F, 0.22F, 0.35F, 0.42F * fade);
         g.blit(RETRO_ZH_TEX, 0, 0, 0, row * 24, 256, 24, 256, 256);
         pose.popPose();
 
         pose.pushPose();
-        pose.translate(x - jitter - 1.8F, screenY, 0.0F);
+        pose.translate(x - jitter - 1.8F, y, 0.0F);
         pose.scale(sc, sc, 1.0F);
-        RenderSystem.setShaderColor(0.35F, 0.94F, 1.0F, 0.38F);
+        RenderSystem.setShaderColor(0.35F, 0.94F, 1.0F, 0.38F * fade);
         g.blit(RETRO_ZH_TEX, 0, 0, 0, row * 24, 256, 24, 256, 256);
         pose.popPose();
 
         // 冷白本体
         pose.pushPose();
-        pose.translate(x, screenY, 0.0F);
+        pose.translate(x, y, 0.0F);
         pose.scale(sc, sc, 1.0F);
-        RenderSystem.setShaderColor(0.96F, 0.98F, 1.0F, 0.96F);
+        RenderSystem.setShaderColor(0.96F, 0.98F, 1.0F, 0.96F * fade);
         g.blit(RETRO_ZH_TEX, 0, 0, 0, row * 24, 256, 24, 256, 256);
         pose.popPose();
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
-    private static void drawStretchedEnRow(GuiGraphics g, Font font, int screenW, int screenY, int row, boolean burst) {
+    private static void drawStretchedEnStamp(GuiGraphics g, Font font, int screenW, int screenH, int cx, int cy,
+                                             int row, float sc, int jitter, float fade) {
         Component text = Component.translatable("fx.goetyarcana.dream_gazer.en." + row);
-        float sx = burst ? 1.45F : 1.25F;
-        float sy = burst ? 2.95F : 2.55F;
+        float sx = sc * 0.62F;
+        float sy = sc * 1.26F;
         int tw = font.width(text);
-        float x = (screenW - tw * sx) * 0.5F;
-        int jitter = (tickCounter % 3) - 1;
+        int drawW = Math.round(tw * sx);
+        int drawH = Math.round(9 * sy);
+        float x = Mth.clamp(cx - drawW * 0.5F, 6.0F, Math.max(6.0F, screenW - drawW - 6.0F));
+        float y = Mth.clamp(cy - drawH * 0.5F, 6.0F, Math.max(6.0F, screenH - drawH - 6.0F));
+        int aMain = Mth.clamp(Math.round(242.0F * fade), 4, 255);
+        int aShd = Mth.clamp(Math.round(216.0F * fade), 4, 255);
+        int aRed = Mth.clamp(Math.round(112.0F * fade), 4, 255);
+        int aCyn = Mth.clamp(Math.round(104.0F * fade), 4, 255);
 
         PoseStack pose = g.pose();
         // 纯字形偏移黑影，无背景矩形条
         pose.pushPose();
-        pose.translate(x + 1.5F, screenY + 1.5F, 0.0F);
+        pose.translate(x + 1.5F, y + 1.5F, 0.0F);
         pose.scale(sx, sy, 1.0F);
-        g.drawString(font, text, 0, 0, 0xD808080F, false);
+        g.drawString(font, text, 0, 0, (aShd << 24) | 0x08080F, false);
         pose.popPose();
 
         pose.pushPose();
-        pose.translate(x + jitter + 1.8F, screenY, 0.0F);
+        pose.translate(x + jitter + 1.8F, y, 0.0F);
         pose.scale(sx, sy, 1.0F);
-        g.drawString(font, text, 0, 0, 0x70FF385C, false);
+        g.drawString(font, text, 0, 0, (aRed << 24) | 0xFF385C, false);
         pose.popPose();
 
         pose.pushPose();
-        pose.translate(x - jitter - 1.8F, screenY, 0.0F);
+        pose.translate(x - jitter - 1.8F, y, 0.0F);
         pose.scale(sx, sy, 1.0F);
-        g.drawString(font, text, 0, 0, 0x6858F0FF, false);
+        g.drawString(font, text, 0, 0, (aCyn << 24) | 0x58F0FF, false);
         pose.popPose();
 
         pose.pushPose();
-        pose.translate(x, screenY, 0.0F);
+        pose.translate(x, y, 0.0F);
         pose.scale(sx, sy, 1.0F);
-        g.drawString(font, text, 0, 0, 0xF2F6FA, false);
+        g.drawString(font, text, 0, 0, (aMain << 24) | 0xF2F6FA, false);
         pose.popPose();
     }
 
