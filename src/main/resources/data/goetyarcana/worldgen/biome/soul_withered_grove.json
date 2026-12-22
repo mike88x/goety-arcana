@@ -49,13 +49,13 @@
     "monster": [
       {
         "type": "goetyarcana:soul_trickster",
-        "weight": 6,
+        "weight": 3,
         "minCount": 1,
         "maxCount": 1
       },
       {
         "type": "goetyarcana:dream_gazer",
-        "weight": 3,
+        "weight": 2,
         "minCount": 1,
         "maxCount": 1
       }
@@ -64,7 +64,16 @@
     "water_ambient": [],
     "water_creature": []
   },
-  "spawn_costs": {},
+  "spawn_costs": {
+    "goetyarcana:soul_trickster": {
+      "energy_budget": 0.45,
+      "charge": 1.0
+    },
+    "goetyarcana:dream_gazer": {
+      "energy_budget": 0.35,
+      "charge": 1.2
+    }
+  },
   "carvers": {},
   "features": [
     [],

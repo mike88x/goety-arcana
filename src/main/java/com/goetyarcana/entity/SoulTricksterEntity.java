@@ -2,6 +2,7 @@ package com.goetyarcana.entity;
 
 import com.Polarice3.Goety.utils.SEHelper;
 import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.registry.ModEffects;
 import com.goetyarcana.registry.ModSounds;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
@@ -9,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -58,8 +60,16 @@ public final class SoulTricksterEntity extends Mob {
 
     // Custom execution/void damage can also carry BYPASSES_INVULNERABILITY.
     private static boolean exempt(DamageSource source) {
-        return source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD)
-                || source.isCreativePlayer();
+        return source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD);
+    }
+
+    @Override public void kill() {
+        hurt(damageSources().genericKill(), Float.MAX_VALUE);
+    }
+
+    @Override public boolean canBeAffected(MobEffectInstance effect) {
+        return effect.getEffect() != ModEffects.VOID_BLAST_CURSE.get()
+                && effect.getEffect() != ModEffects.EXECUTION.get() && super.canBeAffected(effect);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -75,7 +85,13 @@ public final class SoulTricksterEntity extends Mob {
             try { return super.hurt(source, amount); }
             finally { unrestricted = false; }
         }
-        if (damageTick == level().getGameTime() || isInvulnerableTo(source)) return false;
+        if (isInvulnerableTo(source)) return false;
+        long now = level().getGameTime();
+        if (damageTick == now) {
+            // Soul form replaces a pending hit. Only the unspent part of the original roll remains.
+            float remaining = getHealth() - floor;
+            return remaining > 0 && super.hurt(source, Math.min(1F, remaining));
+        }
         if (source.getEntity() instanceof LivingEntity attacker) {
             pursuer = attacker.getUUID();
             if (++hits < 3) {
@@ -89,7 +105,7 @@ public final class SoulTricksterEntity extends Mob {
             }
         }
         // Roll once. A direct health supplement in the same tick shares the result.
-        damageTick = level().getGameTime();
+        damageTick = now;
         boolean hit = random.nextBoolean();
         floor = getHealth() - (hit ? 1 : 0);
         return hit && super.hurt(source, 1F);
@@ -120,6 +136,9 @@ public final class SoulTricksterEntity extends Mob {
         unrestricted = true;
         try { super.readAdditionalSaveData(tag); }
         finally { unrestricted = false; }
+        // Existing saves can already contain these effects before immunity takes effect.
+        removeEffect(ModEffects.VOID_BLAST_CURSE.get());
+        removeEffect(ModEffects.EXECUTION.get());
         hits = tag.getInt("Hits");
         fleeTicks = tag.getInt("Flee");
         entityData.set(FLEEING, fleeTicks > 0);

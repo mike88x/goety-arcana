@@ -2,6 +2,7 @@ package com.goetyarcana.event;
 
 import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.combat.SoulArmor;
+import com.goetyarcana.entity.SoulTricksterEntity;
 import com.goetyarcana.log.ArcanaLog;
 import com.goetyarcana.registry.ModDamageTypes;
 import com.goetyarcana.registry.ModEffects;
@@ -163,17 +164,16 @@ public final class SoulArmorEvents {
             convertToSoul(event, player);
             return;
         }
-        if (player.getRandom().nextFloat() >= SOUL_PROC_CHANCE) {
+        LivingEntity target = event.getEntity();
+        if (target instanceof SoulTricksterEntity || player.getRandom().nextFloat() >= SOUL_PROC_CHANCE) {
             return;
         }
-        LivingEntity target = event.getEntity();
         float extra = event.getAmount() * SOUL_PROC_MULTIPLIER;
-        if (target.isAlive()) {
+        if (target.isAlive() && extra > 0) {
             DamageSource source = ModDamageTypes.source(target.level(),
                     ModDamageTypes.SOUL, player, player);
             target.invulnerableTime = 0;
-            target.hurt(source, extra);
-            if (target.level() instanceof net.minecraft.server.level.ServerLevel server) {
+            if (target.hurt(source, extra) && target.level() instanceof net.minecraft.server.level.ServerLevel server) {
                 com.goetyarcana.network.ModNetwork.sendSoulPursuit(target, player);
                 server.playSound(null, target.blockPosition(),
                         net.minecraft.sounds.SoundEvents.SOUL_ESCAPE,

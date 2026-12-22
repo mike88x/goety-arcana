@@ -12,6 +12,7 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
 import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -40,8 +41,16 @@ public final class DreamSpawns {
 
     private static boolean aboveGround(EntityType<?> type, ServerLevelAccessor level, MobSpawnType reason,
                                        BlockPos pos, RandomSource rng) {
-        int gap = pos.getY() - level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ());
-        return gap >= 0 && gap <= 6 && level.isEmptyBlock(pos) && level.isEmptyBlock(pos.above());
+        int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ());
+        int gap = pos.getY() - groundY;
+        if (gap < 0 || gap > 6 || !level.isEmptyBlock(pos) || !level.isEmptyBlock(pos.above())
+                || !level.getFluidState(pos.atY(groundY - 1)).isEmpty()
+                || !level.getFluidState(pos.below()).isEmpty()) return false;
+        if (reason != MobSpawnType.NATURAL) return true;
+        if (type == ModEntities.DREAM_GAZER.get()) {
+            return rng.nextInt(5) == 0 && level.getEntitiesOfClass(DreamGazerEntity.class, new AABB(pos).inflate(72)).isEmpty();
+        }
+        return rng.nextInt(4) == 0 && level.getEntitiesOfClass(SoulTricksterEntity.class, new AABB(pos).inflate(56)).isEmpty();
     }
 
     // Vanilla samples only up to the surface on flat terrain. Raise natural spawns before they enter the world.
@@ -59,7 +68,7 @@ public final class DreamSpawns {
                 return;
             }
         } else if (mob instanceof DreamGazerEntity || mob instanceof SoulTricksterEntity) {
-            lift = 1 + mob.getRandom().nextInt(3);
+            lift = 1 + mob.getRandom().nextInt(2);
         } else return;
         var box = mob.getBoundingBox().move(0, lift, 0);
         if (level.noCollision(mob, box) && !level.containsAnyLiquid(box))

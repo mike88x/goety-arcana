@@ -361,5 +361,9 @@
   "subtitles.goetyarcana.dream_jelly_pulse": "Dream Jelly ripples",
   "subtitles.goetyarcana.moss_fawn_ambient": "Moss Fawn murmurs",
   "subtitles.goetyarcana.lunar_hare_hop": "Lunar Hare hops softly",
-  "subtitles.goetyarcana.lunar_snail_chime": "Lunar Snail chimes"
+  "subtitles.goetyarcana.lunar_snail_chime": "Lunar Snail chimes",
+  "fx.goetyarcana.dream_gazer.whisper.0": "...do not look...",
+  "fx.goetyarcana.dream_gazer.whisper.1": "...it sees you...",
+  "fx.goetyarcana.dream_gazer.whisper.2": "...do not turn around...",
+  "fx.goetyarcana.dream_gazer.whisper.3": "...the dream is fracturing..."
 }

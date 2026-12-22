@@ -2,6 +2,7 @@ package com.goetyarcana.entity;
 
 import com.goetyarcana.network.DreamAbyssFxPacket;
 import com.goetyarcana.registry.ModSounds;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -74,13 +75,16 @@ public final class DreamGazerEntity extends Mob {
         for (ServerPlayer p : server.players()) {
             if (p.isSpectator() || !p.isAlive() || distanceToSqr(p) > 32 * 32) continue;
             Vec3 toEye = getBoundingBox().getCenter().subtract(p.getEyePosition()).normalize();
-            if (p.getLookAngle().dot(toEye) <= 0.96 || !p.hasLineOfSight(this)) continue;
+            if (p.getLookAngle().dot(toEye) <= 0.985 || !p.hasLineOfSight(this)) continue;
             idle = 0;
             if (cooldown > 0) continue;
             int ticks = 1 - watching.getOrDefault(p.getUUID(), 0);
             watching.put(p.getUUID(), ticks);
-            if (ticks == 25) {
-                new DreamAbyssFxPacket(3, blockPosition(), false).send(p);
+            if (ticks >= 20 && ticks <= 64 && ticks % 4 == 0) {
+                int pct = 25 + (ticks - 20) * 70 / 44;
+                new DreamAbyssFxPacket(3, new BlockPos(pct, 0, 0), false).send(p);
+            }
+            if (ticks == 20 || ticks == 48) {
                 p.playNotifySound(ModSounds.DREAM_GAZER_STARE.get(), getSoundSource(), 1, 1);
             }
             if (ticks > longest) {
@@ -89,13 +93,14 @@ public final class DreamGazerEntity extends Mob {
             }
         }
         watching.values().removeIf(t -> t < 0);
-        entityData.set(STARE, Math.min(1F, longest / 25F));
+        entityData.set(STARE, Math.min(1F, Math.max(0, longest - 15) / 50F));
         if (focus != null) {
             lookAt(focus, 90, 90);
             yBodyRot = getYRot();
-            if (longest > 30 && startle(focus)) {
+            if (longest >= 65 && startle(focus)) {
+                new DreamAbyssFxPacket(3, new BlockPos(100, 0, 0), true).send(focus);
                 watching.clear();
-                cooldown = 80;
+                cooldown = 120;
             }
         }
         if (idle >= lifetime) fading = 50;
