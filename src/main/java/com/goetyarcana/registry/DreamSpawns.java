@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -48,7 +49,16 @@ public final class DreamSpawns {
                 || !level.getFluidState(pos.below()).isEmpty()) return false;
         if (reason != MobSpawnType.NATURAL) return true;
         if (type == ModEntities.DREAM_GAZER.get()) {
-            return rng.nextInt(5) == 0 && level.getEntitiesOfClass(DreamGazerEntity.class, new AABB(pos).inflate(72)).isEmpty();
+            if (rng.nextInt(14) != 0) return false;
+            AABB scanBox = new AABB(pos).inflate(160);
+            for (DreamGazerEntity gazer : level.getEntitiesOfClass(DreamGazerEntity.class, scanBox)) {
+                if (gazer.isActiveHaunt() || gazer.blockPosition().distSqr(pos) <= 128 * 128) return false;
+            }
+            for (Player player : level.getEntitiesOfClass(Player.class, scanBox)) {
+                if (player.isAlive() && !player.isSpectator() && player.hasEffect(ModEffects.DREAM_GLITCH.get()))
+                    return false;
+            }
+            return true;
         }
         return rng.nextInt(4) == 0 && level.getEntitiesOfClass(SoulTricksterEntity.class, new AABB(pos).inflate(56)).isEmpty();
     }

@@ -33,12 +33,13 @@ public final class DreamGazerEntity extends Mob {
     private static final EntityDataAccessor<Float> FADE =
             SynchedEntityData.defineId(DreamGazerEntity.class, EntityDataSerializers.FLOAT);
     private final Map<UUID, Integer> watching = new HashMap<>();
-    private final int lifetime = 240 + random.nextInt(61);
-    private enum Stage { IDLE, LOCKED, LURKING, JUMPSCARE }
+    private final int lifetime = 600 + random.nextInt(301);
+    private enum Stage { IDLE, STALKING, CREEPING, PRESSURE, LURKING, JUMPSCARE }
     private Stage stage = Stage.IDLE;
     private int idle, stageTicks, fading;
     private UUID targetPlayer;
-    private float lurkStartYaw;
+    private boolean lurkArmed;
+    private float lurkArmedYaw;
 
     public DreamGazerEntity(EntityType<? extends DreamGazerEntity> type, Level level) {
         super(type, level);
@@ -53,6 +54,10 @@ public final class DreamGazerEntity extends Mob {
     }
 
     public float getStareIntensity() { return entityData.get(STARE); }
+    public boolean isActiveHaunt() { return stage != Stage.IDLE; }
+    @Override public boolean removeWhenFarAway(double distanceSquared) {
+        return !isActiveHaunt() && distanceSquared > 64 * 64;
+    }
     public float getFadeAlpha() { return entityData.get(FADE); }
     @Override public boolean isInvulnerable() { return true; }
     @Override public boolean isAttackable() { return false; }
@@ -87,16 +92,18 @@ public final class DreamGazerEntity extends Mob {
         }
         ServerPlayer player = server.getServer().getPlayerList().getPlayer(targetPlayer);
         if (player == null || player.level() != server || !player.isAlive() || player.isSpectator()
-                || distanceToSqr(player) > 48 * 48) {
+                || distanceToSqr(player) > 64 * 64) {
             discard();
             return;
         }
         stageTicks++;
         switch (stage) {
-            case LOCKED -> tickLocked(player);
+            case STALKING -> tickStalking(player);
+            case CREEPING -> tickCreeping(player);
+            case PRESSURE -> tickPressure(player);
             case LURKING -> tickLurking(player);
             case JUMPSCARE -> {
-                if (stageTicks >= 8) discard();
+                if (stageTicks >= 10) discard();
             }
         }
     }
@@ -107,7 +114,8 @@ public final class DreamGazerEntity extends Mob {
         ServerPlayer focus = null;
         int longest = 0;
         for (ServerPlayer player : server.players()) {
-            if (player.isSpectator() || !player.isAlive() || distanceToSqr(player) > 32 * 32) continue;
+            if (player.isSpectator() || !player.isAlive() || distanceToSqr(player) > 36 * 36
+                    || player.hasEffect(ModEffects.DREAM_GLITCH.get())) continue;
             Vec3 direction = getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
             if (player.getLookAngle().dot(direction) <= 0.965 || !player.hasLineOfSight(this)) continue;
             idle = 0;
@@ -120,14 +128,21 @@ public final class DreamGazerEntity extends Mob {
             }
         }
         watching.values().removeIf(t -> t <= 0);
-        entityData.set(STARE, longest / 16F);
+        entityData.set(STARE, 0.15F * longest / 20F);
         if (focus != null) face(focus);
-        if (longest >= 16) {
+        if (longest >= 20) {
+            var nearby = server.getEntitiesOfClass(DreamGazerEntity.class, getBoundingBox().inflate(144));
+            if (nearby.stream().anyMatch(DreamGazerEntity::isActiveHaunt)) {
+                discard();
+                return;
+            }
+            for (DreamGazerEntity other : nearby) {
+                if (other != this) other.discard();
+            }
             targetPlayer = focus.getUUID();
             watching.clear();
-            stage = Stage.LOCKED;
+            stage = Stage.STALKING;
             stageTicks = 0;
-            tickLocked(focus);
         } else if (idle >= lifetime) fading = 50;
     }
 
@@ -136,37 +151,81 @@ public final class DreamGazerEntity extends Mob {
         yBodyRot = yHeadRot = getYRot();
     }
 
-    private void tickLocked(ServerPlayer player) {
-        if (stageTicks >= 60) {
+    private void followFront(ServerPlayer player, double distance, double sway, double speed, double lerp) {
+        Vec3 forward = Vec3.directionFromRotation(0, player.getYRot());
+        Vec3 destination = player.getEyePosition().add(forward.yRot((float) (sway * Math.sin(stageTicks * speed)))
+                .scale(distance)).add(0, -getBbHeight() / 2, 0);
+        move(MoverType.SELF, destination.subtract(position()).scale(lerp));
+        face(player);
+    }
+
+    private void signal(ServerPlayer player, int pct, int mode) {
+        new DreamAbyssFxPacket(3, new BlockPos(pct, mode, 0), false).send(player);
+    }
+
+    private void tickStalking(ServerPlayer player) {
+        followFront(player, 12.5 + 1.5 * Math.sin(stageTicks * 0.04), 0.55, 0.03, 0.10);
+        entityData.set(STARE, 0.15F + 0.20F * stageTicks / 240F);
+        if (stageTicks == 20 || stageTicks == 90 || stageTicks == 160 || stageTicks == 220)
+            signal(player, 16 + (stageTicks / 70) * 6, 3);
+        if (stageTicks == 180) {
+            player.playNotifySound(ModSounds.DREAM_GAZER_STARE.get(), getSoundSource(), 0.45F, 0.85F);
+            signal(player, 32, 2);
+        }
+        if (stageTicks >= 240) {
+            stage = Stage.CREEPING;
+            stageTicks = 0;
+            signal(player, 38, 2);
+        }
+    }
+
+    private void tickCreeping(ServerPlayer player) {
+        followFront(player, 9.0 + 1.5 * Math.sin(stageTicks * 0.06), 0.45, 0.05, 0.13);
+        entityData.set(STARE, 0.35F + 0.33F * stageTicks / 320F);
+        if (stageTicks % 28 == 0)
+            signal(player, 38 + stageTicks * 24 / 308, stageTicks % 56 == 0 ? 2 : 0);
+        if (stageTicks == 80 || stageTicks == 190 || stageTicks == 280)
+            new DreamAbyssFxPacket(4, blockPosition(), false).send(player);
+        if (stageTicks == 60 || stageTicks == 180 || stageTicks == 290) {
+            float volume = 0.65F + 0.20F * (stageTicks - 60) / 230F;
+            player.playNotifySound(ModSounds.DREAM_GAZER_STARE.get(), getSoundSource(), volume, 0.92F);
+        }
+        if (stageTicks >= 320) {
+            stage = Stage.PRESSURE;
+            stageTicks = 0;
+            tickPressure(player);
+        }
+    }
+
+    private void tickPressure(ServerPlayer player) {
+        if (stageTicks >= 320) {
             stage = Stage.LURKING;
             stageTicks = 0;
-            lurkStartYaw = player.getYRot();
+            lurkArmed = false;
+            signal(player, 0, 3);
             player.playNotifySound(ModSounds.DREAM_GAZER_VANISH_EERIE.get(), getSoundSource(), 1, 1);
             setInvisible(true);
             tickLurking(player);
             return;
         }
-        Vec3 forward = Vec3.directionFromRotation(0, player.getYRot());
-        Vec3 destination = player.getEyePosition().add(forward.yRot(0.32F * Mth.sin(stageTicks * 0.09F))
-                .scale(5.5 + Math.sin(stageTicks * 0.1))).add(0, -getBbHeight() / 2, 0);
-        move(MoverType.SELF, destination.subtract(position()).scale(0.18));
-        face(player);
-        if (stageTicks % 22 == 0) new DreamAbyssFxPacket(4, blockPosition(), false).send(player);
-        if (stageTicks % 16 == 0) {
-            int pct = 40 + stageTicks * 52 / 48;
-            new DreamAbyssFxPacket(3, new BlockPos(pct, 0, 0), false).send(player);
-        }
-        if (stageTicks == 20 || stageTicks == 44)
+        followFront(player, 5.2 + Math.sin(stageTicks * 0.09), 0.32, 0.09, 0.18);
+        entityData.set(STARE, 0.68F + 0.32F * stageTicks / 320F);
+        if (stageTicks % 20 == 0) signal(player, 68 + stageTicks * 27 / 300, 0);
+        if (stageTicks % 32 == 0) new DreamAbyssFxPacket(4, blockPosition(), false).send(player);
+        if (stageTicks % 80 == 0)
             player.playNotifySound(ModSounds.DREAM_GAZER_STARE.get(), getSoundSource(), 1, 1);
     }
 
     private void tickLurking(ServerPlayer player) {
-        if (stageTicks >= 160 || Math.abs(Mth.wrapDegrees(player.getYRot() - lurkStartYaw)) >= 60F) {
-            jumpscare(player);
-            return;
-        }
-        Vec3 behind = player.getEyePosition().subtract(Vec3.directionFromRotation(0, player.getYRot()).scale(3.2));
+        Vec3 behind = player.getEyePosition().subtract(Vec3.directionFromRotation(0, player.getYRot()).scale(3.0));
         setPos(behind.add(0, -getBbHeight() / 2, 0));
+        if (!lurkArmed && stageTicks >= 80) {
+            lurkArmed = true;
+            lurkArmedYaw = player.getYRot();
+        }
+        if (stageTicks == 150 || stageTicks == 240) signal(player, 20, 3);
+        if (lurkArmed && (Math.abs(Mth.wrapDegrees(player.getYRot() - lurkArmedYaw)) >= 55F || stageTicks >= 360))
+            jumpscare(player);
     }
 
     private void jumpscare(ServerPlayer player) {

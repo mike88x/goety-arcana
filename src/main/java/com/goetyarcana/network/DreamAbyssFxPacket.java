@@ -33,7 +33,8 @@ public record DreamAbyssFxPacket(int mode, BlockPos pos, boolean flag) {
                 case 1 -> SoulRiftCutsceneFX.triggerTransitFade(packet.flag);
                 case 2 -> SoulRiftCutsceneFX.showNoFlyWarning(packet.pos.getX());
                 case 3 -> {
-                    int pct = packet.pos.getX() <= 0 ? 100 : packet.pos.getX();
+                    // Only silent stage 3 uses zero to clear the preceding act.
+                    int pct = packet.pos.getX() <= 0 && packet.pos.getY() != 3 ? 100 : packet.pos.getX();
                     com.goetyarcana.client.fx.DreamGazerClientFX.onStareStage(pct / 100F, packet.pos.getY(), packet.flag);
                 }
                 case 4 -> com.goetyarcana.client.fx.DreamGazerClientFX.onPullView(packet.pos, packet.flag);

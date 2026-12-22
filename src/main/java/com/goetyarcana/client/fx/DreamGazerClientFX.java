@@ -97,22 +97,29 @@ public final class DreamGazerClientFX {
      *
      * @param intensity 强度（0.15..1.0）
      * @param stage     0=锁定追问(行0..3), 1=跳杀爆发(行4..6), 2=Debuff/残留低语(行7..8)
+     *                  3=静默渗透，强度为零时清空演出
      * @param burst     是否为贴脸跳杀瞬间
      */
     public static void onStareStage(float intensity, int stage, boolean burst) {
+        if (stage == 3 && intensity <= 0) {
+            clearHaunt();
+            return;
+        }
         float clamped = Mth.clamp(intensity, 0.15F, 1.0F);
         targetIntensity = Math.max(targetIntensity, clamped);
         glitchIntensity = Math.max(glitchIntensity, clamped * 0.85F);
-        holdTicks = burst ? 24 : 18;
-        currentStage = Mth.clamp(stage, 0, 2);
+        holdTicks = burst ? 26 : (stage == 3 ? 38 : 28);
+        currentStage = Mth.clamp(stage, 0, 3);
 
         if (burst) {
             burstTicks = 22;
             textRow = 4 + Math.floorMod(tickCounter, 3); // 4..6: 找到你了 / 【勿视】 / 它在身后
-            textHoldTicks = 34;
-        } else if (currentStage == 0 || textHoldTicks <= 4) {
+            textHoldTicks = 36;
+        } else if (currentStage == 3) {
+            textHoldTicks = 0;
+        } else if (textHoldTicks <= 4) {
             textRow = pickRowForStage(currentStage);
-            textHoldTicks = currentStage == 0 ? 16 : 26;
+            textHoldTicks = currentStage == 0 ? 42 : 34;
         }
     }
 
@@ -126,6 +133,16 @@ public final class DreamGazerClientFX {
         pullTargetPos = targetPos;
         pullHardLock = hardLock;
         pullTicksLeft = hardLock ? 7 : 6;
+    }
+
+    private static void clearHaunt() {
+        pullTargetPos = null;
+        pullHardLock = false;
+        pullTicksLeft = burstTicks = textHoldTicks = holdTicks = 0;
+        targetIntensity = glitchIntensity = 0;
+        currentStage = 0;
+        textRow = -1;
+        CORRUPTED_BLOCKS.clear();
     }
 
     private static int pickRowForStage(int stage) {
@@ -197,7 +214,7 @@ public final class DreamGazerClientFX {
             double horiz = Math.sqrt(aim.x * aim.x + aim.z * aim.z);
             float dstYaw = (float) (Mth.atan2(aim.z, aim.x) * (180.0D / Math.PI)) - 90.0F;
             float dstPitch = (float) (-(Mth.atan2(aim.y, horiz) * (180.0D / Math.PI)));
-            float factor = pullHardLock ? 1.0F : 0.24F;
+            float factor = pullHardLock ? 0.85F : 0.12F + 0.16F * Mth.clamp(glitchIntensity, 0F, 1F);
             float dYaw = Mth.wrapDegrees(dstYaw - player.getYRot());
             float dPitch = dstPitch - player.getXRot();
             player.setYRot(player.getYRot() + dYaw * factor);
@@ -211,10 +228,7 @@ public final class DreamGazerClientFX {
         }
 
         if (level == null || player == null) {
-            pullTargetPos = null;
-            pullTicksLeft = burstTicks = textHoldTicks = holdTicks = 0;
-            targetIntensity = glitchIntensity = 0;
-            CORRUPTED_BLOCKS.clear();
+            clearHaunt();
             return;
         }
 
@@ -240,7 +254,7 @@ public final class DreamGazerClientFX {
         if (power <= 0.12F) {
             return;
         }
-        int targetCount = Mth.clamp(6 + Math.round(power * 38.0F), 6, 44);
+        int targetCount = Mth.clamp(2 + Math.round(power * power * 46.0F), 2, 48);
         int tries = 10;
         while (CORRUPTED_BLOCKS.size() < targetCount && tries-- > 0) {
             int s = hash((tickCounter * 37 + tries * 131 + CORRUPTED_BLOCKS.size() * 17));
@@ -304,7 +318,7 @@ public final class DreamGazerClientFX {
             return;
         }
         float power = effectivePower(player);
-        if (power <= 0.25F) {
+        if (currentStage == 3 || power <= 0.25F) {
             return;
         }
         LivingEntity target = event.getEntity();
@@ -362,6 +376,7 @@ public final class DreamGazerClientFX {
                 g.fill(0, y, w, y + 1, scanColor);
             }
 
+            if (currentStage == 3) return;
             // 轻量坏道雪花噪点（边缘点缀，不糊屏幕）
             int snowCount = Math.min(260, 36 + Math.round(power * 180.0F));
             boolean fullSnow = burstTicks > 0 || power >= 0.78F;

@@ -55,7 +55,7 @@
       },
       {
         "type": "goetyarcana:dream_gazer",
-        "weight": 2,
+        "weight": 1,
         "minCount": 1,
         "maxCount": 1
       }
@@ -70,8 +70,8 @@
       "charge": 1.0
     },
     "goetyarcana:dream_gazer": {
-      "energy_budget": 0.35,
-      "charge": 1.2
+      "energy_budget": 0.2,
+      "charge": 1.8
     }
   },
   "carvers": {},
