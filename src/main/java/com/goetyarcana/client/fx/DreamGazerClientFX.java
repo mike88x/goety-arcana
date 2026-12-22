@@ -1,51 +1,40 @@
 package com.goetyarcana.client.fx;
 
 import com.goetyarcana.GoetyArcanaMod;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffect;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.client.event.RenderLivingEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
-
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.Map;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
 
 /**
- * 徊梦凝视者（dream_gazer）V3 客户端模拟恐怖引擎（零 Mixin / 零 Shader / 零镜头摇晃 / 零第三方库）。
+ * 徊梦凝视者（dream_gazer）V3.2 客户端模拟恐怖引擎（零 Mixin / 零 Shader / 零镜头摇晃 / 零第三方库）。
  *
  * <ol>
- *   <li>环境方块腐化：纯客户端将周围实心方块闪烁覆盖为紫黑错误方块（不改真实存档）；</li>
- *   <li>附近生物腐化：间歇将 18 格内生物替换为行走的紫黑错误方块柱 + 悬浮碎块；</li>
- *   <li>上世纪恐怖文字：中文走 1-bit 低清宋体图集（隔行 CRT 切碎 + 色差重影），英文纵向拉长粗糙渲染；</li>
- *   <li>强制掰头/锁视：锁定期中度拉扯视角（可反抗），跳杀瞬间 100% 锁视对准裂瞳 0.35s；</li>
- *   <li>Debuff 零硬依赖检测：通过 ForgeRegistries 懒加载查询 {@code goetyarcana:dream_glitch}。</li>
+ *   <li>真实低分辨率像素化：在 {@code AFTER_LEVEL} 用原生 {@link TextureTarget} + {@code glBlitFramebuffer}
+ *       对 3D 游戏世界降采样并以最近邻放大，并叠加轻量 VHS 水平切片错位，绝不糊 HUD/小地图/Jade；</li>
+ *   <li>无边框恐怖文字：彻底移除矩形暗底框，仅保留纯字形阴影 + 红青微色差，修复 stage=2 交替轮播；</li>
+ *   <li>3.2 秒黑屏演出，依次呈现纯黑、人脸逼近和闪断。</li>
+ *   <li>锁定期随恐惧度渐增视角拉扯，仍可反抗。</li>
+ *   <li>HUD 状态隔离：不调用 {@code disableBlend()}，杜绝污染 Jade/小地图混合态。</li>
  * </ol>
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT,
@@ -54,10 +43,12 @@ public final class DreamGazerClientFX {
 
     private static final ResourceLocation RETRO_ZH_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/gui/dream_gazer_retro_zh.png");
-    private static final ResourceLocation GLITCH_BLOCK_TEX =
-            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/misc/dream_glitch_block.png");
+    private static final ResourceLocation JUMPSCARE_FACE_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/gui/dream_gazer_jumpscare_face.png");
     private static final ResourceLocation DREAM_GLITCH_ID =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "dream_glitch");
+
+    private static final int BURST_MAX_TICKS = 64; // 3.2 秒全黑人脸跳杀时长
 
     private static MobEffect cachedGlitchEffect;
     private static boolean effectLookedUp = false;
@@ -70,14 +61,16 @@ public final class DreamGazerClientFX {
     private static int textRow = -1;
     private static int textHoldTicks = 0;
     private static int currentStage = 0;
+    private static int stage2Toggle = 0;
 
     // 强制拉扯视角 / 跳杀硬锁视
     private static BlockPos pullTargetPos = null;
     private static int pullTicksLeft = 0;
     private static boolean pullHardLock = false;
 
-    // 纯客户端临时腐化方块表（BlockPos -> 剩余存活 tick）
-    private static final Map<BlockPos, Integer> CORRUPTED_BLOCKS = new HashMap<>();
+    // 原生 GPU 降采样缓冲（复用以零 GC 开销）
+    private static TextureTarget lowResTarget = null;
+    private static boolean lowResDisabled = false;
 
     private DreamGazerClientFX() {
     }
@@ -95,26 +88,25 @@ public final class DreamGazerClientFX {
     /**
      * 服务端驱动视觉崩坏阶段。
      *
-     * @param intensity 强度（0.15..1.0）
-     * @param stage     0=锁定追问(行0..3), 1=跳杀爆发(行4..6), 2=Debuff/残留低语(行7..8)
-     *                  3=静默渗透，强度为零时清空演出
+     * @param intensity 强度（0.15..1.0；stage=3 且 <=0 时清空全部演出）
+     * @param stage     0=锁定追问(行0..3), 1=跳杀爆发(行4..6), 2=Debuff/残留低语(行7..8), 3=静默渗透(无文字)
      * @param burst     是否为贴脸跳杀瞬间
      */
     public static void onStareStage(float intensity, int stage, boolean burst) {
-        if (stage == 3 && intensity <= 0) {
+        if (stage == 3 && intensity <= 0.0F) {
             clearHaunt();
             return;
         }
         float clamped = Mth.clamp(intensity, 0.15F, 1.0F);
         targetIntensity = Math.max(targetIntensity, clamped);
         glitchIntensity = Math.max(glitchIntensity, clamped * 0.85F);
-        holdTicks = burst ? 26 : (stage == 3 ? 38 : 28);
+        holdTicks = burst ? BURST_MAX_TICKS + 6 : (stage == 3 ? 38 : 28);
         currentStage = Mth.clamp(stage, 0, 3);
 
         if (burst) {
-            burstTicks = 22;
+            burstTicks = BURST_MAX_TICKS;
             textRow = 4 + Math.floorMod(tickCounter, 3); // 4..6: 找到你了 / 【勿视】 / 它在身后
-            textHoldTicks = 36;
+            textHoldTicks = 60; // 配合 3.2s 全黑跳杀演出
         } else if (currentStage == 3) {
             textHoldTicks = 0;
         } else if (textHoldTicks <= 4) {
@@ -127,22 +119,39 @@ public final class DreamGazerClientFX {
      * 服务端触发强行拉扯视角或跳杀锁视。
      *
      * @param targetPos 目标凝视者位置
-     * @param hardLock  true=跳杀 0.35s 强制定格对准裂瞳；false=锁定期可反抗拉扯
+     * @param hardLock  true=跳杀 1.1s 强制定格对准裂瞳；false=锁定期可反抗拉扯
      */
     public static void onPullView(BlockPos targetPos, boolean hardLock) {
         pullTargetPos = targetPos;
         pullHardLock = hardLock;
-        pullTicksLeft = hardLock ? 7 : 6;
+        pullTicksLeft = hardLock ? 22 : 6;
     }
 
     private static void clearHaunt() {
         pullTargetPos = null;
         pullHardLock = false;
-        pullTicksLeft = burstTicks = textHoldTicks = holdTicks = 0;
-        targetIntensity = glitchIntensity = 0;
+        pullTicksLeft = 0;
+        burstTicks = 0;
+        textHoldTicks = 0;
+        holdTicks = 0;
+        targetIntensity = 0.0F;
+        glitchIntensity = 0.0F;
         currentStage = 0;
         textRow = -1;
-        CORRUPTED_BLOCKS.clear();
+    }
+
+    private static void releaseLowResTarget() {
+        if (lowResTarget != null) {
+            try {
+                if (RenderSystem.isOnRenderThread()) {
+                    lowResTarget.destroyBuffers();
+                }
+            } catch (Throwable ignored) {
+                // 忽略退出阶段 GL 上下文已销毁的异常
+            } finally {
+                lowResTarget = null;
+            }
+        }
     }
 
     private static int pickRowForStage(int stage) {
@@ -150,7 +159,7 @@ public final class DreamGazerClientFX {
             return 4 + Math.floorMod(tickCounter, 3);
         }
         if (stage == 2) {
-            return 7 + Math.floorMod(tickCounter, 2);
+            return 7 + (stage2Toggle++ & 1); // 7..8 交替轮播，杜绝卡死在同一句
         }
         return Math.floorMod(textRow + 1, 4); // 0..3 轮播追问
     }
@@ -170,9 +179,9 @@ public final class DreamGazerClientFX {
     }
 
     private static float effectivePower(Player player) {
-        float base = Math.max(glitchIntensity, burstTicks / 22.0F);
+        float base = Math.max(glitchIntensity, burstTicks / (float) BURST_MAX_TICKS);
         if (hasDreamGlitchDebuff(player)) {
-            float wave = 0.50F + 0.18F * Mth.sin(tickCounter * 0.09F);
+            float wave = 0.46F + 0.16F * Mth.sin(tickCounter * 0.09F);
             return Math.max(base, wave);
         }
         return base;
@@ -185,8 +194,13 @@ public final class DreamGazerClientFX {
         }
         tickCounter++;
         Minecraft mc = Minecraft.getInstance();
-        ClientLevel level = mc.level;
         Player player = mc.player;
+
+        if (mc.level == null) {
+            releaseLowResTarget();
+            clearHaunt();
+            return;
+        }
 
         if (burstTicks > 0) {
             burstTicks--;
@@ -214,7 +228,7 @@ public final class DreamGazerClientFX {
             double horiz = Math.sqrt(aim.x * aim.x + aim.z * aim.z);
             float dstYaw = (float) (Mth.atan2(aim.z, aim.x) * (180.0D / Math.PI)) - 90.0F;
             float dstPitch = (float) (-(Mth.atan2(aim.y, horiz) * (180.0D / Math.PI)));
-            float factor = pullHardLock ? 0.85F : 0.12F + 0.16F * Mth.clamp(glitchIntensity, 0F, 1F);
+            float factor = pullHardLock ? 0.85F : (0.12F + 0.16F * Mth.clamp(glitchIntensity, 0.0F, 1.0F));
             float dYaw = Mth.wrapDegrees(dstYaw - player.getYRot());
             float dPitch = dstPitch - player.getXRot();
             player.setYRot(player.getYRot() + dYaw * factor);
@@ -227,130 +241,122 @@ public final class DreamGazerClientFX {
             }
         }
 
-        if (level == null || player == null) {
-            clearHaunt();
-            return;
-        }
-
-        // 维护纯客户端错误方块腐化池
-        boolean debuffActive = hasDreamGlitchDebuff(player);
-        float power = effectivePower(player);
-        if (debuffActive && textHoldTicks <= 0 && tickCounter % 110 == 0) {
-            textRow = 7 + Math.floorMod(tickCounter / 110, 2);
-            textHoldTicks = 30;
-        }
-
-        Iterator<Map.Entry<BlockPos, Integer>> it = CORRUPTED_BLOCKS.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<BlockPos, Integer> e = it.next();
-            int left = e.getValue() - 1;
-            if (left <= 0 || e.getKey().distSqr(player.blockPosition()) > 20 * 20) {
-                it.remove();
-            } else {
-                e.setValue(left);
-            }
-        }
-
-        if (power <= 0.12F) {
-            return;
-        }
-        int targetCount = Mth.clamp(2 + Math.round(power * power * 46.0F), 2, 48);
-        int tries = 10;
-        while (CORRUPTED_BLOCKS.size() < targetCount && tries-- > 0) {
-            int s = hash((tickCounter * 37 + tries * 131 + CORRUPTED_BLOCKS.size() * 17));
-            int dx = Math.floorMod(s, 23) - 11;
-            int dy = Math.floorMod(s >>> 8, 9) - 4;
-            int dz = Math.floorMod(s >>> 16, 23) - 11;
-            if (dx * dx + dz * dz < 9 || dx * dx + dz * dz > 196) {
-                continue;
-            }
-            BlockPos cand = player.blockPosition().offset(dx, dy, dz);
-            if (CORRUPTED_BLOCKS.containsKey(cand)) {
-                continue;
-            }
-            BlockState st = level.getBlockState(cand);
-            if (!st.isAir() && st.getFluidState().isEmpty() && !st.getCollisionShape(level, cand).isEmpty()) {
-                int ttl = 25 + Math.floorMod(s >>> 4, 56);
-                CORRUPTED_BLOCKS.put(cand.immutable(), ttl);
-            }
+        if (hasDreamGlitchDebuff(player) && textHoldTicks <= 0 && tickCounter % 110 == 0) {
+            textRow = 7 + (stage2Toggle++ & 1);
+            textHoldTicks = 34;
         }
     }
 
-    /** 1) 环境方块腐化渲染（纯客户端膨胀覆盖盒，绝不修改存档）。 */
+    /** 1) 真实游戏分辨率降低 + 轻量 VHS 水平切片错位（仅作用 3D 世界，不糊 HUD 与 Jade）。 */
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
-            return;
-        }
-        if (CORRUPTED_BLOCKS.isEmpty()) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || lowResDisabled) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
+        if (mc.level == null || mc.player == null) {
             return;
         }
-        Camera cam = event.getCamera();
-        Vec3 camPos = cam.getPosition();
-        PoseStack pose = event.getPoseStack();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(GLITCH_BLOCK_TEX));
+        float power = Mth.clamp(effectivePower(mc.player), 0.0F, 1.0F);
+        if (power < 0.14F && burstTicks <= 0) {
+            return;
+        }
 
-        for (Map.Entry<BlockPos, Integer> entry : CORRUPTED_BLOCKS.entrySet()) {
-            BlockPos pos = entry.getKey();
-            // 轻微闪断避免像死贴图
-            if (((pos.hashCode() ^ (tickCounter / 6)) & 15) == 0) {
-                continue;
+        int pixelScale;
+        if (burstTicks > 0) {
+            pixelScale = burstTicks > 18 ? 7 : 5;
+        } else if (power >= 0.80F) {
+            pixelScale = 6;
+        } else if (power >= 0.58F) {
+            pixelScale = 4;
+        } else if (power >= 0.34F) {
+            pixelScale = 3;
+        } else {
+            pixelScale = 2;
+        }
+
+        RenderTarget main = mc.getMainRenderTarget();
+        if (main == null || main.frameBufferId <= 0 || main.width < 64 || main.height < 36) {
+            return;
+        }
+
+        int prevRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        int prevDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        // 避免误伤光影/小地图的中间离屏帧缓冲
+        if (prevDraw != main.frameBufferId) {
+            return;
+        }
+
+        int lowW = Math.max(64, main.width / pixelScale);
+        int lowH = Math.max(36, main.height / pixelScale);
+        boolean scissorWasOn = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
+
+        try {
+            if (lowResTarget == null) {
+                lowResTarget = new TextureTarget(lowW, lowH, false, Minecraft.ON_OSX);
+            } else if (lowResTarget.width != lowW || lowResTarget.height != lowH) {
+                lowResTarget.resize(lowW, lowH, Minecraft.ON_OSX);
             }
-            pose.pushPose();
-            pose.translate(pos.getX() - camPos.x, pos.getY() - camPos.y, pos.getZ() - camPos.z);
-            renderGlitchBox(pose, vc, -0.004F, -0.004F, -0.004F, 1.004F, 1.004F, 1.004F);
-            pose.popPose();
+            if (lowResTarget.frameBufferId <= 0) {
+                return;
+            }
+            if (scissorWasOn) {
+                GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            }
+
+            // 第一步：主画面线性下采样至低分辨率缓冲
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, lowResTarget.frameBufferId);
+            GL30.glBlitFramebuffer(
+                    0, 0, main.width, main.height,
+                    0, 0, lowW, lowH,
+                    GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR
+            );
+
+            // 第二步：最近邻硬像素放大回主缓冲，呈现真实低清马赛克感
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, lowResTarget.frameBufferId);
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
+            GL30.glBlitFramebuffer(
+                    0, 0, lowW, lowH,
+                    0, 0, main.width, main.height,
+                    GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST
+            );
+
+            // 第三步：高恐惧/跳杀时叠加轻量 VHS 水平切片错位
+            if (power >= 0.45F || burstTicks > 0) {
+                int slices = burstTicks > 0 ? 4 : 2;
+                int seed = (tickCounter / 2) * 0x9E3779B9 + 0x51F15E35;
+                for (int i = 0; i < slices; i++) {
+                    int s = hash(seed ^ (i * 0x85EBCA6B));
+                    int stripFrac = 3 + Math.floorMod(s, 5); // 3%~7% 屏高
+                    int dstH = Math.max(4, (main.height * stripFrac) / 100);
+                    int dstY0 = Math.floorMod(s >>> 6, Math.max(1, main.height - dstH));
+                    int dstY1 = Math.min(main.height, dstY0 + dstH);
+                    int srcY0 = (dstY0 * lowH) / main.height;
+                    int srcY1 = Math.max(srcY0 + 1, (dstY1 * lowH) / main.height);
+                    int mag = 6 + Math.floorMod(s >>> 14, burstTicks > 0 ? 15 : 10);
+                    int shift = ((s & 1) == 0 ? mag : -mag);
+                    GL30.glBlitFramebuffer(
+                            0, srcY0, lowW, Math.min(lowH, srcY1),
+                            shift, dstY0, main.width + shift, dstY1,
+                            GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST
+                    );
+                }
+            }
+        } catch (Throwable t) {
+            lowResDisabled = true;
+            releaseLowResTarget();
+        } finally {
+            if (scissorWasOn) {
+                GL11.glEnable(GL11.GL_SCISSOR_TEST);
+            }
+            main.bindWrite(true);
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, prevRead);
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, prevDraw);
         }
-        buffers.endBatch(RenderType.entityCutoutNoCull(GLITCH_BLOCK_TEX));
     }
 
-    /** 2) 附近生物腐化替换（间歇将周围活物渲染为紫黑错误方块柱 + 悬浮碎块）。 */
-    @SubscribeEvent
-    public static void onRenderLivingPre(RenderLivingEvent.Pre<?, ?> event) {
-        Minecraft mc = Minecraft.getInstance();
-        Player player = mc.player;
-        if (player == null) {
-            return;
-        }
-        float power = effectivePower(player);
-        if (currentStage == 3 || power <= 0.25F) {
-            return;
-        }
-        LivingEntity target = event.getEntity();
-        if (target == player || !target.isAlive() || target.isInvisibleTo(player) || target.distanceToSqr(player) > 18.0D * 18.0D) {
-            return;
-        }
-        ResourceLocation typeId = ForgeRegistries.ENTITY_TYPES.getKey(target.getType());
-        if (typeId != null && "dream_gazer".equals(typeId.getPath())) {
-            return;
-        }
-        int h = Math.floorMod(hash(target.getId() * 31 + (tickCounter / 14)), 100);
-        int chance = Math.min(55, Math.round(power * 55.0F));
-        if (h >= chance) {
-            return;
-        }
-
-        event.setCanceled(true);
-        PoseStack pose = event.getPoseStack();
-        VertexConsumer vc = event.getMultiBufferSource().getBuffer(RenderType.entityCutoutNoCull(GLITCH_BLOCK_TEX));
-        float hw = Math.max(0.22F, target.getBbWidth() * 0.52F);
-        float bh = Math.max(0.45F, target.getBbHeight());
-
-        pose.pushPose();
-        renderGlitchBox(pose, vc, -hw, 0.0F, -hw, hw, bh, hw);
-        // 顶部偏移悬浮小错误碎块
-        float shiftX = ((hash(target.getId() + tickCounter / 5) & 7) - 3.5F) * 0.06F;
-        renderGlitchBox(pose, vc, -hw * 0.45F + shiftX, bh + 0.08F, -hw * 0.45F,
-                hw * 0.45F + shiftX, bh + 0.36F, hw * 0.45F);
-        pose.popPose();
-    }
-
-    /** 3) 屏幕覆盖层：轻量坏道雪花/撕裂 + 跳杀裂瞳 + 上世纪低清宋体/拉长英文。 */
+    /** 屏幕覆盖层，含扫描线、暗角、3.2 秒人脸演出与无边框文字。 */
     @SubscribeEvent
     public static void onRenderOverlay(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
@@ -368,18 +374,84 @@ public final class DreamGazerClientFX {
         int seed = (tickCounter / 2) * 0x9E3779B9 + 0x7F4A7C15;
 
         RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         try {
-            // 极淡冷暗 CRT 扫描线
-            int scanAlpha = Mth.clamp((int) (power * 38.0F), 0, 50);
-            int scanColor = (scanAlpha << 24) | 0x070B10;
+            // 全黑人脸跳杀三段式演出（3.2s）：纯黑降临 -> 人脸缓慢逼近 -> 闪断回归
+            if (burstTicks > 0) {
+                int elapsed = BURST_MAX_TICKS - burstTicks; // 0..63
+                if (elapsed < 7) {
+                    // 0.00~0.35s：彻底纯黑，什么都看不到
+                    g.fill(0, 0, w, h, 0xFF000000);
+                    return;
+                }
+                if (elapsed < 56) {
+                    // 0.35~2.80s：100% 纯黑遮蔽全部世界与 HUD，恐惧人脸缓慢逼近
+                    g.fill(0, 0, w, h, 0xFF000000);
+                    float zoom = Mth.clamp((elapsed - 7) / 48.0F, 0.0F, 1.0F);
+                    int faceSize = Math.round(Math.min(w, h) * (0.64F + 0.16F * zoom));
+                    int beatX = ((hash(tickCounter * 37) & 3) - 1) * (elapsed > 24 ? 2 : 1);
+                    int beatY = ((hash(tickCounter * 73) & 3) - 1) * (elapsed > 24 ? 2 : 1);
+                    int fx = (w - faceSize) / 2 + beatX;
+                    int fy = (h - faceSize) / 2 - Math.round(h * 0.04F) + beatY;
+
+                    drawJumpscareFace(g, fx, fy, faceSize, 0.96F);
+
+                    // 极淡全屏 VHS 扫描线压在人脸层上
+                    for (int y = 0; y < h; y += 3) {
+                        g.fill(0, y, w, y + 1, 0x2605060A);
+                    }
+
+                    if (elapsed >= 11 && textRow >= 0) {
+                        boolean isZh = mc.options.languageCode != null && mc.options.languageCode.startsWith("zh");
+                        int row = Mth.clamp(textRow, 0, 8);
+                        int ty = Math.min(h - 34, fy + faceSize - 12);
+                        if (isZh) {
+                            drawRetroZhRow(g, w, ty, row, true);
+                        } else {
+                            drawStretchedEnRow(g, mc.font, w, ty, row, true);
+                        }
+                    }
+                    return;
+                }
+                // 最后 8 tick（2.80~3.20s）：偶发冷黑闪切收尾，骤然跌回低清世界
+                if ((elapsed & 1) == 0) {
+                    float fadeA = Mth.clamp((BURST_MAX_TICKS - elapsed) / 8.0F, 0.0F, 1.0F);
+                    g.fill(0, 0, w, h, 0xDD000000);
+                    int faceSize = Math.round(Math.min(w, h) * 0.80F);
+                    int fx = (w - faceSize) / 2;
+                    int fy = (h - faceSize) / 2 - Math.round(h * 0.04F);
+                    drawJumpscareFace(g, fx, fy, faceSize, fadeA * 0.72F);
+                    return;
+                }
+            }
+
+            // 四周柔和冷黑暗角（零硬边矩形感）
+            int vigMax = Mth.clamp((int) (power * 72.0F), 0, 88);
+            if (vigMax > 6) {
+                int band = Math.max(12, Math.min(w, h) / 7);
+                int steps = 5;
+                for (int i = 0; i < steps; i++) {
+                    int t = Math.max(2, band / steps);
+                    int a = (vigMax * (steps - i)) / steps;
+                    int col = (a << 24) | 0x05060B;
+                    int d = i * t;
+                    g.fill(0, d, w, d + t, col);
+                    g.fill(0, h - d - t, w, h - d, col);
+                    g.fill(d, d + t, d + t, h - d - t, col);
+                    g.fill(w - d - t, d + t, w - d, h - d - t, col);
+                }
+            }
+
+            // 克制冷暗 CRT 细扫描线
+            int scanAlpha = Mth.clamp((int) (power * 34.0F), 0, 44);
+            int scanColor = (scanAlpha << 24) | 0x06080E;
             for (int y = 0; y < h; y += 3) {
                 g.fill(0, y, w, y + 1, scanColor);
             }
 
-            if (currentStage == 3) return;
-            // 轻量坏道雪花噪点（边缘点缀，不糊屏幕）
-            int snowCount = Math.min(260, 36 + Math.round(power * 180.0F));
-            boolean fullSnow = burstTicks > 0 || power >= 0.78F;
+            // 极轻量老电视边缘雪花点
+            int snowCount = Math.min(180, 20 + Math.round(power * 110.0F));
+            boolean fullSnow = burstTicks > 0;
             for (int i = 0; i < snowCount; i++) {
                 int s1 = hash(seed ^ (i * 0x85EBCA6B));
                 int s2 = hash(s1 ^ 0xC2B2AE35);
@@ -387,82 +459,68 @@ public final class DreamGazerClientFX {
                 int ny = Math.floorMod(s2, Math.max(1, h));
                 float dx = (nx / (float) Math.max(1, w)) * 2.0F - 1.0F;
                 float dy = (ny / (float) Math.max(1, h)) * 2.0F - 1.0F;
-                if (!fullSnow && Math.max(Math.abs(dx), Math.abs(dy)) < 0.60F) {
+                if (!fullSnow && Math.max(Math.abs(dx), Math.abs(dy)) < 0.65F) {
                     continue;
                 }
                 int tone = (s1 >>> 8) & 3;
                 int rgb = switch (tone) {
-                    case 0 -> 0xE6F4F7;
-                    case 1 -> 0xF800F8;
-                    case 2 -> 0x10161D;
-                    default -> 0x7CE7FA;
+                    case 0 -> 0xDCE8F0;
+                    case 1 -> 0x627084;
+                    case 2 -> 0x10141C;
+                    default -> 0x7EC8D8;
                 };
-                int na = Mth.clamp((int) ((65 + (s2 & 63)) * (0.4F + power * 0.6F)), 0, 165);
+                int na = Mth.clamp((int) ((52 + (s2 & 47)) * (0.4F + power * 0.6F)), 0, 140);
                 g.fill(nx, ny, Math.min(w, nx + 2), Math.min(h, ny + 2), (na << 24) | rgb);
             }
 
-            // 水平信号撕裂与青/品红错位条带
-            int tearCount = burstTicks > 0 ? 11 : Math.max(2, Math.round(power * 6.0F));
-            for (int i = 0; i < tearCount; i++) {
-                int s = hash(seed ^ ((i + 31) * 0x27D4EB2F));
-                int ty = Math.floorMod(s, Math.max(1, h - 6));
-                int th = 1 + ((s >>> 12) & 2);
-                int tw = w / 6 + Math.floorMod(s >>> 16, Math.max(1, w / 2));
-                int tx = Math.floorMod(s >>> 8, Math.max(1, w)) - tw / 4;
-                int x0 = Math.max(0, tx);
-                int x1 = Math.min(w, tx + tw);
-                int ta = Mth.clamp((int) (power * 86.0F), 0, 110);
-                g.fill(x0, Math.max(0, ty - 1), x1, Math.min(h, ty + th - 1), (ta << 24) | 0x58F0FF);
-                g.fill(x0, Math.max(0, ty + 1), x1, Math.min(h, ty + th + 1), (ta << 24) | 0xE85CFF);
-            }
-
-            // 跳杀瞬间中央大裂瞳 + 两侧重影
-            if (burstTicks > 0) {
-                float ba = Mth.clamp(burstTicks / 22.0F, 0.0F, 1.0F);
-                drawPhantomEye(g, w / 2, h / 2 - 8, 2.35F, ba * 0.92F);
-                drawPhantomEye(g, w / 5, h / 3, 0.95F, ba * 0.42F);
-                drawPhantomEye(g, (w * 4) / 5, (h * 2) / 3, 0.95F, ba * 0.42F);
-            }
-
-            // 上世纪低清中文图集 / 拉长粗糙英文
-            if (textHoldTicks > 0 || burstTicks > 0) {
+            // 彻底无边框恐怖文字（纯字形阴影 + 红青微色差）
+            if (textHoldTicks > 0 && textRow >= 0) {
                 boolean isZh = mc.options.languageCode != null && mc.options.languageCode.startsWith("zh");
                 int row = Mth.clamp(textRow, 0, 8);
-                int ty = burstTicks > 0 ? (h * 3) / 4 - 16 : Math.max(24, h / 6);
+                int ty = Math.max(24, h / 6);
                 if (isZh) {
-                    drawRetroZhRow(g, w, ty, row, burstTicks > 0);
+                    drawRetroZhRow(g, w, ty, row, false);
                 } else {
-                    drawStretchedEnRow(g, mc.font, w, ty, row, burstTicks > 0);
+                    drawStretchedEnRow(g, mc.font, w, ty, row, false);
                 }
             }
         } finally {
-            RenderSystem.disableBlend();
+            // 严禁调用 disableBlend()，以免污染后续 Jade/小地图等 HUD 混合状态
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
     }
 
     private static void drawRetroZhRow(GuiGraphics g, int screenW, int screenY, int row, boolean burst) {
-        float sc = burst ? 2.5F : 2.0F;
+        float sc = burst ? 2.4F : 2.0F;
         int drawW = Math.round(256 * sc);
-        int drawH = Math.round(24 * sc);
         int x = (screenW - drawW) / 2;
         int jitter = (tickCounter % 3) - 1;
 
         PoseStack pose = g.pose();
-        // 暗红/冷青水平重影 + 冷白主体
+        // 纯字形偏移暗影，提升浅色天空可读性且无矩形边框
         pose.pushPose();
-        pose.translate(x + jitter + 2.0F, screenY, 0.0F);
+        pose.translate(x + 1.5F, screenY + 1.5F, 0.0F);
         pose.scale(sc, sc, 1.0F);
-        RenderSystem.setShaderColor(0.95F, 0.22F, 0.35F, 0.52F);
+        RenderSystem.setShaderColor(0.03F, 0.03F, 0.06F, 0.85F);
+        g.blit(RETRO_ZH_TEX, 0, 0, 0, row * 24, 256, 24, 256, 256);
+        pose.popPose();
+
+        // 轻量暗红/冷青色差重影
+        pose.pushPose();
+        pose.translate(x + jitter + 1.8F, screenY, 0.0F);
+        pose.scale(sc, sc, 1.0F);
+        RenderSystem.setShaderColor(0.95F, 0.22F, 0.35F, 0.42F);
         g.blit(RETRO_ZH_TEX, 0, 0, 0, row * 24, 256, 24, 256, 256);
         pose.popPose();
 
         pose.pushPose();
-        pose.translate(x - jitter - 2.0F, screenY, 0.0F);
+        pose.translate(x - jitter - 1.8F, screenY, 0.0F);
         pose.scale(sc, sc, 1.0F);
-        RenderSystem.setShaderColor(0.35F, 0.94F, 1.0F, 0.48F);
+        RenderSystem.setShaderColor(0.35F, 0.94F, 1.0F, 0.38F);
         g.blit(RETRO_ZH_TEX, 0, 0, 0, row * 24, 256, 24, 256, 256);
         pose.popPose();
 
+        // 冷白本体
         pose.pushPose();
         pose.translate(x, screenY, 0.0F);
         pose.scale(sc, sc, 1.0F);
@@ -470,11 +528,6 @@ public final class DreamGazerClientFX {
         g.blit(RETRO_ZH_TEX, 0, 0, 0, row * 24, 256, 24, 256, 256);
         pose.popPose();
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-
-        // CRT 隔行暗线切碎，增强老电视录像带质感
-        for (int ly = screenY; ly < screenY + drawH; ly += 2) {
-            g.fill(Math.max(0, x + 24), ly, Math.min(screenW, x + drawW - 24), ly + 1, 0x6A05070A);
-        }
     }
 
     private static void drawStretchedEnRow(GuiGraphics g, Font font, int screenW, int screenY, int row, boolean burst) {
@@ -486,16 +539,23 @@ public final class DreamGazerClientFX {
         int jitter = (tickCounter % 3) - 1;
 
         PoseStack pose = g.pose();
+        // 纯字形偏移黑影，无背景矩形条
         pose.pushPose();
-        pose.translate(x + jitter + 2.0F, screenY, 0.0F);
+        pose.translate(x + 1.5F, screenY + 1.5F, 0.0F);
         pose.scale(sx, sy, 1.0F);
-        g.drawString(font, text, 0, 0, 0x88FF385C, false);
+        g.drawString(font, text, 0, 0, 0xD808080F, false);
         pose.popPose();
 
         pose.pushPose();
-        pose.translate(x - jitter - 2.0F, screenY, 0.0F);
+        pose.translate(x + jitter + 1.8F, screenY, 0.0F);
         pose.scale(sx, sy, 1.0F);
-        g.drawString(font, text, 0, 0, 0x8058F0FF, false);
+        g.drawString(font, text, 0, 0, 0x70FF385C, false);
+        pose.popPose();
+
+        pose.pushPose();
+        pose.translate(x - jitter - 1.8F, screenY, 0.0F);
+        pose.scale(sx, sy, 1.0F);
+        g.drawString(font, text, 0, 0, 0x6858F0FF, false);
         pose.popPose();
 
         pose.pushPose();
@@ -503,101 +563,39 @@ public final class DreamGazerClientFX {
         pose.scale(sx, sy, 1.0F);
         g.drawString(font, text, 0, 0, 0xF2F6FA, false);
         pose.popPose();
-
-        int drawH = Math.round(9 * sy);
-        int x0 = Math.max(0, Math.round(x) - 4);
-        int x1 = Math.min(screenW, Math.round(x + tw * sx) + 4);
-        for (int ly = screenY; ly < screenY + drawH; ly += 2) {
-            g.fill(x0, ly, x1, ly + 1, 0x6A05070A);
-        }
     }
 
-    private static void renderGlitchBox(PoseStack pose, VertexConsumer vc,
-                                        float x0, float y0, float z0,
-                                        float x1, float y1, float z1) {
-        PoseStack.Pose last = pose.last();
-        Matrix4f m = last.pose();
-        Matrix3f nm = last.normal();
-        int ov = OverlayTexture.NO_OVERLAY;
-        int light = LightTexture.FULL_BRIGHT;
-
-        // 北 (-Z)
-        vtx(vc, m, nm, x1, y0, z0, 0, 1, 0, 0, -1, ov, light);
-        vtx(vc, m, nm, x0, y0, z0, 1, 1, 0, 0, -1, ov, light);
-        vtx(vc, m, nm, x0, y1, z0, 1, 0, 0, 0, -1, ov, light);
-        vtx(vc, m, nm, x1, y1, z0, 0, 0, 0, 0, -1, ov, light);
-        // 南 (+Z)
-        vtx(vc, m, nm, x0, y0, z1, 0, 1, 0, 0, 1, ov, light);
-        vtx(vc, m, nm, x1, y0, z1, 1, 1, 0, 0, 1, ov, light);
-        vtx(vc, m, nm, x1, y1, z1, 1, 0, 0, 0, 1, ov, light);
-        vtx(vc, m, nm, x0, y1, z1, 0, 0, 0, 0, 1, ov, light);
-        // 西 (-X)
-        vtx(vc, m, nm, x0, y0, z0, 0, 1, -1, 0, 0, ov, light);
-        vtx(vc, m, nm, x0, y0, z1, 1, 1, -1, 0, 0, ov, light);
-        vtx(vc, m, nm, x0, y1, z1, 1, 0, -1, 0, 0, ov, light);
-        vtx(vc, m, nm, x0, y1, z0, 0, 0, -1, 0, 0, ov, light);
-        // 东 (+X)
-        vtx(vc, m, nm, x1, y0, z1, 0, 1, 1, 0, 0, ov, light);
-        vtx(vc, m, nm, x1, y0, z0, 1, 1, 1, 0, 0, ov, light);
-        vtx(vc, m, nm, x1, y1, z0, 1, 0, 1, 0, 0, ov, light);
-        vtx(vc, m, nm, x1, y1, z1, 0, 0, 1, 0, 0, ov, light);
-        // 上 (+Y)
-        vtx(vc, m, nm, x0, y1, z1, 0, 1, 0, 1, 0, ov, light);
-        vtx(vc, m, nm, x1, y1, z1, 1, 1, 0, 1, 0, ov, light);
-        vtx(vc, m, nm, x1, y1, z0, 1, 0, 0, 1, 0, ov, light);
-        vtx(vc, m, nm, x0, y1, z0, 0, 0, 0, 1, 0, ov, light);
-        // 下 (-Y)
-        vtx(vc, m, nm, x0, y0, z0, 0, 1, 0, -1, 0, ov, light);
-        vtx(vc, m, nm, x1, y0, z0, 1, 1, 0, -1, 0, ov, light);
-        vtx(vc, m, nm, x1, y0, z1, 1, 0, 0, -1, 0, ov, light);
-        vtx(vc, m, nm, x0, y0, z1, 0, 0, 0, -1, 0, ov, light);
-    }
-
-    private static void vtx(VertexConsumer vc, Matrix4f m, Matrix3f nm,
-                            float x, float y, float z, float u, float v,
-                            float nx, float ny, float nz, int ov, int light) {
-        vc.vertex(m, x, y, z)
-                .color(255, 255, 255, 255)
-                .uv(u, v)
-                .overlayCoords(ov)
-                .uv2(light)
-                .normal(nm, nx, ny, nz)
-                .endVertex();
-    }
-
-    private static void drawPhantomEye(GuiGraphics g, int cx, int cy, float scale, float alpha) {
-        if (alpha <= 0.02F) {
+    private static void drawJumpscareFace(GuiGraphics g, int x, int y, int size, float alpha) {
+        if (alpha <= 0.02F || size <= 8) {
             return;
         }
-        int outerR = Math.max(8, Math.round(20 * scale));
-        int outerH = Math.max(4, Math.round(9 * scale));
-        int aDark = Mth.clamp((int) (alpha * 225.0F), 0, 240);
-        int aCyan = Mth.clamp((int) (alpha * 150.0F), 0, 185);
-        int aIris = Mth.clamp((int) (alpha * 215.0F), 0, 235);
+        float scale = size / 256.0F;
+        PoseStack pose = g.pose();
+        int jitter = (tickCounter % 3) - 1;
 
-        fillDiamond(g, cx - 2, cy, outerR + 1, outerH + 1, (aCyan << 24) | 0x58F0FF);
-        fillDiamond(g, cx + 2, cy, outerR + 1, outerH + 1, (aCyan << 24) | 0xF800F8);
-        fillDiamond(g, cx, cy, outerR, outerH, (aDark << 24) | 0x0C0A14);
-        int irisR = Math.max(5, Math.round(13 * scale));
-        int irisH = Math.max(3, Math.round(6 * scale));
-        fillDiamond(g, cx, cy, irisR, irisH, (aIris << 24) | 0xE6EDF5);
-        int pw = Math.max(2, Math.round(2.5F * scale));
-        int ph = Math.max(3, Math.round(6.5F * scale));
-        g.fill(cx - pw / 2, cy - ph, cx + (pw + 1) / 2, cy - 1, (aDark << 24) | 0x09070F);
-        g.fill(cx - pw / 2 + 1, cy + 1, cx + (pw + 1) / 2 + 1, cy + ph, (aDark << 24) | 0x09070F);
-        g.fill(cx - irisR - 2, cy, cx + irisR + 2, cy + 1, (aDark << 24) | 0x09070F);
-    }
+        // 极轻暗红/冷青色差微偏移重影
+        pose.pushPose();
+        pose.translate(x + jitter + 2.5F, y, 0.0F);
+        pose.scale(scale, scale, 1.0F);
+        RenderSystem.setShaderColor(0.88F, 0.18F, 0.30F, alpha * 0.24F);
+        g.blit(JUMPSCARE_FACE_TEX, 0, 0, 0, 0, 256, 256, 256, 256);
+        pose.popPose();
 
-    private static void fillDiamond(GuiGraphics g, int cx, int cy, int halfW, int halfH, int argb) {
-        int step = Math.max(1, halfH / 7);
-        for (int dy = -halfH; dy <= halfH; dy += step) {
-            float ratio = 1.0F - (Math.abs(dy) / (float) Math.max(1, halfH));
-            int span = Math.round(halfW * ratio * ratio);
-            if (span <= 0) {
-                continue;
-            }
-            g.fill(cx - span, cy + dy, cx + span, cy + dy + step, argb);
-        }
+        pose.pushPose();
+        pose.translate(x - jitter - 2.5F, y, 0.0F);
+        pose.scale(scale, scale, 1.0F);
+        RenderSystem.setShaderColor(0.28F, 0.88F, 1.0F, alpha * 0.20F);
+        g.blit(JUMPSCARE_FACE_TEX, 0, 0, 0, 0, 256, 256, 256, 256);
+        pose.popPose();
+
+        // 惨白冷灰人脸本体
+        pose.pushPose();
+        pose.translate(x, y, 0.0F);
+        pose.scale(scale, scale, 1.0F);
+        RenderSystem.setShaderColor(0.96F, 0.98F, 1.0F, alpha);
+        g.blit(JUMPSCARE_FACE_TEX, 0, 0, 0, 0, 256, 256, 256, 256);
+        pose.popPose();
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     private static int hash(int x) {

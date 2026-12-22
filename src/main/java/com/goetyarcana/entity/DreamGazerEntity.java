@@ -13,7 +13,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import java.util.HashMap;
@@ -37,6 +36,7 @@ public final class DreamGazerEntity extends Mob {
     private enum Stage { IDLE, STALKING, CREEPING, PRESSURE, LURKING, JUMPSCARE }
     private Stage stage = Stage.IDLE;
     private int idle, stageTicks, fading;
+    private int repositionCooldown;
     private UUID targetPlayer;
     private boolean lurkArmed;
     private float lurkArmedYaw;
@@ -75,6 +75,15 @@ public final class DreamGazerEntity extends Mob {
 
     @Override public void travel(Vec3 input) { setDeltaMovement(Vec3.ZERO); }
 
+    @Override public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport) {
+        // Snap position changes, including short relative packets. Keep normal rotation interpolation.
+        if (distanceToSqr(x, y, z) > 0.0001) {
+            setPos(x, y, z);
+            setOldPosAndRot();
+        }
+        super.lerpTo(x, y, z, yaw, pitch, steps, teleport);
+    }
+
     @Override public void tick() {
         super.tick();
         if (!(level() instanceof ServerLevel server) || isRemoved()) return;
@@ -103,7 +112,7 @@ public final class DreamGazerEntity extends Mob {
             case PRESSURE -> tickPressure(player);
             case LURKING -> tickLurking(player);
             case JUMPSCARE -> {
-                if (stageTicks >= 10) discard();
+                if (stageTicks >= 64) discard();
             }
         }
     }
@@ -116,8 +125,7 @@ public final class DreamGazerEntity extends Mob {
         for (ServerPlayer player : server.players()) {
             if (player.isSpectator() || !player.isAlive() || distanceToSqr(player) > 36 * 36
                     || player.hasEffect(ModEffects.DREAM_GLITCH.get())) continue;
-            Vec3 direction = getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
-            if (player.getLookAngle().dot(direction) <= 0.965 || !player.hasLineOfSight(this)) continue;
+            if (!isPlayerLookingAtMe(player, 0.965)) continue;
             idle = 0;
             // Undo this tick's decay and add one for each player still watching.
             int ticks = watching.getOrDefault(player.getUUID(), -1) + 2;
@@ -143,6 +151,7 @@ public final class DreamGazerEntity extends Mob {
             watching.clear();
             stage = Stage.STALKING;
             stageTicks = 0;
+            tickStalking(focus);
         } else if (idle >= lifetime) fading = 50;
     }
 
@@ -151,12 +160,38 @@ public final class DreamGazerEntity extends Mob {
         yBodyRot = yHeadRot = getYRot();
     }
 
-    private void followFront(ServerPlayer player, double distance, double sway, double speed, double lerp) {
-        Vec3 forward = Vec3.directionFromRotation(0, player.getYRot());
-        Vec3 destination = player.getEyePosition().add(forward.yRot((float) (sway * Math.sin(stageTicks * speed)))
-                .scale(distance)).add(0, -getBbHeight() / 2, 0);
-        move(MoverType.SELF, destination.subtract(position()).scale(lerp));
+    private boolean isPlayerLookingAtMe(ServerPlayer player, double threshold) {
+        Vec3 direction = getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
+        return player.getLookAngle().dot(direction) > threshold && player.hasLineOfSight(this);
+    }
+
+    private void holdAndRelocate(ServerPlayer player, double minDist, double maxDist, int cooldown) {
+        if (repositionCooldown > 0) repositionCooldown--;
+        double distance = distanceTo(player);
+        if (stageTicks == 0 || distance > maxDist + 8 || distance < minDist - 3
+                || (repositionCooldown == 0 && !isPlayerLookingAtMe(player, 0.80))) {
+            reposition(player, minDist, maxDist);
+            repositionCooldown = cooldown;
+        }
         face(player);
+    }
+
+    private void reposition(ServerPlayer player, double minDist, double maxDist) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 forward = Vec3.directionFromRotation(0, player.getYRot());
+        for (int attempt = 0; attempt < 14; attempt++) {
+            double angle = (random.nextBoolean() ? 1 : -1) * (28 + random.nextDouble() * 50);
+            double distance = minDist + random.nextDouble() * (maxDist - minDist);
+            Vec3 offset = forward.yRot((float) Math.toRadians(angle)).scale(distance);
+            double y = Math.max(player.getY() + 1, eye.y + (random.nextDouble() - 0.3) * 3);
+            Vec3 point = new Vec3(eye.x + offset.x, y, eye.z + offset.z);
+            var box = getBoundingBox().move(point.subtract(position()));
+            if (level().getWorldBorder().isWithinBounds(box) && level().hasChunkAt(BlockPos.containing(point))
+                    && !level().getBlockCollisions(this, box).iterator().hasNext()) {
+                teleportTo(point.x, point.y, point.z);
+                return;
+            }
+        }
     }
 
     private void signal(ServerPlayer player, int pct, int mode) {
@@ -164,7 +199,7 @@ public final class DreamGazerEntity extends Mob {
     }
 
     private void tickStalking(ServerPlayer player) {
-        followFront(player, 12.5 + 1.5 * Math.sin(stageTicks * 0.04), 0.55, 0.03, 0.10);
+        if (stageTicks < 240) holdAndRelocate(player, 18, 24, 100);
         entityData.set(STARE, 0.15F + 0.20F * stageTicks / 240F);
         if (stageTicks == 20 || stageTicks == 90 || stageTicks == 160 || stageTicks == 220)
             signal(player, 16 + (stageTicks / 70) * 6, 3);
@@ -175,12 +210,12 @@ public final class DreamGazerEntity extends Mob {
         if (stageTicks >= 240) {
             stage = Stage.CREEPING;
             stageTicks = 0;
-            signal(player, 38, 2);
+            tickCreeping(player);
         }
     }
 
     private void tickCreeping(ServerPlayer player) {
-        followFront(player, 9.0 + 1.5 * Math.sin(stageTicks * 0.06), 0.45, 0.05, 0.13);
+        if (stageTicks < 320) holdAndRelocate(player, 12, 16, 75);
         entityData.set(STARE, 0.35F + 0.33F * stageTicks / 320F);
         if (stageTicks % 28 == 0)
             signal(player, 38 + stageTicks * 24 / 308, stageTicks % 56 == 0 ? 2 : 0);
@@ -208,7 +243,7 @@ public final class DreamGazerEntity extends Mob {
             tickLurking(player);
             return;
         }
-        followFront(player, 5.2 + Math.sin(stageTicks * 0.09), 0.32, 0.09, 0.18);
+        holdAndRelocate(player, 8, 11, 55);
         entityData.set(STARE, 0.68F + 0.32F * stageTicks / 320F);
         if (stageTicks % 20 == 0) signal(player, 68 + stageTicks * 27 / 300, 0);
         if (stageTicks % 32 == 0) new DreamAbyssFxPacket(4, blockPosition(), false).send(player);
@@ -231,27 +266,10 @@ public final class DreamGazerEntity extends Mob {
     private void jumpscare(ServerPlayer player) {
         stage = Stage.JUMPSCARE;
         stageTicks = 0;
-        Vec3 eye = player.getEyePosition();
-        Vec3 look = player.getLookAngle();
-        Vec3 wall = level().clip(new ClipContext(eye, eye.add(look.scale(1.9)), ClipContext.Block.COLLIDER,
-                ClipContext.Fluid.NONE, player)).getLocation();
-        // In very tight spaces keep the eye on the player's side of the wall.
-        Vec3 center = eye.add(look.scale(Math.min(1.3, Math.max(0, eye.distanceTo(wall) - 0.3))));
-        for (double distance : new double[]{1.9, 1.6, 1.3}) {
-            if (distance > eye.distanceTo(wall) + 0.001) continue;
-            Vec3 point = eye.add(look.scale(distance));
-            var box = getBoundingBox().move(point.subtract(getBoundingBox().getCenter()));
-            if (level().getWorldBorder().isWithinBounds(box) && !level().getBlockCollisions(this, box).iterator().hasNext()) {
-                center = point;
-                break;
-            }
-        }
-        teleportTo(center.x, center.y - getBbHeight() / 2, center.z);
-        setInvisible(false);
-        face(player);
-        new DreamAbyssFxPacket(4, BlockPos.containing(center), true).send(player);
+        setInvisible(true);
         new DreamAbyssFxPacket(3, new BlockPos(100, 1, 0), true).send(player);
         player.playNotifySound(ModSounds.DREAM_GAZER_JUMPSCARE.get(), getSoundSource(), 1, 1);
-        player.addEffect(new MobEffectInstance(ModEffects.DREAM_GLITCH.get(), 600 + random.nextInt(1801)), this);
+        player.addEffect(new MobEffectInstance(ModEffects.DREAM_GLITCH.get(), 600 + random.nextInt(1801),
+                0, false, false, true), this);
     }
 }
