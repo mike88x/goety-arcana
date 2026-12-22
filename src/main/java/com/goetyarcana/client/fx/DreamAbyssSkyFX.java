@@ -118,9 +118,12 @@ public final class DreamAbyssSkyFX {
                     double ax = player.getX() + Math.cos(angle) * dist;
                     double ay = player.getY() + 3.0D + level.random.nextDouble() * 7.0D;
                     double az = player.getZ() + Math.sin(angle) * dist;
-                    float pitch = 0.94F + level.random.nextFloat() * 0.12F;
-                    level.playLocalSound(ax, ay, az, ModSounds.DREAM_ABYSS_AMBIENT.get(),
-                            SoundSource.AMBIENT, 0.65F, pitch, false);
+                    float distAmt = DreamGazerClientFX.getAudioDistortion();
+                    if (!DreamGazerClientFX.isAudioCutout()) {
+                        float pitch = (0.94F + level.random.nextFloat() * 0.12F) * (1.0F - 0.38F * distAmt);
+                        level.playLocalSound(ax, ay, az, ModSounds.DREAM_ABYSS_AMBIENT.get(),
+                                SoundSource.AMBIENT, 0.65F, Math.max(0.50F, pitch), false);
+                    }
                 }
             }
         } else if (bgmInstance != null) {
@@ -137,6 +140,8 @@ public final class DreamAbyssSkyFX {
     private static final class DreamAbyssMusicInstance extends AbstractTickableSoundInstance {
         private float targetVolume = 0.58F;
         private boolean fadingOut = false;
+        private int dropoutTicks = 0;
+        private int audioTick = 0;
 
         private DreamAbyssMusicInstance(SoundEvent event) {
             super(event, SoundSource.MUSIC, SoundInstance.createUnseededRandom());
@@ -179,12 +184,39 @@ public final class DreamAbyssSkyFX {
 
         @Override
         public void tick() {
-            float step = fadingOut ? 0.020F : 0.012F;
-            if (this.volume < this.targetVolume) {
-                this.volume = Math.min(this.targetVolume, this.volume + step);
-            } else if (this.volume > this.targetVolume) {
-                this.volume = Math.max(this.targetVolume, this.volume - step);
+            audioTick++;
+            boolean cutout = DreamGazerClientFX.isAudioCutout();
+            float d = DreamGazerClientFX.getAudioDistortion();
+
+            if (cutout) {
+                this.volume = 0.001F;
+                this.pitch = 0.52F;
+                this.dropoutTicks = 0;
+                return;
             }
+            float step = fadingOut ? 0.020F : 0.012F;
+            float effectiveTarget = this.targetVolume;
+            float targetPitch = 1.0F;
+            if (!fadingOut && d > 0.02F) {
+                // 半速深渊低鸣 + 双频 Wow & Flutter 磁带走音摇摆
+                float wow = Mth.sin(audioTick * 0.10F) * 0.055F * d;
+                float flutter = Mth.sin(audioTick * 1.07F) * 0.022F * d;
+                targetPitch = Mth.clamp(1.0F - d * 0.48F + wow + flutter, 0.50F, 1.05F);
+                // 高恐惧期偶发 3~8 tick 磁带卡带失声抽搐
+                if (dropoutTicks > 0) {
+                    dropoutTicks--;
+                    effectiveTarget = 0.05F;
+                    targetPitch = Math.max(0.46F, targetPitch - 0.10F);
+                } else if (d >= 0.35F && audioTick % 18 == 0 && this.random.nextFloat() < d * 0.38F) {
+                    dropoutTicks = 3 + this.random.nextInt(6);
+                }
+            }
+            if (this.volume < effectiveTarget) {
+                this.volume = Math.min(effectiveTarget, this.volume + (dropoutTicks > 0 ? 0.25F : step));
+            } else if (this.volume > effectiveTarget) {
+                this.volume = Math.max(effectiveTarget, this.volume - (dropoutTicks > 0 ? 0.35F : step));
+            }
+            this.pitch = Mth.lerp(0.15F, this.pitch, targetPitch);
             if (fadingOut && this.volume <= 0.005F) {
                 this.stop();
             }

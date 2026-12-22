@@ -766,5 +766,16 @@
         "volume": 0.78
       }
     ]
+  },
+  "dream_gazer_tape_static": {
+    "category": "music",
+    "subtitle": "subtitles.goetyarcana.dream_gazer_tape_static",
+    "sounds": [
+      {
+        "name": "goetyarcana:dream_gazer_tape_static",
+        "stream": false,
+        "volume": 0.72
+      }
+    ]
   }
 }

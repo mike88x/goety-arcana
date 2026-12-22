@@ -8,9 +8,13 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.player.Player;
@@ -51,6 +55,8 @@ public final class DreamGazerClientFX {
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/gui/dream_gazer_jumpscare_face.png");
     private static final ResourceLocation DREAM_GLITCH_ID =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "dream_glitch");
+    private static final ResourceLocation TAPE_STATIC_ID =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "dream_gazer_tape_static");
 
     private static final int BURST_MAX_TICKS = 64; // 3.2 秒全黑人脸跳杀时长
     private static final int MAX_ACTIVE_TEXTS = 6;
@@ -77,6 +83,11 @@ public final class DreamGazerClientFX {
 
     private static MobEffect cachedGlitchEffect;
     private static boolean effectLookedUp = false;
+    private static SoundEvent cachedTapeStatic;
+    private static boolean tapeStaticLookedUp = false;
+    private static TapeStaticLoopInstance tapeStaticInstance = null;
+    private static float audioDistortion = 0.0F;
+    private static int silenceCutoutTicks = 0; // 第 4 幕断讯死寂 5.5s 静音窗
 
     private static float targetIntensity = 0.0F;
     private static float glitchIntensity = 0.0F;
@@ -114,17 +125,31 @@ public final class DreamGazerClientFX {
         onStareStage(intensity, burst ? 1 : 0, burst);
     }
 
+    /** 供 DreamAbyssSkyFX 实时读取的音乐失真度（0.0F..1.0F）。 */
+    public static float getAudioDistortion() {
+        return audioDistortion;
+    }
+
+    /** 供 DreamAbyssSkyFX 实时读取的死寂/跳杀彻底消音标志。 */
+    public static boolean isAudioCutout() {
+        return burstTicks > 0 || silenceCutoutTicks > 0;
+    }
+
     /**
      * 服务端驱动视觉崩坏阶段。
      *
-     * @param intensity 强度（0.15..1.0；stage=3 且 <=0 时清空全部演出）
+     * @param intensity 强度（0.15..1.0；stage=3 且 <=0 时清空全部演出并进入死寂静音）
      * @param stage     0=锁定追问(行0..3), 1=跳杀爆发(行4..6), 2=Debuff/残留低语(行7..8), 3=静默渗透(无文字)
      * @param burst     是否为贴脸跳杀瞬间
      */
     public static void onStareStage(float intensity, int stage, boolean burst) {
         if (stage == 3 && intensity <= 0.0F) {
             clearHaunt();
+            silenceCutoutTicks = 110; // 5.5 秒断讯死寂真空静音
             return;
+        }
+        if (intensity > 0.0F || burst) {
+            silenceCutoutTicks = 0;
         }
         float clamped = Mth.clamp(intensity, 0.15F, 1.0F);
         targetIntensity = Math.max(targetIntensity, clamped);
@@ -309,8 +334,15 @@ public final class DreamGazerClientFX {
 
         if (mc.level == null) {
             releaseLowResTarget();
+            stopTapeStaticImmediately();
+            silenceCutoutTicks = 0;
+            audioDistortion = 0.0F;
             clearHaunt();
             return;
+        }
+
+        if (silenceCutoutTicks > 0) {
+            silenceCutoutTicks--;
         }
 
         if (burstTicks > 0) {
@@ -384,6 +416,102 @@ public final class DreamGazerClientFX {
             for (int i = 0; i < count; i++) {
                 spawnRandomText(pickRowForStage(2), 36 + nextRandInt(13), 1.40F, 1.80F, false);
             }
+        }
+
+        tickTapeStatic(mc, player);
+    }
+
+    private static void stopTapeStaticImmediately() {
+        if (tapeStaticInstance != null) {
+            tapeStaticInstance.stopImmediately();
+            tapeStaticInstance = null;
+        }
+    }
+
+    private static void tickTapeStatic(Minecraft mc, Player player) {
+        if (isAudioCutout()) {
+            audioDistortion = 0.0F;
+        } else {
+            float target = Mth.clamp(effectivePower(player), 0.0F, 1.0F);
+            audioDistortion = Mth.lerp(0.10F, audioDistortion, target);
+            if (audioDistortion < 0.01F) {
+                audioDistortion = 0.0F;
+            }
+        }
+
+        if (!tapeStaticLookedUp && tickCounter % 40 == 0) {
+            SoundEvent found = ForgeRegistries.SOUND_EVENTS.getValue(TAPE_STATIC_ID);
+            if (found != null) {
+                cachedTapeStatic = found;
+                tapeStaticLookedUp = true;
+            }
+        }
+        if (cachedTapeStatic == null || mc.isPaused()) {
+            return;
+        }
+        if (audioDistortion >= 0.14F && !isAudioCutout()) {
+            if (tapeStaticInstance == null || tapeStaticInstance.isStopped()) {
+                tapeStaticInstance = new TapeStaticLoopInstance(cachedTapeStatic);
+                mc.getSoundManager().play(tapeStaticInstance);
+            }
+        } else if (tapeStaticInstance != null && !tapeStaticInstance.isStopped()) {
+            tapeStaticInstance.beginFadeOut(isAudioCutout());
+        }
+    }
+
+    /** 懒加载无缝循环 VHS 磁带坏道失真底噪实例（纯原生 SoundSource.MUSIC）。 */
+    private static final class TapeStaticLoopInstance extends AbstractTickableSoundInstance {
+        private boolean fadingOut = false;
+        private boolean fastCut = false;
+
+        private TapeStaticLoopInstance(SoundEvent event) {
+            super(event, SoundSource.MUSIC, SoundInstance.createUnseededRandom());
+            this.looping = true;
+            this.delay = 0;
+            this.volume = 0.005F;
+            this.pitch = 1.0F;
+            this.relative = true;
+            this.attenuation = Attenuation.NONE;
+            this.x = 0.0D;
+            this.y = 0.0D;
+            this.z = 0.0D;
+        }
+
+        @Override
+        public boolean canStartSilent() {
+            return true;
+        }
+
+        private void beginFadeOut(boolean instant) {
+            this.fadingOut = true;
+            this.fastCut = instant;
+        }
+
+        private void stopImmediately() {
+            this.volume = 0.0F;
+            this.stop();
+        }
+
+        @Override
+        public void tick() {
+            if (isAudioCutout()) {
+                this.volume = 0.001F;
+                this.stop();
+                return;
+            }
+            float d = audioDistortion;
+            if (fadingOut || d < 0.12F) {
+                float step = fastCut ? 0.12F : 0.025F;
+                this.volume = Math.max(0.0F, this.volume - step);
+                if (this.volume <= 0.004F) {
+                    this.stop();
+                }
+                return;
+            }
+            float targetVol = Mth.clamp(0.02F + d * 0.26F, 0.001F, 0.28F);
+            this.volume = Mth.lerp(0.14F, this.volume, targetVol);
+            float drift = Mth.sin(tickCounter * 0.055F) * 0.04F;
+            this.pitch = Mth.clamp(1.00F - d * 0.12F + drift, 0.86F, 1.02F);
         }
     }
 

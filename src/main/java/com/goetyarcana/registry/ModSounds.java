@@ -165,6 +165,8 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> LUNAR_HARE_HOP = register("lunar_hare_hop");
     public static final RegistryObject<SoundEvent> LUNAR_SNAIL_CHIME = register("lunar_snail_chime");
 
+    public static final RegistryObject<SoundEvent> DREAM_GAZER_TAPE_STATIC = register("dream_gazer_tape_static");
+
     private ModSounds() {
     }
 
