@@ -27,6 +27,12 @@ import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID)
 public final class SoulTricksterEntity extends Mob {
+
+    /** Mob 默认返回 false；这两个敌对生物是 Mob 直系，需要显式声明才会在和平模式被清除。 */
+    @Override
+    protected boolean shouldDespawnInPeaceful() {
+        return true;
+    }
     private static final EntityDataAccessor<Boolean> FLEEING =
             SynchedEntityData.defineId(SoulTricksterEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> PROVOKED =

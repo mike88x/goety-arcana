@@ -18,6 +18,12 @@ import java.util.UUID;
 
 // Natural spawning and the supplied MobRenderer require a Mob. Its health never participates in combat.
 public final class DreamGazerEntity extends Mob {
+
+    /** Mob 默认返回 false；这两个敌对生物是 Mob 直系，需要显式声明才会在和平模式被清除。 */
+    @Override
+    protected boolean shouldDespawnInPeaceful() {
+        return true;
+    }
     private static final EntityDataAccessor<Float> STARE =
             SynchedEntityData.defineId(DreamGazerEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> FADE =
