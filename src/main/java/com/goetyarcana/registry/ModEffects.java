@@ -12,6 +12,9 @@ public final class ModEffects {
     public static final DeferredRegister<MobEffect> EFFECTS =
             DeferredRegister.create(ForgeRegistries.MOB_EFFECTS, GoetyArcanaMod.MOD_ID);
 
+    public static final RegistryObject<MobEffect> DREAM_GLITCH =
+            EFFECTS.register("dream_glitch", com.goetyarcana.effect.DreamGlitchEffect::new);
+
     /** 魂啸狂暴：下一次攻击 3 倍伤害，用后反噬。 */
     public static final RegistryObject<MobEffect> SHRIEK_FRENZY =
             EFFECTS.register("shriek_frenzy", com.goetyarcana.effect.ShriekFrenzyEffect::new);

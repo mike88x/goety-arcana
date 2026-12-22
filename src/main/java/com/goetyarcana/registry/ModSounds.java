@@ -153,6 +153,8 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> DREAM_ABYSS_BGM = register("dream_abyss_bgm");
     public static final RegistryObject<SoundEvent> DREAM_ABYSS_AMBIENT = register("dream_abyss_ambient");
     public static final RegistryObject<SoundEvent> DREAM_GAZER_STARE = register("dream_gazer_stare");
+    public static final RegistryObject<SoundEvent> DREAM_GAZER_JUMPSCARE = register("dream_gazer_jumpscare");
+    public static final RegistryObject<SoundEvent> DREAM_GAZER_VANISH_EERIE = register("dream_gazer_vanish_eerie");
     public static final RegistryObject<SoundEvent> DREAM_GAZER_VANISH = register("dream_gazer_vanish");
     public static final RegistryObject<SoundEvent> SOUL_TRICKSTER_GIGGLE = register("soul_trickster_giggle");
     public static final RegistryObject<SoundEvent> SOUL_TRICKSTER_FLEE = register("soul_trickster_flee");

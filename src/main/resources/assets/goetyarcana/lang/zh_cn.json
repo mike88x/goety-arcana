@@ -365,5 +365,17 @@
   "fx.goetyarcana.dream_gazer.whisper.0": "…不要直视它…",
   "fx.goetyarcana.dream_gazer.whisper.1": "…它在看着你…",
   "fx.goetyarcana.dream_gazer.whisper.2": "…别回头…",
-  "fx.goetyarcana.dream_gazer.whisper.3": "…梦境正在碎裂…"
+  "fx.goetyarcana.dream_gazer.whisper.3": "…梦境正在碎裂…",
+  "subtitles.goetyarcana.dream_gazer_jumpscare": "信号裂镜爆裂",
+  "subtitles.goetyarcana.dream_gazer_vanish_eerie": "老式屏幕断讯沉寂",
+  "effect.goetyarcana.dream_glitch": "梦蚀异常",
+  "fx.goetyarcana.dream_gazer.en.0": "ARE YOU AVOIDING ME?",
+  "fx.goetyarcana.dream_gazer.en.1": "IT IS USELESS",
+  "fx.goetyarcana.dream_gazer.en.2": "LOOK AT ME",
+  "fx.goetyarcana.dream_gazer.en.3": "DO NOT LOOK AWAY",
+  "fx.goetyarcana.dream_gazer.en.4": "FOUND YOU",
+  "fx.goetyarcana.dream_gazer.en.5": "[ DO NOT LOOK ]",
+  "fx.goetyarcana.dream_gazer.en.6": "BEHIND YOU",
+  "fx.goetyarcana.dream_gazer.en.7": "SIGNAL FAULT // 0x4E",
+  "fx.goetyarcana.dream_gazer.en.8": "YOU SAW IT"
 }

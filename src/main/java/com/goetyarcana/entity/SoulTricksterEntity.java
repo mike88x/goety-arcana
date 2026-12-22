@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -39,6 +40,7 @@ public final class SoulTricksterEntity extends Mob {
             SynchedEntityData.defineId(SoulTricksterEntity.class, EntityDataSerializers.BOOLEAN);
     private final Map<UUID, Integer> stolen = new HashMap<>();
     private int hits, fleeTicks, energy, attackTime;
+    private long lastHitTick;
     private UUID pursuer;
     private ServerPlayer interest;
     private Vec3 waypoint;
@@ -98,7 +100,8 @@ public final class SoulTricksterEntity extends Mob {
             float remaining = getHealth() - floor;
             return remaining > 0 && super.hurt(source, Math.min(1F, remaining));
         }
-        if (source.getEntity() instanceof LivingEntity attacker) {
+        if (source.getEntity() instanceof LivingEntity attacker && !(attacker instanceof Player p && p.isCreative())) {
+            lastHitTick = now;
             pursuer = attacker.getUUID();
             if (++hits < 3) {
                 fleeTicks = 120 + random.nextInt(41);
@@ -131,6 +134,7 @@ public final class SoulTricksterEntity extends Mob {
     @Override public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("Hits", hits);
+        tag.putLong("LastHitTick", lastHitTick);
         tag.putInt("Flee", fleeTicks);
         if (pursuer != null) tag.putUUID("Pursuer", pursuer);
         CompoundTag ledger = new CompoundTag();
@@ -146,6 +150,7 @@ public final class SoulTricksterEntity extends Mob {
         removeEffect(ModEffects.VOID_BLAST_CURSE.get());
         removeEffect(ModEffects.EXECUTION.get());
         hits = tag.getInt("Hits");
+        lastHitTick = tag.getLong("LastHitTick");
         fleeTicks = tag.getInt("Flee");
         entityData.set(FLEEING, fleeTicks > 0);
         entityData.set(PROVOKED, hits >= 3);
@@ -199,8 +204,14 @@ public final class SoulTricksterEntity extends Mob {
 
     private Vec3 approach(ServerPlayer p) {
         double eagerness = Math.min(1, energy / 500.0);
-        double phase = tickCount * 0.065;
-        Vec3 point = p.getEyePosition().add(2.8 * Math.sin(phase), 0.45 * Math.cos(phase), 1.6 * Math.sin(2 * phase));
+        double phase = (tickCount + getId() * 17.0) * 0.055;
+        double r = 3.2 + 0.65 * Math.sin(phase * 1.7);
+        Vec3 point = p.getEyePosition().add(r * Math.cos(phase), 0.75 + 0.45 * Math.sin(phase * 2.1), r * Math.sin(phase));
+        if ((tickCount + getId()) % 120 == 0 && energy >= 300 && distanceToSqr(p) < 36
+                && random.nextBoolean() && hasLineOfSight(p) && SEHelper.getSoulAmountInt(p) >= 300) {
+            playSound(ModSounds.SOUL_TRICKSTER_GIGGLE.get(), 0.55F, 1);
+            p.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 20), this);
+        }
         if (tickCount % 96 == 0 && distanceToSqr(p) < 16 && hasLineOfSight(p)) {
             playSound(ModSounds.SOUL_TRICKSTER_GIGGLE.get(), 0.55F, 1);
             int before = SEHelper.getSoulAmountInt(p);
@@ -210,7 +221,17 @@ public final class SoulTricksterEntity extends Mob {
                 if (taken > 0) stolen.merge(p.getUUID(), taken, Integer::sum);
             }
         }
-        return point.subtract(position()).normalize().scale(0.13 + eagerness * 0.2);
+        // Take the short arc towards the moving waypoint instead of cutting through the player's face.
+        Vec3 offset = position().subtract(p.getEyePosition());
+        if (offset.horizontalDistanceSqr() > 0.001) {
+            double angle = Math.atan2(offset.z, offset.x);
+            double delta = Math.IEEEremainder(phase - angle, 2 * Math.PI);
+            if (Math.abs(delta) > 0.45) {
+                double step = angle + Math.copySign(0.45, delta);
+                point = new Vec3(p.getX() + r * Math.cos(step), point.y, p.getZ() + r * Math.sin(step));
+            }
+        }
+        return point.subtract(position()).normalize().scale(0.19 + eagerness * 0.14);
     }
 
     private Vec3 dive(LivingEntity target) {
@@ -227,6 +248,12 @@ public final class SoulTricksterEntity extends Mob {
     @Override public void travel(Vec3 input) {
         if (!(level() instanceof ServerLevel server) || !isAlive()) return;
         if (attackTime > 0) attackTime--;
+        if (hits > 0 && server.getGameTime() - lastHitTick >= 300L) {
+            hits = fleeTicks = attackTime = 0;
+            pursuer = null;
+            entityData.set(FLEEING, false);
+            entityData.set(PROVOKED, false);
+        }
         LivingEntity threat = pursuer != null && server.getEntity(pursuer) instanceof LivingEntity e ? e : null;
         Vec3 motion;
         if (isFleeing()) {

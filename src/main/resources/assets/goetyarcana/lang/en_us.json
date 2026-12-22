@@ -365,5 +365,17 @@
   "fx.goetyarcana.dream_gazer.whisper.0": "...do not look...",
   "fx.goetyarcana.dream_gazer.whisper.1": "...it sees you...",
   "fx.goetyarcana.dream_gazer.whisper.2": "...do not turn around...",
-  "fx.goetyarcana.dream_gazer.whisper.3": "...the dream is fracturing..."
+  "fx.goetyarcana.dream_gazer.whisper.3": "...the dream is fracturing...",
+  "subtitles.goetyarcana.dream_gazer_jumpscare": "Signal shatters violently",
+  "subtitles.goetyarcana.dream_gazer_vanish_eerie": "CRT hum cuts out",
+  "effect.goetyarcana.dream_glitch": "Dream Glitch",
+  "fx.goetyarcana.dream_gazer.en.0": "ARE YOU AVOIDING ME?",
+  "fx.goetyarcana.dream_gazer.en.1": "IT IS USELESS",
+  "fx.goetyarcana.dream_gazer.en.2": "LOOK AT ME",
+  "fx.goetyarcana.dream_gazer.en.3": "DO NOT LOOK AWAY",
+  "fx.goetyarcana.dream_gazer.en.4": "FOUND YOU",
+  "fx.goetyarcana.dream_gazer.en.5": "[ DO NOT LOOK ]",
+  "fx.goetyarcana.dream_gazer.en.6": "BEHIND YOU",
+  "fx.goetyarcana.dream_gazer.en.7": "SIGNAL FAULT // 0x4E",
+  "fx.goetyarcana.dream_gazer.en.8": "YOU SAW IT"
 }

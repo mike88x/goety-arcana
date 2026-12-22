@@ -57,7 +57,7 @@ public final class DreamGazerRenderer extends MobRenderer<DreamGazerEntity, Drea
     @Override
     public void render(DreamGazerEntity entity, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight) {
-        if (entity.getFadeAlpha() <= 0.02F) {
+        if (entity.isInvisible() || entity.getFadeAlpha() <= 0.02F) {
             return;
         }
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);

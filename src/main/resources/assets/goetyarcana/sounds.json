@@ -742,5 +742,29 @@
         "volume": 0.78
       }
     ]
+  },
+  "dream_gazer_jumpscare": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.dream_gazer_jumpscare",
+    "sounds": [
+      {
+        "name": "goetyarcana:dream_gazer_jumpscare",
+        "stream": false,
+        "attenuation_distance": 16,
+        "volume": 0.78
+      }
+    ]
+  },
+  "dream_gazer_vanish_eerie": {
+    "category": "hostile",
+    "subtitle": "subtitles.goetyarcana.dream_gazer_vanish_eerie",
+    "sounds": [
+      {
+        "name": "goetyarcana:dream_gazer_vanish_eerie",
+        "stream": false,
+        "attenuation_distance": 16,
+        "volume": 0.78
+      }
+    ]
   }
 }
