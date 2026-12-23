@@ -123,36 +123,69 @@ public final class DreamMantaEntity extends Mob {
         return getY() - level().getSeaLevel();
     }
 
+    private Player findBloomPlayer() {
+        Player best = null;
+        double bestDist = 24.0 * 24.0;
+        for (Player p : level().players()) {
+            if (!p.isAlive() || p.isSpectator()) continue;
+            if (!p.getMainHandItem().is(ModItems.DREAM_BLOOM.get())
+                    && !p.getOffhandItem().is(ModItems.DREAM_BLOOM.get())) continue;
+            double d = p.distanceToSqr(this);
+            if (d <= bestDist) {
+                bestDist = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+
     @Override public void travel(Vec3 input) {
         if (!isControlledByLocalInstance() || !isAlive()) return;
         boolean landing = entityData.get(LANDING);
         double gap = waterGap();
         boolean sea = gap <= 3;
-        double lift = sea ? Mth.clamp((1.6 - gap) * 0.16, -0.12, 0.22) : -0.09;
+        double lift = sea ? Mth.clamp((1.6 - gap) * 0.16, -0.12, 0.22) : -0.055;
         Vec3 horizontal;
         if (getControllingPassenger() instanceof Player player) {
             setYRot(player.getYRot());
             setXRot(player.getXRot() * 0.25F);
-            double speed = landing ? 0.18 : sea ? 0.68 : 0.42;
+            double speed = landing ? 0.20 : sea ? 1.05 : 0.72;
             horizontal = new Vec3(player.xxa * 0.65, 0, player.zza).scale(speed)
                     .yRot(-getYRot() * Mth.DEG_TO_RAD);
             if (!landing && level().isClientSide && com.goetyarcana.client.ClientEvents.mantaAscending())
-                lift = 0.24;
+                lift = 0.34;
         } else {
-            if (tickCount % 80 == 1 || horizontalCollision) course = random.nextFloat() * 360;
-            setYRot(Mth.rotLerp(0.08F, getYRot(), course));
-            boolean wild = entityData.get(OWNER).isEmpty();
-            horizontal = Vec3.directionFromRotation(0, getYRot()).scale(wild ? 0.10 : 0);
-            if (wild && !landing) {
-                double alt = groundOrWaterGap();
-                if (alt < 6.0) lift = 0.08;
-                else if (alt > 10.0) lift = -0.05;
-                else lift = 0.02 * Math.sin(tickCount * 0.06);
+            Player lured = !landing ? findBloomPlayer() : null;
+            if (lured != null) {
+                Vec3 target = new Vec3(lured.getX(), lured.getEyeY() + 1.0, lured.getZ());
+                Vec3 to = target.subtract(position());
+                double horizDist = Math.hypot(to.x, to.z);
+                float dstYaw = (float) (Mth.atan2(to.z, to.x) * Mth.RAD_TO_DEG) - 90.0F;
+                setYRot(Mth.rotLerp(0.14F, getYRot(), dstYaw));
+                horizontal = horizDist > 2.8
+                        ? new Vec3(to.x, 0, to.z).normalize().scale(0.28)
+                        : Vec3.ZERO;
+                lift = Mth.clamp(to.y * 0.18, -0.18, 0.22);
+                if (level() instanceof ServerLevel server && to.lengthSqr() <= 3.2 * 3.2 && tickCount % 45 == 0) {
+                    playSound(ModSounds.DREAM_MANTA_CALL.get(), 0.45F, 1.12F);
+                    server.sendParticles(ParticleTypes.END_ROD, getX(), getY() + 0.4, getZ(), 2, 0.4, 0.2, 0.4, 0.01);
+                }
+            } else {
+                if (tickCount % 80 == 1 || horizontalCollision) course = random.nextFloat() * 360;
+                setYRot(Mth.rotLerp(0.08F, getYRot(), course));
+                boolean wild = entityData.get(OWNER).isEmpty();
+                horizontal = Vec3.directionFromRotation(0, getYRot()).scale(wild ? 0.16 : 0);
+                if (wild && !landing) {
+                    double alt = groundOrWaterGap();
+                    if (alt < 6.0) lift = 0.10;
+                    else if (alt > 10.0) lift = -0.06;
+                    else lift = 0.02 * Math.sin(tickCount * 0.06);
+                }
             }
         }
         if (landing) lift = gap <= 1 ? Math.max(0, lift) : -0.16;
         yBodyRot = yHeadRot = getYRot();
-        Vec3 velocity = getDeltaMovement().lerp(horizontal.add(0, lift, 0), 0.24);
+        Vec3 velocity = getDeltaMovement().lerp(horizontal.add(0, lift, 0), 0.32);
         double dy = Math.min(velocity.y, Math.max(-0.16, 155 - getY()));
         setDeltaMovement(velocity.x, dy, velocity.z);
         move(MoverType.SELF, getDeltaMovement());

@@ -26,13 +26,13 @@
     "ambient": [
       {
         "type": "goetyarcana:dream_jelly",
-        "weight": 16,
+        "weight": 18,
         "minCount": 2,
         "maxCount": 4
       },
       {
         "type": "goetyarcana:dream_manta",
-        "weight": 12,
+        "weight": 8,
         "minCount": 1,
         "maxCount": 2
       }

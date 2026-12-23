@@ -73,12 +73,56 @@ public class LunarSnailModel extends EntityModel<LunarSnailEntity> {
         this.stalkL.resetPose();
         this.stalkR.resetPose();
         this.shell.resetPose();
-        float glide = Mth.sin(ageInTicks * 0.12F) * (0.25F + limbSwingAmount * 0.35F);
+        float hide = Mth.clamp(entity.getHideProgress(Mth.clamp(ageInTicks - entity.tickCount, 0.0F, 1.0F)), 0.0F, 1.0F);
+        float moveScale = 1.0F - hide;
+        float glide = Mth.sin(ageInTicks * 0.12F) * (0.25F + limbSwingAmount * 0.35F) * moveScale;
         this.shell.xRot += glide * 0.05F;
-        this.stalkL.xRot += Mth.sin(ageInTicks * 0.09F) * 0.12F;
-        this.stalkL.zRot += Mth.cos(ageInTicks * 0.07F) * 0.08F;
-        this.stalkR.xRot += Mth.cos(ageInTicks * 0.09F) * 0.12F;
-        this.stalkR.zRot -= Mth.sin(ageInTicks * 0.07F) * 0.08F;
+        this.stalkL.xRot += Mth.sin(ageInTicks * 0.09F) * 0.12F * moveScale;
+        this.stalkL.zRot += Mth.cos(ageInTicks * 0.07F) * 0.08F * moveScale;
+        this.stalkR.xRot += Mth.cos(ageInTicks * 0.09F) * 0.12F * moveScale;
+        this.stalkR.zRot -= Mth.sin(ageInTicks * 0.07F) * 0.08F * moveScale;
+        if (hide > 0.001F) {
+            float fx = Mth.lerp(hide, 1.0F, 0.80F);
+            float fy = Mth.lerp(hide, 1.0F, 0.55F);
+            float fz = Mth.lerp(hide, 1.0F, 0.48F);
+            this.foot.xScale = fx;
+            this.foot.yScale = fy;
+            this.foot.zScale = fz;
+            this.foot.y += hide * 1.1F;
+            this.foot.z += hide * 1.2F;
+            this.shell.xScale = 1.0F / fx;
+            this.shell.yScale = 1.0F / fy;
+            this.shell.zScale = 1.0F / fz;
+            this.shell.y += hide * 1.2F;
+            this.shell.z -= hide * 0.9F;
+            this.shell.xRot += hide * 0.22F;
+            float stScale = Mth.lerp(hide, 1.0F, 0.12F);
+            this.stalkL.y += hide * 2.2F;
+            this.stalkL.z += hide * 3.8F;
+            this.stalkL.xRot = Mth.lerp(hide, this.stalkL.xRot, -1.4F);
+            this.stalkL.xScale = stScale;
+            this.stalkL.yScale = stScale;
+            this.stalkL.zScale = stScale;
+            this.stalkR.y += hide * 2.2F;
+            this.stalkR.z += hide * 3.8F;
+            this.stalkR.xRot = Mth.lerp(hide, this.stalkR.xRot, -1.4F);
+            this.stalkR.xScale = stScale;
+            this.stalkR.yScale = stScale;
+            this.stalkR.zScale = stScale;
+        } else {
+            this.foot.xScale = 1.0F;
+            this.foot.yScale = 1.0F;
+            this.foot.zScale = 1.0F;
+            this.shell.xScale = 1.0F;
+            this.shell.yScale = 1.0F;
+            this.shell.zScale = 1.0F;
+            this.stalkL.xScale = 1.0F;
+            this.stalkL.yScale = 1.0F;
+            this.stalkL.zScale = 1.0F;
+            this.stalkR.xScale = 1.0F;
+            this.stalkR.yScale = 1.0F;
+            this.stalkR.zScale = 1.0F;
+        }
     }
 
     @Override

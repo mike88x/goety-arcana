@@ -14,6 +14,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public final class DreamJellyEntity extends Mob {
@@ -32,14 +33,19 @@ public final class DreamJellyEntity extends Mob {
     }
 
     @Override public boolean canBreatheUnderwater() { return true; }
+    @Override public boolean removeWhenFarAway(double distanceSquared) { return distanceSquared > 128 * 128; }
     @Override protected SoundEvent getAmbientSound() { return ModSounds.DREAM_JELLY_PULSE.get(); }
     @Override public boolean checkSpawnObstruction(LevelReader level) { return level.isUnobstructed(this); }
 
     public static boolean canSpawn(EntityType<? extends Mob> type, ServerLevelAccessor level,
                                    MobSpawnType reason, BlockPos pos, RandomSource random) {
-        int dy = pos.getY() - level.getSeaLevel();
-        // Surface candidates are raised before insertion by DreamSpawns.
-        return (dy < 0 || dy >= 2 || (dy == 0 && reason == MobSpawnType.NATURAL)) && overSea(level, pos);
+        if (reason != MobSpawnType.NATURAL && reason != MobSpawnType.CHUNK_GENERATION) return true;
+        int sea = level.getSeaLevel();
+        if (pos.getY() < sea - 28 || pos.getY() > sea + 12 || !level.hasChunkAt(pos)
+                || !level.getBiome(pos).is(SEA)) return false;
+        if (!level.getBlockState(pos.atY(sea - 1)).is(Blocks.WATER)
+                || !level.isEmptyBlock(pos.atY(sea)) || !level.isEmptyBlock(pos.atY(sea + 1))) return false;
+        return level.getEntitiesOfClass(DreamJellyEntity.class, new AABB(pos).inflate(48)).size() < 8;
     }
 
     private static boolean overSea(LevelReader level, BlockPos pos) {

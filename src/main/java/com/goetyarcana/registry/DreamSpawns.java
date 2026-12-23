@@ -81,17 +81,14 @@ public final class DreamSpawns {
     @SubscribeEvent
     public static void liftSpawn(MobSpawnEvent.FinalizeSpawn event) {
         var mob = event.getEntity();
-        if (event.getSpawnType() != MobSpawnType.NATURAL
-                && !(mob instanceof DreamMantaEntity && event.getSpawnType() == MobSpawnType.CHUNK_GENERATION)) return;
+        boolean airChunkSpawn = (mob instanceof DreamMantaEntity || mob instanceof DreamJellyEntity)
+                && event.getSpawnType() == MobSpawnType.CHUNK_GENERATION;
+        if (event.getSpawnType() != MobSpawnType.NATURAL && !airChunkSpawn) return;
         var level = event.getLevel();
         int lift;
-        if (mob instanceof DreamJellyEntity && mob.getBlockY() == level.getSeaLevel()) {
-            lift = 2 + mob.getRandom().nextInt(9);
-            if (!DreamJellyEntity.canSpawn(ModEntities.DREAM_JELLY.get(), level, MobSpawnType.NATURAL,
-                    mob.blockPosition().above(lift), mob.getRandom())) {
-                event.setSpawnCancelled(true);
-                return;
-            }
+        if (mob instanceof DreamJellyEntity && mob.getBlockY() <= level.getSeaLevel() + 1) {
+            int targetY = level.getSeaLevel() + 2 + mob.getRandom().nextInt(7);
+            lift = targetY - mob.getBlockY();
         } else if (mob instanceof DreamGazerEntity || mob instanceof SoulTricksterEntity) {
             lift = 1 + mob.getRandom().nextInt(2);
             // A player on higher terrain can be closer after the final lift.
