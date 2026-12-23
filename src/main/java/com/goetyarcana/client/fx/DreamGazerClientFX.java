@@ -1,13 +1,21 @@
 package com.goetyarcana.client.fx;
 
 import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.client.model.DreamGazerModel;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
@@ -36,16 +44,16 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * 徊梦凝视者（dream_gazer）V4.0 客户端模拟恐怖引擎（零 Mixin / 零 Shader / 零镜头摇晃 / 零第三方库）。
+ * 徊梦凝视者（dream_gazer）V4.2 客户端模拟恐怖引擎（零 Mixin / 零 Shader / 零镜头摇晃 / 零第三方库）。
  *
  * <ol>
  *   <li>真实低分辨率像素化：在 {@code AFTER_LEVEL} 用原生 {@link TextureTarget} + {@code glBlitFramebuffer}
- *       对 3D 游戏世界降采样并以最近邻放大，叠加 VHS 水平切片错位，常规期绝不糊 HUD/小地图/Jade；</li>
- *   <li>等效 F1 跳杀隐蔽：跳杀期间通过 {@link RenderHandEvent} 与 {@link RenderGuiEvent.Pre}（HIGHEST）
- *       隐藏手部及全部原版/模组 HUD 并直接绘制血红巨眼跳杀层；若玩家事先手动按了 F1 亦会在结束时安全恢复；</li>
- *   <li>巨眼裂口・复眼獠牙 8 帧跳杀（4.30s）：血红渐染 + 巨眼张口露复眼与尖牙 + 血红文字刷满全屏 + 渐隐退场；</li>
- *   <li>音频失真联动：跳杀后保留 2.6s {@code tinnitusQuietTicks} 耳鸣静默窗，待耳鸣回荡完毕再缓缓恢复 BGM；</li>
- *   <li>HUD 状态隔离：严禁调用 {@code disableBlend()}，杜绝污染后续 Jade/小地图混合态。</li>
+ *       对 3D 游戏世界降采样并以最近邻放大，叠加 VHS 水平切片错位，绝不糊 HUD/小地图/物品栏/Jade；</li>
+ *   <li>等效 F1 跳杀隐蔽：潜伏期与跳杀期通过 {@link RenderHandEvent} 与 {@link RenderGuiEvent.Pre}（HIGHEST）
+ *       隐藏手部及全部原版/模组 HUD；潜伏空屏期等待转头或 10s 超时后再爆出巨眼，逃脱时即时恢复；</li>
+ *   <li>低分辨率巨眼裂口・复眼獠牙 8 帧跳杀（4.30s）：无圆饼底盘，F0(96)→F6(64) 渐进低清崩坏 + 34 条避中心复眼红字；</li>
+ *   <li>Debuff 三重纯客户端凝视者幻觉（V4.2）：3D 眼角/背后幻影直视即闪雪花蒸发 + 2D 粗像素微闪眼影 + 3D 侧后方幻听联动刷背影；</li>
+ *   <li>音频失真联动与 HUD 状态隔离：潜伏死寂 + 2.6s 耳鸣静默窗，严禁调用 {@code disableBlend()}。</li>
  * </ol>
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT,
@@ -60,11 +68,19 @@ public final class DreamGazerClientFX {
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "dream_glitch");
     private static final ResourceLocation TAPE_STATIC_ID =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "dream_gazer_tape_static");
+    private static final ResourceLocation GAZER_ENTITY_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/dream_gazer.png");
+    private static final ResourceLocation GAZER_ENTITY_GLOW_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/dream_gazer_glow.png");
+    private static final ResourceLocation GAZER_STARE_SOUND_ID =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "dream_gazer_stare");
+    private static final ResourceLocation GAZER_VANISH_SOUND_ID =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "dream_gazer_vanish");
 
     private static final int BURST_ACTIVE_END = 64; // 0..63 tick = 3.20s 张口血染高潮
     private static final int BURST_MAX_TICKS = 86;  // 64..85 tick = 1.10s 渐隐退场（共 4.30s）
     private static final int MAX_ACTIVE_TEXTS = 6;
-    private static final int MAX_JUMPSCARE_TEXTS = 44;
+    private static final int MAX_JUMPSCARE_TEXTS = 34;
 
     private static final class TextStamp {
         final int row;
@@ -92,8 +108,9 @@ public final class DreamGazerClientFX {
     private static boolean tapeStaticLookedUp = false;
     private static TapeStaticLoopInstance tapeStaticInstance = null;
     private static float audioDistortion = 0.0F;
-    private static int silenceCutoutTicks = 0;  // 第 4 幕断讯死寂 5.5s 静音窗
+    private static int silenceCutoutTicks = 0;  // 第 4 幕断讯死寂静音窗
     private static int tinnitusQuietTicks = 0;  // 第 5 幕后 2.6s 耳鸣静默窗
+    private static int lurkHideHudTicks = 0;    // 潜伏空屏期提前隐去 HUD 与手部（等待转头/10s 超时）
 
     private static float targetIntensity = 0.0F;
     private static float glitchIntensity = 0.0F;
@@ -119,6 +136,40 @@ public final class DreamGazerClientFX {
     private static TextureTarget lowResTarget = null;
     private static boolean lowResDisabled = false;
 
+    // V4.2 Debuff 期间纯客户端三重凝视者幻觉（A: 3D 幻影, B: 2D 微闪眼影, C: 3D 侧后方幻听）
+    private static SoundEvent cachedStareSound = null;
+    private static SoundEvent cachedVanishSound = null;
+    private static boolean hallucSoundsLookedUp = false;
+
+    private static ModelPart mirageRoot = null;
+    private static ModelPart mirageCore = null;
+    private static ModelPart mirageRingA = null;
+    private static ModelPart mirageRingB = null;
+    private static ModelPart mirageRingC = null;
+    private static ModelPart mirageF1 = null;
+    private static ModelPart mirageF2 = null;
+    private static ModelPart mirageF3 = null;
+    private static ModelPart mirageF4 = null;
+    private static ModelPart mirageF5 = null;
+    private static ModelPart mirageF6 = null;
+    private static boolean mirageModelFailed = false;
+
+    private static Vec3 miragePos = null;
+    private static int mirageLifeTicks = 0;
+    private static int mirageMaxLifeTicks = 0;
+    private static int mirageSpottedTicks = 0;
+    private static int mirageCooldownTicks = 120;
+
+    private static int eyeFlashTicks = 0;
+    private static int eyeFlashMaxTicks = 0;
+    private static float eyeFlashNx = 0.2F;
+    private static float eyeFlashNy = 0.2F;
+    private static float eyeFlashScale = 0.35F;
+    private static int eyeFlashFrame = 0;
+    private static int eyeFlashCooldownTicks = 220;
+
+    private static int audioHallucCooldownTicks = 180;
+
     private DreamGazerClientFX() {
     }
 
@@ -137,25 +188,55 @@ public final class DreamGazerClientFX {
         return audioDistortion;
     }
 
-    /** 供 DreamAbyssSkyFX 实时读取的死寂/跳杀/耳鸣彻底消音标志。 */
+    private static boolean isHudHiddenByGazer() {
+        return burstTicks > 0 || lurkHideHudTicks > 0;
+    }
+
+    /** 供 DreamAbyssSkyFX 实时读取的死寂/潜伏/跳杀/耳鸣彻底消音标志。 */
     public static boolean isAudioCutout() {
-        return burstTicks > 0 || silenceCutoutTicks > 0 || tinnitusQuietTicks > 0;
+        return burstTicks > 0 || silenceCutoutTicks > 0 || tinnitusQuietTicks > 0 || lurkHideHudTicks > 0;
     }
 
     /**
      * 服务端驱动视觉崩坏阶段。
      *
-     * @param intensity 强度（0.15..1.0；stage=3 且 <=0 时清空全部演出并进入死寂静音）
-     * @param stage     0=锁定追问(行0..3), 1=跳杀爆发(行4..6), 2=Debuff/残留低语(行7..8), 3=静默渗透(无文字)
+     * @param intensity 强度（0.15..1.0；stage=3 且 0 时潜伏隐 HUD 进入死寂；<0 时高速逃脱/中断并立即恢复）
+     * @param stage     0=锁定追问(行0..3), 1=跳杀爆发(行4..6), 2=Debuff/残留低语(行7..8), 3=静默渗透/潜伏(无文字)
      * @param burst     是否为巨眼裂口跳杀瞬间
      */
     public static void onStareStage(float intensity, int stage, boolean burst) {
-        if (stage == 3 && intensity <= 0.0F) {
+        if (stage == 3 && intensity < 0.0F && !burst) {
             clearHaunt();
-            silenceCutoutTicks = 110; // 5.5 秒断讯死寂真空静音
+            silenceCutoutTicks = 0;
+            tinnitusQuietTicks = 0;
+            audioDistortion = 0F;
+            stopTapeStaticImmediately();
             return;
         }
-        if (intensity > 0.0F || burst) {
+        if (stage == 3 && intensity == 0.0F && !burst) {
+            clearHaunt();
+            lurkHideHudTicks = 230;   // ~11.5s 兜底上限（覆盖服务端 10s 不转头超时）
+            silenceCutoutTicks = 230; // 潜伏期持续真空死寂
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.options != null && mc.options.hideGui) {
+                savedHideGuiToRestore = true;
+                mc.options.hideGui = false;
+            }
+            return;
+        }
+        if (burst) {
+            lurkHideHudTicks = 0;
+            silenceCutoutTicks = 0;
+        } else if (stage == 3 && intensity > 0.0F && lurkHideHudTicks > 0) {
+            // 潜伏空屏期收到轻脉冲：绝不清掉死寂与藏 HUD 状态，仅维持轻微低清压迫
+            float clampedLurk = Mth.clamp(intensity, 0.15F, 1.0F);
+            targetIntensity = Math.max(targetIntensity, clampedLurk);
+            glitchIntensity = Math.max(glitchIntensity, clampedLurk * 0.85F);
+            holdTicks = Math.max(holdTicks, 38);
+            currentStage = 3;
+            ACTIVE_TEXTS.clear();
+            return;
+        } else if (intensity > 0.0F) {
             silenceCutoutTicks = 0;
         }
         float clamped = Mth.clamp(intensity, 0.15F, 1.0F);
@@ -227,18 +308,34 @@ public final class DreamGazerClientFX {
         }
     }
 
+    private static void clearHallucinations() {
+        miragePos = null;
+        mirageLifeTicks = 0;
+        mirageMaxLifeTicks = 0;
+        mirageSpottedTicks = 0;
+        mirageCooldownTicks = 180 + nextRandInt(181);
+        eyeFlashTicks = 0;
+        eyeFlashMaxTicks = 0;
+        eyeFlashCooldownTicks = 240 + nextRandInt(241);
+        audioHallucCooldownTicks = 220 + nextRandInt(221);
+    }
+
     private static void clearHaunt() {
         pullTargetPos = null;
         pullHardLock = false;
         pullTicksLeft = 0;
         burstTicks = 0;
+        lurkHideHudTicks = 0;
         holdTicks = 0;
         targetIntensity = 0.0F;
         glitchIntensity = 0.0F;
         currentStage = 0;
         jumpFloodSeq = 0;
         ACTIVE_TEXTS.clear();
-        restoreHideGuiIfNeeded();
+        clearHallucinations();
+        if (!isHudHiddenByGazer()) {
+            restoreHideGuiIfNeeded();
+        }
     }
 
     private static void releaseLowResTarget() {
@@ -269,9 +366,18 @@ public final class DreamGazerClientFX {
         if (ACTIVE_TEXTS.size() >= MAX_JUMPSCARE_TEXTS) {
             ACTIVE_TEXTS.remove(0);
         }
-        // 全屏均匀随机铺开，绝不局限四角
+        // 全屏随机铺开，最多 4 次重试避开屏幕正中核心复眼区域
         float nx = 0.06F + nextRandFloat() * 0.88F;
         float ny = 0.04F + nextRandFloat() * 0.90F;
+        for (int attempt = 0; attempt < 4; attempt++) {
+            float cx = 0.06F + nextRandFloat() * 0.88F;
+            float cy = 0.04F + nextRandFloat() * 0.90F;
+            nx = cx;
+            ny = cy;
+            if (Math.abs(cx - 0.50F) >= 0.14F || Math.abs(cy - 0.50F) >= 0.14F) {
+                break;
+            }
+        }
         float scale = minScale + nextRandFloat() * Math.max(0.0F, maxScale - minScale);
         int seed = hash(tickCounter * 89 + (++jumpFloodSeq) * 419 + row * 31);
         ACTIVE_TEXTS.add(new TextStamp(Mth.clamp(row, 0, 8), nx, ny, scale, Math.max(10, life), seed));
@@ -354,6 +460,7 @@ public final class DreamGazerClientFX {
             stopTapeStaticImmediately();
             silenceCutoutTicks = 0;
             tinnitusQuietTicks = 0;
+            lurkHideHudTicks = 0;
             audioDistortion = 0.0F;
             clearHaunt();
             return;
@@ -366,6 +473,12 @@ public final class DreamGazerClientFX {
         }
         if (tinnitusQuietTicks > 0) {
             tinnitusQuietTicks--;
+        }
+        if (lurkHideHudTicks > 0) {
+            lurkHideHudTicks--;
+            if (lurkHideHudTicks == 0 && burstTicks == 0) {
+                restoreHideGuiIfNeeded();
+            }
         }
 
         if (burstTicks > 0) {
@@ -444,6 +557,185 @@ public final class DreamGazerClientFX {
         }
 
         tickTapeStatic(mc, player);
+        tickHallucinations(mc, player);
+    }
+
+    private static void ensureMirageModel() {
+        if (mirageRoot != null || mirageModelFailed) {
+            return;
+        }
+        try {
+            ModelPart root = DreamGazerModel.createBodyLayer().bakeRoot();
+            mirageCore = root.getChild("core");
+            mirageRingA = root.getChild("ring_a");
+            mirageRingB = root.getChild("ring_b");
+            mirageRingC = root.getChild("ring_c");
+            mirageF1 = root.getChild("float_1");
+            mirageF2 = root.getChild("float_2");
+            mirageF3 = root.getChild("float_3");
+            mirageF4 = root.getChild("float_4");
+            mirageF5 = root.getChild("float_5");
+            mirageF6 = root.getChild("float_6");
+            mirageRoot = root;
+        } catch (Throwable t) {
+            mirageModelFailed = true;
+            mirageRoot = null;
+        }
+    }
+
+    private static boolean spawnMirage(Minecraft mc, Player player, boolean forceBehind) {
+        if (mc.level == null || mirageModelFailed) {
+            return false;
+        }
+        Vec3 eye = player.getEyePosition();
+        Vec3 forward = Vec3.directionFromRotation(0.0F, player.getYRot());
+        for (int attempt = 0; attempt < 10; attempt++) {
+            boolean behind = forceBehind || (nextRandInt(100) < 30);
+            float sign = (nextRandInt(2) == 0) ? 1.0F : -1.0F;
+            float angleDeg = behind
+                    ? sign * (135.0F + nextRandFloat() * 40.0F)
+                    : sign * (34.0F + nextRandFloat() * 28.0F);
+            double dist = 10.0D + nextRandFloat() * 10.0D;
+            Vec3 offset = forward.yRot((float) Math.toRadians(angleDeg)).scale(dist);
+            double ty = Math.max(player.getY() + 0.6D, eye.y - 0.6D + (nextRandFloat() - 0.35F) * 3.0D);
+            Vec3 candidate = new Vec3(eye.x + offset.x, ty, eye.z + offset.z);
+            BlockPos bp = BlockPos.containing(candidate);
+            if (mc.level.hasChunkAt(bp)
+                    && mc.level.isEmptyBlock(bp)
+                    && mc.level.isEmptyBlock(bp.above())) {
+                miragePos = candidate;
+                mirageMaxLifeTicks = 130 + nextRandInt(70);
+                mirageLifeTicks = mirageMaxLifeTicks;
+                mirageSpottedTicks = 0;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** V4.2 Debuff 期间纯客户端三重凝视者幻觉（A: 3D 幻影, B: 2D 微闪眼影, C: 3D 侧后方幻听联动刷背影）。 */
+    private static void tickHallucinations(Minecraft mc, Player player) {
+        if (player == null || mc.level == null || mc.isPaused()
+                || isHudHiddenByGazer() || !hasDreamGlitchDebuff(player)) {
+            if (miragePos != null || eyeFlashTicks > 0) {
+                clearHallucinations();
+            }
+            return;
+        }
+
+        if (!hallucSoundsLookedUp && tickCounter % 40 == 0) {
+            SoundEvent stare = ForgeRegistries.SOUND_EVENTS.getValue(GAZER_STARE_SOUND_ID);
+            SoundEvent vanish = ForgeRegistries.SOUND_EVENTS.getValue(GAZER_VANISH_SOUND_ID);
+            if (stare != null) {
+                cachedStareSound = stare;
+            }
+            if (vanish != null) {
+                cachedVanishSound = vanish;
+            }
+            if (cachedStareSound != null && cachedVanishSound != null) {
+                hallucSoundsLookedUp = true;
+            }
+        }
+
+        // A. 3D 眼角余光/背后假凝视者幻影
+        if (miragePos != null) {
+            mirageLifeTicks--;
+            Vec3 mirageCenter = miragePos.add(0.0D, 0.75D, 0.0D);
+            double distSq = mirageCenter.distanceToSqr(player.getEyePosition());
+            if (mirageLifeTicks <= 0 || distSq > 36.0D * 36.0D) {
+                miragePos = null;
+                mirageLifeTicks = 0;
+                mirageSpottedTicks = 0;
+                mirageCooldownTicks = 180 + nextRandInt(180);
+            } else {
+                Vec3 dir = mirageCenter.subtract(player.getEyePosition()).normalize();
+                double dot = player.getLookAngle().normalize().dot(dir);
+                if (dot > 0.89D && mirageSpottedTicks == 0
+                        && mc.level.clip(new net.minecraft.world.level.ClipContext(player.getEyePosition(), mirageCenter,
+                        net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE,
+                        player)).getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
+                    mirageSpottedTicks = 4 + nextRandInt(4); // 0.20~0.35s 刚好心头一紧
+                } else if (mirageSpottedTicks > 0) {
+                    mirageSpottedTicks--;
+                    if (mirageSpottedTicks == 0) {
+                        Vec3 vanishAt = mirageCenter;
+                        miragePos = null;
+                        mirageLifeTicks = 0;
+                        mirageCooldownTicks = 180 + nextRandInt(180);
+                        glitchIntensity = Math.max(glitchIntensity, 0.72F);
+                        holdTicks = Math.max(holdTicks, 8);
+                        if (cachedVanishSound != null) {
+                            mc.level.playLocalSound(
+                                    vanishAt.x, vanishAt.y, vanishAt.z,
+                                    cachedVanishSound, SoundSource.HOSTILE,
+                                    0.24F, 0.80F + nextRandFloat() * 0.14F, false
+                            );
+                        }
+                    }
+                }
+            }
+        } else {
+            if (mirageCooldownTicks > 0) {
+                mirageCooldownTicks--;
+            } else {
+                if (!spawnMirage(mc, player, false)) {
+                    mirageCooldownTicks = 60 + nextRandInt(60);
+                }
+            }
+        }
+
+        // B. 极速微闪粗像素屏幕眼影
+        if (eyeFlashTicks > 0) {
+            eyeFlashTicks--;
+        } else if (eyeFlashCooldownTicks > 0) {
+            eyeFlashCooldownTicks--;
+        } else {
+            eyeFlashMaxTicks = 3 + nextRandInt(3); // 0.15~0.25s 一闪而过
+            eyeFlashTicks = eyeFlashMaxTicks;
+            float nx = 0.20F;
+            float ny = 0.20F;
+            for (int attempt = 0; attempt < 6; attempt++) {
+                float cx = 0.10F + nextRandFloat() * 0.80F;
+                float cy = 0.10F + nextRandFloat() * 0.80F;
+                nx = cx;
+                ny = cy;
+                if (cx < 0.38F || cx > 0.62F || cy < 0.38F || cy > 0.62F) {
+                    break;
+                }
+            }
+            eyeFlashNx = nx;
+            eyeFlashNy = ny;
+            eyeFlashScale = 0.28F + nextRandFloat() * 0.18F;
+            int[] flashFrames = {0, 1, 2, 7};
+            eyeFlashFrame = flashFrames[nextRandInt(flashFrames.length)];
+            eyeFlashCooldownTicks = 240 + nextRandInt(240); // 12~24s
+        }
+
+        // C. 3D 侧后方全损幻听 + 45% 声影联动刷背影
+        if (audioHallucCooldownTicks > 0) {
+            audioHallucCooldownTicks--;
+        } else {
+            SoundEvent pick = (nextRandInt(100) < 65) ? cachedStareSound : cachedVanishSound;
+            if (pick != null) {
+                Vec3 eye = player.getEyePosition();
+                Vec3 forward = Vec3.directionFromRotation(0.0F, player.getYRot());
+                float sign = (nextRandInt(2) == 0) ? 1.0F : -1.0F;
+                float ang = sign * (105.0F + nextRandFloat() * 60.0F);
+                double dist = 5.5D + nextRandFloat() * 4.0D;
+                Vec3 offset = forward.yRot((float) Math.toRadians(ang)).scale(dist);
+                mc.level.playLocalSound(
+                        eye.x + offset.x, eye.y + (nextRandFloat() - 0.5F) * 1.4D, eye.z + offset.z,
+                        pick, SoundSource.HOSTILE,
+                        0.18F + nextRandFloat() * 0.10F,
+                        0.72F + nextRandFloat() * 0.18F,
+                        false
+                );
+            }
+            if (miragePos == null && nextRandInt(100) < 45) {
+                spawnMirage(mc, player, true);
+            }
+            audioHallucCooldownTicks = 220 + nextRandInt(220); // 11~22s
+        }
     }
 
     private static void stopTapeStaticImmediately() {
@@ -540,26 +832,33 @@ public final class DreamGazerClientFX {
         }
     }
 
-    /** 0) 跳杀期间隐藏第一人称手部与手持物品（等效 F1）。 */
+    /** 0) 潜伏空屏期与跳杀期间隐藏第一人称手部与手持物品（等效 F1）。 */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onRenderHand(RenderHandEvent event) {
-        if (burstTicks > 0) {
+        if (isHudHiddenByGazer()) {
             event.setCanceled(true);
         }
     }
 
-    /** 1) 真实游戏分辨率降低 + VHS 水平切片错位（仅作用 3D 世界，常规期不糊 HUD 与 Jade）。 */
+    /** 1) AFTER_ENTITIES 绘制 3D 凝视者幻影；AFTER_LEVEL 降低 3D 世界分辨率 + VHS 水平切片（绝不糊 HUD/小地图/物品栏）。 */
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || lowResDisabled) {
-            return;
-        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) {
             return;
         }
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            if (miragePos != null && !isHudHiddenByGazer()) {
+                renderHallucinationMirage(event, mc);
+            }
+            return;
+        }
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || lowResDisabled) {
+            return;
+        }
         float power = Mth.clamp(effectivePower(mc.player), 0.0F, 1.0F);
-        if (power < 0.14F && burstTicks <= 0) {
+        boolean lurkLowRes = lurkHideHudTicks > 0 && burstTicks == 0;
+        if (power < 0.14F && burstTicks <= 0 && !lurkLowRes) {
             return;
         }
 
@@ -569,6 +868,8 @@ public final class DreamGazerClientFX {
             pixelScale = (elapsed < BURST_ACTIVE_END)
                     ? (elapsed > 36 ? 8 : 6)
                     : Math.max(3, 6 - (elapsed - BURST_ACTIVE_END) / 6);
+        } else if (lurkLowRes && power < 0.34F) {
+            pixelScale = 2;
         } else if (power >= 0.80F) {
             pixelScale = 6;
         } else if (power >= 0.58F) {
@@ -656,12 +957,119 @@ public final class DreamGazerClientFX {
         }
     }
 
+    private static void renderHallucinationMirage(RenderLevelStageEvent event, Minecraft mc) {
+        ensureMirageModel();
+        if (mirageRoot == null || miragePos == null || mc.player == null) {
+            return;
+        }
+        float partialTick = event.getPartialTick();
+        float age = tickCounter + partialTick;
+        float elapsed = mirageMaxLifeTicks - mirageLifeTicks;
+        float fadeIn = Mth.clamp(elapsed / 10.0F, 0.0F, 1.0F);
+        float fadeOut = Mth.clamp(mirageLifeTicks / 12.0F, 0.0F, 1.0F);
+        float flicker = mirageSpottedTicks > 0
+                ? (((tickCounter & 1) == 0) ? 0.92F : 0.35F)
+                : (0.85F + 0.15F * Mth.sin(age * 0.65F));
+        float alpha = Mth.clamp(0.76F * fadeIn * fadeOut * flicker, 0.0F, 0.90F);
+        if (alpha <= 0.03F) {
+            return;
+        }
+
+        // 复刻 DreamGazerModel 异轴乱转与微抖动画（零调用 setupAnim(null) 防 NPE）
+        mirageCore.resetPose();
+        mirageRingA.resetPose();
+        mirageRingB.resetPose();
+        mirageRingC.resetPose();
+        mirageF1.resetPose();
+        mirageF2.resetPose();
+        mirageF3.resetPose();
+        mirageF4.resetPose();
+        mirageF5.resetPose();
+        mirageF6.resetPose();
+
+        float stare = mirageSpottedTicks > 0 ? 1.0F : 0.55F;
+        float bob = Mth.sin(age * 0.085F) * 1.15F;
+        float jitter = stare * 0.09F;
+        float spd = 1.0F + stare * 2.4F;
+        mirageCore.y += bob;
+        mirageCore.yRot += Mth.sin(age * 0.72F) * jitter;
+        mirageCore.xRot += Mth.cos(age * 0.61F) * jitter;
+
+        mirageRingA.y += bob * 0.85F;
+        mirageRingA.xRot += age * 0.023F * spd;
+        mirageRingA.yRot += age * 0.037F * spd;
+        mirageRingA.zRot += age * 0.014F * spd;
+
+        mirageRingB.y += bob * 1.05F;
+        mirageRingB.xRot -= age * 0.029F * spd;
+        mirageRingB.yRot += age * 0.019F * spd;
+        mirageRingB.zRot -= age * 0.041F * spd;
+
+        mirageRingC.y += bob * 0.75F;
+        mirageRingC.xRot += age * 0.043F * spd;
+        mirageRingC.yRot -= age * 0.031F * spd;
+
+        mirageF1.y += Mth.sin(age * 0.11F + 0.4F) * 1.4F;
+        mirageF2.y += Mth.sin(age * 0.09F + 1.9F) * 1.6F;
+        mirageF3.y += Mth.sin(age * 0.13F + 3.1F) * 1.3F;
+        mirageF4.y += Mth.sin(age * 0.10F + 4.2F) * 1.5F;
+        mirageF5.y += Mth.sin(age * 0.12F + 2.3F) * 1.4F;
+        mirageF6.y += Mth.sin(age * 0.08F + 5.0F) * 1.6F;
+        mirageF1.yRot += age * 0.04F * spd;
+        mirageF2.yRot -= age * 0.035F * spd;
+        mirageF3.zRot += age * 0.03F * spd;
+        mirageF4.xRot += age * 0.032F * spd;
+        mirageF5.yRot += age * 0.028F * spd;
+        mirageF6.zRot -= age * 0.045F * spd;
+
+        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 mirageCenter = miragePos.add(0.0D, 0.75D, 0.0D);
+        Vec3 toPlayer = mc.player.getEyePosition(partialTick).subtract(mirageCenter);
+        float yawToPlayer = (float) (Mth.atan2(toPlayer.z, toPlayer.x) * (180.0D / Math.PI)) - 90.0F;
+        float shakeX = mirageSpottedTicks > 0 ? ((hash(tickCounter * 41) % 3) - 1) * 0.08F : 0.0F;
+        float ghostShift = ((tickCounter & 2) == 0 ? 0.09F : -0.09F);
+
+        PoseStack pose = event.getPoseStack();
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+
+        // 1) 主体半透明冷紫暗红幻影
+        pose.pushPose();
+        pose.translate(miragePos.x - cam.x + shakeX, miragePos.y - cam.y, miragePos.z - cam.z);
+        pose.mulPose(Axis.YP.rotationDegrees(180.0F - yawToPlayer));
+        pose.scale(-1.0F, -1.0F, 1.0F);
+        pose.translate(0.0F, -1.501F, 0.0F);
+        VertexConsumer bodyVc = buffers.getBuffer(RenderType.entityTranslucent(GAZER_ENTITY_TEX));
+        mirageRoot.render(pose, bodyVc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+                0.96F, 0.80F, 0.92F, alpha);
+        // 2) 自发光眼纹层
+        VertexConsumer glowVc = buffers.getBuffer(RenderType.entityTranslucentEmissive(GAZER_ENTITY_GLOW_TEX));
+        mirageRoot.render(pose, glowVc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+                1.0F, 0.84F, 0.94F, Mth.clamp(alpha * 0.92F, 0.0F, 1.0F));
+        pose.popPose();
+
+        // 3) 极轻偏置 ±0.09 格暗红重影
+        pose.pushPose();
+        pose.translate(miragePos.x - cam.x + ghostShift, miragePos.y - cam.y, miragePos.z - cam.z);
+        pose.mulPose(Axis.YP.rotationDegrees(180.0F - yawToPlayer));
+        pose.scale(-1.0F, -1.0F, 1.0F);
+        pose.translate(0.0F, -1.501F, 0.0F);
+        VertexConsumer ghostVc = buffers.getBuffer(RenderType.entityTranslucent(GAZER_ENTITY_TEX));
+        mirageRoot.render(pose, ghostVc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+                0.95F, 0.16F, 0.24F, alpha * 0.24F);
+        pose.popPose();
+
+        buffers.endBatch();
+    }
+
     /**
-     * 2) 跳杀专用 HUD 抢占层（等效 F1）：隐藏全部原版与模组 HUD，并绘制血红渐染 + 巨眼裂口序列帧 + 满屏血红文字。
+     * 2) 潜伏空屏与跳杀专用 HUD 抢占层（等效 F1）：潜伏期纯空屏隐去全部 HUD；跳杀期叠加血红渐染 + 低清巨眼裂口 + 满屏血红文字。
      */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onRenderGuiPre(RenderGuiEvent.Pre event) {
         if (burstTicks <= 0) {
+            if (lurkHideHudTicks > 0) {
+                event.setCanceled(true);
+            }
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -760,7 +1168,7 @@ public final class DreamGazerClientFX {
     /** 3) 常规期屏幕覆盖层：克制扫描线/冷黑暗角 + 边缘雪花 + 无边框随机位置文字。 */
     @SubscribeEvent
     public static void onRenderOverlay(RenderGuiEvent.Post event) {
-        if (burstTicks > 0) {
+        if (isHudHiddenByGazer()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -769,7 +1177,7 @@ public final class DreamGazerClientFX {
             return;
         }
         float power = Mth.clamp(effectivePower(player), 0.0F, 1.0F);
-        if (power <= 0.02F && ACTIVE_TEXTS.isEmpty()) {
+        if (power <= 0.02F && ACTIVE_TEXTS.isEmpty() && eyeFlashTicks <= 0) {
             return;
         }
         GuiGraphics g = event.getGuiGraphics();
@@ -829,6 +1237,16 @@ public final class DreamGazerClientFX {
                 for (TextStamp st : ACTIVE_TEXTS) {
                     drawTextStamp(g, mc.font, w, h, st, isZh, 0.0F, 1.0F);
                 }
+            }
+
+            // V4.2 B. 极速微闪粗像素屏幕眼影（快到怀疑是不是眼花）
+            if (eyeFlashTicks > 0 && eyeFlashMaxTicks > 0) {
+                float frac = eyeFlashTicks / (float) eyeFlashMaxTicks;
+                float flashAlpha = Mth.clamp(0.18F + 0.16F * frac, 0.10F, 0.34F);
+                int fSize = Math.round(Math.min(w, h) * eyeFlashScale);
+                int fx = Math.round(w * eyeFlashNx) - fSize / 2;
+                int fy = Math.round(h * eyeFlashNy) - fSize / 2;
+                drawJumpscareEye(g, fx, fy, fSize, eyeFlashFrame, 0.35F, flashAlpha);
             }
         } finally {
             // 严禁调用 disableBlend()，以免污染后续 Jade/小地图等 HUD 混合状态

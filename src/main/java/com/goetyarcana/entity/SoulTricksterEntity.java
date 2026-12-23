@@ -187,7 +187,8 @@ public final class SoulTricksterEntity extends Mob {
 
     private boolean eligible(LivingEntity target) {
         return target != null && target.isAlive() && target.level() == level() && distanceToSqr(target) < 32 * 32
-                && !target.isSpectator() && !(target instanceof Player p && p.isCreative());
+                && !target.isSpectator() && !(target instanceof Player p
+                && (p.isCreative() || DreamGazerEntity.isPlayerInJumpscareProtection(p)));
     }
 
     private void findInterest(ServerLevel server) {

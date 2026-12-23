@@ -1,5 +1,6 @@
 package com.goetyarcana.entity;
 
+import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.network.DreamAbyssFxPacket;
 import com.goetyarcana.registry.ModEffects;
 import com.goetyarcana.registry.ModSounds;
@@ -16,12 +17,67 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
+import net.minecraftforge.event.entity.living.LivingKnockBackEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 // Natural spawning and the supplied MobRenderer require a Mob. Its health never participates in combat.
 public final class DreamGazerEntity extends Mob {
+    private static final Map<UUID, Long> JUMPSCARE_PROTECT_UNTIL = new ConcurrentHashMap<>();
+
+    public static boolean isPlayerInJumpscareProtection(Player player) {
+        Long until = JUMPSCARE_PROTECT_UNTIL.get(player.getUUID());
+        if (until == null) return false;
+        if (player.level().getGameTime() < until) return true;
+        JUMPSCARE_PROTECT_UNTIL.remove(player.getUUID(), until);
+        return false;
+    }
+
+    public static void clearJumpscareProtection(Player player) {
+        JUMPSCARE_PROTECT_UNTIL.remove(player.getUUID());
+    }
+
+    @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID)
+    public static final class JumpscareProtectionEvents {
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public static void onAttack(LivingAttackEvent event) {
+            if (event.getEntity() instanceof ServerPlayer player && isPlayerInJumpscareProtection(player)
+                    && !event.getSource().is(DamageTypes.GENERIC_KILL)
+                    && !event.getSource().is(DamageTypes.FELL_OUT_OF_WORLD)) event.setCanceled(true);
+        }
+
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public static void onKnockBack(LivingKnockBackEvent event) {
+            if (event.getEntity() instanceof ServerPlayer player && isPlayerInJumpscareProtection(player))
+                event.setCanceled(true);
+        }
+
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        public static void onTarget(LivingChangeTargetEvent event) {
+            if (event.getNewTarget() instanceof ServerPlayer player && isPlayerInJumpscareProtection(player))
+                event.setNewTarget(null);
+        }
+
+        @SubscribeEvent
+        public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+            clearJumpscareProtection(event.getEntity());
+        }
+
+        @SubscribeEvent
+        public static void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent event) {
+            clearJumpscareProtection(event.getEntity());
+        }
+    }
+
     // Keep the deadline with the player so it survives relogs and cannot leak across saves.
     private static final String POST_HAUNT_COOLDOWN = "goetyarcana.post_haunt_until";
 
@@ -50,6 +106,8 @@ public final class DreamGazerEntity extends Mob {
     private UUID targetPlayer;
     private boolean lurkArmed;
     private float lurkArmedYaw;
+    private Vec3 lastTrackedPlayerPos;
+    private int highSpeedTicks, escapeCheckCooldown;
 
     public DreamGazerEntity(EntityType<? extends DreamGazerEntity> type, Level level) {
         super(type, level);
@@ -85,6 +143,39 @@ public final class DreamGazerEntity extends Mob {
 
     @Override public void travel(Vec3 input) { setDeltaMovement(Vec3.ZERO); }
 
+    // Also release the HUD if peaceful mode or an external command ends a haunt early.
+    @Override public void remove(RemovalReason reason) {
+        if (!isRemoved() && stage != Stage.IDLE && stage != Stage.JUMPSCARE && level() instanceof ServerLevel server) {
+            ServerPlayer player = server.getServer().getPlayerList().getPlayer(targetPlayer);
+            if (player != null) signal(player, -1, 3);
+        }
+        super.remove(reason);
+    }
+
+    private boolean tryHighSpeedEscape(ServerPlayer player) {
+        Vec3 current = player.position();
+        double speed = current.distanceTo(lastTrackedPlayerPos);
+        lastTrackedPlayerPos = current;
+        if (escapeCheckCooldown > 0) escapeCheckCooldown--;
+        if (speed < 0.48) {
+            highSpeedTicks = Math.max(0, highSpeedTicks - 2);
+            return false;
+        }
+        if (++highSpeedTicks < 20 || escapeCheckCooldown > 0) return false;
+        escapeCheckCooldown = 20;
+        float chance = speed >= 1.05 ? 0.55F : speed >= 0.70 ? 0.38F : 0.22F;
+        if (random.nextFloat() >= chance) return false;
+        discard();
+        player.playNotifySound(ModSounds.DREAM_GAZER_VANISH.get(), getSoundSource(), 0.75F, 1.08F);
+        return true;
+    }
+
+    private void clearNearbyAggro(ServerPlayer player, double radius) {
+        for (Mob mob : level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(radius))) {
+            if (mob != this && mob.getTarget() == player) mob.setTarget(null);
+        }
+    }
+
     @Override public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport) {
         // Snap position changes, including short relative packets. Keep normal rotation interpolation.
         if (distanceToSqr(x, y, z) > 0.0001) {
@@ -115,6 +206,7 @@ public final class DreamGazerEntity extends Mob {
             discard();
             return;
         }
+        if (stage != Stage.JUMPSCARE && tryHighSpeedEscape(player)) return;
         stageTicks++;
         switch (stage) {
             case STALKING -> tickStalking(player);
@@ -122,6 +214,7 @@ public final class DreamGazerEntity extends Mob {
             case PRESSURE -> tickPressure(player);
             case LURKING -> tickLurking(player);
             case JUMPSCARE -> {
+                if (stageTicks % 10 == 0) clearNearbyAggro(player, 16);
                 if (stageTicks >= 86) discard();
             }
         }
@@ -158,6 +251,7 @@ public final class DreamGazerEntity extends Mob {
                 if (other != this) other.discard();
             }
             targetPlayer = focus.getUUID();
+            lastTrackedPlayerPos = focus.position();
             watching.clear();
             stage = Stage.STALKING;
             stageTicks = 0;
@@ -268,8 +362,8 @@ public final class DreamGazerEntity extends Mob {
             lurkArmed = true;
             lurkArmedYaw = player.getYRot();
         }
-        if (stageTicks == 150 || stageTicks == 240) signal(player, 20, 3);
-        if (lurkArmed && (Math.abs(Mth.wrapDegrees(player.getYRot() - lurkArmedYaw)) >= 55F || stageTicks >= 360))
+        if (stageTicks == 150) signal(player, 20, 3);
+        if (lurkArmed && (Math.abs(Mth.wrapDegrees(player.getYRot() - lurkArmedYaw)) >= 55F || stageTicks >= 200))
             jumpscare(player);
     }
 
@@ -284,6 +378,9 @@ public final class DreamGazerEntity extends Mob {
     private void jumpscare(ServerPlayer player) {
         stage = Stage.JUMPSCARE;
         stageTicks = 0;
+        fading = 0;
+        JUMPSCARE_PROTECT_UNTIL.put(player.getUUID(), level().getGameTime() + 96L);
+        clearNearbyAggro(player, 24);
         setInvisible(true);
         new DreamAbyssFxPacket(3, new BlockPos(100, 1, 0), true).send(player);
         player.playNotifySound(ModSounds.DREAM_GAZER_JUMPSCARE.get(), getSoundSource(), 1, 1);
