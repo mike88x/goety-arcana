@@ -273,6 +273,14 @@ public final class DreamGazerEntity extends Mob {
             jumpscare(player);
     }
 
+    /** Dev only: jump straight to the jumpscare from any living DreamGazer. */
+    public void devTriggerJumpscare(ServerPlayer player) {
+        if (!(level() instanceof ServerLevel server) || player.level() != server || isRemoved()) return;
+        targetPlayer = player.getUUID();
+        watching.clear();
+        jumpscare(player);
+    }
+
     private void jumpscare(ServerPlayer player) {
         stage = Stage.JUMPSCARE;
         stageTicks = 0;

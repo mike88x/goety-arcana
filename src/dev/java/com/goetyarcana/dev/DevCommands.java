@@ -5,6 +5,7 @@ import com.goetyarcana.event.DreamAbyssTravel;
 import com.goetyarcana.network.DreamAbyssFxPacket;
 import com.goetyarcana.registry.ModBlocks;
 import com.goetyarcana.entity.SanctumGuardianEntity;
+import com.goetyarcana.entity.DreamGazerEntity;
 import com.goetyarcana.entity.SoulBulwarkEntity;
 import com.goetyarcana.entity.SoulCantorEntity;
 import com.goetyarcana.registry.ModEntities;
@@ -62,6 +63,24 @@ public final class DevCommands {
                         .then(Commands.literal("tp_dream_abyss").executes(ctx ->
                                 DreamAbyssTravel.devEnter(ctx.getSource().getPlayerOrException()) ? 1
                                         : fail(ctx.getSource(), "[ARCA] 请检查寂梦魂渊维度与归返台落点")))
+                        .then(Commands.literal("gazer_scare").executes(ctx -> {
+                            var player = ctx.getSource().getPlayerOrException();
+                            var server = player.serverLevel();
+                            DreamGazerEntity gazer = server.getEntitiesOfClass(DreamGazerEntity.class,
+                                            player.getBoundingBox().inflate(64), e -> e.isAlive() && !e.isRemoved())
+                                    .stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(player))).orElse(null);
+                            boolean spawned = false;
+                            if (gazer == null) {
+                                gazer = ModEntities.DREAM_GAZER.get().create(server);
+                                if (gazer == null) return fail(ctx.getSource(), "[ARCA] 无法生成凝视者");
+                                Vec3 front = player.getLookAngle();
+                                gazer.setPos(player.getX() + front.x * 6, player.getY(), player.getZ() + front.z * 6);
+                                server.addFreshEntity(gazer);
+                                spawned = true;
+                            }
+                            gazer.devTriggerJumpscare(player);
+                            return msg(ctx.getSource(), "[ARCA] 已直接触发凝视者跳杀" + (spawned ? "（已自动生成一只）" : ""));
+                        }))
                         .then(Commands.literal("rift_cutscene").executes(ctx -> {
                             var player = ctx.getSource().getPlayerOrException();
                             var origin = player.blockPosition();
