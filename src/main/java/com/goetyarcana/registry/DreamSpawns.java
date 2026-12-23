@@ -37,11 +37,11 @@ public final class DreamSpawns {
         event.register(ModEntities.DREAM_GAZER.get(), air, surface, DreamSpawns::aboveGround, replace);
         event.register(ModEntities.SOUL_TRICKSTER.get(), air, surface, DreamSpawns::aboveGround, replace);
         event.register(ModEntities.DREAM_MANTA.get(), air, surface, (type, level, reason, pos, rng) -> {
-            if (reason != MobSpawnType.NATURAL) return level.isEmptyBlock(pos);
+            if (reason != MobSpawnType.NATURAL && reason != MobSpawnType.CHUNK_GENERATION) return true;
             boolean sea = level.getBiome(pos).is(DreamJellyEntity.SEA);
             int base = sea ? level.getSeaLevel() : level.getHeight(surface, pos.getX(), pos.getZ());
             int gap = pos.getY() - base;
-            if (gap < (sea ? -8 : -2) || gap > 8) return false;
+            if (gap < (sea ? -32 : -4) || gap > (sea ? 24 : 18)) return false;
             if (!clearForManta(level, pos, sea) || !clearForManta(level, pos.above(), sea)) return false;
             return level.getEntitiesOfClass(DreamMantaEntity.class, new AABB(pos).inflate(80)).size() < 3;
         }, replace);
@@ -103,7 +103,7 @@ public final class DreamSpawns {
             }
         } else if (mob instanceof DreamMantaEntity) {
             int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, mob.getBlockX(), mob.getBlockZ());
-            int targetY = Math.max(level.getSeaLevel(), surface) + 3 + mob.getRandom().nextInt(5);
+            int targetY = Math.max(level.getSeaLevel(), surface) + 5 + mob.getRandom().nextInt(8);
             lift = Math.max(0, targetY - mob.getBlockY());
         } else return;
         var box = mob.getBoundingBox().move(0, lift, 0);

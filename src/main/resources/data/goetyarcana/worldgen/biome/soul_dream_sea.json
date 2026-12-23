@@ -26,13 +26,10 @@
     "ambient": [
       {
         "type": "goetyarcana:dream_jelly",
-        "weight": 18,
+        "weight": 16,
         "minCount": 2,
         "maxCount": 4
-      }
-    ],
-    "axolotls": [],
-    "creature": [
+      },
       {
         "type": "goetyarcana:dream_manta",
         "weight": 12,
@@ -40,6 +37,8 @@
         "maxCount": 2
       }
     ],
+    "axolotls": [],
+    "creature": [],
     "misc": [],
     "monster": [],
     "underground_water_creature": [],

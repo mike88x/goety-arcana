@@ -59,7 +59,7 @@ public final class ModEntities {
 
     public static final RegistryObject<EntityType<com.goetyarcana.entity.DreamMantaEntity>> DREAM_MANTA =
             ENTITY_TYPES.register("dream_manta", () -> EntityType.Builder
-                    .of(com.goetyarcana.entity.DreamMantaEntity::new, MobCategory.CREATURE).sized(1.9F, 0.85F)
+                    .of(com.goetyarcana.entity.DreamMantaEntity::new, MobCategory.AMBIENT).sized(1.9F, 0.85F)
                     .build(GoetyArcanaMod.MOD_ID + ":dream_manta"));
 
     public static final RegistryObject<EntityType<SanctumGateEntity>> SANCTUM_GATE =

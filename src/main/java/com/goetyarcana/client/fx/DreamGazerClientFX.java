@@ -26,6 +26,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
@@ -44,7 +46,7 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * 徊梦凝视者（dream_gazer）V4.2 客户端模拟恐怖引擎（零 Mixin / 零 Shader / 零镜头摇晃 / 零第三方库）。
+ * 徊梦凝视者（dream_gazer）V4.3 客户端模拟恐怖引擎（零 Mixin / 零 Shader / 零镜头摇晃 / 零第三方库）。
  *
  * <ol>
  *   <li>真实低分辨率像素化：在 {@code AFTER_LEVEL} 用原生 {@link TextureTarget} + {@code glBlitFramebuffer}
@@ -52,7 +54,7 @@ import java.util.List;
  *   <li>等效 F1 跳杀隐蔽：潜伏期与跳杀期通过 {@link RenderHandEvent} 与 {@link RenderGuiEvent.Pre}（HIGHEST）
  *       隐藏手部及全部原版/模组 HUD；潜伏空屏期等待转头或 10s 超时后再爆出巨眼，逃脱时即时恢复；</li>
  *   <li>低分辨率巨眼裂口・复眼獠牙 8 帧跳杀（4.30s）：无圆饼底盘，F0(96)→F6(64) 渐进低清崩坏 + 34 条避中心复眼红字；</li>
- *   <li>Debuff 三重纯客户端凝视者幻觉（V4.2）：3D 眼角/背后幻影直视即闪雪花蒸发 + 2D 粗像素微闪眼影 + 3D 侧后方幻听联动刷背影；</li>
+ *   <li>Debuff 三重纯客户端凝视者幻觉（V4.3）：{@code AFTER_PARTICLES} 眼角视野内 3D 幻影（随抬头高度，直视停顿 0.35~0.55s 蒸发）+ 2D 微闪眼影 + 3D 侧后方幻听；</li>
  *   <li>音频失真联动与 HUD 状态隔离：潜伏死寂 + 2.6s 耳鸣静默窗，严禁调用 {@code disableBlend()}。</li>
  * </ol>
  */
@@ -158,7 +160,8 @@ public final class DreamGazerClientFX {
     private static int mirageLifeTicks = 0;
     private static int mirageMaxLifeTicks = 0;
     private static int mirageSpottedTicks = 0;
-    private static int mirageCooldownTicks = 120;
+    private static boolean hallucinationsActive;
+    private static int mirageCooldownTicks;
 
     private static int eyeFlashTicks = 0;
     private static int eyeFlashMaxTicks = 0;
@@ -309,11 +312,12 @@ public final class DreamGazerClientFX {
     }
 
     private static void clearHallucinations() {
+        hallucinationsActive = false;
         miragePos = null;
         mirageLifeTicks = 0;
         mirageMaxLifeTicks = 0;
         mirageSpottedTicks = 0;
-        mirageCooldownTicks = 180 + nextRandInt(181);
+        mirageCooldownTicks = 60 + nextRandInt(51);
         eyeFlashTicks = 0;
         eyeFlashMaxTicks = 0;
         eyeFlashCooldownTicks = 240 + nextRandInt(241);
@@ -583,6 +587,11 @@ public final class DreamGazerClientFX {
         }
     }
 
+    private static boolean mirageVisible(Minecraft mc, Player player, Vec3 center) {
+        return mc.level.clip(new ClipContext(player.getEyePosition(), center, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS;
+    }
+
     private static boolean spawnMirage(Minecraft mc, Player player, boolean forceBehind) {
         if (mc.level == null || mirageModelFailed) {
             return false;
@@ -590,19 +599,25 @@ public final class DreamGazerClientFX {
         Vec3 eye = player.getEyePosition();
         Vec3 forward = Vec3.directionFromRotation(0.0F, player.getYRot());
         for (int attempt = 0; attempt < 10; attempt++) {
-            boolean behind = forceBehind || (nextRandInt(100) < 30);
+            boolean behind = forceBehind || (nextRandInt(100) < 25);
             float sign = (nextRandInt(2) == 0) ? 1.0F : -1.0F;
             float angleDeg = behind
                     ? sign * (135.0F + nextRandFloat() * 40.0F)
-                    : sign * (34.0F + nextRandFloat() * 28.0F);
-            double dist = 10.0D + nextRandFloat() * 10.0D;
+                    : sign * (22.0F + nextRandFloat() * 18.0F);
+            double dist = 8.0D + nextRandFloat() * 7.0D;
             Vec3 offset = forward.yRot((float) Math.toRadians(angleDeg)).scale(dist);
-            double ty = Math.max(player.getY() + 0.6D, eye.y - 0.6D + (nextRandFloat() - 0.35F) * 3.0D);
+            double lookYOffset = player.getLookAngle().y * dist * 0.65D;
+            double ty = Mth.clamp(
+                    eye.y + lookYOffset + (nextRandFloat() - 0.45F) * 2.4D,
+                    player.getY() + 0.6D,
+                    eye.y + 8.5D
+            );
             Vec3 candidate = new Vec3(eye.x + offset.x, ty, eye.z + offset.z);
             BlockPos bp = BlockPos.containing(candidate);
             if (mc.level.hasChunkAt(bp)
                     && mc.level.isEmptyBlock(bp)
-                    && mc.level.isEmptyBlock(bp.above())) {
+                    && mc.level.isEmptyBlock(bp.above())
+                    && mirageVisible(mc, player, candidate.add(0, 0.75D, 0))) {
                 miragePos = candidate;
                 mirageMaxLifeTicks = 130 + nextRandInt(70);
                 mirageLifeTicks = mirageMaxLifeTicks;
@@ -617,10 +632,14 @@ public final class DreamGazerClientFX {
     private static void tickHallucinations(Minecraft mc, Player player) {
         if (player == null || mc.level == null || mc.isPaused()
                 || isHudHiddenByGazer() || !hasDreamGlitchDebuff(player)) {
-            if (miragePos != null || eyeFlashTicks > 0) {
+            if (hallucinationsActive) {
                 clearHallucinations();
             }
             return;
+        }
+        if (!hallucinationsActive) {
+            clearHallucinations();
+            hallucinationsActive = true;
         }
 
         if (!hallucSoundsLookedUp && tickCounter % 40 == 0) {
@@ -646,22 +665,19 @@ public final class DreamGazerClientFX {
                 miragePos = null;
                 mirageLifeTicks = 0;
                 mirageSpottedTicks = 0;
-                mirageCooldownTicks = 180 + nextRandInt(180);
+                mirageCooldownTicks = 120 + nextRandInt(141);
             } else {
                 Vec3 dir = mirageCenter.subtract(player.getEyePosition()).normalize();
                 double dot = player.getLookAngle().normalize().dot(dir);
-                if (dot > 0.89D && mirageSpottedTicks == 0
-                        && mc.level.clip(new net.minecraft.world.level.ClipContext(player.getEyePosition(), mirageCenter,
-                        net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE,
-                        player)).getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
-                    mirageSpottedTicks = 4 + nextRandInt(4); // 0.20~0.35s 刚好心头一紧
+                if (dot > 0.88D && mirageSpottedTicks == 0 && mirageVisible(mc, player, mirageCenter)) {
+                    mirageSpottedTicks = 7 + nextRandInt(5); // 0.35~0.55s
                 } else if (mirageSpottedTicks > 0) {
                     mirageSpottedTicks--;
                     if (mirageSpottedTicks == 0) {
                         Vec3 vanishAt = mirageCenter;
                         miragePos = null;
                         mirageLifeTicks = 0;
-                        mirageCooldownTicks = 180 + nextRandInt(180);
+                        mirageCooldownTicks = 120 + nextRandInt(141);
                         glitchIntensity = Math.max(glitchIntensity, 0.72F);
                         holdTicks = Math.max(holdTicks, 8);
                         if (cachedVanishSound != null) {
@@ -675,12 +691,8 @@ public final class DreamGazerClientFX {
                 }
             }
         } else {
-            if (mirageCooldownTicks > 0) {
-                mirageCooldownTicks--;
-            } else {
-                if (!spawnMirage(mc, player, false)) {
-                    mirageCooldownTicks = 60 + nextRandInt(60);
-                }
+            if (--mirageCooldownTicks <= 0 && !spawnMirage(mc, player, false)) {
+                mirageCooldownTicks = 60 + nextRandInt(60);
             }
         }
 
@@ -840,14 +852,14 @@ public final class DreamGazerClientFX {
         }
     }
 
-    /** 1) AFTER_ENTITIES 绘制 3D 凝视者幻影；AFTER_LEVEL 降低 3D 世界分辨率 + VHS 水平切片（绝不糊 HUD/小地图/物品栏）。 */
+    /** 1) AFTER_PARTICLES 绘制 3D 凝视者幻影；AFTER_LEVEL 降低 3D 世界分辨率 + VHS 水平切片（绝不糊 HUD/小地图/物品栏）。 */
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) {
             return;
         }
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             if (miragePos != null && !isHudHiddenByGazer()) {
                 renderHallucinationMirage(event, mc);
             }

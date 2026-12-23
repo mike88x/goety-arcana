@@ -113,6 +113,16 @@ public final class DreamMantaEntity extends Mob {
         return Double.POSITIVE_INFINITY;
     }
 
+    private double groundOrWaterGap() {
+        for (int i = 0; i <= 14; i++) {
+            BlockPos pos = blockPosition().below(i);
+            if (level().getFluidState(pos).is(FluidTags.WATER)
+                    || !level().getBlockState(pos).getCollisionShape(level(), pos).isEmpty())
+                return getY() - pos.getY() - 1;
+        }
+        return getY() - level().getSeaLevel();
+    }
+
     @Override public void travel(Vec3 input) {
         if (!isControlledByLocalInstance() || !isAlive()) return;
         boolean landing = entityData.get(LANDING);
@@ -132,9 +142,13 @@ public final class DreamMantaEntity extends Mob {
             if (tickCount % 80 == 1 || horizontalCollision) course = random.nextFloat() * 360;
             setYRot(Mth.rotLerp(0.08F, getYRot(), course));
             boolean wild = entityData.get(OWNER).isEmpty();
-            horizontal = Vec3.directionFromRotation(0, getYRot()).scale(wild ? 0.08 : 0);
-            if (wild && !sea && !landing && !level().noCollision(this, getBoundingBox().move(0, -1.2, 0)))
-                lift = 0.08;
+            horizontal = Vec3.directionFromRotation(0, getYRot()).scale(wild ? 0.10 : 0);
+            if (wild && !landing) {
+                double alt = groundOrWaterGap();
+                if (alt < 6.0) lift = 0.08;
+                else if (alt > 10.0) lift = -0.05;
+                else lift = 0.02 * Math.sin(tickCount * 0.06);
+            }
         }
         if (landing) lift = gap <= 1 ? Math.max(0, lift) : -0.16;
         yBodyRot = yHeadRot = getYRot();
