@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.*;
@@ -37,10 +38,15 @@ public final class DreamJellyEntity extends Mob {
     @Override protected SoundEvent getAmbientSound() { return ModSounds.DREAM_JELLY_PULSE.get(); }
     @Override public boolean checkSpawnObstruction(LevelReader level) { return level.isUnobstructed(this); }
 
+    // Level#getSeaLevel returns 63 in 1.20.1, but the abyss generator fills water only below Y=62.
+    public static int seaLevel(ServerLevelAccessor level) {
+        return level.getLevel().getChunkSource().getGenerator().getSeaLevel();
+    }
+
     public static boolean canSpawn(EntityType<? extends Mob> type, ServerLevelAccessor level,
                                    MobSpawnType reason, BlockPos pos, RandomSource random) {
         if (reason != MobSpawnType.NATURAL && reason != MobSpawnType.CHUNK_GENERATION) return true;
-        int sea = level.getSeaLevel();
+        int sea = seaLevel(level);
         if (pos.getY() < sea - 28 || pos.getY() > sea + 12 || !level.hasChunkAt(pos)
                 || !level.getBiome(pos).is(SEA)) return false;
         if (!level.getBlockState(pos.atY(sea - 1)).is(Blocks.WATER)
@@ -48,8 +54,7 @@ public final class DreamJellyEntity extends Mob {
         return level.getEntitiesOfClass(DreamJellyEntity.class, new AABB(pos).inflate(48)).size() < 8;
     }
 
-    private static boolean overSea(LevelReader level, BlockPos pos) {
-        int sea = level.getSeaLevel();
+    private static boolean overSea(LevelReader level, BlockPos pos, int sea) {
         if (pos.getY() < sea - 3 || pos.getY() > sea + 10 || !level.hasChunkAt(pos)
                 || !level.getBiome(pos).is(SEA)) return false;
         for (int y = sea - 1; y >= Math.min(sea - 1, pos.getY()); y--) {
@@ -62,17 +67,18 @@ public final class DreamJellyEntity extends Mob {
     }
 
     @Override public void travel(Vec3 input) {
-        if (level().isClientSide || !isAlive()) return;
-        boolean safe = overSea(level(), blockPosition());
+        if (!(level() instanceof ServerLevel server) || !isAlive()) return;
+        int sea = seaLevel(server);
+        boolean safe = overSea(server, blockPosition(), sea);
         if (safe) lastSea = position();
-        if (!safe && lastSea != null && overSea(level(), BlockPos.containing(lastSea))) {
+        if (!safe && lastSea != null && overSea(server, BlockPos.containing(lastSea), sea)) {
             destination = lastSea;
         } else if (destination == null || tickCount % 100 == 0 || distanceToSqr(destination) < 1) {
             destination = lastSea;
             for (int i = 0; i < 8; i++) {
                 BlockPos p = blockPosition().offset(random.nextInt(17) - 8, 0, random.nextInt(17) - 8)
-                        .atY(level().getSeaLevel() + 2 + random.nextInt(7));
-                if (overSea(level(), p)) {
+                        .atY(sea + 2 + random.nextInt(7));
+                if (overSea(server, p, sea)) {
                     destination = Vec3.atCenterOf(p);
                     break;
                 }
@@ -84,10 +90,10 @@ public final class DreamJellyEntity extends Mob {
         }
         Vec3 drift = destination.subtract(position()).normalize().scale(0.065)
                 .add(0, 0.026 * Math.sin(tickCount * 0.09), 0);
-        if (safe && !overSea(level(), BlockPos.containing(position().add(drift)))) {
+        if (safe && !overSea(server, BlockPos.containing(position().add(drift)), sea)) {
             drift = drift.reverse();
             destination = null;
-            if (!overSea(level(), BlockPos.containing(position().add(drift)))) drift = Vec3.ZERO;
+            if (!overSea(server, BlockPos.containing(position().add(drift)), sea)) drift = Vec3.ZERO;
         }
         setDeltaMovement(drift);
         move(MoverType.SELF, drift);

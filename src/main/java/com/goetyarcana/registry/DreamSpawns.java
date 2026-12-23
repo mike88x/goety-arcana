@@ -86,8 +86,10 @@ public final class DreamSpawns {
         if (event.getSpawnType() != MobSpawnType.NATURAL && !airChunkSpawn) return;
         var level = event.getLevel();
         int lift;
-        if (mob instanceof DreamJellyEntity && mob.getBlockY() <= level.getSeaLevel() + 1) {
-            int targetY = level.getSeaLevel() + 2 + mob.getRandom().nextInt(7);
+        if (mob instanceof DreamJellyEntity) {
+            int sea = DreamJellyEntity.seaLevel(level);
+            if (mob.getBlockY() > sea + 1) return;
+            int targetY = sea + 2 + mob.getRandom().nextInt(7);
             lift = targetY - mob.getBlockY();
         } else if (mob instanceof DreamGazerEntity || mob instanceof SoulTricksterEntity) {
             lift = 1 + mob.getRandom().nextInt(2);
