@@ -199,15 +199,15 @@ public final class DreamAbyssSkyFX {
             float targetPitch = 1.0F;
             if (!fadingOut && d > 0.02F) {
                 // 半速深渊低鸣 + 双频 Wow & Flutter 磁带走音摇摆
-                float wow = Mth.sin(audioTick * 0.10F) * 0.055F * d;
-                float flutter = Mth.sin(audioTick * 1.07F) * 0.022F * d;
+                float wow = Mth.sin(audioTick * 0.11F) * 0.075F * d;
+                float flutter = Mth.sin(audioTick * 1.13F) * 0.032F * d;
                 targetPitch = Mth.clamp(1.0F - d * 0.48F + wow + flutter, 0.50F, 1.05F);
                 // 高恐惧期偶发 3~8 tick 磁带卡带失声抽搐
                 if (dropoutTicks > 0) {
                     dropoutTicks--;
                     effectiveTarget = 0.05F;
                     targetPitch = Math.max(0.46F, targetPitch - 0.10F);
-                } else if (d >= 0.35F && audioTick % 18 == 0 && this.random.nextFloat() < d * 0.38F) {
+                } else if (d >= 0.35F && audioTick % 14 == 0 && this.random.nextFloat() < d * 0.45F) {
                     dropoutTicks = 3 + this.random.nextInt(6);
                 }
             }

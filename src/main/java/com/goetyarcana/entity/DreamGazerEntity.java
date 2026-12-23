@@ -13,6 +13,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import java.util.HashMap;
@@ -21,6 +22,15 @@ import java.util.UUID;
 
 // Natural spawning and the supplied MobRenderer require a Mob. Its health never participates in combat.
 public final class DreamGazerEntity extends Mob {
+    // Keep the deadline with the player so it survives relogs and cannot leak across saves.
+    private static final String POST_HAUNT_COOLDOWN = "goetyarcana.post_haunt_until";
+
+    public static boolean isOnCooldown(Player player, long gameTime) {
+        var data = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        if (gameTime < data.getLong(POST_HAUNT_COOLDOWN)) return true;
+        data.remove(POST_HAUNT_COOLDOWN);
+        return false;
+    }
 
     /** Mob 默认返回 false；这两个敌对生物是 Mob 直系，需要显式声明才会在和平模式被清除。 */
     @Override
@@ -112,7 +122,7 @@ public final class DreamGazerEntity extends Mob {
             case PRESSURE -> tickPressure(player);
             case LURKING -> tickLurking(player);
             case JUMPSCARE -> {
-                if (stageTicks >= 64) discard();
+                if (stageTicks >= 86) discard();
             }
         }
     }
@@ -124,7 +134,7 @@ public final class DreamGazerEntity extends Mob {
         int longest = 0;
         for (ServerPlayer player : server.players()) {
             if (player.isSpectator() || !player.isAlive() || distanceToSqr(player) > 36 * 36
-                    || player.hasEffect(ModEffects.DREAM_GLITCH.get())) continue;
+                    || player.hasEffect(ModEffects.DREAM_GLITCH.get()) || isOnCooldown(player, server.getGameTime())) continue;
             if (!isPlayerLookingAtMe(player, 0.965)) continue;
             idle = 0;
             // Undo this tick's decay and add one for each player still watching.
@@ -269,7 +279,11 @@ public final class DreamGazerEntity extends Mob {
         setInvisible(true);
         new DreamAbyssFxPacket(3, new BlockPos(100, 1, 0), true).send(player);
         player.playNotifySound(ModSounds.DREAM_GAZER_JUMPSCARE.get(), getSoundSource(), 1, 1);
-        player.addEffect(new MobEffectInstance(ModEffects.DREAM_GLITCH.get(), 600 + random.nextInt(1801),
+        int duration = 600 + random.nextInt(1801);
+        var data = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        data.putLong(POST_HAUNT_COOLDOWN, level().getGameTime() + duration + 3600L + random.nextInt(2401));
+        player.getPersistentData().put(Player.PERSISTED_NBT_TAG, data);
+        player.addEffect(new MobEffectInstance(ModEffects.DREAM_GLITCH.get(), duration,
                 0, false, false, true), this);
     }
 }

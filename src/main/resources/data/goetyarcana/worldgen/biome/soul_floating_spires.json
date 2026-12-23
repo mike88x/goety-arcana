@@ -28,7 +28,7 @@
     "creature": [
       {
         "type": "goetyarcana:dream_manta",
-        "weight": 7,
+        "weight": 12,
         "minCount": 1,
         "maxCount": 2
       },
@@ -90,5 +90,6 @@
       "goetyarcana:dream_bloom_patch"
     ],
     []
-  ]
+  ],
+  "creature_spawn_probability": 0.35
 }

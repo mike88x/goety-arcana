@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 public final class DreamJellyEntity extends Mob {
-    private static final ResourceKey<Biome> SEA = ResourceKey.create(Registries.BIOME,
+    public static final ResourceKey<Biome> SEA = ResourceKey.create(Registries.BIOME,
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "soul_dream_sea"));
     private Vec3 destination;
     private Vec3 lastSea;

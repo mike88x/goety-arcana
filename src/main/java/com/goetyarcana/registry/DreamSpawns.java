@@ -3,9 +3,11 @@ package com.goetyarcana.registry;
 import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.entity.DreamGazerEntity;
 import com.goetyarcana.entity.DreamJellyEntity;
+import com.goetyarcana.entity.DreamMantaEntity;
 import com.goetyarcana.entity.SoulTricksterEntity;
 import com.goetyarcana.entity.DreamLandMob;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
@@ -34,10 +36,20 @@ public final class DreamSpawns {
         event.register(ModEntities.DREAM_JELLY.get(), air, surface, DreamJellyEntity::canSpawn, replace);
         event.register(ModEntities.DREAM_GAZER.get(), air, surface, DreamSpawns::aboveGround, replace);
         event.register(ModEntities.SOUL_TRICKSTER.get(), air, surface, DreamSpawns::aboveGround, replace);
-        event.register(ModEntities.DREAM_MANTA.get(), air, surface, (type, level, reason, pos, rng) ->
-                level.isEmptyBlock(pos) && pos.getY() >= level.getSeaLevel()
-                        && pos.getY() >= level.getHeight(surface, pos.getX(), pos.getZ())
-                        && pos.getY() <= level.getHeight(surface, pos.getX(), pos.getZ()) + 5, replace);
+        event.register(ModEntities.DREAM_MANTA.get(), air, surface, (type, level, reason, pos, rng) -> {
+            if (reason != MobSpawnType.NATURAL) return level.isEmptyBlock(pos);
+            boolean sea = level.getBiome(pos).is(DreamJellyEntity.SEA);
+            int base = sea ? level.getSeaLevel() : level.getHeight(surface, pos.getX(), pos.getZ());
+            int gap = pos.getY() - base;
+            if (gap < (sea ? -8 : -2) || gap > 8) return false;
+            if (!clearForManta(level, pos, sea) || !clearForManta(level, pos.above(), sea)) return false;
+            return level.getEntitiesOfClass(DreamMantaEntity.class, new AABB(pos).inflate(80)).size() < 3;
+        }, replace);
+    }
+
+    private static boolean clearForManta(ServerLevelAccessor level, BlockPos pos, boolean sea) {
+        return level.isEmptyBlock(pos) || (sea && level.getFluidState(pos).is(FluidTags.WATER)
+                && level.getBlockState(pos).getCollisionShape(level, pos).isEmpty());
     }
 
     private static boolean aboveGround(EntityType<?> type, ServerLevelAccessor level, MobSpawnType reason,
@@ -49,14 +61,16 @@ public final class DreamSpawns {
                 || !level.getFluidState(pos.below()).isEmpty()) return false;
         if (reason != MobSpawnType.NATURAL) return true;
         if (type == ModEntities.DREAM_GAZER.get()) {
-            if (rng.nextInt(14) != 0) return false;
+            if (rng.nextInt(40) != 0) return false;
+            long now = level.getLevel().getGameTime();
             AABB scanBox = new AABB(pos).inflate(160);
             for (DreamGazerEntity gazer : level.getEntitiesOfClass(DreamGazerEntity.class, scanBox)) {
                 if (gazer.isActiveHaunt() || gazer.blockPosition().distSqr(pos) <= 128 * 128) return false;
             }
             for (Player player : level.getEntitiesOfClass(Player.class, scanBox)) {
-                if (player.isAlive() && !player.isSpectator() && player.hasEffect(ModEffects.DREAM_GLITCH.get()))
-                    return false;
+                if (!player.isAlive() || player.isSpectator()) continue;
+                if (player.blockPosition().distSqr(pos) < 36 * 36 || player.hasEffect(ModEffects.DREAM_GLITCH.get())
+                        || DreamGazerEntity.isOnCooldown(player, now)) return false;
             }
             return true;
         }
@@ -66,8 +80,9 @@ public final class DreamSpawns {
     // Vanilla samples only up to the surface on flat terrain. Raise natural spawns before they enter the world.
     @SubscribeEvent
     public static void liftSpawn(MobSpawnEvent.FinalizeSpawn event) {
-        if (event.getSpawnType() != MobSpawnType.NATURAL) return;
         var mob = event.getEntity();
+        if (event.getSpawnType() != MobSpawnType.NATURAL
+                && !(mob instanceof DreamMantaEntity && event.getSpawnType() == MobSpawnType.CHUNK_GENERATION)) return;
         var level = event.getLevel();
         int lift;
         if (mob instanceof DreamJellyEntity && mob.getBlockY() == level.getSeaLevel()) {
@@ -79,6 +94,17 @@ public final class DreamSpawns {
             }
         } else if (mob instanceof DreamGazerEntity || mob instanceof SoulTricksterEntity) {
             lift = 1 + mob.getRandom().nextInt(2);
+            // A player on higher terrain can be closer after the final lift.
+            if (mob instanceof DreamGazerEntity && !level.getEntitiesOfClass(Player.class,
+                    mob.getBoundingBox().inflate(39), p -> p.isAlive() && !p.isSpectator()
+                            && p.distanceToSqr(mob.getX(), mob.getY() + lift, mob.getZ()) < 36 * 36).isEmpty()) {
+                event.setSpawnCancelled(true);
+                return;
+            }
+        } else if (mob instanceof DreamMantaEntity) {
+            int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, mob.getBlockX(), mob.getBlockZ());
+            int targetY = Math.max(level.getSeaLevel(), surface) + 3 + mob.getRandom().nextInt(5);
+            lift = Math.max(0, targetY - mob.getBlockY());
         } else return;
         var box = mob.getBoundingBox().move(0, lift, 0);
         if (level.noCollision(mob, box) && !level.containsAnyLiquid(box))

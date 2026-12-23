@@ -18,9 +18,12 @@ public abstract class DreamLandMob extends PathfinderMob {
         setPathfindingMalus(BlockPathTypes.WATER, -1);
     }
 
+    @Override public boolean removeWhenFarAway(double distanceSquared) { return false; }
+
     public static boolean canSpawn(EntityType<? extends DreamLandMob> type, ServerLevelAccessor level,
                                    MobSpawnType reason, BlockPos pos, RandomSource random) {
-        return level.getBlockState(pos.below()).is(ModBlocks.DREAM_TURF.get())
+        var below = level.getBlockState(pos.below());
+        return (below.is(ModBlocks.DREAM_TURF.get()) || below.is(ModBlocks.DREAM_STONE.get()))
                 && level.getFluidState(pos).isEmpty() && level.getFluidState(pos.above()).isEmpty();
     }
 

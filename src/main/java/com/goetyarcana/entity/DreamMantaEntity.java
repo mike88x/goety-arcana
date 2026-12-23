@@ -17,6 +17,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.phys.Vec3;
 import java.util.Optional;
 import java.util.UUID;
@@ -77,6 +78,11 @@ public final class DreamMantaEntity extends Mob {
         return getFirstPassenger() instanceof Player p ? p : null;
     }
 
+    @Override public boolean removeWhenFarAway(double distanceSquared) {
+        return entityData.get(OWNER).isEmpty() && distanceSquared > 160 * 160;
+    }
+
+    @Override public boolean checkSpawnObstruction(LevelReader level) { return level.isUnobstructed(this); }
     public boolean isGliding() { return !onGround() && !isInWater(); }
     @Override public boolean causeFallDamage(float distance, float multiplier, DamageSource source) { return false; }
     @Override public boolean canBreatheUnderwater() { return true; }

@@ -4,6 +4,7 @@ import com.Polarice3.Goety.utils.SEHelper;
 import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.registry.ModEffects;
 import com.goetyarcana.registry.ModSounds;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
 import net.minecraft.server.level.ServerLevel;
@@ -39,6 +40,7 @@ public final class SoulTricksterEntity extends Mob {
     private static final EntityDataAccessor<Boolean> PROVOKED =
             SynchedEntityData.defineId(SoulTricksterEntity.class, EntityDataSerializers.BOOLEAN);
     private final Map<UUID, Integer> stolen = new HashMap<>();
+    private int stealCount;
     private int hits, fleeTicks, energy, attackTime;
     private long lastHitTick;
     private UUID pursuer;
@@ -134,6 +136,7 @@ public final class SoulTricksterEntity extends Mob {
     @Override public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("Hits", hits);
+        tag.putInt("StealCount", stealCount);
         tag.putLong("LastHitTick", lastHitTick);
         tag.putInt("Flee", fleeTicks);
         if (pursuer != null) tag.putUUID("Pursuer", pursuer);
@@ -150,6 +153,7 @@ public final class SoulTricksterEntity extends Mob {
         removeEffect(ModEffects.VOID_BLAST_CURSE.get());
         removeEffect(ModEffects.EXECUTION.get());
         hits = tag.getInt("Hits");
+        stealCount = tag.getInt("StealCount");
         lastHitTick = tag.getLong("LastHitTick");
         fleeTicks = tag.getInt("Flee");
         entityData.set(FLEEING, fleeTicks > 0);
@@ -157,7 +161,14 @@ public final class SoulTricksterEntity extends Mob {
         if (tag.hasUUID("Pursuer")) pursuer = tag.getUUID("Pursuer");
         CompoundTag ledger = tag.getCompound("StolenSouls");
         stolen.clear();
-        for (String key : ledger.getAllKeys()) stolen.put(UUID.fromString(key), ledger.getInt(key));
+        int remaining = 100;
+        for (String key : ledger.getAllKeys()) {
+            int amount = Math.min(remaining, ledger.getInt(key));
+            if (amount > 0) {
+                stolen.put(UUID.fromString(key), amount);
+                remaining -= amount;
+            }
+        }
     }
 
     @Override public void die(DamageSource source) {
@@ -202,6 +213,10 @@ public final class SoulTricksterEntity extends Mob {
         return waypoint.subtract(position()).normalize().scale(0.075);
     }
 
+    private int totalStolen() {
+        return Math.min(100, stolen.values().stream().mapToInt(Integer::intValue).sum());
+    }
+
     private Vec3 approach(ServerPlayer p) {
         double eagerness = Math.min(1, energy / 500.0);
         double phase = (tickCount + getId() * 17.0) * 0.055;
@@ -215,10 +230,14 @@ public final class SoulTricksterEntity extends Mob {
         if (tickCount % 96 == 0 && distanceToSqr(p) < 16 && hasLineOfSight(p)) {
             playSound(ModSounds.SOUL_TRICKSTER_GIGGLE.get(), 0.55F, 1);
             int before = SEHelper.getSoulAmountInt(p);
-            if (before > 0 && stolen.getOrDefault(p.getUUID(), 0) < 10) {
-                SEHelper.decreaseSoulsNoDiscount(p, 1);
+            int step = Math.min(before, Math.min(100 - totalStolen(), Math.min(20, 2 + stealCount * 2)));
+            if (step > 0) {
+                SEHelper.decreaseSoulsNoDiscount(p, step);
                 int taken = before - SEHelper.getSoulAmountInt(p);
-                if (taken > 0) stolen.merge(p.getUUID(), taken, Integer::sum);
+                if (taken > 0) {
+                    stolen.merge(p.getUUID(), Math.min(step, taken), Integer::sum);
+                    stealCount++;
+                }
             }
         }
         // Take the short arc towards the moving waypoint instead of cutting through the player's face.
@@ -239,7 +258,13 @@ public final class SoulTricksterEntity extends Mob {
         Vec3 point = target.getEyePosition();
         if (cycle < 18) point = point.add(3 * Math.sin(tickCount * 0.1), 1.7, 3 * Math.cos(tickCount * 0.1));
         else if (cycle >= 27 && distanceToSqr(target) < 3 && hasLineOfSight(target) && attackTime == 0) {
-            target.hurt(damageSources().mobAttack(this), 1F);
+            float chance = 0.10F + 0.75F * (totalStolen() / 100F);
+            boolean pierce = random.nextFloat() < chance;
+            DamageSource damage = pierce ? damageSources().indirectMagic(this, this) : damageSources().mobAttack(this);
+            if (target.hurt(damage, 1F) && pierce && level() instanceof ServerLevel server) {
+                server.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, target.getX(),
+                        target.getY() + target.getBbHeight() * 0.6, target.getZ(), 4, 0.25, 0.25, 0.25, 0.04);
+            }
             attackTime = 18;
         }
         return point.subtract(position()).normalize().scale(0.42);

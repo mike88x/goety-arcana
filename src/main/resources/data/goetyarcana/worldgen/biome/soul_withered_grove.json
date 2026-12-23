@@ -90,5 +90,6 @@
       "goetyarcana:dream_bloom_patch"
     ],
     []
-  ]
+  ],
+  "creature_spawn_probability": 0.38
 }
