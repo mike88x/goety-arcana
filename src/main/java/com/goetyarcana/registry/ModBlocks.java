@@ -23,6 +23,25 @@ public final class ModBlocks {
     public static final DeferredRegister<Block> BLOCKS =
             DeferredRegister.create(ForgeRegistries.BLOCKS, GoetyArcanaMod.MOD_ID);
 
+    public static final RegistryObject<Block> SANCTUM_BARRIER = BLOCKS.register("sanctum_barrier",
+            () -> new com.goetyarcana.block.SanctumBarrierBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PURPLE)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .noOcclusion()
+                    .sound(SoundType.AMETHYST)
+                    .lightLevel(state -> 11)
+                    .isSuffocating((s, l, p) -> false)
+                    .isViewBlocking((s, l, p) -> false)));
+
+    public static final RegistryObject<Block> SANCTUM_SEAL_NODE = BLOCKS.register("sanctum_seal_node",
+            () -> new com.goetyarcana.block.SanctumSealNodeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.DEEPSLATE)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .sound(SoundType.DEEPSLATE_BRICKS)
+                    .lightLevel(state -> state.getValue(com.goetyarcana.block.SanctumSealNodeBlock.LIT) ? 14 : 4)));
+
     public static final RegistryObject<Block> DREAM_STONE = BLOCKS.register("dream_stone",
             () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.DEEPSLATE).strength(2, 6)
                     .sound(SoundType.DEEPSLATE).requiresCorrectToolForDrops()));

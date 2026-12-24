@@ -1,0 +1,103 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{\"title\": \"万法旧主残卷\", \"author\": \"无名抄录者\", \"pages\": [\"{\\\"text\\\": \\\"吾等筑起此三阶星殿，欲借苍月永夜束缚万法。\\\\n\\\\n西厅汇聚十方仪轨，东坊备下秘酿坩埚，唯循北阶登临之苍月终末星门不可擅开。\\\"}\", \"{\\\"text\\\": \\\"登临三阶星梯、直抵苍月之巅的终末星门，彼端封存着旧主的万法战场。\\\\n\\\\n其内矗立寒霜、虚空、炽炎、风暴、增生、大地、亡灵与灵魂八大碑柱。\\\"}\", \"{\\\"text\\\": \\\"警告：\\\\n当梦雾染红星图之时，切勿回头。\\\\n\\\\n它已记住了每一个闯入者的模样。\\\"}\"]}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": {
+        "min": 2,
+        "max": 4
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "goetyarcana:soul_iron_ingot",
+          "weight": 5,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 2,
+                "max": 5
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "goetyarcana:void_shard",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 1,
+                "max": 3
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:echo_shard",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 1,
+                "max": 3
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 2,
+                "max": 4
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:golden_apple",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:enchanted_golden_apple",
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

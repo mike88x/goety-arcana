@@ -51,6 +51,8 @@ public final class ModCreativeTabs {
         output.accept(ModItems.RIFT_STALKER_SPAWN_EGG.get());
         output.accept(ModItems.SOUL_RIFT_STONE.get());
         output.accept(ModItems.SOUL_RIFT_KEYSTONE.get());
+        output.accept(ModItems.DREAM_ATLAS.get());
+
         output.accept(ModItems.DREAM_STONE.get());
         output.accept(ModItems.DREAM_TURF.get());
         output.accept(ModItems.DREAM_LOG.get());

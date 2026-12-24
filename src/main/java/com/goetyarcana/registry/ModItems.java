@@ -54,6 +54,13 @@ public final class ModItems {
             ITEMS.register("dream_manta_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(
                     ModEntities.DREAM_MANTA, 0x766AA8, 0x92E8FA, new Item.Properties()));
 
+    public static final RegistryObject<Item> DREAM_ATLAS = ITEMS.register("dream_atlas",
+            () -> new com.goetyarcana.item.DreamAtlasItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
+    public static final RegistryObject<Item> SANCTUM_BARRIER_ITEM = ITEMS.register("sanctum_barrier",
+            () -> new BlockItem(ModBlocks.SANCTUM_BARRIER.get(), new Item.Properties()));
+    public static final RegistryObject<Item> SANCTUM_SEAL_NODE_ITEM = ITEMS.register("sanctum_seal_node",
+            () -> new BlockItem(ModBlocks.SANCTUM_SEAL_NODE.get(), new Item.Properties()));
+
     public static final RegistryObject<Item> DREAM_STONE = ITEMS.register("dream_stone",
             () -> new BlockItem(ModBlocks.DREAM_STONE.get(), new Item.Properties()));
     public static final RegistryObject<Item> DREAM_TURF = ITEMS.register("dream_turf",

@@ -160,6 +160,11 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> SOUL_TRICKSTER_FLEE = register("soul_trickster_flee");
     public static final RegistryObject<SoundEvent> DREAM_MANTA_CALL = register("dream_manta_call");
     public static final RegistryObject<SoundEvent> DREAM_MANTA_FLAP = register("dream_manta_flap");
+    public static final RegistryObject<SoundEvent> DREAM_ATLAS_OPEN = register("dream_atlas_open");
+    public static final RegistryObject<SoundEvent> DREAM_ATLAS_RESONATE = register("dream_atlas_resonate");
+    public static final RegistryObject<SoundEvent> SANCTUM_NODE_ACTIVATE = register("sanctum_node_activate");
+    public static final RegistryObject<SoundEvent> SANCTUM_SEAL_BREAK = register("sanctum_seal_break");
+
     public static final RegistryObject<SoundEvent> DREAM_JELLY_PULSE = register("dream_jelly_pulse");
     public static final RegistryObject<SoundEvent> MOSS_FAWN_AMBIENT = register("moss_fawn_ambient");
     public static final RegistryObject<SoundEvent> LUNAR_HARE_HOP = register("lunar_hare_hop");

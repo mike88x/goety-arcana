@@ -1,0 +1,69 @@
+package com.goetyarcana.item;
+
+import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.registry.ModDimensions;
+import com.goetyarcana.registry.ModSounds;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.structure.Structure;
+
+import javax.annotation.Nullable;
+import java.util.List;
+
+public final class DreamAtlasItem extends Item {
+    public static final TagKey<Structure> GRAND_SANCTUM_TAG = TagKey.create(
+            Registries.STRUCTURE, new ResourceLocation(GoetyArcanaMod.MOD_ID, "dream_grand_sanctum_locator"));
+
+    public DreamAtlasItem(Properties properties) {
+        super(properties);
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (level.isClientSide) return InteractionResultHolder.success(stack);
+        if (!(player instanceof ServerPlayer sp) || !(level instanceof ServerLevel server)) {
+            return InteractionResultHolder.pass(stack);
+        }
+        player.getCooldowns().addCooldown(this, 40);
+        if (server.dimension() != ModDimensions.DREAM_ABYSS) {
+            sp.displayClientMessage(Component.translatable("message.goetyarcana.dream_atlas.not_in_abyss")
+                    .withStyle(ChatFormatting.GRAY), true);
+            return InteractionResultHolder.fail(stack);
+        }
+        BlockPos found = server.findNearestMapStructure(GRAND_SANCTUM_TAG, sp.blockPosition(), 160, false);
+        if (found == null) {
+            sp.displayClientMessage(Component.translatable("message.goetyarcana.dream_atlas.not_found")
+                    .withStyle(ChatFormatting.DARK_PURPLE), true);
+            return InteractionResultHolder.fail(stack);
+        }
+        int dist = (int) Math.round(Math.hypot(found.getX() - sp.getX(), found.getZ() - sp.getZ()));
+        stack.getOrCreateTag().putInt("TargetX", found.getX());
+        stack.getOrCreateTag().putInt("TargetY", found.getY());
+        stack.getOrCreateTag().putInt("TargetZ", found.getZ());
+        // 客户端 DreamAtlasClientOverlay 直接从手持物品 NBT 同步 TargetX/Y/Z（零新网络包、重登不丢）
+        server.playSound(null, sp.blockPosition(), ModSounds.DREAM_ATLAS_RESONATE.get(), SoundSource.PLAYERS, 0.85F, 1.0F);
+        sp.displayClientMessage(Component.translatable("message.goetyarcana.dream_atlas.found", dist)
+                .withStyle(ChatFormatting.AQUA), true);
+        return InteractionResultHolder.consume(stack);
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        tooltip.add(Component.translatable("item.goetyarcana.dream_atlas.desc").withStyle(ChatFormatting.LIGHT_PURPLE));
+    }
+}

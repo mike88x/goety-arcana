@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:jigsaw",
+  "biomes": "#goetyarcana:has_structure/dream_grand_sanctum",
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin",
+  "start_pool": "goetyarcana:dream_grand_sanctum/start",
+  "size": 3,
+  "start_height": {
+    "absolute": 57
+  },
+  "max_distance_from_center": 116,
+  "use_expansion_hack": false,
+  "spawn_overrides": {}
+}

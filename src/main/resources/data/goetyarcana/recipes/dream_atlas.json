@@ -1,0 +1,39 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": {
+    "item": "minecraft:map"
+  },
+  "craftType": "divination",
+  "soulCost": 250,
+  "duration": 15,
+  "ingredients": [
+    {
+      "item": "goetyarcana:dream_bloom"
+    },
+    {
+      "item": "goetyarcana:dream_bloom"
+    },
+    {
+      "item": "minecraft:amethyst_shard"
+    },
+    {
+      "item": "minecraft:amethyst_shard"
+    },
+    {
+      "item": "minecraft:ender_pearl"
+    },
+    {
+      "item": "minecraft:ender_pearl"
+    },
+    {
+      "item": "goetyarcana:soul_iron_ingot"
+    },
+    {
+      "item": "goetyarcana:soul_iron_ingot"
+    }
+  ],
+  "result": {
+    "item": "goetyarcana:dream_atlas"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "goetyarcana:block/sanctum_seal_node_top_on",
+    "side": "goetyarcana:block/sanctum_seal_node_side_on"
+  }
+}

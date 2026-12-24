@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "tier=1": {
+      "model": "goetyarcana:block/sanctum_barrier_t1"
+    },
+    "tier=2": {
+      "model": "goetyarcana:block/sanctum_barrier_t2"
+    },
+    "tier=3": {
+      "model": "goetyarcana:block/sanctum_barrier_t3"
+    }
+  }
+}

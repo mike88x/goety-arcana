@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "lit=false,tier=1": {
+      "model": "goetyarcana:block/sanctum_seal_node_off"
+    },
+    "lit=true,tier=1": {
+      "model": "goetyarcana:block/sanctum_seal_node_on"
+    },
+    "lit=false,tier=2": {
+      "model": "goetyarcana:block/sanctum_seal_node_off"
+    },
+    "lit=true,tier=2": {
+      "model": "goetyarcana:block/sanctum_seal_node_on"
+    },
+    "lit=false,tier=3": {
+      "model": "goetyarcana:block/sanctum_seal_node_off"
+    },
+    "lit=true,tier=3": {
+      "model": "goetyarcana:block/sanctum_seal_node_on"
+    }
+  }
+}

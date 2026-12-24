@@ -777,5 +777,45 @@
         "volume": 0.72
       }
     ]
+  },
+  "dream_atlas_open": {
+    "category": "players",
+    "subtitle": "subtitles.goetyarcana.dream_atlas_open",
+    "sounds": [
+      {
+        "name": "goetyarcana:dream_atlas_open",
+        "stream": false
+      }
+    ]
+  },
+  "dream_atlas_resonate": {
+    "category": "players",
+    "subtitle": "subtitles.goetyarcana.dream_atlas_resonate",
+    "sounds": [
+      {
+        "name": "goetyarcana:dream_atlas_resonate",
+        "stream": false
+      }
+    ]
+  },
+  "sanctum_node_activate": {
+    "category": "blocks",
+    "subtitle": "subtitles.goetyarcana.sanctum_node_activate",
+    "sounds": [
+      {
+        "name": "goetyarcana:sanctum_node_activate",
+        "stream": false
+      }
+    ]
+  },
+  "sanctum_seal_break": {
+    "category": "blocks",
+    "subtitle": "subtitles.goetyarcana.sanctum_seal_break",
+    "sounds": [
+      {
+        "name": "goetyarcana:sanctum_seal_break",
+        "stream": false
+      }
+    ]
   }
 }
