@@ -19,6 +19,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
 
 import javax.annotation.Nullable;
@@ -35,6 +37,7 @@ public final class DreamAtlasItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        if (player.isShiftKeyDown()) return InteractionResultHolder.pass(stack);
         if (level.isClientSide) return InteractionResultHolder.success(stack);
         if (!(player instanceof ServerPlayer sp) || !(level instanceof ServerLevel server)) {
             return InteractionResultHolder.pass(stack);
@@ -50,6 +53,19 @@ public final class DreamAtlasItem extends Item {
             sp.displayClientMessage(Component.translatable("message.goetyarcana.dream_atlas.not_found")
                     .withStyle(ChatFormatting.DARK_PURPLE), true);
             return InteractionResultHolder.fail(stack);
+        }
+        // Locate returns the placement chunk, not the rotated jigsaw origin. Read only start metadata.
+        var chunk = server.getChunk(found.getX() >> 4, found.getZ() >> 4, ChunkStatus.STRUCTURE_STARTS);
+        var registry = server.registryAccess().registryOrThrow(Registries.STRUCTURE);
+        stack.getOrCreateTag().remove("TargetRot");
+        for (var holder : registry.getTagOrEmpty(GRAND_SANCTUM_TAG)) {
+            var start = chunk.getStartForStructure(holder.value());
+            if (start != null && start.isValid() && !start.getPieces().isEmpty()
+                    && start.getPieces().get(0) instanceof PoolElementStructurePiece nave) {
+                found = nave.getPosition();
+                stack.getOrCreateTag().putInt("TargetRot", nave.getRotation().ordinal());
+                break;
+            }
         }
         int dist = (int) Math.round(Math.hypot(found.getX() - sp.getX(), found.getZ() - sp.getZ()));
         stack.getOrCreateTag().putInt("TargetX", found.getX());
