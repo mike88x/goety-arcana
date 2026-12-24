@@ -33,7 +33,7 @@ public final class DreamJellyRenderer extends MobRenderer<DreamJellyEntity, Drea
             public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight,
                                DreamJellyEntity entity, float limbSwing, float limbSwingAmount,
                                float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-                float alpha = Mth.clamp(0.72F + 0.24F * Mth.sin(ageInTicks * 0.09F), 0.0F, 1.0F);
+                float alpha = Mth.clamp(0.70F + 0.26F * Mth.sin(ageInTicks * 0.1309F + (entity.getId() * 17 % 31) * 0.21F), 0.0F, 1.0F);
                 if (alpha <= 0.02F) {
                     return;
                 }

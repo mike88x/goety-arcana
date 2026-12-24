@@ -92,17 +92,91 @@ public class DreamJellyModel extends EntityModel<DreamJellyEntity> {
         this.tBR.resetPose();
         this.oralL.resetPose();
         this.oralR.resetPose();
-        float pulse = Mth.sin(ageInTicks * 0.09F);
-        this.bell.y += pulse * 1.25F;
-        float sway = Mth.sin(ageInTicks * 0.10F);
-        this.tFL.xRot += Mth.sin(ageInTicks * 0.08F) * 0.12F;
-        this.tFL.zRot += sway * 0.08F;
-        this.tFR.xRot += Mth.cos(ageInTicks * 0.09F) * 0.13F;
-        this.tFR.zRot -= sway * 0.09F;
-        this.tBL.xRot += Mth.sin(ageInTicks * 0.085F + 1.4F) * 0.12F;
-        this.tBR.xRot += Mth.cos(ageInTicks * 0.085F + 1.4F) * 0.14F;
-        this.oralL.xRot += Mth.sin(ageInTicks * 0.095F + 0.7F) * 0.16F;
-        this.oralR.xRot += Mth.cos(ageInTicks * 0.095F + 0.7F) * 0.16F;
+        // 个体错峰相位，避免海面多只水母同步做体操
+        float phaseOffset = (entity.getId() * 17 % 31) * 0.21F;
+        // 非对称“快收慢放”脉冲周期（48 ticks ≈ 2.4s）
+        float phaseTicks = ageInTicks + phaseOffset * 8.0F;
+        float cycle = ((phaseTicks % 48.0F) + 48.0F) % 48.0F / 48.0F;
+        float squeeze;
+        if (cycle < 0.34F) {
+            float t = cycle / 0.34F;
+            squeeze = Mth.sin(t * ((float) Math.PI * 0.5F));
+        } else {
+            float t = (cycle - 0.34F) / 0.66F;
+            squeeze = 0.5F * (1.0F + Mth.cos(t * (float) Math.PI));
+        }
+        // 滞后 10.5 ticks 的推进/触手响应曲线
+        float lagCycle = (((phaseTicks - 10.5F) % 48.0F) + 48.0F) % 48.0F / 48.0F;
+        float lagSqueeze;
+        if (lagCycle < 0.34F) {
+            float t = lagCycle / 0.34F;
+            lagSqueeze = Mth.sin(t * ((float) Math.PI * 0.5F));
+        } else {
+            float t = (lagCycle - 0.34F) / 0.66F;
+            lagSqueeze = 0.5F * (1.0F + Mth.cos(t * (float) Math.PI));
+        }
+
+        // 伞盖弹性收缩与推进上浮（模型空间 +Y 向下，滞后一拍向上窜升）
+        float bellScaleXZ = 1.13F - 0.28F * squeeze;
+        float bellScaleY = 0.88F + 0.28F * squeeze;
+        this.bell.xScale = bellScaleXZ;
+        this.bell.yScale = bellScaleY;
+        this.bell.zScale = bellScaleXZ;
+        this.bell.y += -(lagSqueeze - 0.45F) * 2.4F + Mth.sin(ageInTicks * 0.055F + phaseOffset) * 0.6F;
+
+        // 随水平移动方向微倾 + 极轻自然漂摆
+        float bodyYawRad = entity.yBodyRot * ((float) Math.PI / 180.0F);
+        double mx = entity.getDeltaMovement().x;
+        double mz = entity.getDeltaMovement().z;
+        float localFwd = (float) (-mx * Mth.sin(bodyYawRad) + mz * Mth.cos(bodyYawRad));
+        float localSide = (float) (mx * Mth.cos(bodyYawRad) + mz * Mth.sin(bodyYawRad));
+        float tiltPitch = Mth.clamp(localFwd * 2.4F, -0.22F, 0.22F);
+        float tiltRoll = Mth.clamp(localSide * 2.4F, -0.22F, 0.22F);
+        this.bell.xRot += tiltPitch + Mth.sin(ageInTicks * 0.05F + phaseOffset) * 0.045F;
+        this.bell.zRot += tiltRoll + Mth.cos(ageInTicks * 0.045F + phaseOffset) * 0.045F;
+
+        // 6 根触手反向缩放补偿，避免被伞盖压扁拉胖
+        float invXZ = 1.0F / bellScaleXZ;
+        float invY = Mth.lerp(0.85F, 1.0F, 1.0F / bellScaleY);
+        this.tFL.xScale = invXZ;
+        this.tFL.yScale = invY;
+        this.tFL.zScale = invXZ;
+        this.tFR.xScale = invXZ;
+        this.tFR.yScale = invY;
+        this.tFR.zScale = invXZ;
+        this.tBL.xScale = invXZ;
+        this.tBL.yScale = invY;
+        this.tBL.zScale = invXZ;
+        this.tBR.xScale = invXZ;
+        this.tBR.yScale = invY;
+        this.tBR.zScale = invXZ;
+        this.oralL.xScale = invXZ;
+        this.oralL.yScale = invY;
+        this.oralL.zScale = invXZ;
+        this.oralR.xScale = invXZ;
+        this.oralR.yScale = invY;
+        this.oralR.zScale = invXZ;
+
+        // 滞后径向开合（上冲收拢、下沉外绽）+ 错相柔波 + 速度反向拖曳
+        float spread = (1.0F - lagSqueeze) * 0.26F - 0.08F;
+        float dragX = -tiltPitch * 0.85F;
+        float dragZ = -tiltRoll * 0.85F;
+        this.tFL.xRot += -spread + dragX + Mth.sin(ageInTicks * 0.085F + phaseOffset) * 0.09F;
+        this.tFL.zRot += -spread + dragZ + Mth.cos(ageInTicks * 0.075F + phaseOffset + 0.5F) * 0.07F;
+        this.tFR.xRot += -spread + dragX + Mth.cos(ageInTicks * 0.085F + phaseOffset + 0.9F) * 0.09F;
+        this.tFR.zRot += spread + dragZ + Mth.sin(ageInTicks * 0.075F + phaseOffset + 1.4F) * 0.07F;
+        this.tBL.xRot += spread + dragX + Mth.sin(ageInTicks * 0.080F + phaseOffset + 1.8F) * 0.10F;
+        this.tBL.zRot += -spread + dragZ + Mth.cos(ageInTicks * 0.072F + phaseOffset + 2.3F) * 0.07F;
+        this.tBR.xRot += spread + dragX + Mth.cos(ageInTicks * 0.082F + phaseOffset + 2.7F) * 0.10F;
+        this.tBR.zRot += spread + dragZ + Mth.sin(ageInTicks * 0.074F + phaseOffset + 3.2F) * 0.07F;
+
+        // 内圈口腕做延迟更大的柔和丝带摇曳
+        float oralDragX = dragX * 1.15F;
+        float oralDragZ = dragZ * 1.15F;
+        this.oralL.xRot += oralDragX + Mth.sin(ageInTicks * 0.095F + phaseOffset - 0.8F) * 0.16F;
+        this.oralL.zRot += -spread * 0.35F + oralDragZ + Mth.cos(ageInTicks * 0.070F + phaseOffset - 0.6F) * 0.11F;
+        this.oralR.xRot += oralDragX + Mth.cos(ageInTicks * 0.095F + phaseOffset - 1.1F) * 0.16F;
+        this.oralR.zRot += spread * 0.35F + oralDragZ + Mth.sin(ageInTicks * 0.070F + phaseOffset - 0.9F) * 0.11F;
     }
 
     @Override
