@@ -376,24 +376,36 @@ public final class DreamAtlasTerrainSampler {
         int baseZ = ppos.getZ();
         BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
 
-        // All four horizontal parities are possible. Restrict the search to the three node heights.
-        int[] heights = {64, 75, 81};
-        for (int dx = -36; dx <= 36; dx++) {
-            for (int dz = -36; dz <= 36; dz++) {
-                int wx = baseX + dx;
-                int wz = baseZ + dz;
-                if (!level.hasChunk(SectionPos.blockToSectionCoord(wx), SectionPos.blockToSectionCoord(wz))) continue;
-                for (int y : heights) {
+        // A raised temple has no fixed node Y. Skip sections whose palette contains no nodes.
+        var node = ModBlocks.SANCTUM_SEAL_NODE.get();
+        for (int cx = (baseX - 36) >> 4; cx <= (baseX + 36) >> 4; cx++) {
+            for (int cz = (baseZ - 36) >> 4; cz <= (baseZ + 36) >> 4; cz++) {
+                if (!level.hasChunk(cx, cz)) continue;
+                var chunk = level.getChunk(cx, cz);
+                for (int sy = 64; sy <= 111; sy += 16) {
+                    var section = chunk.getSection(chunk.getSectionIndex(sy));
+                    if (section.hasOnlyAir() || !section.maybeHas(s -> s.is(node))) continue;
+                    if (scanSection(level, cx, sy, cz, mpos)) return;
+                }
+            }
+        }
+    }
+
+    private static boolean scanSection(ClientLevel level, int cx, int sy, int cz, BlockPos.MutableBlockPos mpos) {
+        for (int wx = cx * 16; wx < cx * 16 + 16; wx++) {
+            for (int wz = cz * 16; wz < cz * 16 + 16; wz++) {
+                for (int y = sy; y < sy + 16; y++) {
                     mpos.set(wx, y, wz);
                     BlockState st = level.getBlockState(mpos);
                     if (st.is(ModBlocks.SANCTUM_SEAL_NODE.get())) {
                         if (tryAlignFromNode(level, mpos.immutable(), st.getValue(SanctumSealNodeBlock.TIER))) {
-                            return;
+                            return true;
                         }
                     }
                 }
             }
         }
+        return false;
     }
 
     private static boolean tryAlignAround(ClientLevel level, BlockPos targetPos, Rotation hintRot) {

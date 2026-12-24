@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:jigsaw",
+  "type": "goetyarcana:grand_sanctum",
   "biomes": "#goetyarcana:has_structure/dream_grand_sanctum",
   "step": "surface_structures",
   "terrain_adaptation": "none",

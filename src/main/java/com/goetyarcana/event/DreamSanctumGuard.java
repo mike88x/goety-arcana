@@ -50,14 +50,14 @@ public final class DreamSanctumGuard {
     private DreamSanctumGuard() {}
 
     @Nullable
-    private static DreamSanctumLayout find(ServerLevel level, BlockPos pos) {
+    static DreamSanctumLayout find(ServerLevel level, BlockPos pos) {
         if (level.dimension() != ModDimensions.DREAM_ABYSS || !level.hasChunkAt(pos)) return null;
         var placed = DreamSanctumSavedData.get(level).placedAt(pos);
         if (placed != null) return placed;
         Structure sanctum = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(SANCTUM_ID);
         if (sanctum == null) return null;
-        // Project onto the nave height so flying over a roof still triggers the boundary.
-        StructureStart start = level.structureManager().getStructureAt(pos.atY(65), sanctum);
+        // Y=89 intersects both legacy and terrain-adjusted starts, including the highest gate base (88).
+        StructureStart start = level.structureManager().getStructureAt(pos.atY(89), sanctum);
         if (!start.isValid() || start.getPieces().isEmpty()
                 || !(start.getPieces().get(0) instanceof PoolElementStructurePiece nave)) return null;
         var layout = new DreamSanctumLayout(nave.getPosition(), nave.getRotation());
