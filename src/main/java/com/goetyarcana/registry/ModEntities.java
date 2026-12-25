@@ -27,6 +27,17 @@ public final class ModEntities {
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, GoetyArcanaMod.MOD_ID);
 
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.DreamMimicEntity>> DREAM_MIMIC =
+            ENTITY_TYPES.register("dream_mimic", () -> EntityType.Builder
+                    .of(com.goetyarcana.entity.DreamMimicEntity::new, MobCategory.MONSTER)
+                    .sized(0.8F, 1.9F).clientTrackingRange(12)
+                    .build(GoetyArcanaMod.MOD_ID + ":dream_mimic"));
+
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.SanctumWardenEntity>> SANCTUM_WARDEN =
+            ENTITY_TYPES.register("sanctum_warden", () -> EntityType.Builder
+                    .of(com.goetyarcana.entity.SanctumWardenEntity::new, MobCategory.MONSTER)
+                    .sized(0.7F, 2.0F).clientTrackingRange(14)
+                    .build(GoetyArcanaMod.MOD_ID + ":sanctum_warden"));
     public static final RegistryObject<EntityType<com.goetyarcana.entity.DreamGazerEntity>> DREAM_GAZER =
             ENTITY_TYPES.register("dream_gazer", () -> EntityType.Builder
                     .of(com.goetyarcana.entity.DreamGazerEntity::new, MobCategory.MONSTER).sized(1.1F, 1.5F)

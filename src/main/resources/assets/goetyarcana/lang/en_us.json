@@ -462,5 +462,9 @@
   "gui.goetyarcana.dream_atlas.spiral.reliquary": "Phantom Reliquary",
   "gui.goetyarcana.dream_atlas.spiral.reliquary.desc": "Octagon floating chamber: 4 relic niches & T3-R node",
   "gui.goetyarcana.dream_atlas.spiral.crown": "Pale-Moon Crown",
-  "gui.goetyarcana.dream_atlas.spiral.crown.desc": "Summit Y=134: 8 faction pillars & rift gate core"
+  "gui.goetyarcana.dream_atlas.spiral.crown.desc": "Summit Y=134: 8 faction pillars & rift gate core",
+  "entity.goetyarcana.dream_mimic": "Dream Mimic",
+  "entity.goetyarcana.sanctum_warden": "Sanctum Warden",
+  "message.goetyarcana.sanctum.garrison_awaken": "Starlit echoes stir — the seal garrison awakens!",
+  "message.goetyarcana.sanctum.garrison_alive": "%s guardian(s) still protect this seal (highlighted)."
 }

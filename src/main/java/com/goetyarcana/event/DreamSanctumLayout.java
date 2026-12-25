@@ -39,7 +39,7 @@ record DreamSanctumLayout(BlockPos origin, Rotation rotation, boolean spiral) {
     private static final BlockPos[][] SPIRAL_NODES = {
             {},
             {new BlockPos(8, 7, 28), new BlockPos(32, 7, 28)},
-            {new BlockPos(-15, 37, 9), new BlockPos(61, 46, 20)},
+            {new BlockPos(-15, 37, 10), new BlockPos(61, 46, 20)},
             {new BlockPos(-15, 77, 20), new BlockPos(55, 71, 20)}
     };
     private static final BlockPos[][] SPIRAL_BARRIERS = {
@@ -63,6 +63,17 @@ record DreamSanctumLayout(BlockPos origin, Rotation rotation, boolean spiral) {
                 ? SPIRAL_NODES[tier][index]
                 : (legacy() ? LEGACY_NODES : NODES)[tier][index];
         return origin.offset(offset.rotate(rotation));
+    }
+
+    // V5.2 had the west ritual node one block north of its revised position.
+    BlockPos node(ServerLevel level, int tier, int index) {
+        BlockPos pos = node(tier, index);
+        if (spiral && tier == 2 && index == 0 && level.hasChunkAt(pos)
+                && !level.getBlockState(pos).is(ModBlocks.SANCTUM_SEAL_NODE.get())) {
+            BlockPos old = at(-15, 37, 9);
+            if (level.hasChunkAt(old) && level.getBlockState(old).is(ModBlocks.SANCTUM_SEAL_NODE.get())) return old;
+        }
+        return pos;
     }
 
     BlockPos entrance() {
@@ -109,7 +120,7 @@ record DreamSanctumLayout(BlockPos origin, Rotation rotation, boolean spiral) {
 
     boolean hasPair(ServerLevel level, int tier) {
         for (int i = 0; i < 2; i++) {
-            BlockPos p = node(tier, i);
+            BlockPos p = node(level, tier, i);
             if (!level.hasChunkAt(p)) return false;
             var state = level.getBlockState(p);
             if (!state.is(ModBlocks.SANCTUM_SEAL_NODE.get()) || state.getValue(SanctumSealNodeBlock.TIER) != tier)
@@ -123,7 +134,6 @@ record DreamSanctumLayout(BlockPos origin, Rotation rotation, boolean spiral) {
         if (spiral) {
             for (BlockPos offset : SPIRAL_BARRIERS[tier]) {
                 BlockPos pos = origin.offset(offset.rotate(rotation));
-                if (!level.hasChunkAt(pos)) continue;
                 var state = level.getBlockState(pos);
                 if (state.is(ModBlocks.SANCTUM_BARRIER.get()) && state.getValue(SanctumBarrierBlock.TIER) == tier)
                     result.add(pos);

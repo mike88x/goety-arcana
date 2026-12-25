@@ -817,5 +817,47 @@
         "stream": false
       }
     ]
+  },
+  "dream_mimic_shift": {
+    "sounds": [
+      {
+        "name": "goetyarcana:entity/dream_mimic_shift"
+      }
+    ]
+  },
+  "dream_mimic_ambient": {
+    "sounds": [
+      {
+        "name": "goetyarcana:entity/dream_mimic_ambient"
+      }
+    ]
+  },
+  "sanctum_warden_cast": {
+    "sounds": [
+      {
+        "name": "goetyarcana:entity/sanctum_warden_cast"
+      }
+    ]
+  },
+  "sanctum_warden_slash": {
+    "sounds": [
+      {
+        "name": "goetyarcana:entity/sanctum_warden_slash"
+      }
+    ]
+  },
+  "sanctum_warden_hurt": {
+    "sounds": [
+      {
+        "name": "goetyarcana:entity/sanctum_warden_hurt"
+      }
+    ]
+  },
+  "sanctum_warden_death": {
+    "sounds": [
+      {
+        "name": "goetyarcana:entity/sanctum_warden_death"
+      }
+    ]
   }
 }

@@ -152,6 +152,12 @@ public final class ModSounds {
 
     public static final RegistryObject<SoundEvent> DREAM_ABYSS_BGM = register("dream_abyss_bgm");
     public static final RegistryObject<SoundEvent> DREAM_ABYSS_AMBIENT = register("dream_abyss_ambient");
+    public static final RegistryObject<SoundEvent> DREAM_MIMIC_SHIFT = register("dream_mimic_shift");
+    public static final RegistryObject<SoundEvent> DREAM_MIMIC_AMBIENT = register("dream_mimic_ambient");
+    public static final RegistryObject<SoundEvent> SANCTUM_WARDEN_CAST = register("sanctum_warden_cast");
+    public static final RegistryObject<SoundEvent> SANCTUM_WARDEN_SLASH = register("sanctum_warden_slash");
+    public static final RegistryObject<SoundEvent> SANCTUM_WARDEN_HURT = register("sanctum_warden_hurt");
+    public static final RegistryObject<SoundEvent> SANCTUM_WARDEN_DEATH = register("sanctum_warden_death");
     public static final RegistryObject<SoundEvent> DREAM_GAZER_STARE = register("dream_gazer_stare");
     public static final RegistryObject<SoundEvent> DREAM_GAZER_JUMPSCARE = register("dream_gazer_jumpscare");
     public static final RegistryObject<SoundEvent> DREAM_GAZER_VANISH_EERIE = register("dream_gazer_vanish_eerie");

@@ -462,5 +462,9 @@
   "gui.goetyarcana.dream_atlas.spiral.reliquary": "幻像陈列阁",
   "gui.goetyarcana.dream_atlas.spiral.reliquary.desc": "八角浮空遗物阁 · 四座展龛与 T3 右印柱",
   "gui.goetyarcana.dream_atlas.spiral.crown": "苍月终末星冠",
-  "gui.goetyarcana.dream_atlas.spiral.crown.desc": "塔巅 134m · 八大派系碑柱与终末星门核心"
+  "gui.goetyarcana.dream_atlas.spiral.crown.desc": "塔巅 134m · 八大派系碑柱与终末星门核心",
+  "entity.goetyarcana.dream_mimic": "百相模仿者",
+  "entity.goetyarcana.sanctum_warden": "苍月圣殿守卫",
+  "message.goetyarcana.sanctum.garrison_awaken": "星渊回响——守护印柱的圣殿驻军已苏醒！",
+  "message.goetyarcana.sanctum.garrison_alive": "此印柱仍受 %s 名守卫庇护，需先击败它们（已为你高亮）。"
 }

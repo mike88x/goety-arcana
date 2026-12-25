@@ -109,9 +109,8 @@ public final class DreamSanctumGuard {
         }
     }
 
-    /** Phase 3B 扩展钩子：后续守卫/印钥完成后在此校验周围守卫或印钥条件。 */
     public static boolean canPassTrialGate(ServerPlayer player, int tier, BlockPos nodePos) {
-        return true;
+        return DreamSanctumGarrison.checkCanActivate(player, player.serverLevel(), tier, nodePos);
     }
 
     /** 右键激活万法封印印柱（扣除灵魂能量 → 点亮印柱 → 同 tier 全部点亮即震碎光幕并持久化）。 */
@@ -124,8 +123,13 @@ public final class DreamSanctumGuard {
         }
         registerPlacedGate(level, pos);
         var layout = find(level, pos);
-        if (layout == null || !layout.hasPair(level, tier)) return InteractionResult.FAIL;
-        BlockPos first = layout.node(tier, 0), second = layout.node(tier, 1);
+        if (layout == null) return InteractionResult.FAIL;
+        // Opposite wings can be outside the player's view distance. Load only on interaction.
+        if (layout.spiral() && tier >= 1 && tier <= 3) {
+            for (int i = 0; i < 2; i++) level.getChunkAt(layout.node(tier, i));
+        }
+        if (!layout.hasPair(level, tier)) return InteractionResult.FAIL;
+        BlockPos first = layout.node(level, tier, 0), second = layout.node(level, tier, 1);
         if (!pos.equals(first) && !pos.equals(second)) return InteractionResult.FAIL;
         DreamSanctumSavedData data = DreamSanctumSavedData.get(level);
         int unlocked = data.getUnlockedTier(layout.key());
@@ -188,6 +192,7 @@ public final class DreamSanctumGuard {
         }
         int unlocked = DreamSanctumSavedData.get(level).getUnlockedTier(layout.key());
         if (layout.tierAt(player.blockPosition()) <= unlocked) {
+            DreamSanctumGarrison.tickWakeNearby(level, player, layout);
             if (player.onGround() && !player.isPassenger())
                 LAST_SAFE.put(player, new SafeSpot(layout.key(), player.position()));
             return;
@@ -285,7 +290,7 @@ public final class DreamSanctumGuard {
         if (layout != null && layout.hasPair(level, tier)) {
             spiral = layout.spiral();
             for (int i = 0; i < 2; i++) {
-                BlockState ns = level.getBlockState(layout.node(tier, i));
+                BlockState ns = level.getBlockState(layout.node(level, tier, i));
                 if (ns.is(ModBlocks.SANCTUM_SEAL_NODE.get()) && ns.getValue(SanctumSealNodeBlock.LIT)) {
                     litCount++;
                 }

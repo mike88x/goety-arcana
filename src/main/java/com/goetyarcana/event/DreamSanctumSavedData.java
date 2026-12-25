@@ -19,6 +19,23 @@ public final class DreamSanctumSavedData extends SavedData {
     private record Entry(ResourceLocation dim, DreamSanctumLayout layout) {}
 
     private CompoundTag unlocked = new CompoundTag();
+    private CompoundTag garrisonMasks = new CompoundTag();
+
+    // Same tower coordinates can exist in the sandbox and the abyss.
+    static DreamSanctumSavedData garrison(ServerLevel level) {
+        return level.getDataStorage().computeIfAbsent(DreamSanctumSavedData::load,
+                DreamSanctumSavedData::new, "goetyarcana_sanctum_garrison");
+    }
+
+    public boolean isGarrisonAwakened(long key, int bit) {
+        return (garrisonMasks.getInt(Long.toString(key)) & (1 << bit)) != 0;
+    }
+
+    public void markGarrisonAwakened(long key, int bit) {
+        String id = Long.toString(key);
+        garrisonMasks.putInt(id, garrisonMasks.getInt(id) | (1 << bit));
+        setDirty();
+    }
     private final Map<Long, Entry> placed = new HashMap<>();
 
     void registerPlaced(ServerLevel level, DreamSanctumLayout layout) {
@@ -59,6 +76,7 @@ public final class DreamSanctumSavedData extends SavedData {
     static DreamSanctumSavedData load(CompoundTag tag) {
         var data = new DreamSanctumSavedData();
         data.unlocked = tag.getCompound("UnlockedTiers").copy();
+        data.garrisonMasks = tag.getCompound("GarrisonMasks").copy();
         var placedTag = tag.getCompound("Placed");
         for (String key : placedTag.getAllKeys()) {
             long origin = Long.parseLong(key);
@@ -98,6 +116,7 @@ public final class DreamSanctumSavedData extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag) {
         tag.put("UnlockedTiers", unlocked.copy());
+        tag.put("GarrisonMasks", garrisonMasks.copy());
         var entries = new CompoundTag();
         placed.forEach((key, entry) -> {
             String prefix = entry.dim() + "|" + (entry.layout().spiral() ? "SPIRAL:" : "");
