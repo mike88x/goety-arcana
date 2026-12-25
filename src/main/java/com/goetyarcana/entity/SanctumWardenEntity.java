@@ -13,6 +13,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
@@ -393,8 +394,14 @@ public class SanctumWardenEntity extends Monster {
                         if (target instanceof ServerPlayer sp) SEHelper.decreaseSoulsNoDiscount(sp, 6);
                     }
                     case VOID -> {
-                        this.teleportTo(this.getX() + (this.random.nextDouble() - 0.5) * 4.5, this.getY(),
-                                this.getZ() + (this.random.nextDouble() - 0.5) * 4.5);
+                        for (int attempt = 0; attempt < 3; attempt++) {
+                            double dx = (this.random.nextDouble() - 0.5) * 4.5;
+                            double dz = (this.random.nextDouble() - 0.5) * 4.5;
+                            if (sl.noCollision(this, this.getBoundingBox().move(dx, 0.0D, dz))) {
+                                this.teleportTo(this.getX() + dx, this.getY(), this.getZ() + dz);
+                                break;
+                            }
+                        }
                         VoidBoltEntity vb = new VoidBoltEntity(sl, this);
                         vb.shoot(aim.x, aim.y, aim.z, 1.65F, 2.0F);
                         sl.addFreshEntity(vb);
@@ -449,6 +456,7 @@ public class SanctumWardenEntity extends Monster {
             case RANGER -> {
                 this.skillCooldown = 46;
                 this.rangerShots++;
+                this.playSound(SoundEvents.ARROW_SHOOT, 1.0F, 1.0F + this.random.nextFloat() * 0.2F);
                 int volley = (this.rangerShots % 3 == 0) ? 3 : 1;
                 for (int i = 0; i < volley; i++) {
                     float spread = volley == 1 ? 2.0F : (i - 1) * 9.5F;

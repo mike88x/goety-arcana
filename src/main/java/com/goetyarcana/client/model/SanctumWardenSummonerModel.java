@@ -159,7 +159,7 @@ public class SanctumWardenSummonerModel extends EntityModel<SanctumWardenEntity>
         lantern.zRot = 0.04F + Mth.sin(ageInTicks * 0.11F) * (casting ? 0.22F : 0.14F);
         lantern.xRot = -0.06F + Mth.cos(ageInTicks * 0.09F) * 0.08F + limbSwingAmount * 0.15F;
         ModelPart al = body.getChild("left_arm");
-        al.xRot = -0.52F + legSw * 0.28F - (casting ? 0.65F : 0.0F);
+        al.xRot = -0.52F + legSw * 0.28F - (casting ? 0.92F : 0.0F);
         al.getChild("necro_bell").zRot = 0.08F + (casting ? Mth.sin(ageInTicks * 0.95F) * 0.42F : Mth.sin(ageInTicks * 0.09F) * 0.07F);
     }
 
