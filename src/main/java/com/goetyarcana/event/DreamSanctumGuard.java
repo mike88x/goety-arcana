@@ -2,7 +2,9 @@ package com.goetyarcana.event;
 
 import com.Polarice3.Goety.utils.SEHelper;
 import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.block.SanctumBarrierBlock;
 import com.goetyarcana.block.SanctumSealNodeBlock;
+import com.goetyarcana.registry.ModBlocks;
 import com.goetyarcana.registry.ModDimensions;
 import com.goetyarcana.registry.ModSounds;
 import net.minecraft.ChatFormatting;
@@ -30,6 +32,7 @@ import net.minecraftforge.event.entity.EntityMobGriefingEvent;
 import net.minecraftforge.event.entity.EntityTeleportEvent;
 import net.minecraftforge.event.entity.player.FillBucketEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.level.ExplosionEvent;
 import net.minecraftforge.eventbus.api.Event;
@@ -263,6 +266,43 @@ public final class DreamSanctumGuard {
                 && isInsideProtected(level, event.getEntity().blockPosition())) {
             event.setResult(Event.Result.DENY);
         }
+    }
+
+    // ===== 3. 右键光幕给予清晰解封指引（无需猜测是不是要杀怪！） =====
+    @SubscribeEvent
+    public static void onRightClickBarrier(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND) return;
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        BlockPos pos = event.getPos();
+        BlockState state = level.getBlockState(pos);
+        if (!state.is(ModBlocks.SANCTUM_BARRIER.get())) return;
+        int tier = state.getValue(SanctumBarrierBlock.TIER);
+        registerPlacedGate(level, pos);
+        var layout = find(level, pos);
+        int litCount = 0;
+        boolean spiral = false;
+        if (layout != null && layout.hasPair(level, tier)) {
+            spiral = layout.spiral();
+            for (int i = 0; i < 2; i++) {
+                BlockState ns = level.getBlockState(layout.node(tier, i));
+                if (ns.is(ModBlocks.SANCTUM_SEAL_NODE.get()) && ns.getValue(SanctumSealNodeBlock.LIT)) {
+                    litCount++;
+                }
+            }
+        }
+        String hint;
+        if (spiral) {
+            hint = switch (tier) {
+                case 1 -> "第 1 重苍月封印（已点亮 " + litCount + "/2）：请先点亮东西两座海门尖塔内的【苍月印柱】";
+                case 2 -> "第 2 重苍月封印（已点亮 " + litCount + "/2）：请先点亮【万仪圣厅】与【女巫秘酿阁】内的【苍月印柱】";
+                default -> "第 3 重苍月封印（已点亮 " + litCount + "/2）：请先点亮【镜渊观星台】与【幻像陈列阁】内的【苍月印柱】";
+            };
+        } else {
+            hint = "第 " + tier + " 重苍月封印（已点亮 " + litCount + "/2）：请先点亮本阶两座【苍月印柱】";
+        }
+        player.displayClientMessage(Component.literal(hint).withStyle(ChatFormatting.AQUA), true);
+        event.setCanceled(true);
     }
 
     @SubscribeEvent

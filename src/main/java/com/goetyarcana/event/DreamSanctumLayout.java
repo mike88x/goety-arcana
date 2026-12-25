@@ -91,9 +91,10 @@ record DreamSanctumLayout(BlockPos origin, Rotation rotation, boolean spiral) {
         if (spiral) {
             int distSq = (x - 20) * (x - 20) + (z - 20) * (z - 20);
             if (y >= 84) return 4;
-            if (y >= 74 && x >= 14 && distSq <= 64) return 4;
-            if (y >= 56) return 3;
-            if (y >= 48 && z <= 27 && distSq <= 81) return 3;
+            if (y >= 74 && x >= 14 && distSq <= 36) return 4;
+            // 注意：书阁锻厅二楼 (z >= 41) 站立高度可达 y=56..62，仍属 T2！
+            if (y >= 56 && z <= 39) return 3;
+            if (y >= 48 && z <= 27 && distSq <= 49) return 3;
             if (y <= 15 && (distSq > 110 || z >= 31)) return 1;
             return 2;
         }
