@@ -134,7 +134,10 @@ public final class ClientEvents {
     public static void registerLayerDefinitions(
             net.minecraftforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(com.goetyarcana.client.model.DreamMimicModel.LAYER_LOCATION, com.goetyarcana.client.model.DreamMimicModel::createBodyLayer);
-        event.registerLayerDefinition(com.goetyarcana.client.model.SanctumWardenModel.LAYER_LOCATION, com.goetyarcana.client.model.SanctumWardenModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.SanctumWardenWarriorModel.LAYER_LOCATION, com.goetyarcana.client.model.SanctumWardenWarriorModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.SanctumWardenMageModel.LAYER_LOCATION, com.goetyarcana.client.model.SanctumWardenMageModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.SanctumWardenSummonerModel.LAYER_LOCATION, com.goetyarcana.client.model.SanctumWardenSummonerModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.SanctumWardenRangerModel.LAYER_LOCATION, com.goetyarcana.client.model.SanctumWardenRangerModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.DreamGazerModel.LAYER_LOCATION,
                 com.goetyarcana.client.model.DreamGazerModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.SoulTricksterModel.LAYER_LOCATION,

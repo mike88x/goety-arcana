@@ -13,6 +13,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
@@ -31,7 +32,6 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Arrow;
-import net.minecraft.world.entity.projectile.SmallFireball;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -43,13 +43,8 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * 百相模仿者（goetyarcana:dream_mimic）— Phase 3B 圣殿驻军
- * <ul>
- *   <li>血量固定 55.0D（Attributes.MAX_HEALTH），不随拟态生物变化；</li>
- *   <li>伤害严格随变成的生物（从 DefaultAttributes 读取并做 [3.0, 18.0] 安全钳位防模组秒杀怪）；</li>
- *   <li>动态扫描 ForgeRegistries.ENTITY_TYPES 收录所有非 Boss / 非特殊机制敌对生物，开战每 8~12s 或每掉血 >= 15 随机切换形态；</li>
- *   <li>附带守印锚点防跌落回锚机制。</li>
- * </ul>
+ * 百相模仿者「千面影偶」（goetyarcana:dream_mimic）— Phase 3B V2
+ * 血量固定 55.0D，伤害严格随变成的生物（钳位 [3.0, 18.0]），战斗每 8~12s 或掉血 >= 15 自动随机切换形态。
  */
 public class DreamMimicEntity extends Monster {
 
@@ -90,7 +85,7 @@ public class DreamMimicEntity extends Monster {
     private static List<ResourceLocation> cachedPool;
 
     private int shiftCooldown = 160;
-    private int rangedCooldown = 50;
+    private int rangedCooldown = 48;
     private float dmgSinceShift = 0.0F;
     @Nullable private BlockPos anchorPos;
     private String garrisonTag = "";
@@ -107,7 +102,7 @@ public class DreamMimicEntity extends Monster {
                 .add(Attributes.ATTACK_DAMAGE, 5.0D)
                 .add(Attributes.ARMOR, 4.0D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.25D)
-                .add(Attributes.FOLLOW_RANGE, 24.0D);
+                .add(Attributes.FOLLOW_RANGE, 26.0D);
     }
 
     @Override
@@ -122,30 +117,27 @@ public class DreamMimicEntity extends Monster {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.15D, true));
         this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.85D));
-        this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 10.0F));
+        this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 12.0F));
         this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
 
-    public String getDisguiseId() {
-        return this.entityData.get(DATA_DISGUISE_ID);
+    @Override
+    public boolean isAlliedTo(Entity other) {
+        if (super.isAlliedTo(other)) return true;
+        if (other instanceof SanctumWardenEntity || other instanceof DreamMimicEntity) return true;
+        return other.getTags().stream().anyMatch(t -> t.startsWith("goetyarcana_warden_minion:"));
     }
 
-    public int getShiftTicks() {
-        return this.entityData.get(DATA_SHIFT_TICKS);
-    }
+    public String getDisguiseId() { return this.entityData.get(DATA_DISGUISE_ID); }
+    public int getShiftTicks() { return this.entityData.get(DATA_SHIFT_TICKS); }
+    public String getGarrisonTag() { return this.garrisonTag; }
 
     public void setAnchor(@Nullable BlockPos pos, String tag) {
         this.anchorPos = pos == null ? null : pos.immutable();
         this.garrisonTag = tag == null ? "" : tag;
-        if (pos != null) {
-            this.setPersistenceRequired();
-        }
-    }
-
-    public String getGarrisonTag() {
-        return this.garrisonTag;
+        if (pos != null) this.setPersistenceRequired();
     }
 
     private static List<ResourceLocation> getDisguisePool() {
@@ -160,10 +152,7 @@ public class DreamMimicEntity extends Monster {
             String lower = key.toLowerCase(Locale.ROOT);
             boolean banned = false;
             for (String kw : BOSS_KEYWORDS) {
-                if (lower.contains(kw)) {
-                    banned = true;
-                    break;
-                }
+                if (lower.contains(kw)) { banned = true; break; }
             }
             if (!banned) pool.add(id);
         }
@@ -176,7 +165,6 @@ public class DreamMimicEntity extends Monster {
                 || id.contains("blaze") || id.contains("witch") || id.contains("evoker");
     }
 
-    /** 切换随机拟态形态，并将本体攻击力同步为该生物的攻击力（血量始终锁定 55）。 */
     public void shiftDisguise() {
         if (this.level().isClientSide) return;
         List<ResourceLocation> pool = getDisguisePool();
@@ -186,7 +174,7 @@ public class DreamMimicEntity extends Monster {
             next = pool.get(this.random.nextInt(pool.size()));
         }
         applyDisguise(next);
-        this.entityData.set(DATA_SHIFT_TICKS, 20);
+        this.entityData.set(DATA_SHIFT_TICKS, 22);
         this.shiftCooldown = 160 + this.random.nextInt(81);
         this.dmgSinceShift = 0.0F;
         if (this.level() instanceof ServerLevel sl) {
@@ -232,16 +220,13 @@ public class DreamMimicEntity extends Monster {
     @Override
     public void tick() {
         super.tick();
-        if (this.level().isClientSide || !isAlive()) return;
-
+        if (this.level().isClientSide) return;
         int st = getShiftTicks();
         if (st > 0) this.entityData.set(DATA_SHIFT_TICKS, st - 1);
 
-        // 守印防跌落回锚
-        if (this.anchorPos != null && this.tickCount % 5 == 0) {
+        if (this.anchorPos != null && this.tickCount % 20 == 0) {
             double dy = this.anchorPos.getY() - this.getY();
-            if (dy > 12.0D || this.distanceToSqr(Vec3.atCenterOf(this.anchorPos)) > 15.0D * 15.0D) {
-                this.getNavigation().stop();
+            if (dy > 12.0D || this.distanceToSqr(Vec3.atCenterOf(this.anchorPos)) > 26.0D * 26.0D) {
                 this.teleportTo(this.anchorPos.getX() + 0.5, this.anchorPos.getY() + 0.2, this.anchorPos.getZ() + 0.5);
                 this.fallDistance = 0;
                 this.setDeltaMovement(Vec3.ZERO);
@@ -249,13 +234,10 @@ public class DreamMimicEntity extends Monster {
         }
 
         LivingEntity target = this.getTarget();
-        if (target != null && target.isAlive() && canAttack(target)) {
-            if (getDisguiseId().isEmpty()) {
-                shiftDisguise();
-            } else if (--this.shiftCooldown <= 0 || this.dmgSinceShift >= 15.0F) {
+        if (target != null && target.isAlive()) {
+            if (getDisguiseId().isEmpty() || --this.shiftCooldown <= 0 || this.dmgSinceShift >= 15.0F) {
                 shiftDisguise();
             }
-            // 远程拟态形态自动补发投射物（不拆块）
             if (isRangedDisguise(getDisguiseId()) && --this.rangedCooldown <= 0 && this.hasLineOfSight(target)) {
                 double distSq = this.distanceToSqr(target);
                 if (distSq >= 25.0D && distSq <= 256.0D) {
@@ -268,30 +250,25 @@ public class DreamMimicEntity extends Monster {
 
     private void fireDisguiseProjectile(LivingEntity target) {
         String id = getDisguiseId();
-        double dx = target.getX() - this.getX();
-        double dy = target.getY(0.5D) - this.getEyeY();
-        double dz = target.getZ() - this.getZ();
+        Vec3 eye = this.getEyePosition();
+        Vec3 dir = target.getBoundingBox().getCenter().subtract(eye).normalize();
         double dmg = resolveDisguiseDamage(new ResourceLocation(id));
         if (id.contains("blaze")) {
-            SmallFireball fb = new SmallFireball(this.level(), this, dx, dy, dz);
-            fb.setPos(this.getX(), this.getEyeY() - 0.1D, this.getZ());
+            InfernalFireballEntity fb = new InfernalFireballEntity(this.level(), this, eye, dir.scale(0.85D), false);
             this.level().addFreshEntity(fb);
         } else {
             Arrow arrow = new Arrow(this.level(), this);
             arrow.setBaseDamage(Math.max(2.0D, dmg * 0.65D));
             arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
-            arrow.shoot(dx, dy + Math.hypot(dx, dz) * 0.16D, dz, 1.55F, 5.0F);
+            arrow.shoot(dir.x, dir.y + 0.08D, dir.z, 1.55F, 4.5F);
             this.level().addFreshEntity(arrow);
         }
     }
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        float before = getHealth();
         boolean ok = super.hurt(source, amount);
-        if (ok && !this.level().isClientSide && amount > 0) {
-            this.dmgSinceShift += Math.max(0, before - getHealth());
-        }
+        if (ok && !this.level().isClientSide && amount > 0) this.dmgSinceShift += amount;
         return ok;
     }
 
@@ -300,7 +277,6 @@ public class DreamMimicEntity extends Monster {
         super.addAdditionalSaveData(tag);
         tag.putString("DisguiseId", getDisguiseId());
         tag.putInt("ShiftCooldown", this.shiftCooldown);
-        tag.putFloat("DamageSinceShift", dmgSinceShift);
         tag.putString("GarrisonTag", this.garrisonTag);
         if (this.anchorPos != null) {
             tag.putInt("AnchorX", this.anchorPos.getX());
@@ -318,7 +294,6 @@ public class DreamMimicEntity extends Monster {
             if (rl != null) applyDisguise(rl);
         }
         if (tag.contains("ShiftCooldown")) this.shiftCooldown = tag.getInt("ShiftCooldown");
-        dmgSinceShift = tag.getFloat("DamageSinceShift");
         this.garrisonTag = tag.getString("GarrisonTag");
         if (tag.contains("AnchorX")) {
             this.anchorPos = new BlockPos(tag.getInt("AnchorX"), tag.getInt("AnchorY"), tag.getInt("AnchorZ"));

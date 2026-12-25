@@ -1,6 +1,7 @@
 package com.goetyarcana.entity;
 
 import com.Polarice3.Goety.utils.SEHelper;
+import com.goetyarcana.registry.ModEntities;
 import com.goetyarcana.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -12,14 +13,15 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -30,12 +32,11 @@ import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.monster.Vex;
-import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.world.entity.projectile.Arrow;
-import net.minecraft.world.entity.projectile.SmallFireball;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -46,7 +47,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 苍月圣殿守卫（goetyarcana:sanctum_warden）— 四职 × 五派系（首版，支持 T3 双派系轮换）
+ * 苍月圣殿守卫 V2（goetyarcana:sanctum_warden）— 四独立剪影职业 × 六大真实派系法术技能
  */
 public class SanctumWardenEntity extends Monster {
 
@@ -73,7 +74,8 @@ public class SanctumWardenEntity extends Monster {
         VOID(0xB86BFF, "虚空"),
         FROST(0xA6F0FF, "寒霜"),
         NETHER(0xFF7A3D, "狱火"),
-        WILD(0x68F09B, "荒野");
+        WILD(0x68F09B, "荒野"),
+        SHRIEK(0xFF4F8B, "幽啸");
 
         public final int rgb;
         public final String zhName;
@@ -96,7 +98,7 @@ public class SanctumWardenEntity extends Monster {
     private static final EntityDataAccessor<Integer> DATA_CAST_TICKS =
             SynchedEntityData.defineId(SanctumWardenEntity.class, EntityDataSerializers.INT);
 
-    private int skillCooldown = 45;
+    private int skillCooldown = 40;
     private int swapTimer = 200;
     private int rangerShots = 0;
     private final List<UUID> activeMinions = new ArrayList<>();
@@ -105,7 +107,7 @@ public class SanctumWardenEntity extends Monster {
 
     public SanctumWardenEntity(EntityType<? extends SanctumWardenEntity> type, Level level) {
         super(type, level);
-        this.xpReward = 16;
+        this.xpReward = 18;
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -114,7 +116,7 @@ public class SanctumWardenEntity extends Monster {
                 .add(Attributes.ARMOR, 6.0D)
                 .add(Attributes.ATTACK_DAMAGE, 7.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.28D)
-                .add(Attributes.KNOCKBACK_RESISTANCE, 0.30D)
+                .add(Attributes.KNOCKBACK_RESISTANCE, 0.32D)
                 .add(Attributes.FOLLOW_RANGE, 26.0D);
     }
 
@@ -131,19 +133,19 @@ public class SanctumWardenEntity extends Monster {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.12D, true) {
-            @Override public boolean canUse() {
-                return getWardenClass() == WardenClass.WARRIOR && super.canUse();
-            }
-            @Override public boolean canContinueToUse() {
-                return getWardenClass() == WardenClass.WARRIOR && super.canContinueToUse();
-            }
-        });
+        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.12D, true));
         this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.8D));
         this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 12.0F));
         this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+    }
+
+    @Override
+    public boolean isAlliedTo(Entity other) {
+        if (super.isAlliedTo(other)) return true;
+        if (other instanceof SanctumWardenEntity || other instanceof DreamMimicEntity) return true;
+        return other.getTags().stream().anyMatch(t -> t.startsWith("goetyarcana_warden_minion:"));
     }
 
     public void configure(WardenClass role, WardenFaction primary, @Nullable WardenFaction secondary,
@@ -177,46 +179,43 @@ public class SanctumWardenEntity extends Monster {
     @Override
     public void tick() {
         super.tick();
-        if (this.level().isClientSide || !isAlive()) return;
+        if (this.level().isClientSide) return;
 
         int ct = getCastTicks();
         if (ct > 0) this.entityData.set(DATA_CAST_TICKS, ct - 1);
 
-        // 守印防跌落回锚
-        if (this.anchorPos != null && this.tickCount % 5 == 0) {
+        if (this.anchorPos != null && this.tickCount % 20 == 0) {
             double dy = this.anchorPos.getY() - this.getY();
-            if (dy > 12.0D || this.distanceToSqr(Vec3.atCenterOf(this.anchorPos)) > 15.0D * 15.0D) {
-                this.getNavigation().stop();
+            if (dy > 12.0D || this.distanceToSqr(Vec3.atCenterOf(this.anchorPos)) > 26.0D * 26.0D) {
                 this.teleportTo(this.anchorPos.getX() + 0.5, this.anchorPos.getY() + 0.2, this.anchorPos.getZ() + 0.5);
                 this.fallDistance = 0;
                 this.setDeltaMovement(Vec3.ZERO);
             }
         }
 
-        // 双派系高阶守卫每 10s 自动轮换主副派系
+        // 双派系高阶守卫每 10s 轮换主副派系与符文色
         if (this.entityData.get(DATA_SECONDARY_FACTION) >= 0 && --this.swapTimer <= 0) {
             this.entityData.set(DATA_USING_SECONDARY, !this.entityData.get(DATA_USING_SECONDARY));
             this.swapTimer = 200;
-            if (this.level() instanceof ServerLevel sl) {
-                sl.sendParticles(ParticleTypes.ENCHANT, this.getX(), this.getY() + 1.2, this.getZ(), 16, 0.4, 0.5, 0.4, 0.2);
-            }
+            spawnFactionBurst(getActiveFaction(), 16);
+        }
+
+        // 定期清理超寿随从
+        if (this.tickCount % 40 == 0 && this.level() instanceof ServerLevel sl) {
+            this.activeMinions.removeIf(uuid -> {
+                Entity e = sl.getEntity(uuid);
+                if (e == null || !e.isAlive()) return true;
+                if (e.tickCount > 400) { e.discard(); return true; }
+                return false;
+            });
         }
 
         LivingEntity target = this.getTarget();
-        if (target == null || !target.isAlive() || !canAttack(target)) return;
+        if (target == null || !target.isAlive()) return;
 
         WardenClass role = getWardenClass();
         double distSq = this.distanceToSqr(target);
-        if (role != WardenClass.WARRIOR) {
-            this.getLookControl().setLookAt(target, 30.0F, 30.0F);
-            if (distSq > 144.0D || !this.hasLineOfSight(target)) {
-                if (this.tickCount % 10 == 0) this.getNavigation().moveTo(target, 1.0D);
-            } else {
-                this.getNavigation().stop();
-            }
-        }
-        if (role != WardenClass.WARRIOR && distSq < 36.0D && this.hasLineOfSight(target)) {
-            // 远程/法系/召唤职业尽量拉扯风筝
+        if (role != WardenClass.WARRIOR && distSq < 36.0D) {
             Vec3 away = this.position().subtract(target.position()).normalize();
             this.getMoveControl().setWantedPosition(this.getX() + away.x * 5.0D, this.getY(), this.getZ() + away.z * 5.0D, 1.0D);
         }
@@ -227,72 +226,178 @@ public class SanctumWardenEntity extends Monster {
     }
 
     private void performClassSkill(WardenClass role, WardenFaction faction, LivingEntity target) {
-        this.entityData.set(DATA_CAST_TICKS, 18);
+        this.entityData.set(DATA_CAST_TICKS, 20);
+        if (!(this.level() instanceof ServerLevel sl)) return;
+        Vec3 eye = this.getEyePosition();
+        Vec3 aim = target.getBoundingBox().getCenter().subtract(eye).normalize();
+
         switch (role) {
             case WARRIOR -> {
-                this.skillCooldown = 100;
+                this.skillCooldown = 96;
                 this.playSound(ModSounds.SANCTUM_WARDEN_SLASH.get(), 1.0F, 1.0F);
                 Vec3 dir = target.position().subtract(this.position()).normalize();
                 this.setDeltaMovement(dir.x * 0.85D, 0.16D, dir.z * 0.85D);
-                AABB arc = this.getBoundingBox().inflate(2.8D, 1.0D, 2.8D);
-                for (LivingEntity e : this.level().getEntitiesOfClass(LivingEntity.class, arc, x -> x instanceof Player && x.isAlive() && canAttack(x))) {
+                AABB arc = this.getBoundingBox().inflate(3.0D, 1.2D, 3.0D);
+                for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, arc, x -> x instanceof Player && x.isAlive())) {
                     e.hurt(this.damageSources().mobAttack(this), (float) role.damage * 0.9F);
                     applyFactionEffect(e, faction);
                 }
-                spawnFactionBurst(faction, 18);
-            }
-            case MAGE -> {
-                this.skillCooldown = 52;
-                this.playSound(ModSounds.SANCTUM_WARDEN_CAST.get(), 1.0F, 1.05F);
-                double dx = target.getX() - this.getX();
-                double dy = target.getY(0.5D) - this.getEyeY();
-                double dz = target.getZ() - this.getZ();
-                SmallFireball orb = new SmallFireball(this.level(), this, dx, dy, dz);
-                orb.setPos(this.getX(), this.getEyeY() - 0.15D, this.getZ());
-                this.level().addFreshEntity(orb);
-                if (this.distanceToSqr(target) <= 196.0D) {
-                    applyFactionEffect(target, faction);
-                }
-                spawnFactionBurst(faction, 14);
-            }
-            case SUMMONER -> {
-                this.skillCooldown = 160;
-                this.playSound(ModSounds.SANCTUM_WARDEN_CAST.get(), 1.0F, 0.82F);
-                cleanupMinions();
-                if (this.activeMinions.size() < 2 && this.level() instanceof ServerLevel sl) {
-                    Monster m = faction == WardenFaction.VOID || faction == WardenFaction.SOUL
-                            ? new Vex(EntityType.VEX, sl)
-                            : new Zombie(EntityType.ZOMBIE, sl);
-                    m.setPos(this.getX() + (this.random.nextDouble() - 0.5) * 2.0, this.getY() + 0.5,
-                            this.getZ() + (this.random.nextDouble() - 0.5) * 2.0);
-                    m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(14.0D);
-                    m.setHealth(14.0F);
-                    m.getPersistentData().putBoolean("goetyarcana_no_loot", true);
-                    m.setTarget(target);
-                    m.addTag("goetyarcana_warden_minion:" + this.getUUID());
-                    sl.addFreshEntity(m);
-                    this.activeMinions.add(m.getUUID());
+                // 真实派系近战大招
+                switch (faction) {
+                    case FROST -> {
+                        for (int i = 0; i < 3; i++) {
+                            double ang = i * (Math.PI * 2.0 / 3.0) + this.random.nextDouble() * 0.4;
+                            sl.addFreshEntity(new GlacierSpikeEntity(sl,
+                                    this.getX() + Math.cos(ang) * 2.6, this.getY(), this.getZ() + Math.sin(ang) * 2.6, this, 45));
+                        }
+                    }
+                    case NETHER -> sl.addFreshEntity(new InfernalPillarEntity(sl, target.getX(), target.getY(), target.getZ(), false, 60, this));
+                    case WILD -> sl.addFreshEntity(new BrambleVinesEntity(sl, target, 40, true));
+                    case VOID -> {
+                        Vec3 back = target.position().subtract(target.getLookAngle().scale(2.2));
+                        this.teleportTo(back.x, target.getY(), back.z);
+                        target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 40, 0));
+                    }
+                    case SHRIEK -> {
+                        Vec3 push = target.position().subtract(this.position()).normalize();
+                        target.knockback(1.1D, -push.x, -push.z);
+                    }
+                    case SOUL -> sl.addFreshEntity(new SoulBurstEntity(sl, this, eye, aim));
                 }
                 spawnFactionBurst(faction, 20);
             }
+            case MAGE -> {
+                this.skillCooldown = 56;
+                this.playSound(ModSounds.SANCTUM_WARDEN_CAST.get(), 1.0F, 1.04F);
+                switch (faction) {
+                    case SOUL -> {
+                        sl.addFreshEntity(new SoulBurstEntity(sl, this, eye, aim));
+                        if (target instanceof ServerPlayer sp) SEHelper.decreaseSoulsNoDiscount(sp, 6);
+                    }
+                    case VOID -> {
+                        this.teleportTo(this.getX() + (this.random.nextDouble() - 0.5) * 4.5, this.getY(),
+                                this.getZ() + (this.random.nextDouble() - 0.5) * 4.5);
+                        VoidBoltEntity vb = new VoidBoltEntity(sl, this);
+                        vb.shoot(aim.x, aim.y, aim.z, 1.65F, 2.0F);
+                        sl.addFreshEntity(vb);
+                        sl.addFreshEntity(new SoulBurstEntity(sl, this, eye, aim));
+                    }
+                    case FROST -> {
+                        FrostOrbEntity orb = new FrostOrbEntity(sl, this);
+                        orb.shoot(aim.x, aim.y, aim.z, 1.25F, 2.0F);
+                        sl.addFreshEntity(orb);
+                        sl.addFreshEntity(new GlacierSpikeEntity(sl, target.getX(), target.getY(), target.getZ(), this, 45));
+                        sl.addFreshEntity(new FallingIcicleEntity(sl, target.getX(), target.getY() + 8.0, target.getZ(), this));
+                    }
+                    case NETHER -> {
+                        sl.addFreshEntity(new InfernalFireballEntity(sl, this, eye, aim.scale(0.9D), false));
+                        sl.addFreshEntity(new InfernalPillarEntity(sl, target.getX(), target.getY(), target.getZ(), false, 60, this));
+                    }
+                    case WILD -> {
+                        BrambleSeedEntity seed = new BrambleSeedEntity(sl, this);
+                        seed.configure(3.5D, 65, true, 4);
+                        seed.shoot(aim.x, aim.y + 0.14D, aim.z, 1.15F, 3.0F);
+                        sl.addFreshEntity(seed);
+                        if (this.distanceToSqr(target) <= 100.0D) {
+                            sl.addFreshEntity(new BrambleVinesEntity(sl, target, 50, true));
+                        }
+                    }
+                    case SHRIEK -> {
+                        ShriekmawBoltEntity sb = new ShriekmawBoltEntity(sl, this, true);
+                        sb.setDeltaMovement(aim.scale(1.15D));
+                        sl.addFreshEntity(sb);
+                    }
+                }
+                spawnFactionBurst(faction, 16);
+            }
+            case SUMMONER -> {
+                this.skillCooldown = 150;
+                this.playSound(ModSounds.SANCTUM_WARDEN_CAST.get(), 1.0F, 0.82F);
+                cleanupMinions(sl);
+                if (this.activeMinions.size() < 2) {
+                    Mob m = createFactionMinion(sl, faction);
+                    if (m != null) {
+                        m.setPos(this.getX() + (this.random.nextDouble() - 0.5) * 2.2, this.getY() + 0.4,
+                                this.getZ() + (this.random.nextDouble() - 0.5) * 2.2);
+                        m.getPersistentData().putBoolean("goetyarcana_no_loot", true);
+                        m.addTag("goetyarcana_warden_minion:" + this.getUUID());
+                        m.setTarget(target);
+                        sl.addFreshEntity(m);
+                        this.activeMinions.add(m.getUUID());
+                    }
+                }
+                spawnFactionBurst(faction, 22);
+            }
             case RANGER -> {
-                this.skillCooldown = 44;
+                this.skillCooldown = 46;
                 this.rangerShots++;
                 int volley = (this.rangerShots % 3 == 0) ? 3 : 1;
-                double dx = target.getX() - this.getX();
-                double dy = target.getY(0.5D) - this.getEyeY();
-                double dz = target.getZ() - this.getZ();
                 for (int i = 0; i < volley; i++) {
-                    Arrow arrow = new Arrow(this.level(), this);
-                    arrow.setBaseDamage(role.damage * 0.72D);
-                    arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
-                    float spread = volley == 1 ? 3.0F : (i - 1) * 9.0F;
-                    arrow.shoot(dx, dy + Math.hypot(dx, dz) * 0.16D, dz, 1.75F, Math.abs(spread) + 1.5F);
-                    this.level().addFreshEntity(arrow);
+                    float spread = volley == 1 ? 2.0F : (i - 1) * 9.5F;
+                    switch (faction) {
+                        case SOUL -> {
+                            SoulArrowEntity arr = new SoulArrowEntity(sl, this);
+                            arr.setBaseDamage(role.damage * 0.72D);
+                            arr.pickup = AbstractArrow.Pickup.DISALLOWED;
+                            arr.shoot(aim.x, aim.y + 0.08D, aim.z, 1.85F, Math.abs(spread) + 1.0F);
+                            sl.addFreshEntity(arr);
+                        }
+                        case VOID -> {
+                            VoidBoltEntity vb = new VoidBoltEntity(sl, this);
+                            vb.shoot(aim.x, aim.y + 0.05D, aim.z, 1.85F, Math.abs(spread) + 1.0F);
+                            sl.addFreshEntity(vb);
+                        }
+                        case FROST -> {
+                            FrostOrbEntity orb = new FrostOrbEntity(sl, this);
+                            orb.shoot(aim.x, aim.y + 0.06D, aim.z, 1.45F, Math.abs(spread) + 1.5F);
+                            sl.addFreshEntity(orb);
+                        }
+                        case NETHER -> sl.addFreshEntity(new InfernalFireballEntity(sl, this, eye, aim.scale(0.95D), false));
+                        case WILD -> {
+                            SoulArrowEntity arr = new SoulArrowEntity(sl, this);
+                            arr.setBaseDamage(role.damage * 0.65D);
+                            arr.pickup = AbstractArrow.Pickup.DISALLOWED;
+                            arr.shoot(aim.x, aim.y + 0.08D, aim.z, 1.75F, Math.abs(spread) + 1.5F);
+                            sl.addFreshEntity(arr);
+                            if (i == 0 && volley == 3) sl.addFreshEntity(new BrambleVinesEntity(sl, target, 40, true));
+                        }
+                        case SHRIEK -> {
+                            ShriekmawBoltEntity sb = new ShriekmawBoltEntity(sl, this, false);
+                            sb.setDeltaMovement(aim.scale(1.18D));
+                            sl.addFreshEntity(sb);
+                        }
+                    }
                 }
-                spawnFactionBurst(faction, 10);
+                spawnFactionBurst(faction, 12);
             }
         }
+    }
+
+    @Nullable
+    private Mob createFactionMinion(ServerLevel sl, WardenFaction faction) {
+        Mob m = switch (faction) {
+            case SOUL, SHRIEK -> ModEntities.SHRIEK_WRAITH.get().create(sl);
+            case VOID -> ModEntities.RIFT_STALKER.get().create(sl);
+            case FROST -> EntityType.STRAY.create(sl);
+            case NETHER -> EntityType.WITHER_SKELETON.create(sl);
+            case WILD -> EntityType.CAVE_SPIDER.create(sl);
+        };
+        if (m == null) return null;
+        double hp = switch (faction) {
+            case WILD -> 14.0D;
+            case SOUL, SHRIEK, FROST -> 16.0D;
+            case VOID, NETHER -> 18.0D;
+        };
+        if (m.getAttribute(Attributes.MAX_HEALTH) != null) m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(hp);
+        m.setHealth((float) hp);
+        if (faction == WardenFaction.FROST) {
+            m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+        } else if (faction == WardenFaction.NETHER) {
+            ItemStack blade = new ItemStack(Items.IRON_SWORD);
+            blade.enchant(Enchantments.FIRE_ASPECT, 1);
+            m.setItemSlot(EquipmentSlot.MAINHAND, blade);
+        }
+        return m;
     }
 
     private void applyFactionEffect(LivingEntity target, WardenFaction faction) {
@@ -301,22 +406,14 @@ public class SanctumWardenEntity extends Monster {
                 if (target instanceof ServerPlayer sp) SEHelper.decreaseSoulsNoDiscount(sp, 8);
                 target.addEffect(new MobEffectInstance(MobEffects.WITHER, 45, 0));
             }
-            case VOID -> {
-                target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 40, 0));
-                if (this.random.nextFloat() < 0.35F) {
-                    double dx = (random.nextDouble() - 0.5) * 4.0;
-                    double dz = (random.nextDouble() - 0.5) * 4.0;
-                    if (level().noCollision(this, getBoundingBox().move(dx, 0, dz))
-                            && !level().noCollision(this, getBoundingBox().move(dx, -0.4, dz)))
-                        teleportTo(getX() + dx, getY(), getZ() + dz);
-                }
-            }
-            case FROST -> target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 70, 1));
+            case VOID -> target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 40, 0));
+            case FROST -> target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 75, 1));
             case NETHER -> target.setSecondsOnFire(4);
             case WILD -> {
                 target.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0));
                 target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 2));
             }
+            case SHRIEK -> target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 0));
         }
     }
 
@@ -328,12 +425,12 @@ public class SanctumWardenEntity extends Monster {
             case FROST -> ParticleTypes.SNOWFLAKE;
             case NETHER -> ParticleTypes.FLAME;
             case WILD -> ParticleTypes.HAPPY_VILLAGER;
+            case SHRIEK -> ParticleTypes.SONIC_BOOM;
         };
-        sl.sendParticles(pt, this.getX(), this.getY() + 1.1, this.getZ(), count, 0.5, 0.5, 0.5, 0.06);
+        sl.sendParticles(pt, this.getX(), this.getY() + 1.1, this.getZ(), faction == WardenFaction.SHRIEK ? 1 : count, 0.5, 0.5, 0.5, 0.06);
     }
 
-    private void cleanupMinions() {
-        if (!(this.level() instanceof ServerLevel sl)) return;
+    private void cleanupMinions(ServerLevel sl) {
         this.activeMinions.removeIf(uuid -> {
             Entity e = sl.getEntity(uuid);
             return e == null || !e.isAlive();
@@ -370,11 +467,6 @@ public class SanctumWardenEntity extends Monster {
         tag.putInt("WardenClass", this.entityData.get(DATA_CLASS));
         tag.putInt("PrimaryFaction", this.entityData.get(DATA_FACTION));
         tag.putInt("SecondaryFaction", this.entityData.get(DATA_SECONDARY_FACTION));
-        tag.putBoolean("UsingSecondary", entityData.get(DATA_USING_SECONDARY));
-        tag.putInt("SwapTimer", swapTimer);
-        tag.putInt("SkillCooldown", skillCooldown);
-        tag.putInt("RangerShots", rangerShots);
-        for (int i = 0; i < activeMinions.size(); i++) tag.putUUID("Minion" + i, activeMinions.get(i));
         tag.putString("GarrisonTag", this.garrisonTag);
         if (this.anchorPos != null) {
             tag.putInt("AnchorX", this.anchorPos.getX());
@@ -394,13 +486,6 @@ public class SanctumWardenEntity extends Monster {
                 ? new BlockPos(tag.getInt("AnchorX"), tag.getInt("AnchorY"), tag.getInt("AnchorZ"))
                 : null;
         configure(role, pri, sec, anc, tag.getString("GarrisonTag"));
-        if (tag.contains("Health")) setHealth(tag.getFloat("Health"));
-        entityData.set(DATA_USING_SECONDARY, sec != null && tag.getBoolean("UsingSecondary"));
-        if (tag.contains("SwapTimer")) swapTimer = Mth.clamp(tag.getInt("SwapTimer"), 1, 200);
-        if (tag.contains("SkillCooldown")) skillCooldown = tag.getInt("SkillCooldown");
-        rangerShots = tag.getInt("RangerShots");
-        activeMinions.clear();
-        for (int i = 0; i < 2; i++) if (tag.hasUUID("Minion" + i)) activeMinions.add(tag.getUUID("Minion" + i));
     }
 
     @Nullable @Override protected SoundEvent getHurtSound(DamageSource src) { return ModSounds.SANCTUM_WARDEN_HURT.get(); }

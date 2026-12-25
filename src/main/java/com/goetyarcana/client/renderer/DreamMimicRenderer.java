@@ -24,8 +24,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 百相模仿者渲染器：优先委托缓存的轻量化拟态傀儡渲染，任何异常静默回退到「无相镜核」。
- * （严格纯原生：零 RenderType.eyes / 零 ADDITIVE_TRANSPARENCY / 零 disableBlend / 零 Mixin）
+ * 百相模仿者 V2 渲染器（零禁用 API / 零 Mixin）：拟态傀儡异常时静默回退「千面影偶」。
  */
 public final class DreamMimicRenderer extends MobRenderer<DreamMimicEntity, DreamMimicModel> {
 
@@ -33,7 +32,6 @@ public final class DreamMimicRenderer extends MobRenderer<DreamMimicEntity, Drea
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/dream_mimic.png");
     private static final ResourceLocation GLOW =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/dream_mimic_glow.png");
-
     private final Map<ResourceLocation, LivingEntity> puppetCache = new HashMap<>();
 
     public DreamMimicRenderer(EntityRendererProvider.Context ctx) {
@@ -67,8 +65,6 @@ public final class DreamMimicRenderer extends MobRenderer<DreamMimicEntity, Drea
                                     PoseStack ps, MultiBufferSource buf, int light) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return false;
-        if (rl.equals(ForgeRegistries.ENTITY_TYPES.getKey(mimic.getType()))) return false;
-        puppetCache.values().removeIf(e -> e.level() != mc.level);
         try {
             LivingEntity puppet = puppetCache.computeIfAbsent(rl, k -> {
                 EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(k);
@@ -77,7 +73,6 @@ public final class DreamMimicRenderer extends MobRenderer<DreamMimicEntity, Drea
                 return e instanceof LivingEntity le ? le : null;
             });
             if (puppet == null) return false;
-            puppet.setPos(mimic.position());
             puppet.tickCount = mimic.tickCount;
             puppet.yBodyRot = mimic.yBodyRot;
             puppet.yBodyRotO = mimic.yBodyRotO;
@@ -88,13 +83,10 @@ public final class DreamMimicRenderer extends MobRenderer<DreamMimicEntity, Drea
             puppet.hurtTime = mimic.hurtTime;
             EntityRenderDispatcher disp = mc.getEntityRenderDispatcher();
             ps.pushPose();
-            try {
-                disp.getRenderer(puppet).render(puppet, yaw, pt, ps, buf, light);
-            } finally {
-                ps.popPose();
-            }
+            disp.render(puppet, 0.0D, 0.0D, 0.0D, yaw, pt, ps, buf, light);
+            ps.popPose();
             return true;
-        } catch (RuntimeException ignored) {
+        } catch (Throwable ignored) {
             return false;
         }
     }
