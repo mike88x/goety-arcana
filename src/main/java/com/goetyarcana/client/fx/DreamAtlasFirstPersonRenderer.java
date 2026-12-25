@@ -1,7 +1,6 @@
 package com.goetyarcana.client.fx;
 
 import com.goetyarcana.GoetyArcanaMod;
-import com.goetyarcana.registry.ModDimensions;
 import com.goetyarcana.registry.ModEffects;
 import com.goetyarcana.registry.ModItems;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -12,7 +11,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.language.I18n;
@@ -31,12 +29,11 @@ import org.joml.Matrix4f;
 import javax.annotation.Nullable;
 
 /**
- * 「活体梦渊星图」原版地图风格第一人称手持渲染器（Phase 3A V3.2）
- * - 主手持星图且副手空着：复刻原版 renderTwoHandedMap，双手捧持暗星盘卷轴，随低头自动抬起
- * - 副手持星图（或另一手持物）：复刻原版 renderOneHandedMap，单手侧托卷轴
- * - 卷轴正上方直接浮起真 3D 星轨全息投影（周边真实 3D 地形/浮岛 或 V3 神殿 10 模块），无右下角重复小窗
- * - Shift+右键仍可随时展开全屏可交互 DreamAtlasScreen
- * - 零 Mixin / 零自定义 Shader / 零自发光渲染层 / 零关混色 / 零加法透明
+ * 「活体梦渊星图」原版地图风格第一人称手持渲染器（V3.3 根治镜像+背穿 Bug！）
+ * - 修复要点：
+ *   1) 移除旧版多余的 Y 轴 180° 翻转与双 Z 轴 180° 旋转，让 +Z 正对玩家眼睛、+X 向右、+Y 向上，
+ *      文字正向可读，3D 双螺旋星塔直接从卷轴正面朝玩家立体浮起！
+ *   2) 卷轴底板/梦雾/失真膜全部切换为 COLOR_WRITE 的 HoloTranslucentRenderType，彻底杜绝半透明互吞。
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT)
 public final class DreamAtlasFirstPersonRenderer {
@@ -67,7 +64,6 @@ public final class DreamAtlasFirstPersonRenderer {
         InteractionHand hand = event.getHand();
 
         if (twoHanded) {
-            // 双手捧持模式：只由 MAIN_HAND 绘制双臂 + 居中卷轴，取消副手避免空手重影
             if (hand == InteractionHand.OFF_HAND) {
                 event.setCanceled(true);
                 return;
@@ -79,7 +75,6 @@ public final class DreamAtlasFirstPersonRenderer {
             return;
         }
 
-        // 单手侧持模式：仅接管持有星图的那只手
         if (!event.getItemStack().is(ModItems.DREAM_ATLAS.get())) return;
         event.setCanceled(true);
         HumanoidArm arm = (hand == InteractionHand.MAIN_HAND) ? player.getMainArm() : player.getMainArm().getOpposite();
@@ -87,7 +82,6 @@ public final class DreamAtlasFirstPersonRenderer {
                 event.getPackedLight(), event.getEquipProgress(), event.getSwingProgress(), event.getPartialTick());
     }
 
-    /** 复刻原版 ItemInHandRenderer.calculateMapTilt(float pitch)：低头时卷轴自动立向眼前。 */
     private static float calculateMapTilt(float pitch) {
         float f = 1.0F - pitch / 45.0F + 0.1F;
         f = Mth.clamp(f, 0.0F, 1.0F);
@@ -140,10 +134,8 @@ public final class DreamAtlasFirstPersonRenderer {
         pose.translate(side * 0.51F, -0.08F + equipProgress * -1.2F, -0.75F);
         float f1 = Mth.sqrt(swingProgress);
         float f2 = Mth.sin(f1 * (float) Math.PI);
-        float f3 = -0.5F * f2;
-        float f4 = 0.4F * Mth.sin(f1 * ((float) Math.PI * 2.0F));
-        float f5 = -0.3F * Mth.sin(swingProgress * (float) Math.PI);
-        pose.translate(side * f3, f4 - 0.3F * f2, f5);
+        pose.translate(side * (-0.5F * f2), 0.4F * Mth.sin(f1 * ((float) Math.PI * 2.0F)) - 0.3F * f2,
+                -0.3F * Mth.sin(swingProgress * (float) Math.PI));
         pose.mulPose(Axis.XP.rotationDegrees(f2 * -45.0F));
         pose.mulPose(Axis.YP.rotationDegrees(side * f2 * -30.0F));
 
@@ -151,7 +143,6 @@ public final class DreamAtlasFirstPersonRenderer {
         pose.popPose();
     }
 
-    /** 复刻原版 renderMapHand：调用 PlayerRenderer 绘制第一人称手臂（自动适配玩家皮肤与袖子）。 */
     private static void renderMapHand(
             Minecraft mc, LocalPlayer player, PoseStack pose, MultiBufferSource buffers,
             int light, HumanoidArm arm
@@ -171,13 +162,13 @@ public final class DreamAtlasFirstPersonRenderer {
         pose.popPose();
     }
 
-    /** 在双臂/单臂之间的画布上渲染星盘卷轴底板、流动梦雾、立体浮起的真 3D 全息投影与底沿状态字。 */
+    /** 直接使用原生右手系：+X 向右、+Y 向上、+Z 朝向玩家眼睛（彻底消除镜像与穿背！）。 */
     private static void renderAtlasScrollAndHolo(
             Minecraft mc, LocalPlayer player, PoseStack pose, MultiBufferSource buffers,
             int light, float partialTick
     ) {
         float time = DreamAtlasClientOverlay.getClientTicks() + partialTick;
-        boolean inAbyss = player.level().dimension() == ModDimensions.DREAM_ABYSS;
+        boolean inAbyss = DreamAtlasTerrainSampler.isAtlasActiveDimension(player.clientLevel);
         boolean glitch = player.hasEffect(ModEffects.DREAM_GLITCH.get());
         @Nullable BlockPos targetPos = DreamAtlasClientOverlay.getTargetSanctum();
 
@@ -185,33 +176,24 @@ public final class DreamAtlasFirstPersonRenderer {
         if (inAbyss && targetPos != null) {
             dist = Math.hypot(player.getX() - targetPos.getX(), player.getZ() - targetPos.getZ());
         }
-        boolean showSanctum = inAbyss && (DreamAtlasTerrainSampler.hasAlignedSanctum() || (dist >= 0 && dist <= 150.0));
+        boolean showSanctum = inAbyss && (DreamAtlasTerrainSampler.hasAlignedSanctum() || (dist >= 0 && dist <= 170.0));
 
         pose.pushPose();
-        // 对齐到原版地图中心正前方 (+Z 朝向玩家眼睛)，卷轴尺寸约 0.88 x 0.88
-        pose.mulPose(Axis.YP.rotationDegrees(180.0F));
-        pose.mulPose(Axis.ZP.rotationDegrees(180.0F));
         pose.scale(0.38F, 0.38F, 0.38F);
-        pose.translate(-0.5F, -0.5F, 0.0F);
-        // 转回以卷轴中心为 (0,0,0)、+Y 向上、+X 向右、+Z 朝向玩家的直觉坐标系
-        pose.translate(0.5F, 0.5F, 0.0F);
-        pose.mulPose(Axis.ZP.rotationDegrees(180.0F));
 
-        // 1) 卷轴底板 (TEX_BG)
-        float hw = 0.52F;
-        drawTexturedPlane(pose, buffers, TEX_BG, -hw, -hw, hw, hw, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F,
-                255, 255, 255, 240, Math.max(light, 0x00C000C0));
+        float hw = 0.50F;
+        // 1) 卷轴底板（z=0，正向面向玩家眼睛 +Z）
+        drawPlane(pose, buffers, TEX_BG, -hw, -hw, hw, hw, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F,
+                255, 255, 255, 235, Math.max(light, 0x00C000C0));
 
-        // 2) 卷轴内流动梦雾 (TEX_MIST)
-        float uOff = (time * 0.0014F) % 1.0F;
-        float vOff = (time * 0.0008F) % 1.0F;
-        float mw = 0.45F;
-        int mistAlpha = showSanctum ? 42 : (inAbyss ? 72 : 120);
-        drawTexturedPlane(pose, buffers, TEX_MIST, -mw, -mw, mw, mw,
-                uOff, vOff, uOff + 1.0F, vOff + 1.0F, 0.004F,
-                235, 220, 255, mistAlpha, LightTexture.FULL_BRIGHT);
+        // 2) 流动梦雾（z=+0.008）
+        float uOff = (time * 0.0014F) % 1.0F, vOff = (time * 0.0008F) % 1.0F;
+        float mw = 0.44F;
+        drawPlane(pose, buffers, TEX_MIST, -mw, -mw, mw, mw,
+                uOff, vOff, uOff + 1.0F, vOff + 1.0F, 0.008F,
+                235, 220, 255, showSanctum ? 42 : (inAbyss ? 70 : 115), LightTexture.FULL_BRIGHT);
 
-        // 3) 真 3D 星轨全息投影（直接从卷轴表面立体浮起！）
+        // 3) 真 3D 全息投影（从卷轴正面 +Z 立体浮起，COLOR_WRITE 通透无互吞！）
         if (showSanctum) {
             double[] localPos = null;
             if (DreamAtlasTerrainSampler.hasAlignedSanctum() && DreamAtlasTerrainSampler.getAlignedOrigin() != null) {
@@ -230,18 +212,18 @@ public final class DreamAtlasFirstPersonRenderer {
                     player.getYRot(), targetPos, inAbyss);
         }
 
-        // 4) 凝视者 dream_glitch 猩红污染膜
+        // 4) 凝视者失真层（z=+0.015）
         if (glitch) {
-            int ga = (int) (130 + 48 * Mth.sin(time * 0.7F));
-            drawTexturedPlane(pose, buffers, TEX_GLITCH, -hw, -hw, hw, hw, 0.0F, 0.0F, 1.0F, 1.0F, 0.009F,
+            int ga = (int) (125 + 45 * Mth.sin(time * 0.7F));
+            drawPlane(pose, buffers, TEX_GLITCH, -hw, -hw, hw, hw, 0.0F, 0.0F, 1.0F, 1.0F, 0.015F,
                     255, 228, 228, ga, LightTexture.FULL_BRIGHT);
         }
 
-        // 5) 底沿距离/状态字 & 顶沿 Shift+右键 展开提示
-        drawScrollLabel(mc.font, pose, buffers,
+        // 5) 顶沿与底沿正向文字
+        drawLabel(mc.font, pose, buffers,
                 glitch ? I18n.get(UI + "whisper." + ((DreamAtlasClientOverlay.getClientTicks() / 55) % 4))
                         : I18n.get(UI + "expand_hint"),
-                0.0F, 0.455F, 0.012F, 0.0068F, glitch ? 0xFFFF3848 : 0xFFAEEBFF);
+                0.0F, 0.445F, 0.022F, 0.0068F, glitch ? 0xFFFF3848 : 0xFFAEEBFF);
 
         String bottomLabel;
         if (!inAbyss) {
@@ -253,45 +235,37 @@ public final class DreamAtlasFirstPersonRenderer {
         } else {
             bottomLabel = I18n.get(UI + "distance", Math.round(dist));
         }
-        drawScrollLabel(mc.font, pose, buffers, bottomLabel,
-                0.0F, -0.455F, 0.012F, 0.0072F, glitch ? 0xFFFF5060 : 0xFFE2F4FF);
+        drawLabel(mc.font, pose, buffers, bottomLabel,
+                0.0F, -0.445F, 0.022F, 0.0072F, glitch ? 0xFFFF5060 : 0xFFE2F4FF);
 
         pose.popPose();
     }
 
-    private static void drawTexturedPlane(
+    private static void drawPlane(
             PoseStack pose, MultiBufferSource buffers, ResourceLocation tex,
             float x0, float y0, float x1, float y1,
             float u0, float v0, float u1, float v1, float z,
             int r, int g, int b, int a, int light
     ) {
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(tex));
+        VertexConsumer vc = buffers.getBuffer(DreamAtlasHoloRenderer.HoloTranslucentRenderType.create(tex));
         PoseStack.Pose last = pose.last();
         Matrix4f mat = last.pose();
         Matrix3f nmat = last.normal();
-        // 正面（朝向玩家眼睛 +Z）
         vc.vertex(mat, x0, y0, z).color(r, g, b, a).uv(u0, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(nmat, 0.0F, 0.0F, 1.0F).endVertex();
         vc.vertex(mat, x1, y0, z).color(r, g, b, a).uv(u1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(nmat, 0.0F, 0.0F, 1.0F).endVertex();
         vc.vertex(mat, x1, y1, z).color(r, g, b, a).uv(u1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(nmat, 0.0F, 0.0F, 1.0F).endVertex();
         vc.vertex(mat, x0, y1, z).color(r, g, b, a).uv(u0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(nmat, 0.0F, 0.0F, 1.0F).endVertex();
-        // 背面防穿帮
-        vc.vertex(mat, x0, y1, z).color(r, g, b, a).uv(u0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(nmat, 0.0F, 0.0F, -1.0F).endVertex();
-        vc.vertex(mat, x1, y1, z).color(r, g, b, a).uv(u1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(nmat, 0.0F, 0.0F, -1.0F).endVertex();
-        vc.vertex(mat, x1, y0, z).color(r, g, b, a).uv(u1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(nmat, 0.0F, 0.0F, -1.0F).endVertex();
-        vc.vertex(mat, x0, y0, z).color(r, g, b, a).uv(u0, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(nmat, 0.0F, 0.0F, -1.0F).endVertex();
     }
 
-    private static void drawScrollLabel(
+    private static void drawLabel(
             Font font, PoseStack pose, MultiBufferSource buffers,
             String text, float cx, float cy, float z, float scale, int color
     ) {
         pose.pushPose();
         pose.translate(cx, cy, z);
-        // Font 的 Y 轴向下，反转以在画布上正向显示
         pose.scale(scale, -scale, scale);
-        float xOff = -font.width(text) * 0.5F;
-        font.drawInBatch(text, xOff, -4.0F, color, false, pose.last().pose(), buffers,
-                Font.DisplayMode.NORMAL, 0x70100C22, LightTexture.FULL_BRIGHT);
+        font.drawInBatch(text, -font.width(text) * 0.5F, -4.0F, color, false, pose.last().pose(), buffers,
+                Font.DisplayMode.NORMAL, 0x78100C22, LightTexture.FULL_BRIGHT);
         pose.popPose();
     }
 }

@@ -1,0 +1,15 @@
+{
+  "name": "goetyarcana:dream_spiral_sanctum/mid1",
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "projection": "rigid",
+        "location": "goetyarcana:spiral_sanctum_mid1",
+        "processors": "minecraft:empty"
+      }
+    }
+  ]
+}

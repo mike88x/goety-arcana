@@ -1,0 +1,32 @@
+{
+  "type": "goetyarcana:dev_sandbox",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "goetyarcana:dev_sandbox_flat",
+      "lakes": false,
+      "features": false,
+      "layers": [
+        {
+          "block": "minecraft:bedrock",
+          "height": 1
+        },
+        {
+          "block": "minecraft:stone",
+          "height": 120
+        },
+        {
+          "block": "minecraft:polished_deepslate",
+          "height": 5
+        },
+        {
+          "block": "minecraft:smooth_stone",
+          "height": 1
+        }
+      ],
+      "structure_overrides": [
+        "goetyarcana:dream_spiral_sanctum"
+      ]
+    }
+  }
+}

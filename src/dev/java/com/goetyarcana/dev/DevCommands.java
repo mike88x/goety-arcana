@@ -60,6 +60,8 @@ public final class DevCommands {
         dispatcher.register(Commands.literal("goetyarcana")
                 .then(Commands.literal("dev")
                         .requires(src -> src.hasPermission(2))
+                        .then(Commands.literal("tp_dev_dim").executes(ctx ->
+                                com.goetyarcana.dev.DevDimension.toggleDevDimension(ctx.getSource().getPlayerOrException()) ? 1 : 0))
                         .then(Commands.literal("tp_dream_abyss").executes(ctx ->
                                 DreamAbyssTravel.devEnter(ctx.getSource().getPlayerOrException()) ? 1
                                         : fail(ctx.getSource(), "[ARCA] 请检查寂梦魂渊维度与归返台落点")))

@@ -1,0 +1,15 @@
+{
+  "structures": [
+    {
+      "structure": "goetyarcana:dream_spiral_sanctum",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 24,
+    "separation": 12,
+    "frequency": 1.0,
+    "salt": 40961225
+  }
+}

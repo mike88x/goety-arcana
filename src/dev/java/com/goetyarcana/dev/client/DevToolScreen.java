@@ -54,6 +54,7 @@ public class DevToolScreen extends Screen {
         super(Component.literal("Goety Arcana — Dev Tool"));
         pages.add(List.of(
                 a("一键搭祭坛", "goetyarcana dev build_altar", ACT_FX),
+            a("切换 Dev 维度", "goetyarcana dev tp_dev_dim", ACT_FX),
                 a("尖啸之夜 开", "goetyarcana dev shriek_night on", ACT_FX),
                 a("尖啸之夜 关", "goetyarcana dev shriek_night off", ACT_FX),
                 a("难度 Ⅰ 阶", "goetyarcana dev shriek_tier 1", ACT_EROSION),

@@ -1,0 +1,15 @@
+{
+  "name": "goetyarcana:dream_spiral_sanctum/alchemy",
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "projection": "rigid",
+        "location": "goetyarcana:spiral_sanctum_alchemy",
+        "processors": "minecraft:empty"
+      }
+    }
+  ]
+}
