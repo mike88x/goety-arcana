@@ -2,23 +2,51 @@ package com.goetyarcana.event;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.block.Rotation;
-import java.util.HashMap;
-import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.saveddata.SavedData;
 
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * 持久化神殿封印进度与 /place structure 自动登记坐标。
+ * - 兼容旧版纯 Rotation 字符串（默认为旧方形神殿 spiral=false）
+ * - 新版按 "DIM|SPIRAL:ROTATION" 隔离维度，防止 Dev 试炼维度与正式寂梦魂渊同坐标串台！
+ */
 public final class DreamSanctumSavedData extends SavedData {
+    private record Entry(ResourceLocation dim, DreamSanctumLayout layout) {}
+
     private CompoundTag unlocked = new CompoundTag();
-    private final Map<Long, DreamSanctumLayout> placed = new HashMap<>();
+    private final Map<Long, Entry> placed = new HashMap<>();
+
+    void registerPlaced(ServerLevel level, DreamSanctumLayout layout) {
+        ResourceLocation dim = level.dimension().location();
+        Entry prev = placed.put(layout.key(), new Entry(dim, layout));
+        if (prev == null || !prev.dim().equals(dim) || !prev.layout().equals(layout)) {
+            setDirty();
+        }
+    }
 
     void registerPlaced(DreamSanctumLayout layout) {
-        if (!layout.equals(placed.put(layout.key(), layout))) setDirty();
+        Entry prev = placed.put(layout.key(), new Entry(new ResourceLocation("goetyarcana", "dream_abyss"), layout));
+        if (prev == null || !prev.layout().equals(layout)) setDirty();
+    }
+
+    DreamSanctumLayout placedAt(ServerLevel level, BlockPos pos) {
+        ResourceLocation dim = level.dimension().location();
+        for (Entry entry : placed.values()) {
+            if (entry.dim().equals(dim) && entry.layout().boundary().contains(pos.getCenter())) {
+                return entry.layout();
+            }
+        }
+        return null;
     }
 
     DreamSanctumLayout placedAt(BlockPos pos) {
-        for (var layout : placed.values()) {
-            if (layout.boundary().contains(pos.getCenter())) return layout;
+        for (Entry entry : placed.values()) {
+            if (entry.layout().boundary().contains(pos.getCenter())) return entry.layout();
         }
         return null;
     }
@@ -31,15 +59,29 @@ public final class DreamSanctumSavedData extends SavedData {
     static DreamSanctumSavedData load(CompoundTag tag) {
         var data = new DreamSanctumSavedData();
         data.unlocked = tag.getCompound("UnlockedTiers").copy();
-        var placed = tag.getCompound("Placed");
-        for (String key : placed.getAllKeys()) {
+        var placedTag = tag.getCompound("Placed");
+        for (String key : placedTag.getAllKeys()) {
             long origin = Long.parseLong(key);
-            data.placed.put(origin, new DreamSanctumLayout(BlockPos.of(origin), Rotation.valueOf(placed.getString(key))));
+            String raw = placedTag.getString(key);
+            ResourceLocation dim = new ResourceLocation("goetyarcana", "dream_abyss");
+            boolean isSpiral = false;
+            String rotStr = raw;
+            int bar = raw.indexOf('|');
+            if (bar > 0) {
+                ResourceLocation parsed = ResourceLocation.tryParse(raw.substring(0, bar));
+                if (parsed != null) dim = parsed;
+                rotStr = raw.substring(bar + 1);
+            }
+            if (rotStr.startsWith("SPIRAL:")) {
+                isSpiral = true;
+                rotStr = rotStr.substring("SPIRAL:".length());
+            }
+            data.placed.put(origin, new Entry(dim, new DreamSanctumLayout(BlockPos.of(origin), Rotation.valueOf(rotStr), isSpiral)));
         }
         return data;
     }
 
-    /** 返回神殿当前已解锁到的最高层级：1=仅南门一阶, 2=二阶中庭与双翼, 3=三阶天阶长廊, 4=顶层星门殿全开 */
+    /** 返回神殿当前已解锁到的最高层级：1=仅一阶, 2=二阶偏殿, 3=三阶高空, 4=顶层星冠全开 */
     public int getUnlockedTier(long sanctumKey) {
         String k = Long.toString(sanctumKey);
         return unlocked.contains(k) ? Math.max(1, unlocked.getInt(k)) : 1;
@@ -57,7 +99,10 @@ public final class DreamSanctumSavedData extends SavedData {
     public CompoundTag save(CompoundTag tag) {
         tag.put("UnlockedTiers", unlocked.copy());
         var entries = new CompoundTag();
-        placed.forEach((key, layout) -> entries.putString(key.toString(), layout.rotation().name()));
+        placed.forEach((key, entry) -> {
+            String prefix = entry.dim() + "|" + (entry.layout().spiral() ? "SPIRAL:" : "");
+            entries.putString(key.toString(), prefix + entry.layout().rotation().name());
+        });
         tag.put("Placed", entries);
         return tag;
     }

@@ -11,8 +11,17 @@ import net.minecraft.world.phys.AABB;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Coordinates relative to the rigid grand_sanctum_nave jigsaw origin, before rotation. */
-record DreamSanctumLayout(BlockPos origin, Rotation rotation) {
+/**
+ * 寂梦万法神殿 / 苍月螺旋星塔 V5.1 统一坐标布局。
+ * - spiral=false：兼容旧版方形神殿 dream_grand_sanctum（V2/V3）
+ * - spiral=true ：适配新版苍月螺旋星塔 dream_spiral_sanctum V5.1（坐标与 NBT 100% 同源）
+ */
+record DreamSanctumLayout(BlockPos origin, Rotation rotation, boolean spiral) {
+    // 兼容旧版 2 参构造（默认旧方形神殿）
+    DreamSanctumLayout(BlockPos origin, Rotation rotation) {
+        this(origin, rotation, false);
+    }
+
     private static final BlockPos[][] NODES = {
             {},
             {new BlockPos(4, 1, 47), new BlockPos(20, 1, 47)},
@@ -26,22 +35,47 @@ record DreamSanctumLayout(BlockPos origin, Rotation rotation) {
             {new BlockPos(5, 18, -13), new BlockPos(19, 18, -13)}
     };
 
+    // V5.1 苍月螺旋星塔（相对 base 模板原点 (0,0,0)）
+    private static final BlockPos[][] SPIRAL_NODES = {
+            {},
+            {new BlockPos(8, 7, 28), new BlockPos(32, 7, 28)},
+            {new BlockPos(-15, 37, 9), new BlockPos(61, 46, 20)},
+            {new BlockPos(-15, 77, 20), new BlockPos(55, 71, 20)}
+    };
+    private static final BlockPos[][] SPIRAL_BARRIERS = {
+            {},
+            {new BlockPos(19, 6, 30), new BlockPos(19, 7, 30), new BlockPos(19, 8, 30), new BlockPos(19, 9, 30), new BlockPos(20, 6, 30), new BlockPos(20, 7, 30), new BlockPos(20, 8, 30), new BlockPos(20, 9, 30), new BlockPos(21, 6, 30), new BlockPos(21, 7, 30), new BlockPos(21, 8, 30), new BlockPos(21, 9, 30)},
+            {new BlockPos(19, 50, 28), new BlockPos(19, 51, 28), new BlockPos(19, 52, 28), new BlockPos(19, 53, 28), new BlockPos(20, 50, 28), new BlockPos(20, 51, 28), new BlockPos(20, 52, 28), new BlockPos(20, 53, 28), new BlockPos(21, 50, 28), new BlockPos(21, 51, 28), new BlockPos(21, 52, 28), new BlockPos(21, 53, 28)},
+            {new BlockPos(13, 76, 19), new BlockPos(13, 76, 20), new BlockPos(13, 76, 21), new BlockPos(13, 77, 19), new BlockPos(13, 77, 20), new BlockPos(13, 77, 21), new BlockPos(13, 78, 19), new BlockPos(13, 78, 20), new BlockPos(13, 78, 21), new BlockPos(13, 79, 19), new BlockPos(13, 79, 20), new BlockPos(13, 79, 21)}
+    };
+
     long key() { return origin.asLong(); }
 
     // Fixed start heights are 57 in V2 and 64 in V3, with a one-block jigsaw ground offset.
-    private boolean legacy() { return origin.getY() < 60; }
+    private boolean legacy() { return !spiral && origin.getY() < 60; }
 
     BlockPos at(int x, int y, int z) {
         return origin.offset(new BlockPos(x, y, z).rotate(rotation));
     }
 
     BlockPos node(int tier, int index) {
-        return origin.offset((legacy() ? LEGACY_NODES : NODES)[tier][index].rotate(rotation));
+        BlockPos offset = spiral
+                ? SPIRAL_NODES[tier][index]
+                : (legacy() ? LEGACY_NODES : NODES)[tier][index];
+        return origin.offset(offset.rotate(rotation));
     }
 
-    BlockPos entrance() { return legacy() ? at(12, 7, 48) : at(12, 0, 53); }
+    BlockPos entrance() {
+        if (spiral) return at(20, 6, 38);
+        return legacy() ? at(12, 7, 48) : at(12, 0, 53);
+    }
 
     AABB boundary() {
+        if (spiral) {
+            BlockPos a = at(-31, -2, -2);
+            BlockPos b = at(69, 114, 67);
+            return new AABB(a, b).expandTowards(1, 1, 1);
+        }
         BlockPos a = at(-25, legacy() ? -2 : -5, -52);
         BlockPos b = at(49, Math.max(61, 160 - origin.getY()), legacy() ? 57 : 60);
         return new AABB(a, b).expandTowards(1, 1, 1);
@@ -53,7 +87,16 @@ record DreamSanctumLayout(BlockPos origin, Rotation rotation) {
             case COUNTERCLOCKWISE_90 -> Rotation.CLOCKWISE_90;
             default -> rotation;
         });
-        int x = local.getX(), z = local.getZ();
+        int x = local.getX(), y = local.getY(), z = local.getZ();
+        if (spiral) {
+            int distSq = (x - 20) * (x - 20) + (z - 20) * (z - 20);
+            if (y >= 84) return 4;
+            if (y >= 74 && x >= 14 && distSq <= 64) return 4;
+            if (y >= 56) return 3;
+            if (y >= 48 && z <= 27 && distSq <= 81) return 3;
+            if (y <= 15 && (distSq > 110 || z >= 31)) return 1;
+            return 2;
+        }
         if (z < -25 && x >= -1 && x <= 25) return 4;
         if (z >= -25 && z < 0 && x >= (legacy() ? 3 : 6) && x <= (legacy() ? 21 : 18)) return 3;
         if (!legacy() && z >= -23 && z <= -5 && x >= -13 && x <= 37) return 3;
@@ -65,7 +108,9 @@ record DreamSanctumLayout(BlockPos origin, Rotation rotation) {
 
     boolean hasPair(ServerLevel level, int tier) {
         for (int i = 0; i < 2; i++) {
-            var state = level.getBlockState(node(tier, i));
+            BlockPos p = node(tier, i);
+            if (!level.hasChunkAt(p)) return false;
+            var state = level.getBlockState(p);
             if (!state.is(ModBlocks.SANCTUM_SEAL_NODE.get()) || state.getValue(SanctumSealNodeBlock.TIER) != tier)
                 return false;
         }
@@ -73,10 +118,20 @@ record DreamSanctumLayout(BlockPos origin, Rotation rotation) {
     }
 
     List<BlockPos> barriers(ServerLevel level, int tier) {
+        List<BlockPos> result = new ArrayList<>();
+        if (spiral) {
+            for (BlockPos offset : SPIRAL_BARRIERS[tier]) {
+                BlockPos pos = origin.offset(offset.rotate(rotation));
+                if (!level.hasChunkAt(pos)) continue;
+                var state = level.getBlockState(pos);
+                if (state.is(ModBlocks.SANCTUM_BARRIER.get()) && state.getValue(SanctumBarrierBlock.TIER) == tier)
+                    result.add(pos);
+            }
+            return result;
+        }
         int width = tier == 1 ? 4 : 2;
         int bottom = tier == 1 ? (legacy() ? 7 : 0) : tier == 2 ? (legacy() ? 13 : 11) : 21;
         int z = tier == 1 ? (legacy() ? 37 : 42) : tier == 2 ? 0 : -25;
-        List<BlockPos> result = new ArrayList<>();
         for (int x = 12 - width; x <= 12 + width; x++) {
             for (int y = bottom; y < bottom + 7; y++) {
                 BlockPos pos = at(x, y, z);
@@ -90,14 +145,35 @@ record DreamSanctumLayout(BlockPos origin, Rotation rotation) {
 
     // /place structure writes blocks without registering a StructureStart.
     static DreamSanctumLayout fromGate(ServerLevel level, BlockPos pos) {
+        var spiralLayout = fromSpiralNode(level, pos);
+        if (spiralLayout != null) return spiralLayout;
         var current = fromGate(level, pos, NODES[1]);
         return current != null ? current : fromGate(level, pos, LEGACY_NODES[1]);
+    }
+
+    private static DreamSanctumLayout fromSpiralNode(ServerLevel level, BlockPos pos) {
+        for (int tier = 1; tier <= 3; tier++) {
+            for (Rotation rot : Rotation.values()) {
+                for (BlockPos offset : SPIRAL_NODES[tier]) {
+                    var layout = new DreamSanctumLayout(pos.subtract(offset.rotate(rot)), rot, true);
+                    BlockPos sampleBarrier = layout.origin.offset(SPIRAL_BARRIERS[1][0].rotate(rot));
+                    if (level.hasChunkAt(sampleBarrier)
+                            && level.getBlockState(sampleBarrier).is(ModBlocks.SANCTUM_BARRIER.get())
+                            && layout.hasPair(level, 1)
+                            && layout.hasPair(level, 2)
+                            && layout.hasPair(level, 3)) {
+                        return layout;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     private static DreamSanctumLayout fromGate(ServerLevel level, BlockPos pos, BlockPos[] offsets) {
         for (Rotation rot : Rotation.values()) {
             for (BlockPos offset : offsets) {
-                var layout = new DreamSanctumLayout(pos.subtract(offset.rotate(rot)), rot);
+                var layout = new DreamSanctumLayout(pos.subtract(offset.rotate(rot)), rot, false);
                 BlockPos barrier = layout.legacy() ? layout.at(12, 7, 37) : layout.at(12, 0, 42);
                 if (level.hasChunkAt(layout.node(1, 0)) && level.hasChunkAt(layout.node(1, 1))
                         && layout.hasPair(level, 1) && level.hasChunkAt(barrier)

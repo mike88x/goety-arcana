@@ -44,30 +44,51 @@ import java.util.WeakHashMap;
 public final class DreamSanctumGuard {
     private static final ResourceLocation SANCTUM_ID =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "dream_grand_sanctum");
+    private static final ResourceLocation SPIRAL_SANCTUM_ID =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "dream_spiral_sanctum");
+    private static final ResourceLocation DEV_SANDBOX_ID =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "dev_sandbox");
     private static final int[] SOUL_COST = {0, 100, 150, 200};
     private record SafeSpot(long temple, Vec3 position) {}
     private static final Map<ServerPlayer, SafeSpot> LAST_SAFE = new WeakHashMap<>();
     private DreamSanctumGuard() {}
 
+    private static boolean isSupportedDimension(ServerLevel level) {
+        return level.dimension() == ModDimensions.DREAM_ABYSS
+                || level.dimension().location().equals(DEV_SANDBOX_ID);
+    }
+
     @Nullable
     static DreamSanctumLayout find(ServerLevel level, BlockPos pos) {
-        if (level.dimension() != ModDimensions.DREAM_ABYSS || !level.hasChunkAt(pos)) return null;
-        var placed = DreamSanctumSavedData.get(level).placedAt(pos);
+        if (!isSupportedDimension(level) || !level.hasChunkAt(pos)) return null;
+        var placed = DreamSanctumSavedData.get(level).placedAt(level, pos);
         if (placed != null) return placed;
-        Structure sanctum = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(SANCTUM_ID);
+
+        var reg = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
+        // 1) 优先匹配新版苍月螺旋星塔（start_height.absolute = 62）
+        Structure spiral = reg.get(SPIRAL_SANCTUM_ID);
+        if (spiral != null) {
+            StructureStart sStart = level.structureManager().getStructureAt(pos.atY(62), spiral);
+            if (sStart.isValid() && !sStart.getPieces().isEmpty()
+                    && sStart.getPieces().get(0) instanceof PoolElementStructurePiece basePiece) {
+                var layout = new DreamSanctumLayout(basePiece.getPosition(), basePiece.getRotation(), true);
+                if (layout.boundary().contains(pos.getCenter())) return layout;
+            }
+        }
+        // 2) 兼容旧版方形寂梦万法神殿
+        Structure sanctum = reg.get(SANCTUM_ID);
         if (sanctum == null) return null;
-        // Y=89 intersects both legacy and terrain-adjusted starts, including the highest gate base (88).
         StructureStart start = level.structureManager().getStructureAt(pos.atY(89), sanctum);
         if (!start.isValid() || start.getPieces().isEmpty()
                 || !(start.getPieces().get(0) instanceof PoolElementStructurePiece nave)) return null;
-        var layout = new DreamSanctumLayout(nave.getPosition(), nave.getRotation());
+        var layout = new DreamSanctumLayout(nave.getPosition(), nave.getRotation(), false);
         return layout.boundary().contains(pos.getCenter()) ? layout : null;
     }
 
     public static void registerPlacedGate(ServerLevel level, BlockPos pos) {
-        if (level.dimension() != ModDimensions.DREAM_ABYSS || find(level, pos) != null) return;
+        if (!isSupportedDimension(level) || find(level, pos) != null) return;
         var layout = DreamSanctumLayout.fromGate(level, pos);
-        if (layout != null) DreamSanctumSavedData.get(level).registerPlaced(layout);
+        if (layout != null) DreamSanctumSavedData.get(level).registerPlaced(level, layout);
     }
 
     private static boolean isInsideProtected(ServerLevel level, BlockPos pos) {
@@ -98,7 +119,7 @@ public final class DreamSanctumGuard {
                     .withStyle(ChatFormatting.AQUA), true);
             return InteractionResult.SUCCESS;
         }
-        if (tier == 1) registerPlacedGate(level, pos);
+        registerPlacedGate(level, pos);
         var layout = find(level, pos);
         if (layout == null || !layout.hasPair(level, tier)) return InteractionResult.FAIL;
         BlockPos first = layout.node(tier, 0), second = layout.node(tier, 1);
@@ -158,7 +179,10 @@ public final class DreamSanctumGuard {
             LAST_SAFE.remove(player);
             return;
         }
-        DreamAbyssTravel.enforceTempleBoundary(player, layout.boundary());
+        // 仅在寂梦魂渊维度启用边界禁飞逻辑，Dev 维度保留生存实测便利（仍拦截未解锁越阶）
+        if (level.dimension() == ModDimensions.DREAM_ABYSS) {
+            DreamAbyssTravel.enforceTempleBoundary(player, layout.boundary());
+        }
         int unlocked = DreamSanctumSavedData.get(level).getUnlockedTier(layout.key());
         if (layout.tierAt(player.blockPosition()) <= unlocked) {
             if (player.onGround() && !player.isPassenger())
@@ -229,7 +253,7 @@ public final class DreamSanctumGuard {
     @SubscribeEvent
     public static void onExplosionDetonate(ExplosionEvent.Detonate event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
-        if (level.dimension() != ModDimensions.DREAM_ABYSS) return;
+        if (!isSupportedDimension(level)) return;
         event.getAffectedBlocks().removeIf(pos -> isInsideProtected(level, pos));
     }
 
