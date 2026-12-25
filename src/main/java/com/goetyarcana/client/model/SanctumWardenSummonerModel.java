@@ -144,20 +144,23 @@ public class SanctumWardenSummonerModel extends EntityModel<SanctumWardenEntity>
     public void setupAnim(SanctumWardenEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
         ModelPart body = this.root.getChild("body");
-        body.y = 11.0F;
+        body.y = 11.0F + Mth.sin(ageInTicks * 0.07F) * 0.24F;
         ModelPart h = body.getChild("head");
-        h.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
+        h.yRot = Mth.clamp(netHeadYaw, -60.0F, 60.0F) * ((float) Math.PI / 180.0F);
         h.xRot = 0.02F + headPitch * ((float) Math.PI / 180.0F);
-        float legSw = Mth.cos(limbSwing * 0.6662F) * 0.55F * limbSwingAmount;
+        float legSw = Mth.cos(limbSwing * 0.6662F) * 0.58F * limbSwingAmount;
         this.root.getChild("right_leg").xRot = legSw;
         this.root.getChild("left_leg").xRot = -legSw;
-        boolean casting = entity.getCastTicks() > 0;
+        int ct = entity.getCastTicks();
+        boolean casting = ct > 0;
         ModelPart ar = body.getChild("right_arm");
-        ar.xRot = -0.46F - legSw * 0.25F - (casting ? 0.62F : 0.0F);
-        ar.getChild("censer_staff").getChild("lantern_cage").zRot = 0.04F + Mth.sin(ageInTicks * 0.10F) * 0.14F;
+        ar.xRot = -0.46F - legSw * 0.28F - (casting ? 0.68F : 0.0F);
+        ModelPart lantern = ar.getChild("censer_staff").getChild("lantern_cage");
+        lantern.zRot = 0.04F + Mth.sin(ageInTicks * 0.11F) * (casting ? 0.22F : 0.14F);
+        lantern.xRot = -0.06F + Mth.cos(ageInTicks * 0.09F) * 0.08F + limbSwingAmount * 0.15F;
         ModelPart al = body.getChild("left_arm");
-        al.xRot = -0.52F + legSw * 0.25F - (casting ? 0.55F : 0.0F);
-        al.getChild("necro_bell").zRot = 0.08F + (casting ? Mth.sin(ageInTicks * 0.9F) * 0.35F : Mth.sin(ageInTicks * 0.08F) * 0.06F);
+        al.xRot = -0.52F + legSw * 0.28F - (casting ? 0.65F : 0.0F);
+        al.getChild("necro_bell").zRot = 0.08F + (casting ? Mth.sin(ageInTicks * 0.95F) * 0.42F : Mth.sin(ageInTicks * 0.09F) * 0.07F);
     }
 
     @Override

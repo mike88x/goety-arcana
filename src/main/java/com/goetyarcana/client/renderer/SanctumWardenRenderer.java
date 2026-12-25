@@ -19,10 +19,11 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * 圣殿四职守卫 V2 渲染器：4 套完全独立 128x128 雕塑级模型与贴图 + 6 派系实时染色符文层。
+ * 圣殿四职守卫 V3.2 渲染器：全部 4 职统一走原版 LivingEntityRenderer 管线，
+ * 修复非战士职业朝向反向（180°）、缺失平滑转身插值及死亡僵直站立问题。
  * （严格纯原生：零 RenderType.eyes / 零 ADDITIVE_TRANSPARENCY / 零 disableBlend / 零 Mixin）
  */
-public final class SanctumWardenRenderer extends MobRenderer<SanctumWardenEntity, SanctumWardenWarriorModel> {
+public final class SanctumWardenRenderer extends MobRenderer<SanctumWardenEntity, EntityModel<SanctumWardenEntity>> {
 
     private static final ResourceLocation[] TEX = {
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/sanctum_warden_warrior.png"),
@@ -59,7 +60,7 @@ public final class SanctumWardenRenderer extends MobRenderer<SanctumWardenEntity
                 float g = ((rgb >> 8) & 0xFF) / 255.0F;
                 float b = (rgb & 0xFF) / 255.0F;
                 VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucentEmissive(RUNE[idx]));
-                models[idx].renderToBuffer(ps, vc, LightTexture.FULL_BRIGHT,
+                this.getParentModel().renderToBuffer(ps, vc, LightTexture.FULL_BRIGHT,
                         OverlayTexture.NO_OVERLAY, r, g, b, 0.96F);
             }
         });
@@ -68,35 +69,8 @@ public final class SanctumWardenRenderer extends MobRenderer<SanctumWardenEntity
     @Override
     public void render(SanctumWardenEntity entity, float entityYaw, float partialTick, PoseStack ps,
                        MultiBufferSource buf, int packedLight) {
-        int idx = entity.getWardenClass().ordinal();
-        if (idx == 0) {
-            super.render(entity, entityYaw, partialTick, ps, buf, packedLight);
-            return;
-        }
-        // 非战士职业使用各自独立 128x128 雕塑模型
-        float ageInTicks = entity.tickCount + partialTick;
-        float netHeadYaw = entity.yHeadRot - entity.yBodyRot;
-        float headPitch = entity.getXRot();
-        float limbSwing = entity.walkAnimation.position(partialTick);
-        float limbAmt = entity.walkAnimation.speed(partialTick);
-        EntityModel<SanctumWardenEntity> m = models[idx];
-        m.prepareMobModel(entity, limbSwing, limbAmt, partialTick);
-        m.setupAnim(entity, limbSwing, limbAmt, ageInTicks, netHeadYaw, headPitch);
-
-        ps.pushPose();
-        ps.translate(0.0D, 1.501D, 0.0D);
-        ps.scale(-1.0F, -1.0F, 1.0F);
-        ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180.0F + entity.yBodyRot));
-        int overlay = getOverlayCoords(entity, 0.0F);
-        VertexConsumer baseVc = buf.getBuffer(RenderType.entityCutoutNoCull(TEX[idx]));
-        m.renderToBuffer(ps, baseVc, packedLight, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
-        int rgb = entity.getActiveFaction().rgb;
-        float r = ((rgb >> 16) & 0xFF) / 255.0F;
-        float g = ((rgb >> 8) & 0xFF) / 255.0F;
-        float b = (rgb & 0xFF) / 255.0F;
-        VertexConsumer runeVc = buf.getBuffer(RenderType.entityTranslucentEmissive(RUNE[idx]));
-        m.renderToBuffer(ps, runeVc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, r, g, b, 0.96F);
-        ps.popPose();
+        this.model = models[entity.getWardenClass().ordinal()];
+        super.render(entity, entityYaw, partialTick, ps, buf, packedLight);
     }
 
     @Override

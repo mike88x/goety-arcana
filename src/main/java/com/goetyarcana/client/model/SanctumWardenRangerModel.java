@@ -127,14 +127,34 @@ public class SanctumWardenRangerModel extends EntityModel<SanctumWardenEntity> {
     public void setupAnim(SanctumWardenEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
         ModelPart body = this.root.getChild("body");
+        body.y = 11.0F + Mth.sin(ageInTicks * 0.08F) * 0.25F;
         ModelPart h = body.getChild("head");
-        h.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
-        h.xRot = 0.04F + headPitch * ((float) Math.PI / 180.0F);
+        h.yRot = Mth.clamp(netHeadYaw, -60.0F, 60.0F) * ((float) Math.PI / 180.0F);
+        float pitchRad = headPitch * ((float) Math.PI / 180.0F);
+        h.xRot = 0.04F + pitchRad;
         float legSw = Mth.cos(limbSwing * 0.6662F) * 0.78F * limbSwingAmount;
         this.root.getChild("right_leg").xRot = legSw;
         this.root.getChild("left_leg").xRot = -legSw;
-        body.getChild("left_arm").xRot = -1.15F - (entity.getCastTicks() > 0 ? 0.18F : 0.0F);
-        body.getChild("right_arm").xRot = -0.78F - (entity.getCastTicks() > 0 ? 0.35F : 0.0F);
+        ModelPart al = body.getChild("left_arm");
+        ModelPart ar = body.getChild("right_arm");
+        ModelPart bow = al.getChild("recurve_bow");
+        int ct = entity.getCastTicks();
+        float draw = ct > 7 ? Mth.clamp((22.0F - ct) / 14.0F, 0.0F, 1.0F) : (ct > 0 ? (ct / 7.0F) * 0.35F : 0.0F);
+        if (entity.isAggressive() || ct > 0) {
+            al.xRot = -1.32F - draw * 0.14F + pitchRad * 0.65F;
+            al.yRot = -0.14F;
+            ar.xRot = -1.22F - draw * 0.18F + pitchRad * 0.55F;
+            ar.yRot = 0.52F - draw * 0.22F;
+            ar.zRot = 0.08F + draw * 0.12F;
+        } else {
+            al.xRot = -0.58F - legSw * 0.35F + Mth.sin(ageInTicks * 0.07F) * 0.04F;
+            al.yRot = -0.12F;
+            ar.xRot = -0.18F + legSw * 0.55F;
+            ar.yRot = 0.10F;
+            ar.zRot = 0.08F;
+        }
+        bow.getChild("bow_string_u").xRot = -0.06F - draw * 0.14F;
+        bow.getChild("bow_string_d").xRot = 0.06F + draw * 0.14F;
         body.getChild("cape").xRot = 0.20F + Mth.sin(ageInTicks * 0.11F) * 0.09F + limbSwingAmount * 0.35F;
     }
 

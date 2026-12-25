@@ -79,12 +79,12 @@ public final class DreamSanctumGarrison {
                     new WardenSpec(WardenClass.RANGER, WardenFaction.FROST, null)), 0);
             case 1 -> new SquadSpec(List.of(
                     new WardenSpec(WardenClass.WARRIOR, WardenFaction.NETHER, null),
-                    new WardenSpec(WardenClass.MAGE, WardenFaction.WILD, null)), 0);
+                    new WardenSpec(WardenClass.SUMMONER, WardenFaction.WILD, null)), 0);
             case 2 -> new SquadSpec(List.of(
                     new WardenSpec(WardenClass.MAGE, WardenFaction.VOID, null),
                     new WardenSpec(WardenClass.SUMMONER, WardenFaction.SHRIEK, null)), 1);
             case 3 -> new SquadSpec(List.of(
-                    new WardenSpec(WardenClass.SUMMONER, WardenFaction.WILD, null),
+                    new WardenSpec(WardenClass.MAGE, WardenFaction.WILD, null),
                     new WardenSpec(WardenClass.RANGER, WardenFaction.SOUL, null)), 1);
             case 4 -> new SquadSpec(List.of(
                     new WardenSpec(WardenClass.MAGE, WardenFaction.SOUL, WardenFaction.VOID),
@@ -102,13 +102,13 @@ public final class DreamSanctumGarrison {
                     new WardenSpec(WardenClass.MAGE, WardenFaction.SHRIEK, null)), 0);
             case 7 -> new SquadSpec(List.of(
                     new WardenSpec(WardenClass.RANGER, WardenFaction.FROST, null),
-                    new WardenSpec(WardenClass.WARRIOR, WardenFaction.VOID, null)), 0);
+                    new WardenSpec(WardenClass.SUMMONER, WardenFaction.SOUL, null)), 0);
             case 8 -> new SquadSpec(List.of(
                     new WardenSpec(WardenClass.WARRIOR, WardenFaction.NETHER, null),
                     new WardenSpec(WardenClass.MAGE, WardenFaction.SOUL, null)), 1);
             case 9 -> new SquadSpec(List.of(
                     new WardenSpec(WardenClass.RANGER, WardenFaction.WILD, WardenFaction.NETHER),
-                    new WardenSpec(WardenClass.WARRIOR, WardenFaction.SHRIEK, WardenFaction.VOID)), 0);
+                    new WardenSpec(WardenClass.SUMMONER, WardenFaction.SHRIEK, WardenFaction.VOID)), 0);
             default -> new SquadSpec(List.of(
                     new WardenSpec(WardenClass.WARRIOR, WardenFaction.SOUL, WardenFaction.NETHER),
                     new WardenSpec(WardenClass.MAGE, WardenFaction.FROST, WardenFaction.VOID)), 1);
@@ -206,16 +206,30 @@ public final class DreamSanctumGarrison {
     }
 
     private static boolean place(ServerLevel level, Mob mob, BlockPos center, List<Mob> others) {
-        for (BlockPos candidate : BlockPos.withinManhattan(center.below(), 5, 2, 5)) {
-            if (candidate.getX() == center.getX() && candidate.getZ() == center.getZ()) continue;
-            if (!level.hasChunkAt(candidate) || !level.getBlockState(candidate.below())
-                    .isFaceSturdy(level, candidate.below(), Direction.UP)) continue;
-            mob.moveTo(candidate.getX() + 0.5, candidate.getY(), candidate.getZ() + 0.5, level.random.nextFloat() * 360.0F, 0.0F);
-            AABB box = mob.getBoundingBox();
-            boolean overlaps = others.stream().anyMatch(o -> o.getBoundingBox().intersects(box));
-            if (overlaps) continue;
-            if (level.noCollision(mob, box) && !level.containsAnyLiquid(box)
-                    && level.getEntitiesOfClass(LivingEntity.class, box).isEmpty()) return true;
+        // 先尝试分散落位（避开中心格与讲台，并与同队水平间距 >= 2.2 格防刷出叠罗汉）
+        for (int pass = 0; pass < 2; pass++) {
+            double minSq = pass == 0 ? (2.2D * 2.2D) : 0.0D;
+            for (BlockPos candidate : BlockPos.withinManhattan(center.below(), 5, 2, 5)) {
+                if (candidate.getX() == center.getX() && candidate.getZ() == center.getZ()) continue;
+                if (!level.hasChunkAt(candidate) || !level.getBlockState(candidate.below())
+                        .isFaceSturdy(level, candidate.below(), Direction.UP)) continue;
+                double cx = candidate.getX() + 0.5D;
+                double cz = candidate.getZ() + 0.5D;
+                if (minSq > 0.0D) {
+                    boolean tooClose = others.stream().anyMatch(o -> {
+                        double dx = o.getX() - cx;
+                        double dz = o.getZ() - cz;
+                        return dx * dx + dz * dz < minSq;
+                    });
+                    if (tooClose) continue;
+                }
+                mob.moveTo(cx, candidate.getY(), cz, level.random.nextFloat() * 360.0F, 0.0F);
+                AABB box = mob.getBoundingBox();
+                boolean overlaps = others.stream().anyMatch(o -> o.getBoundingBox().intersects(box));
+                if (overlaps) continue;
+                if (level.noCollision(mob, box) && !level.containsAnyLiquid(box)
+                        && level.getEntitiesOfClass(LivingEntity.class, box).isEmpty()) return true;
+            }
         }
         return false;
     }

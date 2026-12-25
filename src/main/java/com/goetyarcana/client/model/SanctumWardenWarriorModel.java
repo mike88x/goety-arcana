@@ -135,17 +135,20 @@ public class SanctumWardenWarriorModel extends EntityModel<SanctumWardenEntity> 
     public void setupAnim(SanctumWardenEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
         ModelPart body = this.root.getChild("body");
+        body.y = 11.0F + Mth.sin(ageInTicks * 0.07F) * 0.28F;
         ModelPart h = body.getChild("head");
-        h.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
+        h.yRot = Mth.clamp(netHeadYaw, -60.0F, 60.0F) * ((float) Math.PI / 180.0F);
         h.xRot = 0.02F + headPitch * ((float) Math.PI / 180.0F);
-        float legSw = Mth.cos(limbSwing * 0.6662F) * 0.65F * limbSwingAmount;
+        float legSw = Mth.cos(limbSwing * 0.6662F) * 0.68F * limbSwingAmount;
         this.root.getChild("right_leg").xRot = legSw;
         this.root.getChild("left_leg").xRot = -legSw;
+        float swing = this.attackTime > 0.0F ? Mth.sin(Mth.sqrt(this.attackTime) * (float) Math.PI) : 0.0F;
         ModelPart ar = body.getChild("right_arm");
         ModelPart al = body.getChild("left_arm");
-        ar.xRot = -0.46F - legSw * 0.5F - (entity.getCastTicks() > 0 ? 0.85F : 0.0F);
-        al.xRot = -0.56F + legSw * 0.35F;
-        body.getChild("cape").xRot = 0.16F + Mth.sin(ageInTicks * 0.08F) * 0.06F + limbSwingAmount * 0.30F;
+        ar.xRot = -0.46F - legSw * 0.45F - (entity.getCastTicks() > 0 ? 0.78F : 0.0F) - swing * 1.15F;
+        ar.yRot = swing * 0.38F;
+        al.xRot = -0.56F + legSw * 0.30F - swing * 0.22F;
+        body.getChild("cape").xRot = 0.16F + Mth.sin(ageInTicks * 0.08F) * 0.06F + limbSwingAmount * 0.32F;
     }
 
     @Override

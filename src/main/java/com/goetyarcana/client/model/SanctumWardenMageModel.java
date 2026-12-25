@@ -120,14 +120,19 @@ public class SanctumWardenMageModel extends EntityModel<SanctumWardenEntity> {
     public void setupAnim(SanctumWardenEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
         ModelPart body = this.root.getChild("body");
-        body.y = 10.5F + Mth.sin(ageInTicks * 0.08F) * 0.7F;
+        body.y = 10.5F + Mth.sin(ageInTicks * 0.08F) * 0.65F;
         ModelPart h = body.getChild("head");
-        h.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
+        h.yRot = Mth.clamp(netHeadYaw, -60.0F, 60.0F) * ((float) Math.PI / 180.0F);
         h.xRot = headPitch * ((float) Math.PI / 180.0F);
-        body.getChild("right_arm").xRot = -0.42F - (entity.getCastTicks() > 0 ? 0.72F : 0.0F);
+        int ct = entity.getCastTicks();
+        float cast = ct > 0 ? Mth.sin(Mth.clamp(ct / 22.0F, 0.0F, 1.0F) * (float) Math.PI) : 0.0F;
+        body.getChild("right_arm").xRot = -0.42F - cast * 0.85F + Mth.sin(ageInTicks * 0.09F) * 0.05F;
         ModelPart tome = body.getChild("left_arm").getChild("grimoire");
-        tome.y = 8.4F + Mth.sin(ageInTicks * 0.11F) * 0.55F;
-        tome.yRot = -0.24F + Mth.sin(ageInTicks * 0.06F) * 0.16F;
+        tome.y = 8.4F + Mth.sin(ageInTicks * 0.11F) * 0.55F - cast * 0.7F;
+        tome.yRot = -0.24F + Mth.sin(ageInTicks * 0.06F) * 0.18F;
+        float pageFlutter = 0.24F + cast * 0.26F + Mth.sin(ageInTicks * 0.22F) * (0.04F + cast * 0.14F);
+        tome.getChild("page_l").zRot = pageFlutter;
+        tome.getChild("page_r").zRot = -pageFlutter;
         body.getChild("cape").xRot = 0.16F + Mth.sin(ageInTicks * 0.09F) * 0.08F + limbSwingAmount * 0.30F;
     }
 
