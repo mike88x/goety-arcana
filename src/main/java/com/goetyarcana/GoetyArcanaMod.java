@@ -62,6 +62,7 @@ public class GoetyArcanaMod {
         modBus.addListener(com.goetyarcana.registry.DreamSpawns::register);
         modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent event) -> {
             event.put(ModEntities.DREAM_MIMIC.get(), com.goetyarcana.entity.DreamMimicEntity.createAttributes().build());
+            event.put(ModEntities.OMNIFORGE_REVENANT.get(), com.goetyarcana.entity.OmniforgeRevenantEntity.createAttributes().build());
             event.put(ModEntities.SANCTUM_WARDEN.get(), com.goetyarcana.entity.SanctumWardenEntity.createAttributes().build());
             event.put(ModEntities.DREAM_GAZER.get(), com.goetyarcana.entity.DreamGazerEntity.createAttributes().build());
             event.put(ModEntities.SOUL_TRICKSTER.get(), com.goetyarcana.entity.SoulTricksterEntity.createAttributes().build());

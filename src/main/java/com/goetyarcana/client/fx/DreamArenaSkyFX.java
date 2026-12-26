@@ -102,6 +102,12 @@ public final class DreamArenaSkyFX {
                 rgb(0xFF4C5E), rgb(0xFF9C66),
                 rgb(0xFFD8D6), rgb(0xFF3E52)
         ));
+        register(new SkyTheme(
+                "BANISHING", true, CELESTIAL_RIFT,
+                rgb(0x643779), rgb(0x382055), rgb(0x150932), rgb(0x0C081E), rgb(0x553865),
+                rgb(0x9F693F), rgb(0x5C3459), rgb(0x241437),
+                rgb(0xD790FF), rgb(0xFFD886), rgb(0xFFF6CB), rgb(0xFFC474)
+        ));
         // 5. 预置：雷暴星海
         register(new SkyTheme(
                 "STORM_ABYSS", false, CELESTIAL_RIFT,

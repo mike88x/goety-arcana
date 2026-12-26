@@ -33,6 +33,12 @@ public final class ModEntities {
                     .sized(0.8F, 1.9F).clientTrackingRange(12)
                     .build(GoetyArcanaMod.MOD_ID + ":dream_mimic"));
 
+    public static final RegistryObject<EntityType<com.goetyarcana.entity.OmniforgeRevenantEntity>> OMNIFORGE_REVENANT =
+            ENTITY_TYPES.register("omniforge_revenant", () -> EntityType.Builder
+                    .of(com.goetyarcana.entity.OmniforgeRevenantEntity::new, MobCategory.MONSTER)
+                    .sized(1.65F, 4.1F).fireImmune().clientTrackingRange(12).updateInterval(1)
+                    .build(GoetyArcanaMod.MOD_ID + ":omniforge_revenant"));
+
     public static final RegistryObject<EntityType<com.goetyarcana.entity.SanctumWardenEntity>> SANCTUM_WARDEN =
             ENTITY_TYPES.register("sanctum_warden", () -> EntityType.Builder
                     .of(com.goetyarcana.entity.SanctumWardenEntity::new, MobCategory.MONSTER)

@@ -13,6 +13,7 @@ import net.minecraft.network.chat.Component;
 final class DreamArenaCommands {
     static LiteralArgumentBuilder<CommandSourceStack> branch() {
         var root = Commands.literal("arena").requires(source -> source.hasPermission(2));
+        root.then(OmniforgeCommands.devGod());
         root.then(Commands.literal("list").executes(ctx -> {
             for (var s : DreamArenaStageRegistry.stages()) {
                 ctx.getSource().sendSuccess(() -> Component.literal(s.id() + "  " + s.sizeX() + "×" + s.sizeY()

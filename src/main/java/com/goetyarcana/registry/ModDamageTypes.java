@@ -22,6 +22,8 @@ import javax.annotation.Nullable;
  * {@code bypasses_invulnerability}，可以绕过 Goety 的 Boss 伤害上限。</p>
  */
 public final class ModDamageTypes {
+    public static final ResourceKey<DamageType> SOVEREIGN_TRUE = ResourceKey.create(
+            Registries.DAMAGE_TYPE, new ResourceLocation(GoetyArcanaMod.MOD_ID, "sovereign_true"));
 
     public static final ResourceKey<DamageType> VOID_WAVE = ResourceKey.create(
             Registries.DAMAGE_TYPE,

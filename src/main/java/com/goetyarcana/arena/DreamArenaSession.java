@@ -11,6 +11,11 @@ import net.minecraft.world.phys.Vec3;
 import java.util.*;
 
 public final class DreamArenaSession extends SavedData {
+    private static final boolean DEV_BUILD = DreamArenaSession.class.getResource("/com/goetyarcana/dev/DevBootstrap.class") != null;
+    private Boolean devGod;
+
+    public boolean devGod() { return devGod == null ? DEV_BUILD : devGod; }
+    public void setDevGod(boolean enabled) { devGod = enabled; setDirty(); }
     public record ReturnPoint(ResourceLocation dimension, Vec3 position, float yaw, float pitch) {
         static ReturnPoint of(ServerPlayer player) {
             return new ReturnPoint(player.level().dimension().location(), player.position(),
@@ -58,6 +63,7 @@ public final class DreamArenaSession extends SavedData {
     }
 
     @Override public CompoundTag save(CompoundTag root) {
+        if (devGod != null) root.putBoolean("DevGod", devGod);
         ListTag members = new ListTag();
         players.forEach((id, index) -> {
             CompoundTag tag = new CompoundTag();
@@ -95,6 +101,7 @@ public final class DreamArenaSession extends SavedData {
 
     public static DreamArenaSession load(CompoundTag root) {
         var data = new DreamArenaSession();
+        if (root.contains("DevGod")) data.devGod = root.getBoolean("DevGod");
         for (Tag entry : root.getList("Players", Tag.TAG_COMPOUND)) {
             CompoundTag tag = (CompoundTag) entry;
             UUID id = tag.getUUID("Player");

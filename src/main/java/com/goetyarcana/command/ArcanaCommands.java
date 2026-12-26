@@ -28,6 +28,7 @@ public final class ArcanaCommands {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         dispatcher.register(Commands.literal("goetyarcana")
                 .then(DreamArenaCommands.branch())
+                .then(OmniforgeCommands.branch())
                 .then(Commands.literal("log")
                         .then(Commands.literal("dump")
                                 .executes(ctx -> dump(ctx.getSource(), 50))

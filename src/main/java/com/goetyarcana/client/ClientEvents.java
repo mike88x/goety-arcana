@@ -75,6 +75,7 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.DREAM_MIMIC.get(), com.goetyarcana.client.renderer.DreamMimicRenderer::new);
+        event.registerEntityRenderer(ModEntities.OMNIFORGE_REVENANT.get(), com.goetyarcana.client.renderer.OmniforgeRenderer::new);
         event.registerEntityRenderer(ModEntities.SANCTUM_WARDEN.get(), com.goetyarcana.client.renderer.SanctumWardenRenderer::new);
         event.registerEntityRenderer(ModEntities.DREAM_GAZER.get(), com.goetyarcana.client.renderer.DreamGazerRenderer::new);
         event.registerEntityRenderer(ModEntities.SOUL_TRICKSTER.get(), com.goetyarcana.client.renderer.SoulTricksterRenderer::new);
@@ -138,6 +139,7 @@ public final class ClientEvents {
         event.registerLayerDefinition(com.goetyarcana.client.model.SanctumWardenMageModel.LAYER_LOCATION, com.goetyarcana.client.model.SanctumWardenMageModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.SanctumWardenSummonerModel.LAYER_LOCATION, com.goetyarcana.client.model.SanctumWardenSummonerModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.SanctumWardenRangerModel.LAYER_LOCATION, com.goetyarcana.client.model.SanctumWardenRangerModel::createBodyLayer);
+        event.registerLayerDefinition(com.goetyarcana.client.model.OmniforgeRevenantModel.LAYER_LOCATION, com.goetyarcana.client.model.OmniforgeRevenantModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.DreamGazerModel.LAYER_LOCATION,
                 com.goetyarcana.client.model.DreamGazerModel::createBodyLayer);
         event.registerLayerDefinition(com.goetyarcana.client.model.SoulTricksterModel.LAYER_LOCATION,

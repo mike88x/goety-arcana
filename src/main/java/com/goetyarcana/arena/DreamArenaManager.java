@@ -174,6 +174,7 @@ public final class DreamArenaManager {
         moves.forEach((entity, dest) -> {
             entity.getPersistentData().putLong(PROTECTED_UNTIL, slot.transitionUntil);
             move(entity, arena, dest, entity.getYRot(), entity.getXRot());
+            if (entity instanceof com.goetyarcana.entity.OmniforgeRevenantEntity boss) boss.onArenaSwitch();
             if (entity instanceof ServerPlayer player) {
                 sync(player, slot);
                 player.displayClientMessage(Component.translatable("message.goetyarcana.arena.switch", id), true);
@@ -189,7 +190,12 @@ public final class DreamArenaManager {
 
     public static void sync(ServerPlayer player, DreamArenaSession.Instance slot) {
         var stage = slot.stage();
-        new DreamArenaStatePacket(stage.id(), stage.skyThemeId(), slot.transitionTicks(player.level().getGameTime())).send(player);
+        String theme = stage.skyThemeId();
+        for (UUID id : slot.bosses) {
+            if (player.serverLevel().getEntity(id) instanceof com.goetyarcana.entity.OmniforgeRevenantEntity boss)
+                theme = boss.skyTheme(theme);
+        }
+        new DreamArenaStatePacket(stage.id(), theme, slot.transitionTicks(player.level().getGameTime())).send(player);
     }
 
     private static Vec3 safe(ServerLevel level, Entity entity, Vec3 dest) {
