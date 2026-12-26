@@ -12,10 +12,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
-import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
-import net.minecraftforge.client.gui.overlay.ForgeGui;
-import net.minecraftforge.client.gui.overlay.IGuiOverlay;
-import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
@@ -31,15 +28,15 @@ import java.util.Locale;
  * 魂系居中章节大字幕与 7 秒逆仪放逐终结紫金白闪（Boss 退场后仍自然播完）。纯原生混合渲染。</p>
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT,
-        bus = Mod.EventBusSubscriber.Bus.MOD)
-public final class OmniforgeBossBannerHud implements IGuiOverlay {
+        bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class OmniforgeBossBannerHud {
 
     private static final int ATLAS_W = 512;
     private static final int ATLAS_H = 256;
     private static final int SLOT_X = 28;
     private static final int SLOT_W = 200;
     private static final int SLOT_H = 10;
-    private static final double SCAN_RADIUS = 96.0D;
+    private static final double SCAN_RADIUS = 150.0D;
 
     private static final ResourceLocation BAR_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/gui/omniforge_boss_bar.png");
@@ -89,28 +86,15 @@ public final class OmniforgeBossBannerHud implements IGuiOverlay {
     }
 
     @SubscribeEvent
-    public static void registerOverlays(RegisterGuiOverlaysEvent event) {
-        event.registerAbove(VanillaGuiOverlay.BOSS_EVENT_PROGRESS.id(), "omniforge_boss_banner",
-                new OmniforgeBossBannerHud());
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            tickClient();
+        }
     }
 
-    @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT,
-            bus = Mod.EventBusSubscriber.Bus.FORGE)
-    public static final class ClientHooks {
-        private ClientHooks() {
-        }
-
-        @SubscribeEvent
-        public static void onClientTick(TickEvent.ClientTickEvent event) {
-            if (event.phase == TickEvent.Phase.END) {
-                tickClient();
-            }
-        }
-
-        @SubscribeEvent
-        public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
-            clear();
-        }
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        clear();
     }
 
     private static void clear() {
@@ -172,7 +156,7 @@ public final class OmniforgeBossBannerHud implements IGuiOverlay {
         }
         AABB box = mc.player.getBoundingBox().inflate(SCAN_RADIUS);
         List<OmniforgeRevenantEntity> list = mc.level.getEntitiesOfClass(
-                OmniforgeRevenantEntity.class, box, e -> e.isAlive() && !e.isRemoved());
+                OmniforgeRevenantEntity.class, box, e -> !e.isRemoved());
         if (list.isEmpty()) {
             // 若刚刚处于 BANISHING 状态且 Boss 实体已消失，确保终结爆闪与「逆仪放逐」大字完整播完
             if (active && lastState == OmniforgeRevenantEntity.BANISHING) {
@@ -208,18 +192,19 @@ public final class OmniforgeBossBannerHud implements IGuiOverlay {
             if (curState == OmniforgeRevenantEntity.INTRO) {
                 triggerBanner(
                         Component.translatable("entity.goetyarcana.omniforge_revenant"),
-                        Component.translatable("omniforge.goetyarcana.phase." + curPhase),
+                        Component.translatable("omniforge.goetyarcana.phase.1"),
                         0xB8F0FF,
                         58
                 );
             }
         } else {
+            boolean enteredTransition = (curState == OmniforgeRevenantEntity.TRANSITION && lastState != OmniforgeRevenantEntity.TRANSITION);
             if (curPhase != lastPhase && curState != OmniforgeRevenantEntity.BANISHING) {
                 morphFlashTicks = MORPH_FLASH_MAX;
                 morphFlashColor = curPhase >= 8 ? 0xFF7090 : (curPhase == 5 ? 0xFFD084 : 0xCBA0FF);
                 morphFlashAlpha = 0.42F;
             }
-            if (curPhase != lastPhase) {
+            if (curPhase != lastPhase || enteredTransition) {
                 if (curState != OmniforgeRevenantEntity.BANISHING) {
                     int bCol = curPhase >= 8 ? 0xFF9EB0 : (curPhase == 5 ? 0xFFD28E : 0xCFA8FF);
                     triggerBanner(
@@ -284,11 +269,16 @@ public final class OmniforgeBossBannerHud implements IGuiOverlay {
         }
     }
 
-    @Override
-    public void render(ForgeGui gui, GuiGraphics gg, float partialTick, int screenWidth, int screenHeight) {
+    @SubscribeEvent
+    public static void onRenderGui(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui) return;
         if (!active && bannerTicks <= 0 && endFlashAlpha <= 0.005F && morphFlashAlpha <= 0.005F) return;
+
+        GuiGraphics gg = event.getGuiGraphics();
+        float partialTick = event.getPartialTick();
+        int screenWidth = gg.guiWidth();
+        int screenHeight = gg.guiHeight();
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
