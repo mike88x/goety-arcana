@@ -32,6 +32,23 @@ public final class DreamArenaGuard {
         return entity instanceof Player p && (p.isCreative() || p.isSpectator());
     }
 
+    @SubscribeEvent
+    public static void onRightClickCore(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND
+                || !(event.getEntity() instanceof ServerPlayer player) || !arena(player.level())
+                || !player.isShiftKeyDown() || player.isSpectator()) return;
+        var data = DreamArenaSession.get(player.serverLevel());
+        int index = data.instanceOf(player.getUUID());
+        var slot = data.instance(index);
+        if (slot == null || slot.fighting() || slot.stage() == null
+                || event.getPos().distSqr(slot.stage().center(index)) > 16.0) return;
+        event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+        event.setCanceled(true);
+        if (!DreamArenaManager.leaveArena(player)) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.goetyarcana.arena.failed"), true);
+        }
+    }
+
     @SubscribeEvent public static void onBreak(BlockEvent.BreakEvent event) {
         if (arena(event.getLevel()) && !exempt(event.getPlayer())) event.setCanceled(true);
     }

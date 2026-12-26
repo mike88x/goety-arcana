@@ -2,6 +2,8 @@ package com.goetyarcana.event;
 
 import com.Polarice3.Goety.utils.SEHelper;
 import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.arena.DreamArenaManager;
+import com.goetyarcana.arena.DreamArenaSession;
 import com.goetyarcana.block.SanctumBarrierBlock;
 import com.goetyarcana.block.SanctumSealNodeBlock;
 import com.goetyarcana.registry.ModBlocks;
@@ -45,9 +47,32 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID)
 public final class DreamSanctumGuard {
-    // TODO 10: invoked by the crown altar once its boss encounter is available.
     public static void onSanctumCrownActivate(ServerPlayer player) {
-        com.goetyarcana.arena.DreamArenaManager.enterArena(player, "pale_moon", 0);
+        ServerLevel arena = DreamArenaManager.arena(player);
+        var slot = arena == null ? null : DreamArenaSession.get(arena).instance(0);
+        String targetStage = slot == null || slot.stage() == null ? "pale_moon" : slot.stage().id();
+        if (!DreamArenaManager.enterArena(player, targetStage, 0)) {
+            player.displayClientMessage(Component.translatable("message.goetyarcana.arena.failed")
+                    .withStyle(ChatFormatting.RED), true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRightClickCrown(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND
+                || !(event.getEntity() instanceof ServerPlayer player) || player.isSpectator()
+                || !isSupportedDimension(player.serverLevel())) return;
+        var layout = find(player.serverLevel(), event.getPos());
+        if (layout == null || !layout.isCrownPortal(event.getPos())) return;
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        event.setCanceled(true);
+        int unlocked = DreamSanctumSavedData.get(player.serverLevel()).getUnlockedTier(layout.key());
+        if (unlocked < 4 && !player.isCreative()) {
+            player.displayClientMessage(Component.translatable("message.goetyarcana.sanctum.locked_tier", unlocked)
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        onSanctumCrownActivate(player);
     }
 
     private static final ResourceLocation SANCTUM_ID =

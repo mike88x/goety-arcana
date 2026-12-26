@@ -50,8 +50,8 @@ public final class DreamAtlasTerrainSampler {
             new BlockPos(13, 77, 20)   // Tier 3: mid2 顶端星冠门 (13, 76..79, 19..21)
     };
 
-    /** V4 塔巅苍月终末星门核心（crown 本地 (16,13,16)，origin (4,72,4)）相对 base 原点。 */
-    public static final BlockPos APEX_CORE_OFFSET = new BlockPos(20, 85, 20);
+    /** V5.2.1 塔巅星门核心（crown 本地 (16,13,16)，origin (4,84,4)）。 */
+    public static final BlockPos APEX_CORE_OFFSET = new BlockPos(20, 97, 20);
 
     public static final byte[] cellKind = new byte[GRID_SIZE * GRID_SIZE];
     public static final short[] topHeight = new short[GRID_SIZE * GRID_SIZE];

@@ -92,12 +92,26 @@ record DreamSanctumLayout(BlockPos origin, Rotation rotation, boolean spiral) {
         return new AABB(a, b).expandTowards(1, 1, 1);
     }
 
-    int tierAt(BlockPos pos) {
-        BlockPos local = pos.subtract(origin).rotate(switch (rotation) {
+    BlockPos crownCore() {
+        return spiral ? at(20, 97, 20) : at(12, 25, -39);
+    }
+
+    boolean isCrownPortal(BlockPos pos) {
+        BlockPos delta = unrotate(pos.subtract(crownCore()));
+        if (!spiral) return Math.abs(delta.getX()) <= 3 && Math.abs(delta.getY()) <= 3 && Math.abs(delta.getZ()) <= 3;
+        return Math.abs(delta.getX()) <= 4 && delta.getY() >= -4 && delta.getY() <= 6 && Math.abs(delta.getZ()) <= 1;
+    }
+
+    private BlockPos unrotate(BlockPos offset) {
+        return offset.rotate(switch (rotation) {
             case CLOCKWISE_90 -> Rotation.COUNTERCLOCKWISE_90;
             case COUNTERCLOCKWISE_90 -> Rotation.CLOCKWISE_90;
             default -> rotation;
         });
+    }
+
+    int tierAt(BlockPos pos) {
+        BlockPos local = unrotate(pos.subtract(origin));
         int x = local.getX(), y = local.getY(), z = local.getZ();
         if (spiral) {
             int distSq = (x - 20) * (x - 20) + (z - 20) * (z - 20);
