@@ -106,6 +106,10 @@ public final class DreamMimicRenderer extends MobRenderer<DreamMimicEntity, Drea
             puppet.setXRot(mimic.getXRot());
             puppet.xRotO = mimic.xRotO;
             puppet.hurtTime = mimic.hurtTime;
+            puppet.attackAnim = mimic.attackAnim;
+            puppet.oAttackAnim = mimic.oAttackAnim;
+            puppet.swinging = mimic.swinging;
+            puppet.swingTime = mimic.swingTime;
             EntityRenderDispatcher disp = mc.getEntityRenderDispatcher();
             ps.pushPose();
             disp.render(puppet, 0.0D, 0.0D, 0.0D, yaw, pt, ps, buf, light);

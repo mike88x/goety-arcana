@@ -33,7 +33,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
@@ -57,7 +56,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 苍月圣殿守卫 V3.4（goetyarcana:sanctum_warden）— 四独立剪影职业 × 六大轻量派系技能 + 电影级动作状态机
+ * 苍月圣殿守卫 V3.5（goetyarcana:sanctum_warden）— 四独立剪影职业 × 六大轻量派系技能 + 全同步动作状态机
  */
 public class SanctumWardenEntity extends Monster {
 
@@ -119,6 +118,9 @@ public class SanctumWardenEntity extends Monster {
     private int swapTimer = 200;
     private int rangerShots = 0;
     private boolean pendingRangedFire = false;
+    private boolean pendingWarriorSwing = false;
+    private boolean pendingWarriorSkill = false;
+    private int warriorMeleeCooldown = 0;
     private boolean warriorNextHorizontal = false;
     private boolean chargeHitDone = false;
     private int warriorSkillAction = ACTION_WARRIOR_VERTICAL_CHOP;
@@ -155,10 +157,7 @@ public class SanctumWardenEntity extends Monster {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.12D, true) {
-            @Override public boolean canUse() { return getWardenClass() == WardenClass.WARRIOR && super.canUse(); }
-            @Override public boolean canContinueToUse() { return getWardenClass() == WardenClass.WARRIOR && super.canContinueToUse(); }
-        });
+        this.goalSelector.addGoal(2, new WarriorCombatGoal(this));
         this.goalSelector.addGoal(2, new WardenRangedStrafeGoal(this));
         this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.8D));
         this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 12.0F));
@@ -167,10 +166,76 @@ public class SanctumWardenEntity extends Monster {
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
 
-    /** 远程职业保持射程并侧向走位，绝不贴脸近战也不 180° 背对玩家。 */
+    /** 战士专属近战 AI：进入距离先起手挥剑前摇，伤害统一在劈落帧 (ct == 6) 结算，彻底消除先掉血后挥剑与背身。 */
+    private static final class WarriorCombatGoal extends Goal {
+        private final SanctumWardenEntity mob;
+
+        WarriorCombatGoal(SanctumWardenEntity mob) {
+            this.mob = mob;
+            this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+        }
+
+        @Override
+        public boolean canUse() {
+            LivingEntity t = this.mob.getTarget();
+            return this.mob.getWardenClass() == WardenClass.WARRIOR && t != null && t.isAlive();
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return canUse();
+        }
+
+        @Override
+        public void start() {
+            this.mob.setAggressive(true);
+        }
+
+        @Override
+        public void stop() {
+            this.mob.setAggressive(false);
+            this.mob.getNavigation().stop();
+        }
+
+        @Override
+        public void tick() {
+            LivingEntity target = this.mob.getTarget();
+            if (target == null) return;
+            this.mob.getLookControl().setLookAt(target, 40.0F, 40.0F);
+            int ct = this.mob.getCastTicks();
+            int act = this.mob.getActionType();
+            if (ct > 0) {
+                this.mob.yBodyRot = this.mob.yHeadRot;
+            }
+            if (act == ACTION_WARRIOR_SHIELD_CHARGE && ct > 0) {
+                this.mob.getNavigation().stop();
+                return;
+            }
+            double distSq = this.mob.distanceToSqr(target);
+            if (ct > 0 && distSq <= 6.25D) {
+                this.mob.getNavigation().stop();
+            } else if (distSq > 6.25D) {
+                this.mob.getNavigation().moveTo(target, 1.14D);
+            } else {
+                this.mob.getNavigation().stop();
+            }
+            if (distSq <= 7.84D && ct == 0 && this.mob.warriorMeleeCooldown <= 0 && this.mob.hasLineOfSight(target)) {
+                int nextAct = this.mob.warriorNextHorizontal ? ACTION_WARRIOR_HORIZONTAL_SLASH : ACTION_WARRIOR_VERTICAL_CHOP;
+                this.mob.warriorNextHorizontal = !this.mob.warriorNextHorizontal;
+                this.mob.entityData.set(DATA_ACTION_TYPE, nextAct);
+                this.mob.entityData.set(DATA_CAST_TICKS, 18);
+                this.mob.pendingWarriorSwing = true;
+                this.mob.pendingWarriorSkill = false;
+                this.mob.warriorMeleeCooldown = 26;
+            }
+        }
+    }
+
+    /** 远程职业保持射程、施法锁面向、碰墙自动侧绕脱困，绝不贴脸近战也不侧移拉歪射箭。 */
     private static final class WardenRangedStrafeGoal extends Goal {
         private final SanctumWardenEntity mob;
         private int strafeTime = 0;
+        private int wallAvoidTicks = 0;
         private boolean strafingLeft = false;
 
         WardenRangedStrafeGoal(SanctumWardenEntity mob) {
@@ -221,19 +286,36 @@ public class SanctumWardenEntity extends Monster {
             };
             double distSq = this.mob.distanceToSqr(target);
             boolean hasLos = this.mob.getSensing().hasLineOfSight(target);
-            this.mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
+            int ct = this.mob.getCastTicks();
+            this.mob.getLookControl().setLookAt(target, 35.0F, 35.0F);
+            if (ct > 0) {
+                this.mob.yBodyRot = this.mob.yHeadRot;
+            }
             if (!hasLos || distSq > maxDist * maxDist) {
                 this.mob.getMoveControl().strafe(0.0F, 0.0F);
                 this.mob.getNavigation().moveTo(target, 1.02D);
                 return;
             }
             this.mob.getNavigation().stop();
-            if (--this.strafeTime <= 0) {
+            if (this.mob.horizontalCollision) {
+                this.strafingLeft = !this.strafingLeft;
+                this.strafeTime = 24 + this.mob.getRandom().nextInt(16);
+                this.wallAvoidTicks = 14;
+            } else if (--this.strafeTime <= 0) {
                 if (this.mob.getRandom().nextFloat() < 0.45F) this.strafingLeft = !this.strafingLeft;
                 this.strafeTime = 22 + this.mob.getRandom().nextInt(20);
             }
+            if (this.wallAvoidTicks > 0) this.wallAvoidTicks--;
             float forward = distSq < minDist * minDist ? -0.65F : (distSq > (maxDist - 2.0D) * (maxDist - 2.0D) ? 0.45F : 0.0F);
             float strafe = this.strafingLeft ? 0.55F : -0.55F;
+            if (this.wallAvoidTicks > 0) {
+                if (forward < 0.0F) forward = 0.38F;
+                strafe = this.strafingLeft ? 0.70F : -0.70F;
+            }
+            if (role == WardenClass.RANGER && ct >= 8 && ct <= 26) {
+                forward *= 0.35F;
+                strafe *= 0.35F;
+            }
             this.mob.getMoveControl().strafe(forward, strafe);
         }
     }
@@ -298,6 +380,7 @@ public class SanctumWardenEntity extends Monster {
         super.tick();
         if (this.level().isClientSide) return;
 
+        if (this.warriorMeleeCooldown > 0) this.warriorMeleeCooldown--;
         WardenClass role = getWardenClass();
         int ct = getCastTicks();
         if (ct > 0) {
@@ -315,60 +398,72 @@ public class SanctumWardenEntity extends Monster {
                     if (t != null && t.isAlive()) performClassSkill(role, getActiveFaction(), t);
                 }
             } else if (role == WardenClass.MAGE) {
-                if (nextCt == 22 || nextCt == 18 || nextCt == 14) {
+                if (nextCt == 23 || nextCt == 19 || nextCt == 15) {
                     spawnFactionBurst(getActiveFaction(), 5);
-                } else if (nextCt == 10 && this.pendingRangedFire) {
+                } else if (nextCt == 11 && this.pendingRangedFire) {
                     this.pendingRangedFire = false;
                     LivingEntity t = this.getTarget();
                     if (t != null && t.isAlive()) performClassSkill(role, getActiveFaction(), t);
                 }
             } else if (role == WardenClass.SUMMONER) {
-                if (nextCt == 18 || nextCt == 13) {
+                if (nextCt == 18 || nextCt == 14) {
                     this.playSound(SoundEvents.BELL_BLOCK, 0.55F, 1.85F);
                     spawnFactionBurst(getActiveFaction(), 6);
-                } else if (nextCt == 10 && this.pendingRangedFire) {
+                } else if (nextCt == 9 && this.pendingRangedFire) {
                     this.pendingRangedFire = false;
                     LivingEntity t = this.getTarget();
                     if (t != null && t.isAlive()) performClassSkill(role, getActiveFaction(), t);
                 }
             } else if (role == WardenClass.WARRIOR) {
+                LivingEntity faceT = this.getTarget();
+                if (faceT != null && faceT.isAlive()) {
+                    this.getLookControl().setLookAt(faceT, 40.0F, 40.0F);
+                    this.yBodyRot = this.yHeadRot;
+                }
                 if (act == ACTION_WARRIOR_SHIELD_CHARGE && nextCt >= 7 && nextCt <= 20) {
-                    LivingEntity t = this.getTarget();
-                    if (t != null && t.isAlive() && this.level() instanceof ServerLevel sl) {
-                        Vec3 diff = t.position().subtract(this.position());
+                    if (faceT != null && faceT.isAlive() && this.level() instanceof ServerLevel sl) {
+                        Vec3 diff = faceT.position().subtract(this.position());
                         Vec3 flat = new Vec3(diff.x, 0.0D, diff.z);
                         if (flat.lengthSqr() > 1.0E-4D) {
                             Vec3 dir = flat.normalize();
                             this.setDeltaMovement(dir.x * 0.58D, this.getDeltaMovement().y, dir.z * 0.58D);
                             if (nextCt % 2 == 0) spawnFactionBurst(getActiveFaction(), 3);
-                            if (!this.chargeHitDone && this.distanceToSqr(t) <= 4.2D) {
+                            if (!this.chargeHitDone && this.distanceToSqr(faceT) <= 4.5D) {
                                 this.chargeHitDone = true;
                                 this.playSound(SoundEvents.SHIELD_BLOCK, 1.15F, 0.78F);
                                 AABB bashBox = this.getBoundingBox().inflate(2.3D, 1.0D, 2.3D);
                                 for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, bashBox,
                                         x -> x instanceof Player && x.isAlive())) {
-                                    e.hurt(this.damageSources().mobAttack(this), (float) role.damage * 0.95F);
-                                    e.knockback(1.2D, -dir.x, -dir.z);
+                                    e.hurt(this.damageSources().mobAttack(this), (float) role.damage * 0.85F);
+                                    e.knockback(1.05D, -dir.x, -dir.z);
                                     applyFactionEffect(e, getActiveFaction());
                                 }
+                                // 盾撞击退后无缝衔接一记竖劈前摇（伤害于 ct == 6 结算，不再同帧叠伤）
                                 this.warriorSkillAction = ACTION_WARRIOR_VERTICAL_CHOP;
-                                performClassSkill(role, getActiveFaction(), t);
-                                // 盾撞击退后顺势衔接一记竖劈追击
                                 this.entityData.set(DATA_ACTION_TYPE, ACTION_WARRIOR_VERTICAL_CHOP);
-                                this.entityData.set(DATA_CAST_TICKS, 14);
-                                nextCt = 14;
+                                this.entityData.set(DATA_CAST_TICKS, 16);
+                                this.pendingWarriorSkill = true;
+                                this.pendingWarriorSwing = false;
+                                nextCt = 16;
                             }
                         }
                     }
-                } else if (nextCt == 10 && this.pendingRangedFire) {
-                    this.pendingRangedFire = false;
-                    LivingEntity t = this.getTarget();
-                    if (t != null && t.isAlive()) performClassSkill(role, getActiveFaction(), t);
+                } else if (nextCt == 6) {
+                    if (this.pendingWarriorSkill) {
+                        this.pendingWarriorSkill = false;
+                        this.pendingWarriorSwing = false;
+                        if (faceT != null && faceT.isAlive()) performClassSkill(role, getActiveFaction(), faceT);
+                    } else if (this.pendingWarriorSwing) {
+                        this.pendingWarriorSwing = false;
+                        performWarriorBasicSwing(act, getActiveFaction());
+                    }
                 }
             }
 
             if (nextCt == 0) {
                 this.pendingRangedFire = false;
+                this.pendingWarriorSwing = false;
+                this.pendingWarriorSkill = false;
                 this.entityData.set(DATA_ACTION_TYPE, ACTION_NONE);
             }
         }
@@ -407,19 +502,22 @@ public class SanctumWardenEntity extends Monster {
                 double distSq = this.distanceToSqr(target);
                 if (distSq >= 10.24D && distSq <= 169.0D) {
                     // 中远距举盾冲刺（含正面减伤与撞击衔接竖劈）
+                    this.pendingWarriorSwing = false;
+                    this.pendingWarriorSkill = false;
                     this.entityData.set(DATA_ACTION_TYPE, ACTION_WARRIOR_SHIELD_CHARGE);
                     this.entityData.set(DATA_CAST_TICKS, 28);
                     this.chargeHitDone = false;
                     this.skillCooldown = 108;
                     this.playSound(SoundEvents.SHIELD_BLOCK, 0.95F, 1.15F);
-                } else {
-                    // 近身重斩：竖劈与横砍交替
+                } else if (distSq <= 16.0D) {
+                    // 近身重斩：竖劈与横砍交替，统一在 ct == 6 结算伤害
                     int act = this.warriorNextHorizontal ? ACTION_WARRIOR_HORIZONTAL_SLASH : ACTION_WARRIOR_VERTICAL_CHOP;
                     this.warriorNextHorizontal = !this.warriorNextHorizontal;
                     this.warriorSkillAction = act;
+                    this.pendingWarriorSkill = true;
+                    this.pendingWarriorSwing = false;
                     this.entityData.set(DATA_ACTION_TYPE, act);
                     this.entityData.set(DATA_CAST_TICKS, 18);
-                    this.pendingRangedFire = true;
                     this.skillCooldown = 88;
                 }
             } else if (role == WardenClass.RANGER) {
@@ -440,6 +538,44 @@ public class SanctumWardenEntity extends Monster {
         }
     }
 
+    /** 战士平 A 挥剑结算（于模型劈落/横扫正中帧 ct == 6 调用，支持看前摇走位躲刀）。 */
+    private void performWarriorBasicSwing(int act, WardenFaction faction) {
+        if (!(this.level() instanceof ServerLevel sl)) return;
+        boolean horizontal = (act == ACTION_WARRIOR_HORIZONTAL_SLASH);
+        this.playSound(ModSounds.SANCTUM_WARDEN_SLASH.get(), 0.92F, horizontal ? 1.06F : 0.86F);
+        Vec3 look = this.getLookAngle();
+        Vec3 flatLook = new Vec3(look.x, 0.0D, look.z);
+        if (flatLook.lengthSqr() < 1.0E-4D) {
+            float rad = this.yHeadRot * ((float) Math.PI / 180.0F);
+            flatLook = new Vec3(-Math.sin(rad), 0.0D, Math.cos(rad));
+        } else {
+            flatLook = flatLook.normalize();
+        }
+        AABB hitBox;
+        if (horizontal) {
+            hitBox = this.getBoundingBox().inflate(2.7D, 1.2D, 2.7D);
+            sl.sendParticles(ParticleTypes.SWEEP_ATTACK, this.getX() + flatLook.x * 1.5D, this.getY() + 1.1D,
+                    this.getZ() + flatLook.z * 1.5D, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+        } else {
+            Vec3 center = this.position().add(flatLook.scale(1.35D));
+            hitBox = new AABB(center.x - 1.55D, this.getY() - 0.2D, center.z - 1.55D,
+                    center.x + 1.55D, this.getY() + this.getBbHeight() + 0.6D, center.z + 1.55D);
+            spawnFactionBurst(faction, 6);
+        }
+        double maxDistSq = horizontal ? 11.5D : 9.6D;
+        boolean hitPrimary = false;
+        for (Player pl : sl.getEntitiesOfClass(Player.class, hitBox, LivingEntity::isAlive)) {
+            if (this.distanceToSqr(pl) > maxDistSq) continue;
+            Vec3 toPl = new Vec3(pl.getX() - this.getX(), 0.0D, pl.getZ() - this.getZ());
+            if (toPl.lengthSqr() > 1.0E-4D && flatLook.dot(toPl.normalize()) <= -0.25D) continue;
+            float dmg = (float) WardenClass.WARRIOR.damage * (hitPrimary ? 0.60F : 1.0F);
+            if (!horizontal && hitPrimary) continue;
+            pl.hurt(this.damageSources().mobAttack(this), dmg);
+            applyFactionEffect(pl, faction);
+            hitPrimary = true;
+        }
+    }
+
     private void performClassSkill(WardenClass role, WardenFaction faction, LivingEntity target) {
         if (!(this.level() instanceof ServerLevel sl)) return;
         Vec3 eye = this.getEyePosition();
@@ -455,6 +591,7 @@ public class SanctumWardenEntity extends Monster {
                             this.getZ() + aim.z * 1.6, 1, 0.0, 0.0, 0.0, 0.0);
                 }
                 for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, arc, x -> x instanceof Player && x.isAlive())) {
+                    if (this.distanceToSqr(e) > 14.44D) continue;
                     e.hurt(this.damageSources().mobAttack(this), (float) role.damage * 0.9F);
                     applyFactionEffect(e, faction);
                 }
@@ -561,8 +698,25 @@ public class SanctumWardenEntity extends Monster {
                 if (this.activeMinions.size() < 2) {
                     Mob m = createFactionMinion(sl, faction);
                     if (m != null) {
-                        m.setPos(this.getX() + (this.random.nextDouble() - 0.5) * 2.2, this.getY() + 0.4,
-                                this.getZ() + (this.random.nextDouble() - 0.5) * 2.2);
+                        double baseAng = Math.atan2(aim.z, aim.x);
+                        double spawnX = this.getX();
+                        double spawnY = this.getY() + 0.1D;
+                        double spawnZ = this.getZ();
+                        for (int attempt = 0; attempt < 6; attempt++) {
+                            double ang = baseAng + (this.random.nextDouble() - 0.5D) * 2.2D;
+                            double r = 1.4D + this.random.nextDouble() * 1.2D;
+                            double cx = this.getX() + Math.cos(ang) * r;
+                            double cy = this.getY() + 0.2D;
+                            double cz = this.getZ() + Math.sin(ang) * r;
+                            m.setPos(cx, cy, cz);
+                            if (sl.noCollision(m, m.getBoundingBox().deflate(0.02D))) {
+                                spawnX = cx;
+                                spawnY = cy;
+                                spawnZ = cz;
+                                break;
+                            }
+                        }
+                        m.setPos(spawnX, spawnY, spawnZ);
                         m.getPersistentData().putBoolean("goetyarcana_no_loot", true);
                         m.addTag("goetyarcana_warden_minion:" + this.getUUID());
                         m.setTarget(target);
@@ -709,31 +863,6 @@ public class SanctumWardenEntity extends Monster {
         boolean ok = super.doHurtTarget(target);
         if (ok && target instanceof LivingEntity le) {
             applyFactionEffect(le, getActiveFaction());
-            if (getWardenClass() == WardenClass.WARRIOR) {
-                int curAct = getActionType();
-                if (curAct != ACTION_WARRIOR_SHIELD_CHARGE && getCastTicks() <= 4) {
-                    int nextAct = this.warriorNextHorizontal ? ACTION_WARRIOR_HORIZONTAL_SLASH : ACTION_WARRIOR_VERTICAL_CHOP;
-                    this.warriorNextHorizontal = !this.warriorNextHorizontal;
-                    this.entityData.set(DATA_ACTION_TYPE, nextAct);
-                    this.entityData.set(DATA_CAST_TICKS, 18);
-                    this.playSound(ModSounds.SANCTUM_WARDEN_SLASH.get(), 0.85F,
-                            nextAct == ACTION_WARRIOR_VERTICAL_CHOP ? 0.85F : 1.05F);
-                    if (this.level() instanceof ServerLevel sl) {
-                        if (nextAct == ACTION_WARRIOR_HORIZONTAL_SLASH) {
-                            sl.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY() + 1.0,
-                                    target.getZ(), 1, 0.0, 0.0, 0.0, 0.0);
-                            for (Player pl : sl.getEntitiesOfClass(Player.class, target.getBoundingBox().inflate(2.0D),
-                                    p -> p != target && p.isAlive())) {
-                                pl.hurt(this.damageSources().mobAttack(this), (float) WardenClass.WARRIOR.damage * 0.55F);
-                            }
-                        } else {
-                            spawnFactionBurst(getActiveFaction(), 6);
-                        }
-                    }
-                } else {
-                    this.playSound(ModSounds.SANCTUM_WARDEN_SLASH.get(), 0.85F, 1.0F);
-                }
-            }
         }
         return ok;
     }

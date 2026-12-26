@@ -184,7 +184,9 @@ public class DreamMimicEntity extends Monster {
             this.pendingDisguise = null;
             this.entityData.set(DATA_SHIFT_TICKS, 14);
             if (this.level() instanceof ServerLevel sl) {
-                sl.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY() + 1.0, this.getZ(), 14, 0.4, 0.55, 0.4, 0.25);
+                sl.playSound(null, this.blockPosition(), ModSounds.DREAM_MIMIC_SHIFT.get(), SoundSource.HOSTILE, 0.70F, 1.15F);
+                sl.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY() + 1.0, this.getZ(), 26, 0.45, 0.6, 0.45, 0.30);
+                sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 1.0, this.getZ(), 12, 0.36, 0.55, 0.36, 0.08);
             }
             return;
         }

@@ -175,39 +175,63 @@ public class SanctumWardenSummonerModel extends EntityModel<SanctumWardenEntity>
         int ct = entity.getCastTicks();
         if (ct > 0) {
             if (ct >= 20) {
-                // 第一段：举灯聚魂，提灯始终受重力自然下垂
+                // 第一段 (30 -> 20)：高举提灯聚魂，提灯自然垂直下垂且幅度显著
                 float p = Mth.clamp((30.0F - ct) / 10.0F, 0.0F, 1.0F);
-                body.xRot = -0.10F * p;
-                ar.xRot = Mth.lerp(p, -0.46F, -1.78F);
-                ar.zRot = Mth.lerp(p, 0.16F, 0.24F);
-                staff.xRot = Mth.lerp(p, 0.52F, 1.82F);
-                staff.zRot = -0.22F;
+                body.xRot = -0.12F * p;
+                ar.xRot = Mth.lerp(p, -0.46F, -2.20F);
+                ar.zRot = Mth.lerp(p, 0.16F, 0.22F);
+                staff.xRot = Mth.lerp(p, 0.52F, 2.15F);
+                staff.zRot = -0.20F;
                 lantern.zRot = 0.04F + Mth.sin(ageInTicks * 0.28F) * 0.26F;
-                al.xRot = Mth.lerp(p, -0.52F, -1.45F);
-                bell.xRot = Mth.lerp(p, 0.56F, 1.32F);
-            } else if (ct >= 10) {
-                // 第二段：稳住高举的提灯，左手高举急促三连摇铃
-                body.xRot = -0.08F;
-                ar.xRot = -1.78F;
-                ar.zRot = 0.24F;
-                staff.xRot = 1.82F;
-                staff.zRot = -0.22F;
+                al.xRot = Mth.lerp(p, -0.52F, -1.48F);
+                bell.xRot = Mth.lerp(p, 0.56F, 1.35F);
+            } else if (ct >= 11) {
+                // 第二段 (20 -> 11)：稳住高举的提灯，左手高举急促三连摇铃
+                body.xRot = -0.10F;
+                ar.xRot = -2.20F;
+                ar.zRot = 0.22F;
+                staff.xRot = 2.15F;
+                staff.zRot = -0.20F;
                 lantern.zRot = 0.04F + Mth.sin(ageInTicks * 0.24F) * 0.28F;
-                al.xRot = -1.86F;
+                al.xRot = -1.92F;
                 al.yRot = 0.16F;
                 al.zRot = -0.22F + Mth.sin(ageInTicks * 1.75F) * 0.24F;
-                bell.xRot = 1.72F + Mth.cos(ageInTicks * 2.15F) * 0.20F;
+                bell.xRot = 1.76F + Mth.cos(ageInTicks * 2.15F) * 0.20F;
                 bell.zRot = Mth.sin(ageInTicks * 2.15F) * 0.68F;
+            } else if (ct >= 9) {
+                // 第三段 A (11 -> 9)：2 tick 迅猛砸落顿杖，于 ct == 9 砸底瞬间与服务端刷怪完全同帧
+                float p = Mth.clamp((11.0F - ct) / 2.0F, 0.0F, 1.0F);
+                body.xRot = Mth.lerp(p, -0.10F, 0.26F);
+                ar.xRot = Mth.lerp(p, -2.20F, -0.35F);
+                ar.zRot = 0.22F;
+                staff.xRot = Mth.lerp(p, 2.15F, 0.35F);
+                staff.zRot = -0.20F;
+                lantern.zRot = 0.04F + 0.52F * p;
+                al.xRot = Mth.lerp(p, -1.92F, -1.10F);
+                bell.xRot = Mth.lerp(p, 1.76F, 1.05F);
+                bell.zRot = Mth.lerp(p, 0.20F, 0.08F);
+            } else if (ct >= 5) {
+                // 第三段 B (9 -> 5)：顿杖重压定格 4 tick，提灯剧烈余摆
+                body.xRot = 0.26F;
+                ar.xRot = -0.35F;
+                ar.zRot = 0.22F;
+                staff.xRot = 0.35F;
+                staff.zRot = -0.20F;
+                lantern.zRot = 0.04F + Mth.sin(ageInTicks * 0.65F) * 0.48F;
+                al.xRot = -1.10F;
+                bell.xRot = 1.05F;
+                bell.zRot = 0.08F + Mth.sin(ageInTicks * 0.55F) * 0.16F;
             } else {
-                // 第三段：顿杖唤出随从，星笼剧烈余摆，铜铃收回
-                float p = Mth.clamp((10.0F - ct) / 10.0F, 0.0F, 1.0F);
-                body.xRot = Mth.lerp(p, 0.16F, 0.0F);
-                ar.xRot = Mth.lerp(p, -0.72F, -0.46F);
-                staff.xRot = Mth.lerp(p, 0.78F, 0.52F);
-                lantern.zRot = 0.04F + Mth.sin(ageInTicks * 0.48F) * (1.0F - p) * 0.42F;
-                al.xRot = Mth.lerp(p, -1.35F, -0.52F);
-                bell.xRot = Mth.lerp(p, 1.20F, 0.56F);
-                bell.zRot = 0.08F + Mth.sin(ageInTicks * 0.5F) * (1.0F - p) * 0.18F;
+                // 第三段 C (5 -> 1)：4 tick 平滑归位
+                float p = Mth.clamp((5.0F - ct) / 4.0F, 0.0F, 1.0F);
+                body.xRot = Mth.lerp(p, 0.26F, 0.0F);
+                ar.xRot = Mth.lerp(p, -0.35F, -0.46F);
+                ar.zRot = Mth.lerp(p, 0.22F, 0.16F);
+                staff.xRot = Mth.lerp(p, 0.35F, 0.52F);
+                lantern.zRot = 0.04F + Mth.sin(ageInTicks * 0.48F) * (1.0F - p) * 0.30F;
+                al.xRot = Mth.lerp(p, -1.10F, -0.52F);
+                bell.xRot = Mth.lerp(p, 1.05F, 0.56F);
+                bell.zRot = 0.08F;
             }
         }
     }

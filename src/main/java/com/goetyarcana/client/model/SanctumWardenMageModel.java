@@ -154,46 +154,65 @@ public class SanctumWardenMageModel extends EntityModel<SanctumWardenEntity> {
 
         int ct = entity.getCastTicks();
         if (ct > 0) {
-            if (ct >= 15) {
-                // 第一段：腾空蓄能、高举法杖、魔典向胸前靠拢高速翻页
-                float p = Mth.clamp((26.0F - ct) / 11.0F, 0.0F, 1.0F);
-                body.y = 10.5F - p * 2.2F + Mth.sin(ageInTicks * 0.25F) * 0.35F;
-                body.xRot = -0.14F * p;
-                ar.xRot = Mth.lerp(p, -0.42F, -2.22F);
-                ar.zRot = Mth.lerp(p, 0.16F, 0.40F);
-                staff.xRot = Mth.lerp(p, 0.52F, 0.16F);
-                al.xRot = Mth.lerp(p, -0.46F, -1.28F);
-                al.yRot = Mth.lerp(p, -0.14F, 0.26F);
-                tome.y = 8.4F - p * 0.8F;
+            if (ct >= 16) {
+                // 第一段 (26 -> 16)：腾空蓄能、法杖笔直高举擎天（净 rx ≈ 0，零穿胸/零穿魔典）、魔典高速翻页
+                float p = Mth.clamp((26.0F - ct) / 10.0F, 0.0F, 1.0F);
+                body.y = 10.5F - p * 2.1F + Mth.sin(ageInTicks * 0.25F) * 0.30F;
+                body.xRot = -0.12F * p;
+                ar.xRot = Mth.lerp(p, -0.42F, -1.75F);
+                ar.yRot = Mth.lerp(p, 0.0F, 0.18F);
+                ar.zRot = Mth.lerp(p, 0.16F, 0.16F);
+                staff.xRot = Mth.lerp(p, 0.52F, 1.75F);
+                staff.zRot = Mth.lerp(p, -0.28F, -0.16F);
+                al.xRot = Mth.lerp(p, -0.46F, -1.24F);
+                al.yRot = Mth.lerp(p, -0.14F, 0.24F);
+                tome.y = 8.4F - p * 0.7F;
                 pageFlutter = 0.46F + Mth.sin(ageInTicks * 0.85F) * 0.22F;
                 hatTip.xRot = -0.44F + 0.12F * p;
-            } else if (ct >= 7) {
-                // 第二段：前倾挥杖平指倾泻法术（net rx ≈ +1.12 -> 杖头直指敌人）
-                float p = Mth.clamp((15.0F - ct) / 8.0F, 0.0F, 1.0F);
-                body.y = 8.6F;
-                body.xRot = Mth.lerp(p, -0.14F, 0.18F);
-                ar.xRot = Mth.lerp(p, -2.22F, -1.36F);
-                ar.zRot = Mth.lerp(p, 0.40F, 0.22F);
-                staff.xRot = Mth.lerp(p, 0.16F, 2.48F);
-                staff.zRot = -0.16F;
-                al.xRot = -1.28F;
-                al.yRot = 0.26F;
-                tome.y = 7.6F;
+            } else if (ct >= 11) {
+                // 第二段 (16 -> 11)：迅猛压杖前指，于 ct == 11 到位瞬间同步发射法术
+                float p = Mth.clamp((16.0F - ct) / 5.0F, 0.0F, 1.0F);
+                body.y = 8.4F;
+                body.xRot = Mth.lerp(p, -0.12F, 0.18F);
+                ar.xRot = Mth.lerp(p, -1.75F, -1.42F);
+                ar.yRot = Mth.lerp(p, 0.18F, 0.08F);
+                ar.zRot = Mth.lerp(p, 0.16F, 0.18F);
+                staff.xRot = Mth.lerp(p, 1.75F, 2.54F);
+                staff.zRot = -0.14F;
+                al.xRot = -1.24F;
+                al.yRot = 0.24F;
+                tome.y = 7.7F;
+                tome.xRot = 0.55F;
+                pageFlutter = 0.56F + Mth.sin(ageInTicks * 0.65F) * 0.10F;
+                cape.xRot = 0.42F;
+            } else if (ct >= 6) {
+                // 第三段 (11 -> 6)：保持前指余势定格
+                body.y = 8.4F;
+                body.xRot = 0.18F;
+                ar.xRot = -1.42F;
+                ar.yRot = 0.08F;
+                ar.zRot = 0.18F;
+                staff.xRot = 2.54F;
+                staff.zRot = -0.14F;
+                al.xRot = -1.24F;
+                al.yRot = 0.24F;
+                tome.y = 7.7F;
                 tome.xRot = 0.55F;
                 pageFlutter = 0.56F + Mth.sin(ageInTicks * 0.65F) * 0.10F;
                 cape.xRot = 0.42F;
             } else {
-                // 第三段：平滑收势归位
-                float p = Mth.clamp((7.0F - ct) / 7.0F, 0.0F, 1.0F);
-                body.y = Mth.lerp(p, 8.6F, 10.5F);
+                // 第四段 (6 -> 1)：平滑收势归位
+                float p = Mth.clamp((6.0F - ct) / 5.0F, 0.0F, 1.0F);
+                body.y = Mth.lerp(p, 8.4F, 10.5F);
                 body.xRot = Mth.lerp(p, 0.18F, 0.0F);
-                ar.xRot = Mth.lerp(p, -1.36F, -0.42F);
-                ar.zRot = Mth.lerp(p, 0.22F, 0.16F);
-                staff.xRot = Mth.lerp(p, 2.48F, 0.52F);
-                staff.zRot = Mth.lerp(p, -0.16F, -0.28F);
-                al.xRot = Mth.lerp(p, -1.28F, -0.46F);
-                al.yRot = Mth.lerp(p, 0.26F, -0.14F);
-                tome.y = Mth.lerp(p, 7.6F, 8.4F);
+                ar.xRot = Mth.lerp(p, -1.42F, -0.42F);
+                ar.yRot = Mth.lerp(p, 0.08F, 0.0F);
+                ar.zRot = Mth.lerp(p, 0.18F, 0.16F);
+                staff.xRot = Mth.lerp(p, 2.54F, 0.52F);
+                staff.zRot = Mth.lerp(p, -0.14F, -0.28F);
+                al.xRot = Mth.lerp(p, -1.24F, -0.46F);
+                al.yRot = Mth.lerp(p, 0.24F, -0.14F);
+                tome.y = Mth.lerp(p, 7.7F, 8.4F);
                 tome.xRot = Mth.lerp(p, 0.55F, 0.62F);
                 pageFlutter = Mth.lerp(p, 0.56F, 0.24F);
             }
