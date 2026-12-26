@@ -190,8 +190,8 @@ public class SanctumWardenRangerModel extends EntityModel<SanctumWardenEntity> {
             // 第一段 (34 -> 26)：右手高举越肩探向背后箭袋抽箭
             float p = Mth.clamp((34.0F - ct) / 8.0F, 0.0F, 1.0F);
             float twist = 0.14F * p;
-            body.yRot = headYawRad + twist;
-            h.yRot = -twist;
+            body.yRot = twist;
+            h.yRot = headYawRad - twist;
             al.xRot = Mth.lerp(p, -0.58F, -1.12F);
             al.yRot = Mth.lerp(p, 0.12F, -0.12F);
             ar.xRot = Mth.lerp(p, -0.22F, -2.95F);
@@ -203,8 +203,8 @@ public class SanctumWardenRangerModel extends EntityModel<SanctumWardenEntity> {
             // 第二段 (26 -> 20)：侧身举弓瞄准（左肩 +X 向前 -> body.yRot 为正！），右手带箭搭弦
             float p = Mth.clamp((26.0F - ct) / 6.0F, 0.0F, 1.0F);
             float twist = Mth.lerp(p, 0.14F, 0.42F);
-            body.yRot = headYawRad + twist;
-            h.yRot = -twist;
+            body.yRot = twist;
+            h.yRot = headYawRad - twist;
             al.xRot = Mth.lerp(p, -1.12F, -1.48F) + pitchRad * 0.7F;
             al.yRot = Mth.lerp(p, -0.12F, -0.40F);
             bow.xRot = Mth.lerp(p, 1.28F, 1.48F);
@@ -219,8 +219,8 @@ public class SanctumWardenRangerModel extends EntityModel<SanctumWardenEntity> {
             float draw = Mth.clamp((20.0F - ct) / 12.0F, 0.0F, 1.0F);
             float pull = draw * 6.2F;
             float twist = Mth.lerp(draw, 0.42F, 0.56F);
-            body.yRot = headYawRad + twist;
-            h.yRot = -twist;
+            body.yRot = twist;
+            h.yRot = headYawRad - twist;
             al.xRot = -1.48F + pitchRad * 0.7F;
             al.yRot = Mth.lerp(draw, -0.40F, -0.52F);
             bow.xRot = 1.48F;
@@ -242,8 +242,8 @@ public class SanctumWardenRangerModel extends EntityModel<SanctumWardenEntity> {
             float recoil = ct / 8.0F;
             float twang = Mth.sin(ct * 2.8F) * 0.11F * recoil;
             float twist = 0.48F;
-            body.yRot = headYawRad + twist;
-            h.yRot = -twist;
+            body.yRot = twist;
+            h.yRot = headYawRad - twist;
             al.xRot = -1.48F + pitchRad * 0.7F - recoil * 0.22F;
             al.yRot = -0.46F;
             bow.xRot = 1.48F + recoil * 0.22F;

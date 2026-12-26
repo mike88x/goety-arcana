@@ -10,8 +10,10 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -101,10 +103,10 @@ public class DreamMimicEntity extends Monster {
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, FIXED_MAX_HEALTH)
-                .add(Attributes.MOVEMENT_SPEED, 0.28D)
+                .add(Attributes.MOVEMENT_SPEED, 0.31D)
                 .add(Attributes.ATTACK_DAMAGE, 5.0D)
                 .add(Attributes.ARMOR, 4.0D)
-                .add(Attributes.KNOCKBACK_RESISTANCE, 0.25D)
+                .add(Attributes.KNOCKBACK_RESISTANCE, 0.45D)
                 .add(Attributes.FOLLOW_RANGE, 26.0D);
     }
 
@@ -164,8 +166,15 @@ public class DreamMimicEntity extends Monster {
     }
 
     private boolean isRangedDisguise(String id) {
-        return id.contains("skeleton") || id.contains("stray") || id.contains("pillager")
-                || id.contains("blaze") || id.contains("witch") || id.contains("evoker");
+        String s = id.toLowerCase(Locale.ROOT);
+        return s.contains("skeleton") || s.contains("stray") || s.contains("pillager")
+                || s.contains("blaze") || s.contains("witch") || s.contains("evoker")
+                || s.contains("necromancer") || s.contains("warlock") || s.contains("heretic")
+                || s.contains("mage") || s.contains("caster") || s.contains("cryologer")
+                || s.contains("geomancer") || s.contains("wind_caller") || s.contains("wraith")
+                || s.contains("ghast") || s.contains("shulker") || s.contains("guardian")
+                || s.contains("archer") || s.contains("ranger") || s.contains("illusioner")
+                || s.contains("drowned");
     }
 
     public void shiftDisguise() {
@@ -268,34 +277,50 @@ public class DreamMimicEntity extends Monster {
         }
 
         LivingEntity target = this.getTarget();
+        this.setAggressive(target != null && target.isAlive());
         if (target != null && target.isAlive()) {
-            if (getDisguiseId().isEmpty() || (getShiftTicks() == 0 && (--this.shiftCooldown <= 0 || this.dmgSinceShift >= 15.0F))) {
+            if (getDisguiseId().isEmpty() || (getShiftTicks() == 0 && (--this.shiftCooldown <= 0 || this.dmgSinceShift >= 20.0F))) {
                 shiftDisguise();
             }
             if (getShiftTicks() == 0 && isRangedDisguise(getDisguiseId()) && --this.rangedCooldown <= 0 && this.hasLineOfSight(target)) {
                 double distSq = this.distanceToSqr(target);
-                if (distSq >= 25.0D && distSq <= 256.0D) {
+                if (distSq >= 4.0D && distSq <= 256.0D) {
                     fireDisguiseProjectile(target);
-                    this.rangedCooldown = 48 + this.random.nextInt(20);
+                    this.rangedCooldown = 34 + this.random.nextInt(17);
                 }
             }
         }
     }
 
     private void fireDisguiseProjectile(LivingEntity target) {
+        this.swing(InteractionHand.MAIN_HAND);
         String id = getDisguiseId();
+        String lower = id.toLowerCase(Locale.ROOT);
         Vec3 eye = this.getEyePosition();
         Vec3 dir = target.getBoundingBox().getCenter().subtract(eye).normalize();
         double dmg = resolveDisguiseDamage(new ResourceLocation(id));
-        if (id.contains("blaze")) {
+        if (lower.contains("blaze") || lower.contains("ghast")) {
             InfernalFireballEntity fb = new InfernalFireballEntity(this.level(), this, eye, dir.scale(0.85D), false);
             this.level().addFreshEntity(fb);
+            this.playSound(SoundEvents.BLAZE_SHOOT, 0.90F, 1.0F);
+        } else if (lower.contains("cryologer") || lower.contains("stray")) {
+            FrostOrbEntity orb = new FrostOrbEntity(this.level(), this);
+            orb.shoot(dir.x, dir.y + 0.04D, dir.z, 1.35F, 2.5F);
+            this.level().addFreshEntity(orb);
+            this.playSound(SoundEvents.SNOW_GOLEM_SHOOT, 0.90F, 0.88F);
+        } else if (lower.contains("necromancer") || lower.contains("warlock") || lower.contains("heretic")
+                || lower.contains("mage") || lower.contains("caster") || lower.contains("wraith")
+                || lower.contains("witch") || lower.contains("evoker") || lower.contains("illusioner")) {
+            SoulBurstEntity burst = new SoulBurstEntity(this.level(), this, eye, dir);
+            this.level().addFreshEntity(burst);
+            this.playSound(ModSounds.SANCTUM_WARDEN_CAST.get(), 0.80F, 1.12F);
         } else {
             Arrow arrow = new Arrow(this.level(), this);
-            arrow.setBaseDamage(Math.max(2.0D, dmg * 0.65D));
+            arrow.setBaseDamage(Math.max(2.5D, dmg * 0.65D));
             arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
             arrow.shoot(dir.x, dir.y + 0.08D, dir.z, 1.55F, 4.5F);
             this.level().addFreshEntity(arrow);
+            this.playSound(SoundEvents.ARROW_SHOOT, 0.90F, 1.0F);
         }
     }
 

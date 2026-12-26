@@ -20,6 +20,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.HashMap;
@@ -35,6 +36,7 @@ public final class DreamMimicRenderer extends MobRenderer<DreamMimicEntity, Drea
     private static final ResourceLocation GLOW =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/dream_mimic_glow.png");
     private final Map<ResourceLocation, LivingEntity> puppetCache = new HashMap<>();
+    private final Map<ResourceLocation, Integer> puppetLastTick = new HashMap<>();
 
     public DreamMimicRenderer(EntityRendererProvider.Context ctx) {
         super(ctx, new DreamMimicModel(ctx.bakeLayer(DreamMimicModel.LAYER_LOCATION)), 0.55F);
@@ -76,10 +78,10 @@ public final class DreamMimicRenderer extends MobRenderer<DreamMimicEntity, Drea
         }
         ps.pushPose();
         if (st >= 15 && st <= 20) {
-            // 爆发换壳前最后 5 tick 高瘦抽搐蓄力
+            // 爆发换壳前最后 5 tick 轻微蓄力缩放（收敛幅度避免红闪拉伸重影）
             float burst = Mth.clamp((20.0F - (st - partialTick)) / 5.0F, 0.0F, 1.0F);
-            float scaleXZ = 1.0F - 0.30F * burst;
-            float scaleY = 1.0F + 0.28F * burst;
+            float scaleXZ = 1.0F - 0.14F * burst;
+            float scaleY = 1.0F + 0.14F * burst;
             ps.scale(scaleXZ, scaleY, scaleXZ);
         }
         super.render(entity, entityYaw, partialTick, ps, buf, packedLight);
@@ -99,6 +101,10 @@ public final class DreamMimicRenderer extends MobRenderer<DreamMimicEntity, Drea
             });
             if (puppet == null) return false;
             puppet.tickCount = mimic.tickCount;
+            puppet.setDeltaMovement(mimic.getDeltaMovement());
+            puppet.setOnGround(mimic.onGround());
+            puppet.setYRot(mimic.getYRot());
+            puppet.yRotO = mimic.yRotO;
             puppet.yBodyRot = mimic.yBodyRot;
             puppet.yBodyRotO = mimic.yBodyRotO;
             puppet.yHeadRot = mimic.yHeadRot;
@@ -106,10 +112,20 @@ public final class DreamMimicRenderer extends MobRenderer<DreamMimicEntity, Drea
             puppet.setXRot(mimic.getXRot());
             puppet.xRotO = mimic.xRotO;
             puppet.hurtTime = mimic.hurtTime;
+            puppet.deathTime = mimic.deathTime;
             puppet.attackAnim = mimic.attackAnim;
             puppet.oAttackAnim = mimic.oAttackAnim;
             puppet.swinging = mimic.swinging;
             puppet.swingTime = mimic.swingTime;
+            if (puppet instanceof Mob pm) {
+                pm.setAggressive(mimic.isAggressive());
+            }
+            Integer prevTick = puppetLastTick.get(rl);
+            if (prevTick == null || prevTick != mimic.tickCount) {
+                puppetLastTick.put(rl, mimic.tickCount);
+                float spd = mimic.walkAnimation.speed();
+                puppet.walkAnimation.update(spd > 0.01F ? spd : 0.0F, 1.0F);
+            }
             EntityRenderDispatcher disp = mc.getEntityRenderDispatcher();
             ps.pushPose();
             disp.render(puppet, 0.0D, 0.0D, 0.0D, yaw, pt, ps, buf, light);

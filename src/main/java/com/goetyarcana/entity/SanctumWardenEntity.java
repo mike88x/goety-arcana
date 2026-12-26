@@ -56,7 +56,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 苍月圣殿守卫 V3.5（goetyarcana:sanctum_warden）— 四独立剪影职业 × 六大轻量派系技能 + 全同步动作状态机
+ * 苍月圣殿守卫 V3.6（goetyarcana:sanctum_warden）— 四独立剪影职业 × 六大轻量派系技能 + 全同步动作状态机
  */
 public class SanctumWardenEntity extends Monster {
 
@@ -201,6 +201,7 @@ public class SanctumWardenEntity extends Monster {
         public void tick() {
             LivingEntity target = this.mob.getTarget();
             if (target == null) return;
+            this.mob.lookAt(target, 40.0F, 40.0F);
             this.mob.getLookControl().setLookAt(target, 40.0F, 40.0F);
             int ct = this.mob.getCastTicks();
             int act = this.mob.getActionType();
@@ -287,6 +288,7 @@ public class SanctumWardenEntity extends Monster {
             double distSq = this.mob.distanceToSqr(target);
             boolean hasLos = this.mob.getSensing().hasLineOfSight(target);
             int ct = this.mob.getCastTicks();
+            this.mob.lookAt(target, 35.0F, 35.0F);
             this.mob.getLookControl().setLookAt(target, 35.0F, 35.0F);
             if (ct > 0) {
                 this.mob.yBodyRot = this.mob.yHeadRot;
@@ -374,6 +376,15 @@ public class SanctumWardenEntity extends Monster {
     public int getCastTicks() { return this.entityData.get(DATA_CAST_TICKS); }
     public int getActionType() { return this.entityData.get(DATA_ACTION_TYPE); }
     public String getGarrisonTag() { return this.garrisonTag; }
+
+    @Override
+    public void aiStep() {
+        super.aiStep();
+        if (getCastTicks() > 0) {
+            this.yBodyRot = this.yHeadRot;
+            this.yBodyRotO = this.yHeadRotO;
+        }
+    }
 
     @Override
     public void tick() {
@@ -560,6 +571,8 @@ public class SanctumWardenEntity extends Monster {
             Vec3 center = this.position().add(flatLook.scale(1.35D));
             hitBox = new AABB(center.x - 1.55D, this.getY() - 0.2D, center.z - 1.55D,
                     center.x + 1.55D, this.getY() + this.getBbHeight() + 0.6D, center.z + 1.55D);
+            sl.sendParticles(ParticleTypes.CRIT, this.getX() + flatLook.x * 1.4D, this.getY() + 1.0D,
+                    this.getZ() + flatLook.z * 1.4D, 10, 0.35D, 0.55D, 0.35D, 0.12D);
             spawnFactionBurst(faction, 6);
         }
         double maxDistSq = horizontal ? 11.5D : 9.6D;
@@ -589,6 +602,9 @@ public class SanctumWardenEntity extends Monster {
                 if (this.warriorSkillAction == ACTION_WARRIOR_HORIZONTAL_SLASH) {
                     sl.sendParticles(ParticleTypes.SWEEP_ATTACK, this.getX() + aim.x * 1.6, this.getY() + 1.1,
                             this.getZ() + aim.z * 1.6, 1, 0.0, 0.0, 0.0, 0.0);
+                } else {
+                    sl.sendParticles(ParticleTypes.CRIT, this.getX() + aim.x * 1.4D, this.getY() + 1.0D,
+                            this.getZ() + aim.z * 1.4D, 10, 0.35D, 0.55D, 0.35D, 0.12D);
                 }
                 for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, arc, x -> x instanceof Player && x.isAlive())) {
                     if (this.distanceToSqr(e) > 14.44D) continue;
