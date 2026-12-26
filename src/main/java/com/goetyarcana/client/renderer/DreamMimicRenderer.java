@@ -5,6 +5,7 @@ import com.goetyarcana.client.model.DreamMimicModel;
 import com.goetyarcana.entity.DreamMimicEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -15,6 +16,7 @@ import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -52,13 +54,36 @@ public final class DreamMimicRenderer extends MobRenderer<DreamMimicEntity, Drea
     public void render(DreamMimicEntity entity, float entityYaw, float partialTick, PoseStack ps,
                        MultiBufferSource buf, int packedLight) {
         String idStr = entity.getDisguiseId();
-        if (!idStr.isEmpty() && entity.getShiftTicks() < 12) {
+        int st = entity.getShiftTicks();
+        if (!idStr.isEmpty() && st < 15) {
             ResourceLocation rl = ResourceLocation.tryParse(idStr);
-            if (rl != null && tryRenderPuppet(rl, entity, entityYaw, partialTick, ps, buf, packedLight)) {
-                return;
+            if (rl != null) {
+                ps.pushPose();
+                if (st > 0) {
+                    // 第二阶段：新伪装从旋涡中旋出舒展（pure PoseStack）
+                    float t = Mth.clamp((15.0F - (st - partialTick)) / 14.0F, 0.0F, 1.0F);
+                    float inv = 1.0F - t;
+                    float ease = 1.0F - inv * inv * inv;
+                    float scaleXZ = 0.32F + 0.68F * ease;
+                    float scaleY = 1.38F - 0.38F * ease;
+                    ps.scale(scaleXZ, scaleY, scaleXZ);
+                    ps.mulPose(Axis.YP.rotationDegrees((1.0F - ease) * 300.0F));
+                }
+                boolean ok = tryRenderPuppet(rl, entity, entityYaw, partialTick, ps, buf, packedLight);
+                ps.popPose();
+                if (ok) return;
             }
         }
+        ps.pushPose();
+        if (st >= 15 && st <= 20) {
+            // 爆发换壳前最后 5 tick 高瘦抽搐蓄力
+            float burst = Mth.clamp((20.0F - (st - partialTick)) / 5.0F, 0.0F, 1.0F);
+            float scaleXZ = 1.0F - 0.30F * burst;
+            float scaleY = 1.0F + 0.28F * burst;
+            ps.scale(scaleXZ, scaleY, scaleXZ);
+        }
         super.render(entity, entityYaw, partialTick, ps, buf, packedLight);
+        ps.popPose();
     }
 
     private boolean tryRenderPuppet(ResourceLocation rl, DreamMimicEntity mimic, float yaw, float pt,

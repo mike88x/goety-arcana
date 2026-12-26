@@ -56,6 +56,8 @@ public class DreamMimicEntity extends Monster {
             SynchedEntityData.defineId(DreamMimicEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> DATA_SHIFT_TICKS =
             SynchedEntityData.defineId(DreamMimicEntity.class, EntityDataSerializers.INT);
+    private static final int SHIFT_ANIM_TICKS = 30;
+    private static final int SHIFT_SWAP_TICK = 15;
 
     private static final Set<String> EXCLUDED_IDS = Set.of(
             "minecraft:ender_dragon", "minecraft:wither", "minecraft:warden", "minecraft:elder_guardian",
@@ -87,6 +89,7 @@ public class DreamMimicEntity extends Monster {
     private int shiftCooldown = 160;
     private int rangedCooldown = 48;
     private float dmgSinceShift = 0.0F;
+    @Nullable private ResourceLocation pendingDisguise;
     @Nullable private BlockPos anchorPos;
     private String garrisonTag = "";
 
@@ -173,15 +176,24 @@ public class DreamMimicEntity extends Monster {
         for (int i = 0; i < 4 && next.toString().equals(current) && pool.size() > 1; i++) {
             next = pool.get(this.random.nextInt(pool.size()));
         }
-        applyDisguise(next);
-        this.entityData.set(DATA_SHIFT_TICKS, 22);
         this.shiftCooldown = 160 + this.random.nextInt(81);
         this.dmgSinceShift = 0.0F;
+        if (current.isEmpty()) {
+            // 首次刷出直接应用伪装并播短入场动画（避免呆站 1.5s）
+            applyDisguise(next);
+            this.pendingDisguise = null;
+            this.entityData.set(DATA_SHIFT_TICKS, 14);
+            if (this.level() instanceof ServerLevel sl) {
+                sl.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY() + 1.0, this.getZ(), 14, 0.4, 0.55, 0.4, 0.25);
+            }
+            return;
+        }
+        // 战斗中两阶段变身：30->15 暴露「千面瓷傀」真身开裂旋身，第 15 tick 爆发换壳，14->1 旋入新伪装
+        this.pendingDisguise = next;
+        this.entityData.set(DATA_SHIFT_TICKS, SHIFT_ANIM_TICKS);
         if (this.level() instanceof ServerLevel sl) {
-            sl.playSound(null, this.blockPosition(), ModSounds.DREAM_MIMIC_SHIFT.get(), SoundSource.HOSTILE, 0.9F,
-                    0.92F + this.random.nextFloat() * 0.16F);
-            sl.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY() + 1.0, this.getZ(), 22, 0.45, 0.65, 0.45, 0.35);
-            sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 1.0, this.getZ(), 10, 0.35, 0.55, 0.35, 0.06);
+            sl.playSound(null, this.blockPosition(), ModSounds.DREAM_MIMIC_AMBIENT.get(), SoundSource.HOSTILE, 0.75F, 1.32F);
+            sl.sendParticles(ParticleTypes.REVERSE_PORTAL, this.getX(), this.getY() + 1.0, this.getZ(), 14, 0.4, 0.6, 0.4, 0.12);
         }
     }
 
@@ -222,7 +234,27 @@ public class DreamMimicEntity extends Monster {
         super.tick();
         if (this.level().isClientSide) return;
         int st = getShiftTicks();
-        if (st > 0) this.entityData.set(DATA_SHIFT_TICKS, st - 1);
+        if (st > 0) {
+            int nextSt = st - 1;
+            this.entityData.set(DATA_SHIFT_TICKS, nextSt);
+            if (nextSt > 10) {
+                Vec3 v = this.getDeltaMovement();
+                this.setDeltaMovement(v.x * 0.35D, v.y, v.z * 0.35D);
+            }
+            if (nextSt == SHIFT_SWAP_TICK && this.pendingDisguise != null) {
+                applyDisguise(this.pendingDisguise);
+                this.pendingDisguise = null;
+                if (this.level() instanceof ServerLevel sl) {
+                    sl.playSound(null, this.blockPosition(), ModSounds.DREAM_MIMIC_SHIFT.get(), SoundSource.HOSTILE, 0.95F,
+                            0.92F + this.random.nextFloat() * 0.16F);
+                    sl.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY() + 1.0, this.getZ(), 28, 0.5, 0.7, 0.5, 0.4);
+                    sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 1.0, this.getZ(), 14, 0.38, 0.58, 0.38, 0.08);
+                }
+            }
+            if (nextSt > 0 && this.pendingDisguise != null && nextSt % 3 == 0 && this.level() instanceof ServerLevel sl) {
+                sl.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY() + 1.0, this.getZ(), 4, 0.35, 0.5, 0.35, 0.15);
+            }
+        }
 
         if (this.anchorPos != null && this.tickCount % 20 == 0) {
             double dy = this.anchorPos.getY() - this.getY();
@@ -235,10 +267,10 @@ public class DreamMimicEntity extends Monster {
 
         LivingEntity target = this.getTarget();
         if (target != null && target.isAlive()) {
-            if (getDisguiseId().isEmpty() || --this.shiftCooldown <= 0 || this.dmgSinceShift >= 15.0F) {
+            if (getDisguiseId().isEmpty() || (getShiftTicks() == 0 && (--this.shiftCooldown <= 0 || this.dmgSinceShift >= 15.0F))) {
                 shiftDisguise();
             }
-            if (isRangedDisguise(getDisguiseId()) && --this.rangedCooldown <= 0 && this.hasLineOfSight(target)) {
+            if (getShiftTicks() == 0 && isRangedDisguise(getDisguiseId()) && --this.rangedCooldown <= 0 && this.hasLineOfSight(target)) {
                 double distSq = this.distanceToSqr(target);
                 if (distSq >= 25.0D && distSq <= 256.0D) {
                     fireDisguiseProjectile(target);

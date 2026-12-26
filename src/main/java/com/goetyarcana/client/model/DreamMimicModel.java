@@ -129,20 +129,69 @@ public class DreamMimicModel extends EntityModel<DreamMimicEntity> {
     @Override
     public void setupAnim(DreamMimicEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
-        float shift = entity.getShiftTicks() > 0 ? 0.28F : 0.05F;
+        // 铁律：共用模型实例每帧显式复位全部受控通道
         this.body.y = 10.0F + Mth.sin(ageInTicks * 0.08F) * 0.65F;
+        this.body.xRot = 0.08F;
+        this.body.yRot = 0.0F;
+        this.body.zRot = 0.03F;
         this.head.yRot = netHeadYaw * ((float) Math.PI / 180.0F) * 0.7F;
         this.head.xRot = 0.04F + headPitch * ((float) Math.PI / 180.0F) * 0.5F;
-        this.maskL.yRot = 0.22F + Mth.sin(ageInTicks * 0.22F) * shift;
-        this.maskR.yRot = -0.24F - Mth.sin(ageInTicks * 0.22F) * shift;
-        this.maskJaw.xRot = 0.16F + Mth.sin(ageInTicks * 0.20F) * shift * 1.4F;
+        this.maskL.yRot = 0.22F;
+        this.maskR.yRot = -0.24F;
+        this.maskJaw.xRot = 0.16F;
+        this.cross.y = -18.5F;
+        this.cross.yRot = 0.0F;
         this.cross.zRot = 0.05F + Mth.sin(ageInTicks * 0.06F) * 0.08F;
+        this.trophyL.x = 6.8F;
         this.trophyL.y = -10.5F + Mth.sin(ageInTicks * 0.09F) * 0.9F;
+        this.trophyL.z = 2.0F;
+        this.trophyL.yRot = -0.52F;
+        this.trophyR.x = -6.8F;
         this.trophyR.y = -9.5F + Mth.sin(ageInTicks * 0.09F + 2.2F) * 0.9F;
+        this.trophyR.z = 2.0F;
+        this.trophyR.yRot = 0.56F;
         this.armR.xRot = -0.32F + Mth.cos(limbSwing * 0.6662F) * 0.35F * limbSwingAmount;
+        this.armR.yRot = 0.12F;
+        this.armR.zRot = 0.18F;
         this.armL.xRot = -0.20F - Mth.cos(limbSwing * 0.6662F) * 0.35F * limbSwingAmount;
+        this.armL.yRot = -0.14F;
+        this.armL.zRot = -0.22F;
         this.forearmR.xRot = -0.38F + Mth.sin(ageInTicks * 0.10F) * 0.08F;
         this.forearmL.xRot = -0.28F - Mth.sin(ageInTicks * 0.10F) * 0.08F;
+
+        int st = entity.getShiftTicks();
+        if (st > 0) {
+            // 两阶段真身脱壳爆裂旋身（30 -> 15 全剧展开，14 -> 1 亦保持裂面张力）
+            float p = st >= 15
+                    ? Mth.clamp((30.0F - st) / 15.0F, 0.0F, 1.0F)
+                    : Mth.clamp(st / 14.0F, 0.0F, 1.0F);
+            float env = Mth.sin(p * (float) Math.PI);
+            this.body.y = 10.0F - env * 3.8F;
+            this.body.yRot = p * ((float) Math.PI * 2.0F);
+            this.maskL.yRot = 0.22F + env * 1.12F;
+            this.maskR.yRot = -0.24F - env * 1.12F;
+            this.maskJaw.xRot = 0.16F + env * 0.92F;
+            this.cross.y = -18.5F - env * 2.6F;
+            this.cross.yRot = -p * ((float) Math.PI * 3.0F);
+            this.armR.xRot = -0.32F - env * 1.83F;
+            this.armL.xRot = -0.20F - env * 1.95F;
+            this.armR.zRot = 0.18F + env * 0.78F;
+            this.armL.zRot = -0.22F - env * 0.78F;
+            this.forearmR.xRot = -0.38F - env * 0.47F;
+            this.forearmL.xRot = -0.28F - env * 0.57F;
+            float orbit = p * ((float) Math.PI * 4.0F);
+            float rad = 6.8F - env * 2.0F;
+            this.trophyL.x = Mth.cos(orbit) * rad;
+            this.trophyL.z = Mth.sin(orbit) * rad;
+            this.trophyL.yRot = -orbit;
+            this.trophyR.x = -Mth.cos(orbit) * rad;
+            this.trophyR.z = -Mth.sin(orbit) * rad;
+            this.trophyR.yRot = -orbit + (float) Math.PI;
+        } else {
+            this.maskL.yRot = 0.22F + Mth.sin(ageInTicks * 0.22F) * 0.05F;
+            this.maskR.yRot = -0.24F - Mth.sin(ageInTicks * 0.22F) * 0.05F;
+            this.maskJaw.xRot = 0.16F + Mth.sin(ageInTicks * 0.20F) * 0.07F;
+        }
     }
 
     @Override

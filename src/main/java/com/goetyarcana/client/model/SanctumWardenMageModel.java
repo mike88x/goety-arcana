@@ -120,20 +120,86 @@ public class SanctumWardenMageModel extends EntityModel<SanctumWardenEntity> {
     public void setupAnim(SanctumWardenEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
         ModelPart body = this.root.getChild("body");
-        body.y = 10.5F + Mth.sin(ageInTicks * 0.08F) * 0.65F;
         ModelPart h = body.getChild("head");
+        ModelPart hatMid = h.getChild("hat_mid");
+        ModelPart hatTip = hatMid.getChild("hat_tip");
+        ModelPart ar = body.getChild("right_arm");
+        ModelPart staff = ar.getChild("astral_staff");
+        ModelPart al = body.getChild("left_arm");
+        ModelPart tome = al.getChild("grimoire");
+        ModelPart cape = body.getChild("cape");
+
+        // 铁律：每帧复位所有受控骨骼通道
+        body.y = 10.5F + Mth.sin(ageInTicks * 0.08F) * 0.65F;
+        body.xRot = 0.0F;
+        body.yRot = 0.0F;
         h.yRot = Mth.clamp(netHeadYaw, -60.0F, 60.0F) * ((float) Math.PI / 180.0F);
         h.xRot = headPitch * ((float) Math.PI / 180.0F);
-        int ct = entity.getCastTicks();
-        float cast = ct > 0 ? Mth.sin(Mth.clamp(ct / 22.0F, 0.0F, 1.0F) * (float) Math.PI) : 0.0F;
-        body.getChild("right_arm").xRot = -0.42F - cast * 0.85F + Mth.sin(ageInTicks * 0.09F) * 0.05F;
-        ModelPart tome = body.getChild("left_arm").getChild("grimoire");
-        tome.y = 8.4F + Mth.sin(ageInTicks * 0.11F) * 0.55F - cast * 0.7F;
+        hatMid.xRot = -0.16F + Mth.sin(ageInTicks * 0.08F) * 0.03F;
+        hatTip.xRot = -0.44F + Mth.sin(ageInTicks * 0.08F + 1.0F) * 0.05F;
+        ar.xRot = -0.42F + Mth.sin(ageInTicks * 0.09F) * 0.05F;
+        ar.yRot = 0.0F;
+        ar.zRot = 0.16F;
+        staff.xRot = 0.52F;
+        staff.yRot = 0.0F;
+        staff.zRot = -0.28F;
+        al.xRot = -0.46F;
+        al.yRot = -0.14F;
+        al.zRot = -0.12F;
+        tome.y = 8.4F + Mth.sin(ageInTicks * 0.11F) * 0.55F;
+        tome.xRot = 0.62F;
         tome.yRot = -0.24F + Mth.sin(ageInTicks * 0.06F) * 0.18F;
-        float pageFlutter = 0.24F + cast * 0.26F + Mth.sin(ageInTicks * 0.22F) * (0.04F + cast * 0.14F);
+        float pageFlutter = 0.24F + Mth.sin(ageInTicks * 0.22F) * 0.04F;
+        cape.xRot = 0.16F + Mth.sin(ageInTicks * 0.09F) * 0.08F + limbSwingAmount * 0.30F;
+
+        int ct = entity.getCastTicks();
+        if (ct > 0) {
+            if (ct >= 15) {
+                // 第一段：腾空蓄能、高举法杖、魔典向胸前靠拢高速翻页
+                float p = Mth.clamp((26.0F - ct) / 11.0F, 0.0F, 1.0F);
+                body.y = 10.5F - p * 2.2F + Mth.sin(ageInTicks * 0.25F) * 0.35F;
+                body.xRot = -0.14F * p;
+                ar.xRot = Mth.lerp(p, -0.42F, -2.22F);
+                ar.zRot = Mth.lerp(p, 0.16F, 0.40F);
+                staff.xRot = Mth.lerp(p, 0.52F, 0.16F);
+                al.xRot = Mth.lerp(p, -0.46F, -1.28F);
+                al.yRot = Mth.lerp(p, -0.14F, 0.26F);
+                tome.y = 8.4F - p * 0.8F;
+                pageFlutter = 0.46F + Mth.sin(ageInTicks * 0.85F) * 0.22F;
+                hatTip.xRot = -0.44F + 0.12F * p;
+            } else if (ct >= 7) {
+                // 第二段：前倾挥杖平指倾泻法术（net rx ≈ +1.12 -> 杖头直指敌人）
+                float p = Mth.clamp((15.0F - ct) / 8.0F, 0.0F, 1.0F);
+                body.y = 8.6F;
+                body.xRot = Mth.lerp(p, -0.14F, 0.18F);
+                ar.xRot = Mth.lerp(p, -2.22F, -1.36F);
+                ar.zRot = Mth.lerp(p, 0.40F, 0.22F);
+                staff.xRot = Mth.lerp(p, 0.16F, 2.48F);
+                staff.zRot = -0.16F;
+                al.xRot = -1.28F;
+                al.yRot = 0.26F;
+                tome.y = 7.6F;
+                tome.xRot = 0.55F;
+                pageFlutter = 0.56F + Mth.sin(ageInTicks * 0.65F) * 0.10F;
+                cape.xRot = 0.42F;
+            } else {
+                // 第三段：平滑收势归位
+                float p = Mth.clamp((7.0F - ct) / 7.0F, 0.0F, 1.0F);
+                body.y = Mth.lerp(p, 8.6F, 10.5F);
+                body.xRot = Mth.lerp(p, 0.18F, 0.0F);
+                ar.xRot = Mth.lerp(p, -1.36F, -0.42F);
+                ar.zRot = Mth.lerp(p, 0.22F, 0.16F);
+                staff.xRot = Mth.lerp(p, 2.48F, 0.52F);
+                staff.zRot = Mth.lerp(p, -0.16F, -0.28F);
+                al.xRot = Mth.lerp(p, -1.28F, -0.46F);
+                al.yRot = Mth.lerp(p, 0.26F, -0.14F);
+                tome.y = Mth.lerp(p, 7.6F, 8.4F);
+                tome.xRot = Mth.lerp(p, 0.55F, 0.62F);
+                pageFlutter = Mth.lerp(p, 0.56F, 0.24F);
+            }
+        }
         tome.getChild("page_l").zRot = pageFlutter;
         tome.getChild("page_r").zRot = -pageFlutter;
-        body.getChild("cape").xRot = 0.16F + Mth.sin(ageInTicks * 0.09F) * 0.08F + limbSwingAmount * 0.30F;
     }
 
     @Override
