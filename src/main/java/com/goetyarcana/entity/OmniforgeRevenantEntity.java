@@ -54,6 +54,7 @@ public final class OmniforgeRevenantEntity extends Monster {
     private long hardInvulnUntilTick;
     private boolean initialized, banishFinished, devForcePurge;
     private int columnMask, pendingPhase, absentTicks;
+    private long retrackAt = -1;
     private boolean ritual, uninterrupted;
     private final OmniforgeEncounter encounter = new OmniforgeEncounter(this);
 
@@ -256,11 +257,23 @@ public final class OmniforgeRevenantEntity extends Monster {
     }
 
     // Debug arena switches must not leave a warning circle or a resonance on the previous map.
-    public void onArenaSwitch() {
+    public void onArenaSwitch(boolean changedStage) {
         encounter.clear();
         if (state() == COMBAT) resetAction(25);
         entityData.set(COLUMN, Optional.empty());
         nextColumn = 30;
+        if (changedStage) {
+            refreshTracking();
+            retrackAt = arena().getGameTime() + 2;
+        }
+    }
+
+    private void refreshTracking() {
+        // Only rebuild the ChunkMap tracker. Never remove the boss from the world/session.
+        if (!isAlive() || arena().getEntity(getUUID()) != this) return;
+        var chunks = arena().getChunkSource();
+        chunks.removeEntity(this);
+        chunks.addEntity(this);
     }
 
     void stagger() { stagger(45); }
@@ -298,7 +311,8 @@ public final class OmniforgeRevenantEntity extends Monster {
     private void foldStage() {
         int old = phase();
         entityData.set(DATA_PHASE, pendingPhase);
-        if (!DreamArenaManager.switchStage(arena(), instance, OmniforgeLaws.stage(pendingPhase),
+        String nextStage = OmniforgeLaws.stage(pendingPhase);
+        if (!nextStage.equals(slot().stage().id()) && !DreamArenaManager.switchStage(arena(), instance, nextStage,
                 DreamArenaManager.participants(arena(), instance), 24)) {
             entityData.set(DATA_PHASE, old);
             elapsed = 44;
@@ -361,6 +375,10 @@ public final class OmniforgeRevenantEntity extends Monster {
             devForcePurge = true;
             discard();
             return;
+        }
+        if (retrackAt >= 0 && arena().getGameTime() >= retrackAt) {
+            retrackAt = -1;
+            refreshTracking();
         }
         if (tickCount == 1) refreshTheme();
         if (state() != BANISHING && players().isEmpty()) {
@@ -437,7 +455,8 @@ public final class OmniforgeRevenantEntity extends Monster {
                 particleRing(20, 10, .25, -.42);
             }
         } else if (state() == TRANSITION) {
-            if (elapsed == 2) DreamArenaManager.prewarmStage(arena(), instance, OmniforgeLaws.stage(pendingPhase));
+            if (elapsed == 2 && !OmniforgeLaws.stage(pendingPhase).equals(slot().stage().id()))
+                DreamArenaManager.prewarmStage(arena(), instance, OmniforgeLaws.stage(pendingPhase));
             if (elapsed == 45) foldStage();
             if (elapsed % 4 == 0) particleRing(32, Math.abs(elapsed-45)*.65, .35, elapsed < 45 ? -.25 : .25);
         } else if (state() == BANISHING) {

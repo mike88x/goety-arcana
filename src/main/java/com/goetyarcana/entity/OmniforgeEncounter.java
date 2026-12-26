@@ -174,10 +174,20 @@ final class OmniforgeEncounter {
     }
 
     private void squad(Vec3 aim, ServerPlayer target) {
-        dismiss();
         boss.playSound(SoundEvents.RAID_HORN.value(),2,1);
+        // Slot zero is the leader. Only a fresh squad can roll the Vizier.
+        int occupied = 0;
+        if (guarded()) {
+            occupied = 1;
+            for (UUID id : mobs) {
+                if (id.equals(leader) || !(level().getEntity(id) instanceof Mob mob) || !mob.isAlive()) continue;
+                if (mob.getType() == EntityType.VINDICATOR || mob.getType() == EntityType.PILLAGER) occupied++;
+            }
+        } else {
+            dismiss();
+        }
         int count = 4 + level().random.nextInt(2);
-        for (int i=0;i<count;i++) {
+        for (int i=occupied;i<count;i++) {
             Vec3 at = aim.add(12,0,i*2-4);
             Mob m = i==0 && boss.phase()==3 && OmniforgeConfig.VIZIER.get() && level().random.nextFloat()<.08F
                     ? cameo("vizier",at,target) : null;

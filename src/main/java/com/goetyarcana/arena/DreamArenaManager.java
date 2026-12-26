@@ -182,6 +182,7 @@ public final class DreamArenaManager {
             moves.put(e, dest);
         }
         if (moves.isEmpty() || !moves.keySet().containsAll(participants(arena, index))) return false;
+        boolean changedStage = !slot.stage().id().equals(id);
         slot.activeStageId = id;
         slot.transitionUntil = arena.getGameTime() + Math.max(0, ticks);
         data.setDirty();
@@ -195,12 +196,15 @@ public final class DreamArenaManager {
             float yaw = entity instanceof ServerPlayer && bossLanding != null
                     ? facingYaw(dest, bossLanding, entity.getYRot()) : entity.getYRot();
             move(entity, arena, dest, yaw, entity.getXRot());
-            if (entity instanceof com.goetyarcana.entity.OmniforgeRevenantEntity boss) boss.onArenaSwitch();
+        });
+        // Refresh tracking only after every player has migrated, regardless of participant order.
+        for (Entity entity : moves.keySet()) {
+            if (entity instanceof com.goetyarcana.entity.OmniforgeRevenantEntity boss) boss.onArenaSwitch(changedStage);
             if (entity instanceof ServerPlayer player) {
                 sync(player, slot);
                 player.displayClientMessage(Component.translatable("message.goetyarcana.arena.switch", stageName(id)), true);
             }
-        });
+        }
         return true;
     }
 
@@ -247,9 +251,10 @@ public final class DreamArenaManager {
     private static boolean move(Entity entity, ServerLevel level, Vec3 pos, float yaw, float pitch) {
         entity.stopRiding();
         if (entity instanceof ServerPlayer player) {
-            if (player.level() == level) player.connection.teleport(pos.x, pos.y, pos.z, yaw, pitch);
-            else player.teleportTo(level, pos.x, pos.y, pos.z, yaw, pitch);
+            boolean local = player.level() == level;
+            player.teleportTo(level, pos.x, pos.y, pos.z, yaw, pitch);
             if (player.level() != level) return false;
+            if (local) level.getChunkSource().move(player);
         } else {
             if (entity instanceof net.minecraft.world.entity.Mob mob) mob.getNavigation().stop();
             entity.teleportTo(pos.x, pos.y, pos.z);
