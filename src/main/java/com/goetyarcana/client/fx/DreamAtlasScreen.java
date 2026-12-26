@@ -76,10 +76,7 @@ public final class DreamAtlasScreen extends Screen {
         if (mode == 1) return false;
         if (mode == 2) return true;
         if (!activeDim || player == null) return false;
-        if (DreamAtlasTerrainSampler.hasAlignedSanctum()) return true;
-        BlockPos target = DreamAtlasClientOverlay.getTargetSanctum();
-        if (target == null) return false;
-        return Math.hypot(player.getX() - target.getX(), player.getZ() - target.getZ()) <= 170.0;
+        return DreamAtlasClientOverlay.insideTower(player);
     }
 
     @Override
@@ -98,7 +95,7 @@ public final class DreamAtlasScreen extends Screen {
         drawOutline(g, vx, vy, vw, vh, glitch ? 0xCCFF2A40 : 0xAA7CD8FF);
 
         BlockPos target = DreamAtlasClientOverlay.getTargetSanctum();
-        double dist = (player != null && target != null) ? Math.hypot(player.getX() - target.getX(), player.getZ() - target.getZ()) : -1.0;
+        double dist = (player != null && target != null) ? Math.hypot(player.getX() - target.getX() - 0.5, player.getZ() - target.getZ() - 0.5) : -1.0;
         double[] playerLocal = null;
         if (player != null && DreamAtlasTerrainSampler.hasAlignedSanctum() && DreamAtlasTerrainSampler.getAlignedOrigin() != null) {
             playerLocal = DreamAtlasTerrainSampler.worldToSanctumLocalD(
@@ -181,6 +178,11 @@ public final class DreamAtlasScreen extends Screen {
         String status = !activeDim ? "§7" + I18n.get(UI + "asleep")
                 : (dist < 0 ? I18n.get(UI + "locate")
                 : (dist < 75.0 ? "§d" + I18n.get(UI + "near", Math.round(dist)) : I18n.get(UI + "distance", Math.round(dist))));
+        LocalPlayer player = Minecraft.getInstance().player;
+        BlockPos door = DreamAtlasClientOverlay.getTargetSanctum();
+        if (activeDim && player != null && door != null && !resolveSanctumMode(player, true)) {
+            status += DreamAtlasClientOverlay.bearing(player, door);
+        }
         String seals = I18n.get(UI + "seals", DreamAtlasTerrainSampler.getLitCount(0),
                 DreamAtlasTerrainSampler.getLitCount(1), DreamAtlasTerrainSampler.getLitCount(2));
         String hint = I18n.get(UI + "controls");

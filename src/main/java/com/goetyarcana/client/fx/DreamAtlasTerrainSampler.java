@@ -121,9 +121,9 @@ public final class DreamAtlasTerrainSampler {
     }
 
     public static double[] worldToSanctumLocalD(double wx, double wy, double wz, BlockPos origin, Rotation rot) {
-        double dx = wx - origin.getX();
+        double dx = wx - origin.getX() - 0.5;
         double dy = wy - origin.getY();
-        double dz = wz - origin.getZ();
+        double dz = wz - origin.getZ() - 0.5;
         return switch (rot) {
             case CLOCKWISE_90 -> new double[]{dz, dy, -dx};
             case CLOCKWISE_180 -> new double[]{-dx, dy, -dz};
@@ -137,22 +137,16 @@ public final class DreamAtlasTerrainSampler {
     }
 
     public static void setFallbackAlignment(@Nullable BlockPos targetPos, int rotSteps) {
+        hasAlignedSanctum = false;
+        stateScanCooldown = 0;
+        resetSanctumState();
         if (targetPos == null) {
-            hasAlignedSanctum = false;
             alignedOrigin = null;
             alignedRotation = Rotation.NONE;
-            resetSanctumState();
             return;
         }
-        if (!hasAlignedSanctum) {
-            alignedOrigin = targetPos.immutable();
-            alignedRotation = switch (Math.floorMod(rotSteps, 4)) {
-                case 1 -> Rotation.CLOCKWISE_90;
-                case 2 -> Rotation.CLOCKWISE_180;
-                case 3 -> Rotation.COUNTERCLOCKWISE_90;
-                default -> Rotation.NONE;
-            };
-        }
+        alignedOrigin = targetPos.immutable();
+        alignedRotation = Rotation.values()[Math.floorMod(rotSteps, 4)];
     }
 
     public static void tick(Minecraft mc, @Nullable BlockPos targetSanctumPos, int targetRotSteps, boolean needTerrain) {
@@ -297,6 +291,7 @@ public final class DreamAtlasTerrainSampler {
         }
         if (hasAlignedSanctum && alignedOrigin != null) {
             if (tryRefreshFromOrigin(level, alignedOrigin, alignedRotation)) return;
+            setFallbackAlignment(targetSanctumPos, targetRotSteps);
         }
         if (targetSanctumPos != null && Math.hypot(player.getX() - targetSanctumPos.getX(), player.getZ() - targetSanctumPos.getZ()) <= 180.0) {
             Rotation hintRot = switch (Math.floorMod(targetRotSteps, 4)) {

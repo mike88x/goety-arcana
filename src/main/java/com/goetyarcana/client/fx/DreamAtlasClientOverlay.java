@@ -1,6 +1,7 @@
 package com.goetyarcana.client.fx;
 
 import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.item.DreamAtlasItem;
 import com.goetyarcana.registry.ModItems;
 import com.goetyarcana.registry.ModSounds;
 import net.minecraft.client.Minecraft;
@@ -44,7 +45,28 @@ public final class DreamAtlasClientOverlay {
         DreamAtlasTerrainSampler.setFallbackAlignment(targetSanctumPos, rotSteps);
     }
 
-    @Nullable public static BlockPos getTargetSanctum() { return targetSanctumPos; }
+    @Nullable public static BlockPos getTargetSanctum() {
+        return targetSanctumPos == null ? null : DreamAtlasItem.entrance(targetSanctumPos, targetRotSteps);
+    }
+
+    public static boolean insideTower(LocalPlayer player) {
+        BlockPos origin = DreamAtlasTerrainSampler.getAlignedOrigin();
+        if (origin == null || !DreamAtlasTerrainSampler.hasAlignedSanctum()) return false;
+        double[] local = DreamAtlasTerrainSampler.worldToSanctumLocalD(player.getX(), player.getY(),
+                player.getZ(), origin, DreamAtlasTerrainSampler.getAlignedRotation());
+        double radius = local[1] >= 25 ? 58 : 23;
+        return Math.hypot(local[0] - 20, local[2] - 20) <= radius;
+    }
+
+    // Independent of the scroll pitch and the expanded map's free camera.
+    static String bearing(LocalPlayer player, BlockPos door) {
+        double dx = door.getX() + 0.5 - player.getX();
+        double dz = door.getZ() + 0.5 - player.getZ();
+        if (Math.hypot(dx, dz) < 2.0) return "";
+        double turn = net.minecraft.util.Mth.wrapDegrees(Math.toDegrees(Math.atan2(-dx, dz)) - player.getYRot());
+        if (Math.abs(turn) < 1.5) return "  ↑";
+        return (turn < 0 ? "  ← " : "  → ") + Math.round(Math.abs(turn)) + "°";
+    }
     public static boolean hasTarget() { return hasTarget && targetSanctumPos != null; }
     public static int getClientTicks() { return clientTicks; }
 
@@ -56,17 +78,16 @@ public final class DreamAtlasClientOverlay {
     }
 
     private static void syncTargetFromStack(ItemStack stack) {
-        if (stack.hasTag() && stack.getTag().contains("TargetX") && stack.getTag().contains("TargetZ")) {
+        if (stack.hasTag() && stack.getTag().contains("TargetX") && stack.getTag().contains("TargetZ")
+                && (!stack.getTag().contains("TargetDimension") || stack.getTag().getString("TargetDimension")
+                .equals(Minecraft.getInstance().level.dimension().location().toString()))) {
             int tx = stack.getTag().getInt("TargetX");
             int ty = stack.getTag().contains("TargetY") ? stack.getTag().getInt("TargetY") : 62;
             int tz = stack.getTag().getInt("TargetZ");
             int rot = stack.getTag().contains("TargetRot") ? stack.getTag().getInt("TargetRot") : 0;
             if (!hasTarget || targetSanctumPos == null || targetSanctumPos.getX() != tx
                     || targetSanctumPos.getY() != ty || targetSanctumPos.getZ() != tz || targetRotSteps != rot) {
-                targetSanctumPos = new BlockPos(tx, ty, tz);
-                targetRotSteps = rot;
-                hasTarget = true;
-                playedNearResonate = false;
+                setTargetSanctum(new BlockPos(tx, ty, tz), rot);
             }
         } else if (hasTarget) {
             setTargetSanctum(null, 0);
@@ -110,7 +131,8 @@ public final class DreamAtlasClientOverlay {
             DreamAtlasTerrainSampler.tick(mc, targetSanctumPos, targetRotSteps, true);
         }
         if (holding && hasTarget && targetSanctumPos != null && activeDim) {
-            double dist = Math.hypot(player.getX() - targetSanctumPos.getX(), player.getZ() - targetSanctumPos.getZ());
+            BlockPos door = getTargetSanctum();
+            double dist = Math.hypot(player.getX() - door.getX() - 0.5, player.getZ() - door.getZ() - 0.5);
             if (dist < 180.0 && !playedNearResonate) {
                 playedNearResonate = true;
                 mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.DREAM_ATLAS_RESONATE.get(), 0.96F, 0.85F));

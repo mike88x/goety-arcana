@@ -1,0 +1,118 @@
+package com.goetyarcana.arena;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.Vec3;
+import java.util.*;
+
+public final class DreamArenaSession extends SavedData {
+    public record ReturnPoint(ResourceLocation dimension, Vec3 position, float yaw, float pitch) {
+        static ReturnPoint of(ServerPlayer player) {
+            return new ReturnPoint(player.level().dimension().location(), player.position(),
+                    player.getYRot(), player.getXRot());
+        }
+    }
+
+    public static final class Instance {
+        String activeStageId = "";
+        final Set<String> placedStages = new HashSet<>();
+        long transitionUntil;
+        final Set<UUID> bosses = new HashSet<>();
+
+        public DreamArenaStageDef stage() { return DreamArenaStageRegistry.get(activeStageId); }
+        public int transitionTicks(long now) { return (int) Math.max(0, transitionUntil - now); }
+        public boolean fighting() { return !bosses.isEmpty(); }
+    }
+
+    final Map<UUID, ReturnPoint> returns = new HashMap<>();
+    final Map<UUID, Integer> players = new HashMap<>();
+    final Map<Integer, Instance> instances = new HashMap<>();
+
+    public static DreamArenaSession get(ServerLevel arena) {
+        return arena.getDataStorage().computeIfAbsent(DreamArenaSession::load, DreamArenaSession::new,
+                "goetyarcana_dream_arena");
+    }
+
+    public int instanceOf(UUID player) { return players.getOrDefault(player, -1); }
+    public Instance instance(int index) { return instances.get(index); }
+
+    // The encounter owns this association, including removal when a fight ends.
+    public void setBoss(int index, UUID boss, boolean active) {
+        Instance slot = instances.get(index);
+        if (slot != null && (active ? slot.bosses.add(boss) : slot.bosses.remove(boss))) setDirty();
+    }
+
+    public void removeBoss(UUID id) {
+        for (Instance slot : instances.values()) if (slot.bosses.remove(id)) setDirty();
+    }
+
+    public void forget(UUID id) {
+        players.remove(id);
+        returns.remove(id);
+        setDirty();
+    }
+
+    @Override public CompoundTag save(CompoundTag root) {
+        ListTag members = new ListTag();
+        players.forEach((id, index) -> {
+            CompoundTag tag = new CompoundTag();
+            tag.putUUID("Player", id);
+            tag.putInt("Instance", index);
+            ReturnPoint point = returns.get(id);
+            if (point != null) {
+                tag.putString("ReturnDim", point.dimension.toString());
+                tag.putDouble("X", point.position.x);
+                tag.putDouble("Y", point.position.y);
+                tag.putDouble("Z", point.position.z);
+                tag.putFloat("Yaw", point.yaw);
+                tag.putFloat("Pitch", point.pitch);
+            }
+            members.add(tag);
+        });
+        root.put("Players", members);
+        ListTag slots = new ListTag();
+        instances.forEach((index, slot) -> {
+            CompoundTag tag = new CompoundTag();
+            tag.putInt("Instance", index);
+            tag.putString("Stage", slot.activeStageId);
+            tag.putLong("TransitionUntil", slot.transitionUntil);
+            CompoundTag placed = new CompoundTag();
+            slot.placedStages.forEach(id -> placed.putBoolean(id, true));
+            tag.put("Placed", placed);
+            ListTag bosses = new ListTag();
+            slot.bosses.forEach(id -> bosses.add(net.minecraft.nbt.NbtUtils.createUUID(id)));
+            tag.put("Bosses", bosses);
+            slots.add(tag);
+        });
+        root.put("Instances", slots);
+        return root;
+    }
+
+    public static DreamArenaSession load(CompoundTag root) {
+        var data = new DreamArenaSession();
+        for (Tag entry : root.getList("Players", Tag.TAG_COMPOUND)) {
+            CompoundTag tag = (CompoundTag) entry;
+            UUID id = tag.getUUID("Player");
+            data.players.put(id, tag.getInt("Instance"));
+            var dim = ResourceLocation.tryParse(tag.getString("ReturnDim"));
+            if (dim != null && tag.contains("ReturnDim") && tag.contains("X") && tag.contains("Y") && tag.contains("Z"))
+                data.returns.put(id, new ReturnPoint(dim, new Vec3(tag.getDouble("X"), tag.getDouble("Y"),
+                        tag.getDouble("Z")), tag.getFloat("Yaw"), tag.getFloat("Pitch")));
+        }
+        for (Tag entry : root.getList("Instances", Tag.TAG_COMPOUND)) {
+            CompoundTag tag = (CompoundTag) entry;
+            Instance slot = new Instance();
+            slot.activeStageId = tag.getString("Stage");
+            slot.transitionUntil = tag.getLong("TransitionUntil");
+            slot.placedStages.addAll(tag.getCompound("Placed").getAllKeys());
+            for (Tag boss : tag.getList("Bosses", Tag.TAG_INT_ARRAY)) slot.bosses.add(net.minecraft.nbt.NbtUtils.loadUUID(boss));
+            data.instances.put(tag.getInt("Instance"), slot);
+        }
+        return data;
+    }
+}

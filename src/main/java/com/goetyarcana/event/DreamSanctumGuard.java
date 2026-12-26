@@ -45,6 +45,11 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID)
 public final class DreamSanctumGuard {
+    // TODO 10: invoked by the crown altar once its boss encounter is available.
+    public static void onSanctumCrownActivate(ServerPlayer player) {
+        com.goetyarcana.arena.DreamArenaManager.enterArena(player, "pale_moon", 0);
+    }
+
     private static final ResourceLocation SANCTUM_ID =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "dream_grand_sanctum");
     private static final ResourceLocation SPIRAL_SANCTUM_ID =

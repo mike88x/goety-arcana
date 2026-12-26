@@ -98,8 +98,13 @@ public final class DreamAtlasFirstPersonRenderer {
         pose.translate(0.0F, -f1 / 2.0F, f2);
 
         float tilt = calculateMapTilt(pitch);
-        pose.translate(0.0F, 0.04F + equipProgress * -1.2F + tilt * -0.5F, -0.72F);
-        pose.mulPose(Axis.XP.rotationDegrees(tilt * -85.0F));
+        // The terrain hologram tilts forward 58 degrees. Letting the scroll tilt back
+        // by 85 degrees flips the route when flying level and hides the distance label.
+        boolean navigating = DreamAtlasTerrainSampler.isAtlasActiveDimension(player.clientLevel)
+                && DreamAtlasClientOverlay.hasTarget() && !DreamAtlasClientOverlay.insideTower(player);
+        pose.translate(0.0F, 0.04F - equipProgress * 1.2F - tilt * (navigating ? 0.25F : 0.5F),
+                navigating ? -1.0F : -0.72F);
+        pose.mulPose(Axis.XP.rotationDegrees(tilt * (navigating ? -12.0F : -85.0F)));
 
         if (!player.isInvisible()) {
             pose.pushPose();
@@ -174,9 +179,9 @@ public final class DreamAtlasFirstPersonRenderer {
 
         double dist = -1.0;
         if (inAbyss && targetPos != null) {
-            dist = Math.hypot(player.getX() - targetPos.getX(), player.getZ() - targetPos.getZ());
+            dist = Math.hypot(player.getX() - targetPos.getX() - 0.5, player.getZ() - targetPos.getZ() - 0.5);
         }
-        boolean showSanctum = inAbyss && (DreamAtlasTerrainSampler.hasAlignedSanctum() || (dist >= 0 && dist <= 170.0));
+        boolean showSanctum = inAbyss && DreamAtlasClientOverlay.insideTower(player);
 
         pose.pushPose();
         pose.scale(0.38F, 0.38F, 0.38F);
@@ -235,8 +240,12 @@ public final class DreamAtlasFirstPersonRenderer {
         } else {
             bottomLabel = I18n.get(UI + "distance", Math.round(dist));
         }
+        if (inAbyss && !showSanctum && targetPos != null) {
+            bottomLabel += DreamAtlasClientOverlay.bearing(player, targetPos);
+        }
+        float labelScale = Math.min(0.0072F, 0.93F / Math.max(1, mc.font.width(bottomLabel)));
         drawLabel(mc.font, pose, buffers, bottomLabel,
-                0.0F, -0.445F, 0.022F, 0.0072F, glitch ? 0xFFFF5060 : 0xFFE2F4FF);
+                0.0F, -0.445F, 0.022F, labelScale, glitch ? 0xFFFF5060 : 0xFFE2F4FF);
 
         pose.popPose();
     }

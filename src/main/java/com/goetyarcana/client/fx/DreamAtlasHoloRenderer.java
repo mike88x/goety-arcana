@@ -337,16 +337,16 @@ public final class DreamAtlasHoloRenderer {
             double dx = targetPos.getX() + 0.5 - playerX, dz = targetPos.getZ() + 0.5 - playerZ;
             double dist = Math.hypot(dx, dz);
             if (dist > 1.0) {
-                float tx = (float) (dx / dist) * (float) Mth.clamp(dist * 0.35, 14.0, 38.0);
-                float tz = (float) (dz / dist) * (float) Mth.clamp(dist * 0.35, 14.0, 38.0);
+                float tx = (float) (dx / dist * Math.min(dist * 0.85, 38.0));
+                float tz = (float) (dz / dist * Math.min(dist * 0.85, 38.0));
                 float[] prev = null;
                 for (int i = 0; i <= 14; i++) {
                     float t = i / 14.0F;
-                    float[] pt = ctx.project(tx * t, Mth.sin(t * Mth.PI) * 16.0F + Mth.lerp(t, pyOff + 1.5F, 4.0F), tz * t);
+                    float[] pt = ctx.project(tx * t, Mth.sin(t * Mth.PI) * 16.0F + pyOff + 1.5F, tz * t);
                     if (prev != null) ctx.addGlowLine(prev, pt, glitch ? 0xFF283E : 0xA8F6FF, (int) (210 * openProgress), 1.25F);
                     prev = pt;
                 }
-                float[] end = ctx.project(tx, 4.0F, tz);
+                float[] end = ctx.project(tx, pyOff + 1.5F, tz);
                 ctx.addDiamond(end[0], end[1], end[2] - 1.0F, 4.5F, glitch ? 0xFF3A4E : 0xE6F8FF, (int) (245 * openProgress));
             }
         }
@@ -562,7 +562,8 @@ public final class DreamAtlasHoloRenderer {
         // 卷轴正面向玩家眼睛方向 (+Z) 立体浮起并上倾，绝不长到纸背！
         pose.translate(0.0F, -0.02F, 0.085F);
         pose.mulPose(Axis.XP.rotationDegrees(58.0F));
-        pose.mulPose(Axis.YP.rotationDegrees(-playerYawDeg));
+        // Minecraft yaw 0 faces +Z. On the scroll, forward is -Z and right is +X.
+        pose.mulPose(Axis.YP.rotationDegrees(180.0F + playerYawDeg));
 
         VertexConsumer vc = buffers.getBuffer(HoloTranslucentRenderType.create(TEX_HOLO_WHITE));
         Holo3DCtx c = new Holo3DCtx(vc, pose.last(), 0.0085F, time, glitch);
@@ -606,16 +607,16 @@ public final class DreamAtlasHoloRenderer {
             double dx = targetPos.getX() + 0.5 - playerX, dz = targetPos.getZ() + 0.5 - playerZ;
             double dist = Math.hypot(dx, dz);
             if (dist > 1.0) {
-                float tx = (float) (dx / dist) * (float) Mth.clamp(dist * 0.35, 14.0, 37.0);
-                float tz = (float) (dz / dist) * (float) Mth.clamp(dist * 0.35, 14.0, 37.0);
+                float tx = (float) (dx / dist * Math.min(dist * 0.85, 37.0));
+                float tz = (float) (dz / dist * Math.min(dist * 0.85, 37.0));
                 float[] prev = null;
                 for (int i = 0; i <= 14; i++) {
                     float t = i / 14.0F;
-                    float[] pt = {tx * t, Mth.sin(t * Mth.PI) * 18.0F + Mth.lerp(t, pyOff + 2.0F, 4.0F), tz * t};
+                    float[] pt = {tx * t, Mth.sin(t * Mth.PI) * 18.0F + pyOff + 2.0F, tz * t};
                     if (prev != null) c.glow3D(prev[0], prev[1], prev[2], pt[0], pt[1], pt[2], glitch ? 0xFF283E : 0xA8F6FF, 225, 0.0026F);
                     prev = pt;
                 }
-                c.octa3D(tx, 4.0F, tz, 3.6F, glitch ? 0xFF3A4E : 0xE6F8FF, 245);
+                c.octa3D(tx, pyOff + 2.0F, tz, 3.6F, glitch ? 0xFF3A4E : 0xE6F8FF, 245);
             }
         }
         pose.popPose();

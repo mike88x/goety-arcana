@@ -1,0 +1,13 @@
+{
+  "type": "goetyarcana:dream_arena",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "goetyarcana:dream_arena_void",
+      "lakes": false,
+      "features": false,
+      "layers": [],
+      "structure_overrides": []
+    }
+  }
+}
