@@ -62,6 +62,28 @@ public final class DevCommands {
                         .requires(src -> src.hasPermission(2))
                         .then(Commands.literal("tp_dev_dim").executes(ctx ->
                                 com.goetyarcana.dev.DevDimension.toggleDevDimension(ctx.getSource().getPlayerOrException()) ? 1 : 0))
+                        .then(Commands.literal("garrison")
+                                .then(Commands.literal("mimic")
+                                        .executes(ctx -> summonGarrison(ctx.getSource(), -1, -1))
+                                        .then(Commands.argument("faction", IntegerArgumentType.integer(0, 5))
+                                                .executes(ctx -> summonGarrison(ctx.getSource(), -1, IntegerArgumentType.getInteger(ctx, "faction")))))
+                                .then(Commands.literal("warrior")
+                                        .executes(ctx -> summonGarrison(ctx.getSource(), 0, -1))
+                                        .then(Commands.argument("faction", IntegerArgumentType.integer(0, 5))
+                                                .executes(ctx -> summonGarrison(ctx.getSource(), 0, IntegerArgumentType.getInteger(ctx, "faction")))))
+                                .then(Commands.literal("mage")
+                                        .executes(ctx -> summonGarrison(ctx.getSource(), 1, -1))
+                                        .then(Commands.argument("faction", IntegerArgumentType.integer(0, 5))
+                                                .executes(ctx -> summonGarrison(ctx.getSource(), 1, IntegerArgumentType.getInteger(ctx, "faction")))))
+                                .then(Commands.literal("summoner")
+                                        .executes(ctx -> summonGarrison(ctx.getSource(), 2, -1))
+                                        .then(Commands.argument("faction", IntegerArgumentType.integer(0, 5))
+                                                .executes(ctx -> summonGarrison(ctx.getSource(), 2, IntegerArgumentType.getInteger(ctx, "faction")))))
+                                .then(Commands.literal("ranger")
+                                        .executes(ctx -> summonGarrison(ctx.getSource(), 3, -1))
+                                        .then(Commands.argument("faction", IntegerArgumentType.integer(0, 5))
+                                                .executes(ctx -> summonGarrison(ctx.getSource(), 3, IntegerArgumentType.getInteger(ctx, "faction")))))
+                        )
                         .then(Commands.literal("tp_dream_abyss").executes(ctx ->
                                 DreamAbyssTravel.devEnter(ctx.getSource().getPlayerOrException()) ? 1
                                         : fail(ctx.getSource(), "[ARCA] 请检查寂梦魂渊维度与归返台落点")))
@@ -245,6 +267,37 @@ public final class DevCommands {
                                 .then(Commands.argument("stage", IntegerArgumentType.integer(0, 3))
                                         .executes(ctx -> charge(ctx.getSource(),
                                                 IntegerArgumentType.getInteger(ctx, "stage")))))));
+    }
+
+
+    private static int summonGarrison(CommandSourceStack source, int role, int faction) {
+        try {
+            var player = source.getPlayerOrException();
+            var level = player.serverLevel();
+            Vec3 look = player.getLookAngle();
+            BlockPos pos = BlockPos.containing(player.getX() + look.x * 5.0D, player.getY(), player.getZ() + look.z * 5.0D);
+            for (int i = 0; i < 8 && (!level.isEmptyBlock(pos) || !level.isEmptyBlock(pos.above())); i++) pos = pos.above();
+            if (role < 0) {
+                var mimic = ModEntities.DREAM_MIMIC.get().create(level);
+                if (mimic == null) return fail(source, "[ARCA] 无法生成百相模仿者");
+                mimic.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, player.getYRot(), 0.0F);
+                level.addFreshEntity(mimic);
+                return msg(source, "[ARCA] 已生成百相模仿者");
+            }
+            var warden = ModEntities.SANCTUM_WARDEN.get().create(level);
+            if (warden == null) return fail(source, "[ARCA] 无法生成圣殿守卫");
+            var roles = com.goetyarcana.entity.SanctumWardenEntity.WardenClass.values();
+            var factions = com.goetyarcana.entity.SanctumWardenEntity.WardenFaction.values();
+            int f = faction >= 0 ? Math.min(faction, factions.length - 1) : level.random.nextInt(factions.length);
+            warden.configure(roles[role], factions[f], null, null, "");
+            warden.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, player.getYRot(), 0.0F);
+            warden.setYBodyRot(player.getYRot());
+            warden.setYHeadRot(player.getYRot());
+            level.addFreshEntity(warden);
+            return msg(source, "[ARCA] 已生成圣殿" + roles[role].zhName + "（" + factions[f].zhName + "）");
+        } catch (Exception e) {
+            return fail(source, "[ARCA] 请由玩家在可用地面附近执行");
+        }
     }
 
     private static int sanctumPair(CommandSourceStack source, Class<? extends SanctumGuardianEntity> type, boolean statue)
