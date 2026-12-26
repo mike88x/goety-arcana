@@ -29,6 +29,7 @@ public class GoetyArcanaMod {
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     public GoetyArcanaMod() {
+        com.goetyarcana.arena.OmniforgeConfig.register();
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         // dev 构建才有 com.goetyarcana.dev.DevBootstrap；正式 jar 里不存在，直接跳过。
         try {

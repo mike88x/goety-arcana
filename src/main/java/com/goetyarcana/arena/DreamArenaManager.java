@@ -129,14 +129,28 @@ public final class DreamArenaManager {
         slot.activeStageId = id;
         data.setDirty();
         sync(player, slot);
-        player.displayClientMessage(Component.translatable("message.goetyarcana.arena.enter", id), true);
+        player.displayClientMessage(Component.translatable("message.goetyarcana.arena.enter", stageName(id)), true);
+        if (!slot.fighting()) player.sendSystemMessage(Component.translatable(
+                slot.canResume() ? "omniforge.goetyarcana.resume" : "omniforge.goetyarcana.ready",
+                slot.checkpointPhase(), slot.checkpointUsesLeft()));
         return true;
+    }
+
+    public static Component stageName(String id) {
+        return Component.translatableWithFallback("omniforge.goetyarcana.stage." + id, id);
+    }
+
+    static float facingYaw(Vec3 from, Vec3 target, float previous) {
+        double dx = target.x - from.x, dz = target.z - from.z;
+        if (dx * dx + dz * dz < 1.0E-6) return previous;
+        // Minecraft yaw zero faces +Z, positive angles turn toward -X.
+        return (float) Math.toDegrees(Math.atan2(-dx, dz));
     }
 
     public static List<Entity> participants(ServerLevel arena, int index) {
         var data = DreamArenaSession.get(arena);
         var result = new ArrayList<Entity>();
-        for (ServerPlayer p : arena.players()) if (data.instanceOf(p.getUUID()) == index) result.add(p);
+        for (ServerPlayer p : arena.players()) if (p.isAlive() && data.instanceOf(p.getUUID()) == index) result.add(p);
         var slot = data.instance(index);
         if (slot != null) for (UUID id : slot.bosses) {
             Entity boss = arena.getEntity(id);
@@ -171,16 +185,38 @@ public final class DreamArenaManager {
         slot.activeStageId = id;
         slot.transitionUntil = arena.getGameTime() + Math.max(0, ticks);
         data.setDirty();
+        // Read the planned landing, independent of whether the player or boss teleports first.
+        Vec3 bossLanding = moves.entrySet().stream()
+                .filter(entry -> entry.getKey() instanceof com.goetyarcana.entity.OmniforgeRevenantEntity)
+                .map(Map.Entry::getValue).findFirst().orElse(null);
         moves.forEach((entity, dest) -> {
-            entity.getPersistentData().putLong(PROTECTED_UNTIL, slot.transitionUntil);
-            move(entity, arena, dest, entity.getYRot(), entity.getXRot());
+            entity.getPersistentData().putLong(PROTECTED_UNTIL,
+                    Math.max(entity.getPersistentData().getLong(PROTECTED_UNTIL), slot.transitionUntil));
+            float yaw = entity instanceof ServerPlayer && bossLanding != null
+                    ? facingYaw(dest, bossLanding, entity.getYRot()) : entity.getYRot();
+            move(entity, arena, dest, yaw, entity.getXRot());
             if (entity instanceof com.goetyarcana.entity.OmniforgeRevenantEntity boss) boss.onArenaSwitch();
             if (entity instanceof ServerPlayer player) {
                 sync(player, slot);
-                player.displayClientMessage(Component.translatable("message.goetyarcana.arena.switch", id), true);
+                player.displayClientMessage(Component.translatable("message.goetyarcana.arena.switch", stageName(id)), true);
             }
         });
         return true;
+    }
+
+    public static void revived(ServerPlayer player) {
+        if (player.level().dimension() != ModDimensions.DREAM_ARENA) return;
+        var data = DreamArenaSession.get(player.serverLevel());
+        int index = data.instanceOf(player.getUUID());
+        var slot = data.instance(index);
+        if (slot == null || slot.stage() == null) return;
+        var stage = slot.stage();
+        player.getPersistentData().putLong(PROTECTED_UNTIL, player.level().getGameTime() + 40);
+        if (player.getY() < 48 || player.position().subtract(stage.spawn(index)).horizontalDistance() > stage.safeRadius()) {
+            Vec3 dest = safe(player.serverLevel(), player, stage.spawn(index));
+            if (dest == null) dest = stage.spawn(index);
+            move(player, player.serverLevel(), dest, player.getYRot(), player.getXRot());
+        }
     }
 
     public static boolean protectedNow(Entity entity) {

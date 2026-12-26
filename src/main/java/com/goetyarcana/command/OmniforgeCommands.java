@@ -44,7 +44,7 @@ final class OmniforgeCommands {
             else if (boss != null) {
                 switch (op) {
                     case "phase" -> ok = boss.transition(phase, true);
-                    case "banish" -> { boss.banish(); ok = true; }
+                    case "banish" -> { boss.debugBanish(); ok = true; }
                     case "purge" -> { boss.purge(); ok = true; }
                 }
             }

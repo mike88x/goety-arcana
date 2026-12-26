@@ -1,6 +1,11 @@
 package com.goetyarcana.event;
 
 import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.entity.OmniforgeRevenantEntity;
+import com.goetyarcana.combat.SoulArmor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.registries.ForgeRegistries;
 import com.goetyarcana.arena.DreamArenaManager;
 import com.goetyarcana.arena.DreamArenaSession;
 import com.goetyarcana.registry.ModDimensions;
@@ -36,7 +41,7 @@ public final class DreamArenaGuard {
     public static void onRightClickCore(PlayerInteractEvent.RightClickBlock event) {
         if (event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND
                 || !(event.getEntity() instanceof ServerPlayer player) || !arena(player.level())
-                || !player.isShiftKeyDown() || player.isSpectator()) return;
+                || player.isSpectator() || !player.isAlive()) return;
         var data = DreamArenaSession.get(player.serverLevel());
         int index = data.instanceOf(player.getUUID());
         var slot = data.instance(index);
@@ -44,9 +49,51 @@ public final class DreamArenaGuard {
                 || event.getPos().distSqr(slot.stage().center(index)) > 16.0) return;
         event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
         event.setCanceled(true);
-        if (!DreamArenaManager.leaveArena(player)) {
+        if (!player.isShiftKeyDown()) {
+            start(player, index, slot.canResume() ? slot.checkpointPhase() : 1);
+        } else if (!DreamArenaManager.leaveArena(player)) {
             player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.goetyarcana.arena.failed"), true);
         }
+    }
+
+    private static void start(ServerPlayer player, int index, int phase) {
+        var hand = player.getMainHandItem();
+        boolean sigil = new ResourceLocation("goetyarcana","omniforge_rite_sigil").equals(ForgeRegistries.ITEMS.getKey(hand.getItem()));
+        int price = sigil || player.isCreative() ? 0 : phase == 1 ? 3000 : 1000;
+        int soul = SoulArmor.soulEnergy(player);
+        if (soul < price) {
+            player.displayClientMessage(Component.translatable("omniforge.goetyarcana.cost", price), true);
+        } else if (OmniforgeRevenantEntity.summon(player, index, phase, true)) {
+            if (price > 0) SoulArmor.setSoul(player, soul - price);
+            if (sigil && !player.isCreative()) hand.shrink(1);
+            var data = DreamArenaSession.get(player.serverLevel());
+            for (var p : player.serverLevel().players()) if (data.instanceOf(p.getUUID()) == index)
+                p.sendSystemMessage(Component.translatable(sigil ? "omniforge.goetyarcana.sigil" : "omniforge.goetyarcana.start",
+                        phase, data.instance(index).checkpointUsesLeft()));
+        } else player.displayClientMessage(Component.translatable("message.goetyarcana.arena.failed"), true);
+    }
+
+    @SubscribeEvent public static void onLeftClick(PlayerInteractEvent.LeftClickBlock event) {
+        if (!(event.getEntity() instanceof ServerPlayer p) || !arena(p.level()) || p.isSpectator() || !p.isAlive()
+                || event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START) return;
+        var data = DreamArenaSession.get(p.serverLevel());
+        int index = data.instanceOf(p.getUUID());
+        var slot = data.instance(index);
+        if (slot == null || slot.stage() == null) return;
+        if (slot.fighting()) {
+            var boss = OmniforgeRevenantEntity.find(p.serverLevel(), index);
+            if (boss != null && boss.breakCore(event.getPos())) event.setCanceled(true);
+        } else if (slot.canResume() && p.getMainHandItem().isEmpty()
+                && event.getPos().distSqr(slot.stage().center(index)) <= 16) {
+            event.setCanceled(true);
+            start(p, index, 1);
+        }
+    }
+
+    // Charged attacks restart after reload, so their projections must not reload with the chunk.
+    @SubscribeEvent public static void onLoad(net.minecraftforge.event.entity.EntityJoinLevelEvent event) {
+        if (event.loadedFromDisk() && arena(event.getLevel())
+                && event.getEntity().getPersistentData().getBoolean("goetyarcana.omniforge_doll")) event.setCanceled(true);
     }
 
     @SubscribeEvent public static void onBreak(BlockEvent.BreakEvent event) {
@@ -115,7 +162,14 @@ public final class DreamArenaGuard {
     @SubscribeEvent public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         ServerLevel level = DreamArenaManager.arena(p);
-        if (level != null && DreamArenaSession.get(level).instanceOf(p.getUUID()) >= 0) DreamArenaManager.leaveArena(p);
+        if (level == null) return;
+        int index = DreamArenaSession.get(level).instanceOf(p.getUUID());
+        if (index < 0) return;
+        DreamArenaManager.clearPlayer(p, level);
+        var boss = OmniforgeRevenantEntity.find(level, index);
+        if (boss != null && boss.state() != OmniforgeRevenantEntity.BANISHING
+                && DreamArenaManager.participants(level, index).stream().noneMatch(ServerPlayer.class::isInstance))
+            boss.purge();
     }
 
     @SubscribeEvent public static void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent event) {
@@ -126,7 +180,16 @@ public final class DreamArenaGuard {
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onTotem(net.minecraftforge.event.entity.living.LivingUseTotemEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) DreamArenaManager.revived(player);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onDeath(LivingDeathEvent event) {
+        if (event.isCanceled()) {
+            if (event.getEntity() instanceof ServerPlayer player) DreamArenaManager.revived(player);
+            return;
+        }
         if (event.getEntity().level() instanceof ServerLevel level && arena(level))
             DreamArenaSession.get(level).removeBoss(event.getEntity().getUUID());
     }

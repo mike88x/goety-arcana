@@ -1,7 +1,10 @@
 package com.goetyarcana.client.fx;
 
 import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.entity.OmniforgeRevenantEntity;
 import com.goetyarcana.registry.ModDimensions;
+import net.minecraft.world.phys.AABB;
+import java.util.List;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -415,21 +418,21 @@ public final class DreamArenaSkyFX {
     private static void renderPaleMoon(PoseStack pose, MultiBufferSource buffers, float time, float alpha) {
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(22.0F));
-        pose.mulPose(Axis.XP.rotationDegrees(-32.0F));
+        pose.mulPose(Axis.XP.rotationDegrees(-20.0F));
         float pulse = 0.90F + 0.10F * Mth.sin(time * 0.032F);
         float moonDist = 42.0F;
         int mA = Mth.clamp((int) (alpha * 255.0F), 0, 255);
-        int cA = Mth.clamp((int) (alpha * 190.0F * pulse), 0, 255);
+        int cA = Mth.clamp((int) (alpha * 205.0F * pulse), 0, 255);
 
         pose.pushPose();
         pose.translate(0.0F, 0.0F, moonDist + 0.6F);
         pose.mulPose(Axis.ZP.rotation(time * 0.006F));
         drawTexturedQuad(buffers.getBuffer(ArenaSkyRenderType.skyGlow(CORONA_TEX)),
-                pose.last().pose(), 17.0F, 0.0F, 224, 232, 255, cA);
+                pose.last().pose(), 19.2F, 0.0F, 224, 232, 255, cA);
         pose.popPose();
 
         drawTexturedQuad(buffers.getBuffer(ArenaSkyRenderType.skyTranslucent(MOON_TEX)),
-                pose.last().pose(), 10.2F, moonDist, 250, 248, 255, mA);
+                pose.last().pose(), 11.4F, moonDist, 250, 248, 255, mA);
         pose.popPose();
     }
 
@@ -443,16 +446,16 @@ public final class DreamArenaSkyFX {
         int coreA = Mth.clamp((int) (235.0F * alpha * pulse), 0, 255);
         int haloA = Mth.clamp((int) (130.0F * alpha * pulse), 0, 255);
         for (int i = 0; i < segs; i++) {
-            float t0 = -1.18F + (2.36F * i / segs);
-            float t1 = -1.18F + (2.36F * (i + 1) / segs);
-            float end0 = Math.max(0.0F, 1.0F - Math.abs(t0) / 1.18F);
-            float end1 = Math.max(0.0F, 1.0F - Math.abs(t1) / 1.18F);
-            float jag0 = 0.045F * Mth.sin(t0 * 9.0F + time * 0.04F);
-            float jag1 = 0.045F * Mth.sin(t1 * 9.0F + time * 0.04F);
-            float wCore0 = 0.028F * (0.4F + 0.9F * end0);
-            float wCore1 = 0.028F * (0.4F + 0.9F * end1);
-            float wHalo0 = 0.135F * (0.35F + 0.85F * end0);
-            float wHalo1 = 0.135F * (0.35F + 0.85F * end1);
+            float t0 = -1.38F + (2.76F * i / segs);
+            float t1 = -1.38F + (2.76F * (i + 1) / segs);
+            float end0 = Math.max(0.0F, 1.0F - Math.abs(t0) / 1.38F);
+            float end1 = Math.max(0.0F, 1.0F - Math.abs(t1) / 1.38F);
+            float jag0 = 0.048F * Mth.sin(t0 * 9.0F + time * 0.04F);
+            float jag1 = 0.048F * Mth.sin(t1 * 9.0F + time * 0.04F);
+            float wCore0 = 0.036F * (0.42F + 0.92F * end0);
+            float wCore1 = 0.036F * (0.42F + 0.92F * end1);
+            float wHalo0 = 0.175F * (0.38F + 0.88F * end0);
+            float wHalo1 = 0.175F * (0.38F + 0.88F * end1);
 
             // 外层紫金柔晕
             emitRiftQuad(vc, mat, radius, t0, t1, jag0 - wHalo0, jag0, jag1, jag1 - wHalo1, 186, 102, 255, 0, (int) (haloA * end0));
@@ -478,17 +481,30 @@ public final class DreamArenaSkyFX {
     private static void renderEclipseRing(PoseStack pose, MultiBufferSource buffers, float time, float alpha) {
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(-18.0F));
-        pose.mulPose(Axis.XP.rotationDegrees(-34.0F));
+        pose.mulPose(Axis.XP.rotationDegrees(-19.0F));
         pose.translate(0.0F, 0.0F, 41.5F);
-        pose.mulPose(Axis.ZP.rotation(time * 0.014F));
         int r = Mth.clamp((int) (curAuroraA[0] * 255.0F), 0, 255);
         int g = Mth.clamp((int) (curAuroraA[1] * 255.0F), 0, 255);
         int b = Mth.clamp((int) (curAuroraA[2] * 255.0F), 0, 255);
-        int cA = Mth.clamp((int) (alpha * 225.0F), 0, 255);
+        int cA = Mth.clamp((int) (alpha * 235.0F), 0, 255);
+        int secA = Mth.clamp((int) (alpha * 122.0F), 0, 255);
+        // 反向慢旋外层暗绯红/暗紫次级日冕
+        pose.pushPose();
+        pose.mulPose(Axis.ZP.rotation(-time * 0.008F));
         drawTexturedQuad(buffers.getBuffer(ArenaSkyRenderType.skyGlow(CORONA_TEX)),
-                pose.last().pose(), 16.5F, 0.0F, r, g, b, cA);
+                pose.last().pose(), 26.5F, 0.45F,
+                Mth.clamp((int) (curAuroraB[0] * 255.0F), 0, 255),
+                Mth.clamp((int) (curAuroraB[1] * 255.0F), 0, 255),
+                Mth.clamp((int) (curAuroraB[2] * 255.0F), 0, 255), secA);
+        pose.popPose();
+        pose.mulPose(Axis.ZP.rotation(time * 0.014F));
+        drawTexturedQuad(buffers.getBuffer(ArenaSkyRenderType.skyGlow(CORONA_TEX)),
+                pose.last().pose(), 22.0F, 0.0F, r, g, b, cA);
+        // 内圈高亮猩红日食边 + 黑日核
+        drawTexturedQuad(buffers.getBuffer(ArenaSkyRenderType.skyGlow(CORONA_TEX)),
+                pose.last().pose(), 13.6F, -0.25F, 255, 86, 102, Mth.clamp((int) (alpha * 215.0F), 0, 255));
         drawTexturedQuad(buffers.getBuffer(ArenaSkyRenderType.skyTranslucent(MOON_TEX)),
-                pose.last().pose(), 9.0F, -0.4F, 18, 10, 24, Mth.clamp((int) (alpha * 245.0F), 0, 255));
+                pose.last().pose(), 11.8F, -0.45F, 18, 8, 22, Mth.clamp((int) (alpha * 250.0F), 0, 255));
         pose.popPose();
     }
 
@@ -544,28 +560,99 @@ public final class DreamArenaSkyFX {
         float denom = Math.max(1.0F, (float) maxSeenTransition);
         float progress = 1.0F - Mth.clamp((tt - event.getPartialTick()) / denom, 0.0F, 1.0F);
         // 快速亮起至峰值后丝滑淡出，营造时空撕裂瞬移手感
-        float envelope = progress < 0.22F ? (progress / 0.22F) : (1.0F - (progress - 0.22F) / 0.78F);
-        float veilA = Mth.clamp(envelope * 0.82F, 0.0F, 0.84F);
+        float envelope = progress < 0.18F ? (progress / 0.18F) : (1.0F - (progress - 0.18F) / 0.82F);
+        envelope = envelope * (0.65F + 0.35F * envelope);
+        float veilA = Mth.clamp(envelope * 0.72F, 0.0F, 0.72F);
         if (veilA <= 0.01F) return;
 
         GuiGraphics g = event.getGuiGraphics();
         int sw = event.getWindow().getGuiScaledWidth();
         int sh = event.getWindow().getGuiScaledHeight();
 
-        int bgAlpha = (int) (veilA * 255.0F);
-        g.fill(0, 0, sw, sh, (bgAlpha << 24) | 0x0C071A);
+        // 1. 轻透空间折跃柔雾底幕（严禁厚黑屏遮挡舞台波纹与破茧变身！）
+        int bgAlpha = Mth.clamp((int) (veilA * 72.0F), 0, 72);
+        g.fill(0, 0, sw, sh, (bgAlpha << 24) | 0x0B0618);
 
+        // 2. 上下 16 级电影宽屏柔边暗角
+        int vigDepth = Math.max(12, (int) (sh * 0.30F));
+        for (int i = 0; i < 16; i++) {
+            float t = 1.0F - (i / 16.0F);
+            int va = Mth.clamp((int) (t * t * veilA * 145.0F), 0, 145);
+            if (va <= 1) continue;
+            int y0 = (i * vigDepth) / 16;
+            int y1 = ((i + 1) * vigDepth) / 16;
+            g.fill(0, y0, sw, y1, (va << 24) | 0x05020C);
+            g.fill(0, sh - y1, sw, sh - y0, (va << 24) | 0x05020C);
+        }
+
+        // 3. 14 级高斯近似羽化水平裂光晕（轻透不遮视线）
         int fr = Mth.clamp((int) (curFlash[0] * 255.0F), 0, 255);
         int fg = Mth.clamp((int) (curFlash[1] * 255.0F), 0, 255);
         int fb = Mth.clamp((int) (curFlash[2] * 255.0F), 0, 255);
         int flashRgb = (fr << 16) | (fg << 8) | fb;
-
         int midY = sh / 2;
-        int bandHalf = Math.max(2, (int) (sh * 0.14F * envelope));
-        int outerAlpha = Mth.clamp((int) (veilA * 120.0F), 0, 255);
-        int coreAlpha = Mth.clamp((int) (veilA * 220.0F), 0, 255);
-        g.fill(0, midY - bandHalf, sw, midY + bandHalf, (outerAlpha << 24) | flashRgb);
-        g.fill(0, midY - Math.max(1, bandHalf / 5), sw, midY + Math.max(1, bandHalf / 5), (coreAlpha << 24) | 0xF8F4FF);
+        int haloMaxHalf = Math.max(6, (int) (sh * 0.16F * envelope));
+        for (int i = 14; i >= 1; i--) {
+            float f = i / 14.0F;
+            int h = Math.max(1, Math.round(haloMaxHalf * f));
+            float gauss = (float) Math.exp(-f * f * 3.1F);
+            int ha = Mth.clamp((int) (gauss * veilA * 34.0F), 0, 44);
+            if (ha > 0) {
+                g.fill(0, midY - h, sw, midY + h, (ha << 24) | flashRgb);
+            }
+        }
+
+        // 4. 5 段错位锯齿状时空裂隙亮核
+        int segW = Math.max(1, (sw + 4) / 5);
+        int coreBaseA = Mth.clamp((int) (veilA * 175.0F), 0, 175);
+        int softCoreA = Mth.clamp((int) (veilA * 92.0F), 0, 92);
+        float drift = (clientTick + event.getPartialTick()) * 0.45F;
+        for (int s = 0; s < 5; s++) {
+            int x0 = s * segW;
+            int x1 = Math.min(sw, x0 + segW + 2);
+            float jag = Mth.sin(s * 2.15F + drift) * (5.0F * envelope);
+            int cy = midY + Math.round(jag);
+            int thk = Math.max(1, Math.round((s == 2 ? 2.5F : 1.5F) * envelope));
+            g.fill(x0, cy - thk - 2, x1, cy + thk + 2, (softCoreA << 24) | flashRgb);
+            g.fill(x0, cy - thk, x1, cy + thk, (coreBaseA << 24) | 0xFCF8FF);
+        }
+    }
+
+
+    // ==========================================================================
+    //  开场/无缝转场/放逐期间极度克制的低频微震屏（严格限幅 <= 1.4 度，零晕眩）
+    // ==========================================================================
+    @SubscribeEvent
+    public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
+        if (!isInDreamArena()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || mc.isPaused()) return;
+        AABB box = mc.player.getBoundingBox().inflate(96.0D);
+        List<OmniforgeRevenantEntity> list = mc.level.getEntitiesOfClass(
+                OmniforgeRevenantEntity.class, box, e -> e.isAlive() && !e.isRemoved());
+        if (list.isEmpty()) return;
+        OmniforgeRevenantEntity boss = list.get(0);
+        int st = boss.state();
+        float t = boss.actionTick() + (float) event.getPartialTick();
+        float amp = 0.0F;
+        if (st == OmniforgeRevenantEntity.INTRO) {
+            if (t <= 20.0F) amp = (1.0F - t / 20.0F) * 0.72F;
+            else if (t >= 116.0F && t <= 144.0F) amp = Mth.sin((t - 116.0F) / 28.0F * (float) Math.PI) * 1.0F;
+            else if (t >= 48.0F && t <= 60.0F) amp = Mth.sin((t - 48.0F) / 12.0F * (float) Math.PI) * 0.55F;
+        } else if (st == OmniforgeRevenantEntity.TRANSITION) {
+            amp = 0.58F + 0.25F * Mth.sin(t * 0.45F);
+        } else if (st == OmniforgeRevenantEntity.BANISHING) {
+            if (t >= 118.0F) amp = Mth.clamp((t - 118.0F) / 16.0F, 0.0F, 1.0F) * 0.96F;
+            else amp = 0.26F + 0.14F * Mth.sin(t * 0.35F);
+        }
+        if (amp <= 0.01F) return;
+        float time = clientTick + (float) event.getPartialTick();
+        float yawOff = Mth.clamp(Mth.sin(time * 2.1F) * amp * 0.85F, -1.2F, 1.2F);
+        float pitchOff = Mth.clamp(Mth.cos(time * 2.7F) * amp * 0.95F, -1.35F, 1.35F);
+        float rollOff = Mth.clamp(Mth.sin(time * 1.8F + 1.1F) * amp * 1.05F, -1.4F, 1.4F);
+        event.setYaw(event.getYaw() + yawOff);
+        event.setPitch(event.getPitch() + pitchOff);
+        event.setRoll(event.getRoll() + rollOff);
     }
 
     // ==========================================================================

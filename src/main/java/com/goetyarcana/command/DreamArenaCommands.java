@@ -54,7 +54,8 @@ final class DreamArenaCommands {
                 else {
                     String resetId = id == null ? slot.stage().id() : id;
                     ok = DreamArenaManager.resetStage(arena, index, resetId);
-                    if (ok) source.sendSuccess(() -> Component.translatable("message.goetyarcana.arena.reset", resetId), true);
+                    if (ok) source.sendSuccess(() -> Component.translatable("message.goetyarcana.arena.reset",
+                            DreamArenaManager.stageName(resetId)), true);
                 }
             }
         }

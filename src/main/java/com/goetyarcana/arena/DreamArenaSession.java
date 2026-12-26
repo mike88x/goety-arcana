@@ -28,6 +28,12 @@ public final class DreamArenaSession extends SavedData {
         final Set<String> placedStages = new HashSet<>();
         long transitionUntil;
         final Set<UUID> bosses = new HashSet<>();
+        private int checkpointPhase, checkpointUsesLeft;
+        public int checkpointPhase() { return checkpointPhase; }
+        public int checkpointUsesLeft() { return checkpointUsesLeft; }
+        public boolean canResume() {
+            return (checkpointPhase == 4 || checkpointPhase == 7) && checkpointUsesLeft > 0;
+        }
 
         public DreamArenaStageDef stage() { return DreamArenaStageRegistry.get(activeStageId); }
         public int transitionTicks(long now) { return (int) Math.max(0, transitionUntil - now); }
@@ -45,6 +51,21 @@ public final class DreamArenaSession extends SavedData {
 
     public int instanceOf(UUID player) { return players.getOrDefault(player, -1); }
     public Instance instance(int index) { return instances.get(index); }
+
+    public void checkpoint(int index, int phase) {
+        Instance slot = instance(index);
+        if (phase != 0 && (phase <= slot.checkpointPhase || phase != 4 && phase != 7)) return;
+        slot.checkpointPhase = phase;
+        slot.checkpointUsesLeft = phase == 0 ? 0 : 3;
+        setDirty();
+    }
+
+    public void consumeCheckpoint(int index) {
+        Instance slot = instance(index);
+        if (!slot.canResume()) throw new IllegalStateException("No arena checkpoint");
+        slot.checkpointUsesLeft--;
+        setDirty();
+    }
 
     // The encounter owns this association, including removal when a fight ends.
     public void setBoss(int index, UUID boss, boolean active) {
@@ -86,6 +107,8 @@ public final class DreamArenaSession extends SavedData {
             CompoundTag tag = new CompoundTag();
             tag.putInt("Instance", index);
             tag.putString("Stage", slot.activeStageId);
+            tag.putInt("CheckpointPhase", slot.checkpointPhase);
+            tag.putInt("CheckpointUsesLeft", slot.checkpointUsesLeft);
             tag.putLong("TransitionUntil", slot.transitionUntil);
             CompoundTag placed = new CompoundTag();
             slot.placedStages.forEach(id -> placed.putBoolean(id, true));
@@ -115,6 +138,8 @@ public final class DreamArenaSession extends SavedData {
             CompoundTag tag = (CompoundTag) entry;
             Instance slot = new Instance();
             slot.activeStageId = tag.getString("Stage");
+            slot.checkpointPhase = tag.getInt("CheckpointPhase");
+            slot.checkpointUsesLeft = Math.min(3, Math.max(0, tag.getInt("CheckpointUsesLeft")));
             slot.transitionUntil = tag.getLong("TransitionUntil");
             slot.placedStages.addAll(tag.getCompound("Placed").getAllKeys());
             for (Tag boss : tag.getList("Bosses", Tag.TAG_INT_ARRAY)) slot.bosses.add(net.minecraft.nbt.NbtUtils.loadUUID(boss));

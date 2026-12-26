@@ -53,7 +53,13 @@ public final class OmniforgeRevenantEntity extends Monster {
     private float snapshotMaxHealth = 1500, realHealth = 1500, adaptiveDr;
     private long hardInvulnUntilTick;
     private boolean initialized, banishFinished, devForcePurge;
-    private int columnMask;
+    private int columnMask, pendingPhase, absentTicks;
+    private boolean ritual, uninterrupted;
+    private final OmniforgeEncounter encounter = new OmniforgeEncounter(this);
+
+    public boolean breakCore(BlockPos pos) { return encounter.breakCore(pos); }
+    Vec3 center() { return slot().stage().spawn(instance); }
+    double radius() { return slot().stage().safeRadius(); }
     private final Map<UUID, Long> hints = new HashMap<>();
     private record Resonance(int mask, long until) {}
     private final Map<UUID, Resonance> buffs = new HashMap<>();
@@ -79,7 +85,7 @@ public final class OmniforgeRevenantEntity extends Monster {
         entityData.define(DATA_STATE, INTRO);
         entityData.define(DATA_REAL_HP, 1500F);
         entityData.define(DATA_MAX_HP, 1500F);
-        entityData.define(DATA_PHASE_MIN_HP, 1000F);
+        entityData.define(DATA_PHASE_MIN_HP, 1365F);
         entityData.define(DATA_ADAPTIVE_DR, 0F);
         entityData.define(DATA_HARD_INVULN, true);
         entityData.define(DATA_WEAKNESS_MASK, 1);
@@ -116,18 +122,33 @@ public final class OmniforgeRevenantEntity extends Monster {
     }
 
     public static boolean summon(ServerPlayer player, int index) {
+        return summon(player, index, 1, false);
+    }
+
+    public static boolean summon(ServerPlayer player, int index, int start, boolean ritual) {
         ServerLevel level = player.serverLevel();
         if (level.dimension() != ModDimensions.DREAM_ARENA || index < 0) return false;
         var data = DreamArenaSession.get(level);
         var slot = data.instance(index);
         if (slot == null || slot.stage() == null || slot.fighting()) return false;
-        if (!slot.stage().id().equals("pale_moon") && !DreamArenaManager.switchStage(level, index,
-                "pale_moon", DreamArenaManager.participants(level, index))) return false;
+        if (start != 1 && (!slot.canResume() || start != slot.checkpointPhase())) return false;
+        String stage = OmniforgeLaws.stage(start);
+        if (!slot.stage().id().equals(stage) && !DreamArenaManager.switchStage(level, index,
+                stage, DreamArenaManager.participants(level, index))) return false;
         var boss = ModEntities.OMNIFORGE_REVENANT.get().create(level);
         if (boss == null) return false;
         boss.instance = index;
+        boss.ritual = ritual;
+        boss.uninterrupted = ritual && start == 1;
+        boss.entityData.set(DATA_PHASE, start);
+        boss.realHealth = OmniforgeLaws.floor(boss.snapshotMaxHealth, start - 1);
+        boss.publish();
         boss.setPos(slot.stage().spawn(index));
         if (!level.addFreshEntity(boss)) return false;
+        if (ritual) {
+            if (start == 1) data.checkpoint(index, 0);
+            else data.consumeCheckpoint(index);
+        }
         data.setBoss(index, boss.getUUID(), true);
         boss.refreshTheme();
         return true;
@@ -144,7 +165,7 @@ public final class OmniforgeRevenantEntity extends Monster {
 
     private void snapshot() {
         snapshotMaxHealth = OmniforgeLaws.snapshot(players().stream().mapToInt(SoulArmor::soulEnergy).max().orElse(0));
-        realHealth = snapshotMaxHealth;
+        realHealth = OmniforgeLaws.floor(snapshotMaxHealth, phase()-1);
     }
 
     private void publish() {
@@ -167,6 +188,8 @@ public final class OmniforgeRevenantEntity extends Monster {
         long now = level().getGameTime();
         if (attacker instanceof Player && DreamArenaSession.get(arena()).instanceOf(attacker.getUUID()) != instance)
             return false;
+        if (encounter.friendly(attacker)) return false;
+        if (encounter.guarded()) amount *= .5F;
         int mask = OmniforgeLaws.weakness(phase());
         var buff = buffs.get(attacker.getUUID());
         if (!(buff != null && buff.until > now && (buff.mask & mask) != 0) && !OmniforgeLaws.matches(source, attacker, mask)) {
@@ -189,8 +212,8 @@ public final class OmniforgeRevenantEntity extends Monster {
         arena().sendParticles(ParticleTypes.CRIT, getX(), getY()+2, getZ(), 12, .6, 1, .6, .1);
         if (realHealth <= OmniforgeLaws.floor(snapshotMaxHealth, phase())) {
             if (phase() == 8) banish();
-            else transition(phase() < 5 ? 5 : 8, false);
-        } else if (attack() != null && attack().heavy && before - realHealth >= snapshotMaxHealth / 60) {
+            else transition(phase()+1, false);
+        } else if (attack() != null && attack().heavy && before - realHealth >= OmniforgeLaws.pool(snapshotMaxHealth,phase()) * .05F) {
             stagger();
         }
         publish();
@@ -201,7 +224,21 @@ public final class OmniforgeRevenantEntity extends Monster {
     @Override public void setHealth(float hp) { if (!initialized || level().isClientSide) super.setHealth(hp); }
     @Override public void kill() {}
     @Override public void die(DamageSource source) {}
+    @Override public boolean startRiding(Entity vehicle, boolean force) { return false; }
+    @Override public void push(Entity entity) {}
+    @Override public void push(double x, double y, double z) {}
+    @Override public boolean isPushedByFluid() { return false; }
+    @Override public boolean canBeLeashed(Player player) { return false; }
+    @Override public boolean addEffect(MobEffectInstance effect, Entity source) { return false; }
+    @Override public void forceAddEffect(MobEffectInstance effect, Entity source) {}
+    @Override public boolean fireImmune() { return true; }
+    @Override public boolean causeFallDamage(float dist, float mult, DamageSource src) { return false; }
+    @Override public boolean isInWall() { return false; }
     @Override public boolean isPushable() { return false; }
+    // The renderer also draws distant floor warnings, impact bursts and the resonance column.
+    @Override public AABB getBoundingBoxForCulling() {
+        return super.getBoundingBoxForCulling().inflate(56, 36, 56);
+    }
     @Override public boolean canChangeDimensions() { return false; }
     @Override public boolean canBeAffected(MobEffectInstance effect) { return false; }
     @Override public void remove(RemovalReason reason) {
@@ -212,6 +249,7 @@ public final class OmniforgeRevenantEntity extends Monster {
     }
 
     private void resetAction(int delay) {
+        if (!level().isClientSide) encounter.clearDecoys();
         entityData.set(DATA_ATTACK_ID, 0);
         entityData.set(DATA_ATTACK_TICK, 0);
         cooldown = delay;
@@ -219,42 +257,69 @@ public final class OmniforgeRevenantEntity extends Monster {
 
     // Debug arena switches must not leave a warning circle or a resonance on the previous map.
     public void onArenaSwitch() {
+        encounter.clear();
         if (state() == COMBAT) resetAction(25);
         entityData.set(COLUMN, Optional.empty());
         nextColumn = 30;
     }
 
-    private void stagger() {
+    void stagger() { stagger(45); }
+
+    void stagger(int duration) {
         adaptiveDr = 0;
-        resetAction(45);
+        resetAction(duration);
         playSound(SoundEvents.SHIELD_BREAK, 1, .7F);
         arena().sendParticles(ParticleTypes.END_ROD, getX(), getY()+2, getZ(), 45, 1, 1, 1, .2);
     }
 
+    void backlash() {
+        arena().sendParticles(ParticleTypes.SOUL_FIRE_FLAME, getX(),getY()+1,getZ(),90,1,1,1,.18);
+        playSound(SoundEvents.GENERIC_EXPLODE,1.5F,.65F);
+        stagger(80);
+    }
+
     public boolean transition(int phase, boolean preview) {
         if (state() == BANISHING || phase < 1 || phase > 8) return false;
-        int previous = phase();
-        entityData.set(DATA_PHASE, phase);
-        if (!DreamArenaManager.switchStage(arena(), instance, OmniforgeLaws.stage(phase),
-                DreamArenaManager.participants(arena(), instance), 40)) {
-            entityData.set(DATA_PHASE, previous);
-            return false;
-        }
         if (state() == INTRO) snapshot();
-        if (preview) realHealth = phase < 5 ? snapshotMaxHealth : OmniforgeLaws.floor(snapshotMaxHealth, phase)
-                + snapshotMaxHealth / 3;
+        if (preview) ritual = uninterrupted = false;
+        encounter.clear();
+        pendingPhase = phase;
         entityData.set(DATA_STATE, TRANSITION);
         elapsed = sequence = 0;
         adaptiveDr = 0;
         entityData.set(COLUMN, Optional.empty());
         buffs.clear();
-        resetAction(20);
-        playSound(SoundEvents.END_PORTAL_SPAWN, .7F, 1.3F);
+        resetAction(22);
+        playSound(SoundEvents.BEACON_AMBIENT, 2, .55F);
         publish();
         return true;
     }
 
-    public void banish() {
+    private void foldStage() {
+        int old = phase();
+        entityData.set(DATA_PHASE, pendingPhase);
+        if (!DreamArenaManager.switchStage(arena(), instance, OmniforgeLaws.stage(pendingPhase),
+                DreamArenaManager.participants(arena(), instance), 24)) {
+            entityData.set(DATA_PHASE, old);
+            elapsed = 44;
+            return;
+        }
+        realHealth = OmniforgeLaws.floor(snapshotMaxHealth, phase()-1);
+        if (ritual && (phase() == 4 || phase() == 7))
+            DreamArenaSession.get(arena()).checkpoint(instance, phase());
+        for (ServerPlayer p : players()) OmniforgeLaws.replenish(p);
+        playSound(SoundEvents.WARDEN_ROAR, 2, .85F);
+        playSound(SoundEvents.ANVIL_BREAK, 2, .7F);
+        refreshTheme();
+    }
+
+    public void debugBanish() {
+        ritual = uninterrupted = false;
+        banish();
+    }
+
+    private void banish() {
+        encounter.clear();
         if (state() == BANISHING) return;
         entityData.set(DATA_STATE, BANISHING);
         entityData.set(COLUMN, Optional.empty());
@@ -263,12 +328,15 @@ public final class OmniforgeRevenantEntity extends Monster {
         resetAction(0);
         var center = slot().stage().spawn(instance);
         teleportTo(center.x, center.y, center.z);
+        for (ServerPlayer player : players()) player.clearFire();
+        playSound(SoundEvents.CHAIN_PLACE, 2.0F, .65F);
         playSound(SoundEvents.BEACON_DEACTIVATE, 2, .5F);
         refreshTheme();
         publish();
     }
 
     public void purge() {
+        encounter.clear();
         devForcePurge = true;
         finish();
     }
@@ -281,6 +349,11 @@ public final class OmniforgeRevenantEntity extends Monster {
     }
 
     @Override public void tick() {
+        if (!level().isClientSide) {
+            if (!getActiveEffects().isEmpty()) removeAllEffects();
+            if (isLeashed()) dropLeash(true, false);
+            setDeltaMovement(Vec3.ZERO);
+        }
         super.tick();
         if (level().isClientSide || isRemoved()) return;
         setDeltaMovement(Vec3.ZERO);
@@ -290,6 +363,11 @@ public final class OmniforgeRevenantEntity extends Monster {
             return;
         }
         if (tickCount == 1) refreshTheme();
+        if (state() != BANISHING && players().isEmpty()) {
+            if (++absentTicks >= 40) purge();
+            return;
+        }
+        absentTicks = 0;
         elapsed++;
         adaptiveDr = Math.max(0, adaptiveDr - .0028F);
         Vec3 center = slot().stage().spawn(instance);
@@ -297,22 +375,32 @@ public final class OmniforgeRevenantEntity extends Monster {
             teleportTo(center.x, center.y, center.z);
         if (state() == COMBAT) {
             if (phase() != 8 && realHealth <= OmniforgeLaws.floor(snapshotMaxHealth, phase())) {
-                if (elapsed % 20 == 0) transition(phase() < 5 ? 5 : 8, false);
+                if (elapsed % 20 == 0) transition(phase()+1, false);
             } else combat(center);
         } else {
             entityData.set(DATA_ATTACK_TICK, elapsed);
-            if (state() == INTRO && elapsed == 1) playSound(SoundEvents.LIGHTNING_BOLT_THUNDER, 1.2F, .7F);
+            ritualEffects();
             if (state() == BANISHING) {
                 if (elapsed >= 140) {
-                    arena().sendParticles(ParticleTypes.END_ROD, getX(), getY()+6, getZ(), 300, 3, 3, 3, .4);
+                    arena().sendParticles(ParticleTypes.END_ROD, getX(), getY()+5, getZ(), 300, 3, 3, 3, .4);
                     playSound(SoundEvents.END_PORTAL_SPAWN, 1, .75F);
-                    spawnAtLocation(Items.NETHER_STAR);
+                    if (ritual) {
+                        DreamArenaSession.get(arena()).checkpoint(instance, 0);
+                        spawnAtLocation(Items.NETHER_STAR);
+                        if (uninterrupted) trophy("unbroken");
+                    }
                     banishFinished = true;
                     finish();
                     return;
                 }
-            } else if (elapsed >= (state() == INTRO ? 60 : 40)) {
-                if (state() == INTRO) snapshot();
+            } else if (elapsed >= (state() == INTRO ? 160 : 90)) {
+                if (state() == INTRO) {
+                    snapshot();
+                    playSound(SoundEvents.BEACON_ACTIVATE, 2, .85F);
+                } else {
+                    playSound(SoundEvents.END_PORTAL_SPAWN, 1.6F, 1.3F);
+                    particleRing(36, .85, .35, .39);
+                }
                 entityData.set(DATA_STATE, COMBAT);
                 elapsed = 0;
                 resetAction(22);
@@ -322,14 +410,56 @@ public final class OmniforgeRevenantEntity extends Monster {
         publish();
     }
 
+    // A zero particle count sends one particle with an exact velocity instead of random spread.
+    private void particleRing(int count, double radius, double height, double speed) {
+        for (int i = 0; i < count; i++) {
+            double angle = 2 * Math.PI * i / count + elapsed * .11;
+            double x = Math.cos(angle), z = Math.sin(angle);
+            arena().sendParticles(ParticleTypes.END_ROD, getX() + radius*x, getY() + height,
+                    getZ() + radius*z, 0, speed*x, speed < 0 ? .075 : .035, speed*z, 1.0);
+        }
+    }
+
+    void trophy(String name) {
+        if (ritual) spawnAtLocation(new net.minecraft.world.item.ItemStack(Items.ECHO_SHARD)
+                .setHoverName(Component.translatable("omniforge.goetyarcana." + name).withStyle(net.minecraft.ChatFormatting.GOLD)));
+    }
+
+    private void ritualEffects() {
+        if (state() == INTRO) {
+            if (elapsed == 1) playSound(SoundEvents.LIGHTNING_BOLT_THUNDER, 1.2F, .7F);
+            if (elapsed == 118) {
+                playSound(SoundEvents.WARDEN_ROAR, 2, .75F);
+                particleRing(72, 1, .2, .8);
+            }
+            if (elapsed <= 115 && elapsed % 12 == 0) {
+                playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 2F, .6F + elapsed * .011F);
+                particleRing(20, 10, .25, -.42);
+            }
+        } else if (state() == TRANSITION) {
+            if (elapsed == 2) DreamArenaManager.prewarmStage(arena(), instance, OmniforgeLaws.stage(pendingPhase));
+            if (elapsed == 45) foldStage();
+            if (elapsed % 4 == 0) particleRing(32, Math.abs(elapsed-45)*.65, .35, elapsed < 45 ? -.25 : .25);
+        } else if (state() == BANISHING) {
+            if (elapsed == 40 || elapsed == 80 || elapsed == 115) {
+                playSound(SoundEvents.CHAIN_PLACE, 2F, .7F + elapsed * .008F);
+                playSound(SoundEvents.ANVIL_USE, .8F, .55F + elapsed * .006F);
+            }
+            if (elapsed >= 120 && elapsed <= 138 && elapsed % 2 == 0) {
+                float progress = (elapsed - 120) / 18F;
+                playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.7F, 1F + progress);
+                particleRing(10, 3.5 - 3 * progress, 5.0, -.29 + .25 * progress);
+            }
+        }
+    }
+
     private void combat(Vec3 center) {
         var contenders = players();
         if (contenders.isEmpty()) {
             if (attack() != null) resetAction(30);
             return;
         }
-        if (elapsed == 2 && phase() < 8)
-            DreamArenaManager.prewarmStage(arena(), instance, OmniforgeLaws.stage(phase() < 5 ? 5 : 8));
+        encounter.tick(contenders);
         resonance(center, contenders);
         var target = contenders.get(Math.floorMod(sequence, contenders.size()));
         OmniforgeAttack move = attack();
@@ -337,8 +467,16 @@ public final class OmniforgeRevenantEntity extends Monster {
             setYRot((float) Math.toDegrees(Math.atan2(getX() - target.getX(), target.getZ() - getZ())));
             setYHeadRot(getYRot());
             if (cooldown > 0) { cooldown--; return; }
-            move = OmniforgeAttack.choose(phase(), sequence++);
-            Vec3 point = move == OmniforgeAttack.POLAR_RING ? target.position().lerp(center, .3) : target.position();
+            move = OmniforgeAttack.choose(phase(), sequence++, elapsed);
+            Vec3 point = move.origin(center, target.position());
+            if (move == OmniforgeAttack.DECOY) encounter.decoys(point);
+            if (move == OmniforgeAttack.ERASURE) {
+                point = center;
+                Vec3 altar = target.position().lerp(center,.35);
+                entityData.set(COLUMN, Optional.of(BlockPos.containing(altar.x+3,center.y,altar.z)));
+                columnMask = Integer.lowestOneBit(OmniforgeLaws.weakness(phase()));
+                nextColumn = 120;
+            }
             entityData.set(AIM, BlockPos.containing(point.x, center.y, point.z));
             entityData.set(DATA_ATTACK_ID, move.id);
             entityData.set(DATA_ATTACK_TICK, 0);
@@ -347,26 +485,54 @@ public final class OmniforgeRevenantEntity extends Monster {
             return;
         }
         entityData.set(DATA_ATTACK_TICK, actionTick() + 1);
-        if (actionTick() < move.windup) return;
-        var zones = move.zones(aim());
-        playSound(move.heavy ? SoundEvents.WARDEN_SONIC_BOOM : SoundEvents.TRIDENT_HIT_GROUND, 2, .8F);
+        int frame = actionTick() - move.windup;
+        var zones = move.zones(aim(), frame);
+        encounter.field(move, aim(), frame, zones, contenders);
+        if (!move.pulse(frame)) return;
+        if (frame == 0) {
+            playSound(move.heavy ? SoundEvents.WARDEN_SONIC_BOOM : SoundEvents.TRIDENT_HIT_GROUND, 2, .8F);
+            if (!encounter.cast(move, aim(), target)) return;
+        }
         for (var zone : zones) {
             Vec3 at = zone.center();
             arena().sendParticles(move.heavy ? ParticleTypes.END_ROD : ParticleTypes.ENCHANTED_HIT,
-                    at.x, at.y+.3, at.z, 30, 1.2, .8, 1.2, .15);
+                    at.x, at.y+.3, at.z, zones.size()>6 ? 4 : 24, .8, .5, .8, .12);
         }
-        AABB area = new AABB(aim(), aim()).inflate(15, 64, 15);
+        AABB area = new AABB(center, center).inflate(radius()+10, 64, radius()+10);
         for (LivingEntity e : arena().getEntitiesOfClass(LivingEntity.class, area,
                 e -> e.isAlive() && !(e instanceof OmniforgeRevenantEntity))) {
-            if (e instanceof Player && !contenders.contains(e)) continue;
+            if (encounter.friendly(e) || e instanceof Player && !contenders.contains(e)) continue;
             if (zones.stream().noneMatch(zone -> zone.contains(e.position()))) continue;
-            OmniforgeLaws.strike(this, e, move.damage, move.heavy, move == OmniforgeAttack.ERASURE);
+            if (move == OmniforgeAttack.WAVE && e.getY() > center.y + 6) continue;
+            if (move == OmniforgeAttack.ERASURE) {
+                var buff = buffs.get(e.getUUID());
+                if (buff != null && buff.until > arena().getGameTime()) continue;
+            }
+            if (encounter.covered(move, e)) continue;
+            if (!OmniforgeLaws.strike(this, e, move.damage, move.heavy, move == OmniforgeAttack.ERASURE)) continue;
             if (move == OmniforgeAttack.RIME || move == OmniforgeAttack.POLAR_RING)
                 e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1));
-            if (move == OmniforgeAttack.EMBERS) e.setSecondsOnFire(3);
-            if (move == OmniforgeAttack.MOON_CUT) e.knockback(.65, getX()-e.getX(), getZ()-e.getZ());
+            if (move == OmniforgeAttack.EMBERS || move == OmniforgeAttack.FIRESTORM) e.setSecondsOnFire(3);
+            if (move == OmniforgeAttack.ROOTS) e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,35,3));
+            if (move == OmniforgeAttack.GUST || move == OmniforgeAttack.UNDERTOW) {
+                Vec3 impulse = move == OmniforgeAttack.GUST ? new Vec3(1.25,.32,0)
+                        : aim().subtract(e.position()).multiply(1,0,1).normalize().scale(.8);
+                e.setDeltaMovement(impulse);
+                e.hurtMarked = true;
+            }
+            if (move == OmniforgeAttack.GATES) {
+                Vec3 dest = zones.get(e.getX() > aim().x ? 1 : 0).center();
+                if (level().noCollision(e,e.getBoundingBox().move(dest.subtract(e.position())))
+                        && level().getBlockState(BlockPos.containing(dest).below()).isSolid())
+                    e.teleportTo(dest.x,dest.y,dest.z);
+            }
+            if (move == OmniforgeAttack.BRIARS || move == OmniforgeAttack.PRISON)
+                e.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0));
+            if (move == OmniforgeAttack.MOON_CUT || move == OmniforgeAttack.WAVE)
+                e.knockback(.65, getX()-e.getX(), getZ()-e.getZ());
         }
-        resetAction(phase() == 8 ? 16 : 24);
+        if (move == OmniforgeAttack.ERASURE) entityData.set(COLUMN, Optional.empty());
+        if (frame >= move.duration()) resetAction(phase() == 8 ? 16 : 24);
     }
 
     private void resonance(Vec3 center, List<ServerPlayer> contenders) {
@@ -393,9 +559,12 @@ public final class OmniforgeRevenantEntity extends Monster {
             boolean hit = p.swinging && p.swingTime == 1 && beam.clip(p.getEyePosition(),
                     p.getEyePosition().add(p.getLookAngle().scale(p.getBlockReach()))).isPresent();
             if (!hit && (p.position().subtract(point).horizontalDistance() > 1.55 || Math.abs(p.getY()-point.y) > 4)) continue;
+            if (attack() == OmniforgeAttack.ERASURE && buffs.containsKey(p.getUUID())
+                    && buffs.get(p.getUUID()).until > arena().getGameTime()) continue;
             buffs.put(p.getUUID(), new Resonance(columnMask, level().getGameTime()+300));
             p.displayClientMessage(Component.translatable("omniforge.goetyarcana.resonance", OmniforgeLaws.types(columnMask)), true);
             arena().sendParticles(ParticleTypes.FIREWORK, point.x, point.y+1, point.z, 50, .3,.8,.3,.2);
+            if (attack() == OmniforgeAttack.ERASURE) continue;
             entityData.set(COLUMN, Optional.empty());
             stagger();
             break;
@@ -404,6 +573,10 @@ public final class OmniforgeRevenantEntity extends Monster {
 
     @Override public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        encounter.save(tag);
+        tag.putBoolean("Ritual", ritual);
+        tag.putBoolean("Uninterrupted", uninterrupted);
+        tag.putInt("PendingPhase", pendingPhase);
         tag.putInt("Instance", instance);
         tag.putInt("Phase", phase());
         tag.putInt("RitualState", state());
@@ -422,6 +595,11 @@ public final class OmniforgeRevenantEntity extends Monster {
         entityData.set(DATA_PHASE, net.minecraft.util.Mth.clamp(tag.getInt("Phase"), 1, 8));
         entityData.set(DATA_STATE, net.minecraft.util.Mth.clamp(tag.getInt("RitualState"), 0, 3));
         elapsed = tag.getInt("Elapsed");
+        encounter.load(tag);
+        ritual = tag.getBoolean("Ritual");
+        uninterrupted = tag.getBoolean("Uninterrupted");
+        pendingPhase = tag.contains("PendingPhase") ? tag.getInt("PendingPhase") : phase();
+        if (state() == TRANSITION && !tag.contains("PendingPhase")) elapsed = 45;
         snapshotMaxHealth = tag.getFloat("SnapshotMaxHealth");
         realHealth = tag.getFloat("RealHealth");
         adaptiveDr = tag.getFloat("AdaptiveDr");

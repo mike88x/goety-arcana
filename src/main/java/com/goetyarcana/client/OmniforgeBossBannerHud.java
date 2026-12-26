@@ -26,8 +26,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 「万法织骸（Omniforge Revenant）」零网络包可变身 Boss 血条 HUD（512x256 图集）。
- * <p>严格对齐 OMNIFORGE_BAR_UV_MAP.json 与现网语言键，自动避让 Jade/WTHIT/TheOneProbe，零 disableBlend。</p>
+ * 「万法织骸（Omniforge Revenant）」唯一正式可变身 Boss 血条 HUD（512x256 图集）。
+ * <p>零网络包：彻底避让 Jade/WTHIT/TOP，融合无敌小锁、真实血量、50px 鎏金 DR 槽、
+ * 魂系居中章节大字幕与 7 秒逆仪放逐终结紫金白闪（Boss 退场后仍自然播完）。纯原生混合渲染。</p>
  */
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT,
         bus = Mod.EventBusSubscriber.Bus.MOD)
@@ -66,6 +67,24 @@ public final class OmniforgeBossBannerHud implements IGuiOverlay {
     private static float smoothTopOffset = -1.0F;
     private static Boolean topModLoaded;
 
+    // 魂系居中章节大字幕与放逐终结全屏紫金白闪状态机（零网络包）
+    private static int lastBossId = -1;
+    private static int lastPhase = -1;
+    private static int lastState = -1;
+    private static int bannerTicks = 0;
+    private static int bannerDuration = 54;
+    private static Component bannerTitle = Component.empty();
+    private static Component bannerSub = Component.empty();
+    private static int bannerColor = 0xFFE8A6;
+    private static int endFlashTicks = 0;
+    private static final int END_FLASH_MAX = 26;
+    private static float endFlashAlpha = 0.0F;
+    // 无缝转场破茧瞬点轻量柔闪（峰值 <= 0.45F，不黑屏不挡视野）
+    private static int morphFlashTicks = 0;
+    private static final int MORPH_FLASH_MAX = 14;
+    private static int morphFlashColor = 0xD2A0FF;
+    private static float morphFlashAlpha = 0.0F;
+
     private OmniforgeBossBannerHud() {
     }
 
@@ -97,6 +116,22 @@ public final class OmniforgeBossBannerHud implements IGuiOverlay {
     private static void clear() {
         active = false;
         smoothTopOffset = -1.0F;
+        lastBossId = -1;
+        lastPhase = -1;
+        lastState = -1;
+        bannerTicks = 0;
+        endFlashTicks = 0;
+        endFlashAlpha = 0.0F;
+        morphFlashTicks = 0;
+        morphFlashAlpha = 0.0F;
+    }
+
+    private static void triggerBanner(Component title, Component sub, int color, int duration) {
+        bannerTitle = title;
+        bannerSub = sub;
+        bannerColor = color;
+        bannerDuration = Math.max(1, duration);
+        bannerTicks = bannerDuration;
     }
 
     private static boolean hasTopTooltipMod() {
@@ -113,6 +148,23 @@ public final class OmniforgeBossBannerHud implements IGuiOverlay {
 
     private static void tickClient() {
         hudTicks++;
+        if (bannerTicks > 0) {
+            bannerTicks--;
+        }
+        if (endFlashTicks > 0) {
+            endFlashTicks--;
+            endFlashAlpha = Mth.clamp(0.78F * (endFlashTicks / (float) END_FLASH_MAX), 0.0F, 0.78F);
+        } else if (!active) {
+            endFlashAlpha = 0.0F;
+        }
+        if (morphFlashTicks > 0) {
+            morphFlashTicks--;
+            float mp = morphFlashTicks / (float) MORPH_FLASH_MAX;
+            morphFlashAlpha = Mth.clamp(0.42F * mp * mp, 0.0F, 0.45F);
+        } else {
+            morphFlashAlpha = 0.0F;
+        }
+
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) {
             clear();
@@ -122,7 +174,21 @@ public final class OmniforgeBossBannerHud implements IGuiOverlay {
         List<OmniforgeRevenantEntity> list = mc.level.getEntitiesOfClass(
                 OmniforgeRevenantEntity.class, box, e -> e.isAlive() && !e.isRemoved());
         if (list.isEmpty()) {
+            // 若刚刚处于 BANISHING 状态且 Boss 实体已消失，确保终结爆闪与「逆仪放逐」大字完整播完
+            if (active && lastState == OmniforgeRevenantEntity.BANISHING) {
+                endFlashTicks = END_FLASH_MAX;
+                endFlashAlpha = 0.78F;
+                triggerBanner(
+                        Component.translatable("omniforge.goetyarcana.phase.0"),
+                        Component.translatable("entity.goetyarcana.omniforge_revenant"),
+                        0xFFE394,
+                        72
+                );
+            }
             active = false;
+            lastBossId = -1;
+            lastPhase = -1;
+            lastState = -1;
             return;
         }
         OmniforgeRevenantEntity boss = list.stream()
@@ -132,9 +198,67 @@ public final class OmniforgeBossBannerHud implements IGuiOverlay {
             active = false;
             return;
         }
+
+        int bossId = boss.getId();
+        int curPhase = Mth.clamp(boss.phase(), 1, 8);
+        int curState = boss.state();
+        int curTick = boss.getEntityData().get(OmniforgeRevenantEntity.DATA_ATTACK_TICK);
+
+        if (bossId != lastBossId) {
+            if (curState == OmniforgeRevenantEntity.INTRO) {
+                triggerBanner(
+                        Component.translatable("entity.goetyarcana.omniforge_revenant"),
+                        Component.translatable("omniforge.goetyarcana.phase." + curPhase),
+                        0xB8F0FF,
+                        58
+                );
+            }
+        } else {
+            if (curPhase != lastPhase && curState != OmniforgeRevenantEntity.BANISHING) {
+                morphFlashTicks = MORPH_FLASH_MAX;
+                morphFlashColor = curPhase >= 8 ? 0xFF7090 : (curPhase == 5 ? 0xFFD084 : 0xCBA0FF);
+                morphFlashAlpha = 0.42F;
+            }
+            if (curPhase != lastPhase) {
+                if (curState != OmniforgeRevenantEntity.BANISHING) {
+                    int bCol = curPhase >= 8 ? 0xFF9EB0 : (curPhase == 5 ? 0xFFD28E : 0xCFA8FF);
+                    triggerBanner(
+                            Component.translatable("omniforge.goetyarcana.phase." + curPhase),
+                            Component.translatable("entity.goetyarcana.omniforge_revenant"),
+                            bCol,
+                            54
+                    );
+                }
+            }
+            if (curState == OmniforgeRevenantEntity.BANISHING && lastState != OmniforgeRevenantEntity.BANISHING) {
+                triggerBanner(
+                        Component.translatable("omniforge.goetyarcana.phase.0"),
+                        Component.translatable("entity.goetyarcana.omniforge_revenant"),
+                        0xFFE394,
+                        72
+                );
+            }
+        }
+
+        // 放逐最后 16t 平滑拉起全屏紫金白闪
+        if (curState == OmniforgeRevenantEntity.BANISHING) {
+            if (curTick >= 124) {
+                float fp = Mth.clamp((curTick - 124.0F) / 15.0F, 0.0F, 1.0F);
+                endFlashAlpha = fp * fp * 0.78F;
+            } else {
+                endFlashAlpha = 0.0F;
+            }
+        } else if (endFlashTicks <= 0) {
+            endFlashAlpha = 0.0F;
+        }
+
+        lastBossId = bossId;
+        lastPhase = curPhase;
+        lastState = curState;
+
         active = true;
-        phase = Mth.clamp(boss.phase(), 1, 8);
-        state = boss.state();
+        phase = curPhase;
+        state = curState;
         maxHp = Math.max(1.0F, boss.getEntityData().get(OmniforgeRevenantEntity.DATA_MAX_HP));
         realHp = Mth.clamp(boss.getEntityData().get(OmniforgeRevenantEntity.DATA_REAL_HP), 0.0F, maxHp);
         phaseMinHp = Mth.clamp(boss.getEntityData().get(OmniforgeRevenantEntity.DATA_PHASE_MIN_HP), 0.0F, maxHp);
@@ -142,24 +266,52 @@ public final class OmniforgeBossBannerHud implements IGuiOverlay {
         hardInvuln = boss.getEntityData().get(OmniforgeRevenantEntity.DATA_HARD_INVULN);
         weaknessMask = boss.getEntityData().get(OmniforgeRevenantEntity.DATA_WEAKNESS_MASK);
         attackId = boss.getEntityData().get(OmniforgeRevenantEntity.DATA_ATTACK_ID);
-        attackTick = boss.getEntityData().get(OmniforgeRevenantEntity.DATA_ATTACK_TICK);
+        attackTick = curTick;
 
         float target = Mth.clamp(realHp / maxHp, 0.0F, 1.0F);
-        smoothHp = Mth.lerp(0.28F, smoothHp, target);
-        if (trailHp < target) {
-            trailHp = target;
+        if (curState == OmniforgeRevenantEntity.INTRO) {
+            // 庞大开场期间血条从空槽丝滑充能冲满（兼容旧 60t 与新 160t）
+            target = Mth.clamp(curTick / 52.0F, 0.0F, 1.0F);
+            smoothHp = Mth.lerp(0.22F, smoothHp, target);
+            trailHp = smoothHp;
         } else {
-            trailHp = Math.max(target, trailHp - 0.008F);
+            smoothHp = Mth.lerp(0.28F, smoothHp, target);
+            if (trailHp < target) {
+                trailHp = target;
+            } else {
+                trailHp = Math.max(target, trailHp - 0.008F);
+            }
         }
     }
 
     @Override
     public void render(ForgeGui gui, GuiGraphics gg, float partialTick, int screenWidth, int screenHeight) {
-        if (!active) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui) return;
+        if (!active && bannerTicks <= 0 && endFlashAlpha <= 0.005F && morphFlashAlpha <= 0.005F) return;
 
-        float targetTop = hasTopTooltipMod() ? 52.0F : 12.0F;
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+
+        if (active) {
+            renderBossBar(mc, gg, screenWidth);
+        }
+        if (morphFlashAlpha > 0.005F) {
+            int ma = Mth.clamp((int) (morphFlashAlpha * 255.0F), 0, 115);
+            gg.fill(0, 0, screenWidth, screenHeight, (ma << 24) | (morphFlashColor & 0xFFFFFF));
+        }
+        if (endFlashAlpha > 0.005F) {
+            renderEndFlash(gg, screenWidth, screenHeight, endFlashAlpha);
+        }
+        if (bannerTicks > 0) {
+            renderCenterBanner(mc, gg, screenWidth, screenHeight, partialTick);
+        }
+    }
+
+    private static void renderBossBar(Minecraft mc, GuiGraphics gg, int screenWidth) {
+        // 实测 Jade 指向 Boss 约占顶部 0..52px，留 58px 彻底杜绝遮挡
+        float targetTop = hasTopTooltipMod() ? 58.0F : 10.0F;
         smoothTopOffset = smoothTopOffset < 0.0F ? targetTop : Mth.lerp(0.18F, smoothTopOffset, targetTop);
 
         boolean isBanishing = state == OmniforgeRevenantEntity.BANISHING;
@@ -185,18 +337,22 @@ public final class OmniforgeBossBannerHud implements IGuiOverlay {
         int slotX = barX + SLOT_X;
         int slotY = barY + slotYOff;
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-
-        // 1. 渐变金属绶带底板 + 动态双段称号
+        // 1. 渐变金属绶带底板 + 动态双段称号 + 标题栏右上无敌小锁
         gg.blit(BAR_TEX, plaqueX, plaqueY, 0, isFinalFrame ? 216 : 188, 240, 24, ATLAS_W, ATLAS_H);
         int phaseKey = isBanishing ? 0 : phase;
         Component title = Component.translatable("entity.goetyarcana.omniforge_revenant")
                 .append(" · ")
                 .append(Component.translatable("omniforge.goetyarcana.phase." + phaseKey));
         int textColor = isFinalFrame ? 0xFFE8A6 : 0xE4F4FF;
-        gg.drawCenteredString(mc.font, title, cx, plaqueY + 8, textColor);
+        float fit = Math.min(1.0F, 186.0F / Math.max(1, mc.font.width(title)));
+        gg.pose().pushPose();
+        gg.pose().translate(cx, plaqueY + 12, 0);
+        gg.pose().scale(fit, fit, 1.0F);
+        gg.drawCenteredString(mc.font, title, 0, -4, textColor);
+        gg.pose().popPose();
+        if (hardInvuln) {
+            gg.blit(BAR_TEX, plaqueX + 216, plaqueY + 4, 346, 168, 16, 16, ATLAS_W, ATLAS_H);
+        }
 
         // 2. 深渊空槽 + 炽红延迟条 + 阶段立体 10px 血条
         gg.blit(BAR_TEX, slotX, slotY, 256, 0, SLOT_W, SLOT_H, ATLAS_W, ATLAS_H);
@@ -225,7 +381,7 @@ public final class OmniforgeBossBannerHud implements IGuiOverlay {
             }
         }
 
-        // 3. 当前阶段下界线刻度针（防溢出的阶段锁定位置）
+        // 3. 当前阶段下界线刻度针
         if (phase < 8 && phaseMinHp > 1.0F) {
             int tickX = slotX + Math.round(SLOT_W * (phaseMinHp / maxHp)) - 1;
             gg.blit(BAR_TEX, tickX, slotY - 1, 276, 192, 3, 12, ATLAS_W, ATLAS_H);
@@ -265,34 +421,103 @@ public final class OmniforgeBossBannerHud implements IGuiOverlay {
             gg.blit(BAR_TEX, barX, barY, 0, 140, 256, 44, ATLAS_W, ATLAS_H);
         }
 
-        // 5. 下排：11/11 派系弱点徽章 + 状态徽章 + 招式蓄力倒计时
-        int iconY = barY + frameH + 2;
-        int count = Integer.bitCount(weaknessMask & 0x7FF);
-        int totalW = count * 18 + (hardInvuln ? 18 : 0) + (adaptiveDr > 0.02F ? 44 : 0);
-        int ix = cx - totalW / 2;
-        for (int i = 0; i < 11; i++) {
-            if ((weaknessMask & (1 << i)) != 0) {
-                gg.blit(BAR_TEX, ix, iconY, SPELL_UV[i][0], SPELL_UV[i][1], 16, 16, ATLAS_W, ATLAS_H);
-                ix += 18;
-            }
-        }
-        if (hardInvuln) {
-            gg.blit(BAR_TEX, ix, iconY, 346, 168, 16, 16, ATLAS_W, ATLAS_H);
-            ix += 18;
-        }
-        if (adaptiveDr > 0.02F) {
-            gg.blit(BAR_TEX, ix, iconY, 364, 168, 16, 16, ATLAS_W, ATLAS_H);
-            gg.drawString(mc.font, Math.round(adaptiveDr * 100.0F) + "%", ix + 18, iconY + 4, 0xFFD46A);
-        }
+        // 5. 下排信息大一统：左真实血量 / 中 11 派系弱点徽章 / 右盾牌+50px高对比DR槽 / 下方招式倒计时
+        if (!isBanishing) {
+            int rowY = barY + frameH + 2;
+            // 左：真实血量（突破原版 1024 属性上限显示）
+            String hpText = Mth.ceil(realHp) + " / " + Math.round(maxHp);
+            gg.drawString(mc.font, hpText, slotX, rowY + 4, 0xD4ECFF, true);
 
-        if (state == OmniforgeRevenantEntity.COMBAT && attackId > 0) {
-            OmniforgeAttack atk = OmniforgeAttack.byId(attackId);
-            if (atk != null) {
-                float rem = Math.max(0.0F, (atk.windup - attackTick) / 20.0F);
-                String sec = String.format(Locale.ROOT, "%.1f", rem);
-                Component line = Component.translatable("omniforge.goetyarcana.attack." + atk.id, sec);
-                gg.drawCenteredString(mc.font, line, cx, iconY + 19, atk.heavy ? 0xFFC86E : 0xBBEBFF);
+            // 右：盾牌图标 + 50px 鎏金 DR 槽 + 百分比
+            int drBarX = slotX + SLOT_W - 52;
+            int drBarY = rowY + 3;
+            gg.blit(BAR_TEX, drBarX - 18, rowY, 364, 168, 16, 16, ATLAS_W, ATLAS_H);
+            gg.fill(drBarX - 1, drBarY - 1, drBarX + 51, drBarY + 11, 0xD8120C22);
+            gg.fill(drBarX, drBarY, drBarX + 50, drBarY + 10, 0xFF201830);
+            int drFill = Math.round(50.0F * (adaptiveDr / 0.62F));
+            if (drFill > 0) {
+                gg.blit(BAR_TEX, drBarX, drBarY, 256, 120, drFill, 10, ATLAS_W, ATLAS_H);
+            }
+            String drPct = Math.round(adaptiveDr * 100.0F) + "%";
+            gg.drawCenteredString(mc.font, drPct, drBarX + 25, drBarY + 1, 0xFFEBA8);
+
+            // 中：11/11 派系弱点徽章（超过 2 枚自动下移避免挤碰左右）
+            int count = Integer.bitCount(weaknessMask & 0x7FF);
+            int badgeY = count > 2 ? rowY + 17 : rowY;
+            int ix = cx - (count * 18) / 2;
+            for (int i = 0; i < 11; i++) {
+                if ((weaknessMask & (1 << i)) != 0) {
+                    gg.blit(BAR_TEX, ix, badgeY, SPELL_UV[i][0], SPELL_UV[i][1], 16, 16, ATLAS_W, ATLAS_H);
+                    ix += 18;
+                }
+            }
+
+            if (state == OmniforgeRevenantEntity.COMBAT && attackId > 0) {
+                OmniforgeAttack atk = OmniforgeAttack.byId(attackId);
+                if (atk != null) {
+                    float rem = Math.max(0.0F, (atk.windup - attackTick) / 20.0F);
+                    String sec = String.format(Locale.ROOT, "%.1f", rem);
+                    Component line = Component.translatable("omniforge.goetyarcana.attack." + atk.id, sec);
+                    int atkY = badgeY + 19;
+                    int atkColor = atk.heavy
+                            ? ((hudTicks % 6 < 3) ? 0xFFE8A0 : 0xFF9C46)
+                            : 0xD8F2FF;
+                    gg.drawCenteredString(mc.font, line, cx, atkY, atkColor);
+                }
             }
         }
+    }
+
+    private static void renderEndFlash(GuiGraphics gg, int sw, int sh, float alpha) {
+        int a = Mth.clamp((int) (alpha * 255.0F), 0, 200);
+        int coreA = Mth.clamp((int) (alpha * 180.0F), 0, 150);
+        // 紫金柔光全屏爆闪
+        gg.fill(0, 0, sw, sh, (a << 24) | 0xE6C4FF);
+        int band = Math.max(8, (int) (sh * 0.28F));
+        gg.fill(0, sh / 2 - band, sw, sh / 2 + band, (coreA << 24) | 0xFFF2D4);
+    }
+
+    private static void renderCenterBanner(Minecraft mc, GuiGraphics gg, int sw, int sh, float partialTick) {
+        float life = 1.0F - Mth.clamp((bannerTicks - partialTick) / (float) bannerDuration, 0.0F, 1.0F);
+        float env;
+        if (life < 0.16F) {
+            env = life / 0.16F;
+        } else if (life > 0.72F) {
+            env = (1.0F - life) / 0.28F;
+        } else {
+            env = 1.0F;
+        }
+        env = Mth.clamp(env, 0.0F, 1.0F);
+        if (env <= 0.01F) return;
+
+        int cx = sw / 2;
+        int cy = (int) (sh * 0.40F);
+        int halfW = Math.min(sw / 2 - 20, 190);
+        int halfH = 28;
+
+        // 深紫渐变半透明横幅底带（14 级水平平滑柔淡，告别阶梯竖纹）
+        for (int i = 0; i < 14; i++) {
+            int pad = i * 10;
+            int ba = Mth.clamp((int) (env * 12.0F), 0, 18);
+            gg.fill(cx - halfW + pad, cy - halfH, cx + halfW - pad, cy + halfH, (ba << 24) | 0x160C28);
+        }
+        // 上下细鎏金分割线（随出现动画向外展开）
+        int lineHalf = Math.round(halfW * (0.45F + 0.55F * env));
+        int lineA = Mth.clamp((int) (env * 220.0F), 0, 255);
+        int lineCol = (lineA << 24) | (bannerColor & 0xFFFFFF);
+        gg.fill(cx - lineHalf, cy - halfH, cx + lineHalf, cy - halfH + 1, lineCol);
+        gg.fill(cx - lineHalf, cy + halfH - 1, cx + lineHalf, cy + halfH, lineCol);
+
+        int textA = Mth.clamp((int) (env * 255.0F), 4, 255);
+        int titleCol = (textA << 24) | (bannerColor & 0xFFFFFF);
+        int subCol = (Mth.clamp((int) (env * 215.0F), 4, 255) << 24) | 0xDCD6F0;
+
+        gg.pose().pushPose();
+        gg.pose().translate(cx, cy - 8, 0);
+        gg.pose().scale(1.85F, 1.85F, 1.0F);
+        gg.drawCenteredString(mc.font, bannerTitle, 0, -4, titleCol);
+        gg.pose().popPose();
+
+        gg.drawCenteredString(mc.font, bannerSub, cx, cy + 12, subCol);
     }
 }

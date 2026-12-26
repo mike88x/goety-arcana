@@ -6,8 +6,9 @@ import com.Polarice3.Goety.api.magic.ISpell;
 import com.Polarice3.Goety.api.magic.SpellType;
 import com.Polarice3.Goety.common.events.spell.CastMagicEvent;
 import com.goetyarcana.GoetyArcanaMod;
-import com.goetyarcana.arena.DreamArenaManager;
 import com.goetyarcana.arena.DreamArenaSession;
+import com.goetyarcana.arena.DreamArenaManager;
+import com.goetyarcana.arena.OmniforgeConfig;
 import com.goetyarcana.combat.SoulArmor;
 import com.goetyarcana.event.VoidArmorEvents;
 import com.goetyarcana.registry.ModDamageTypes;
@@ -69,14 +70,17 @@ public final class OmniforgeLaws {
         return (float) (1500 + 1500 * Mth.clamp(soul / 100000.0, 0, 1));
     }
 
-    // V1 runs three pools. Forced preview phases share the preceding pool.
+    private static final int[] BOUNDARIES = {1000,910,820,730,605,480,355,230,0};
+
     public static float floor(float max, int phase) {
-        return phase == 8 ? 0 : phase >= 5 ? max / 3 : max * 2 / 3;
+        return max * BOUNDARIES[phase] / 1000F;
     }
+
+    public static float pool(float max, int phase) { return floor(max,phase-1) - floor(max,phase); }
 
     public static float remaining(float hp, float max, int phase, float amount, float dr) {
         if (!(amount > 0) || hp <= floor(max, phase)) return hp;
-        float next = hp - Math.min(max / 30, amount * (1 - dr));
+        float next = hp - Math.min(pool(max,phase) * .1F, amount * (1 - dr));
         float min = floor(max, phase);
         return next <= min + 0.002F ? min : next;
     }
@@ -146,35 +150,54 @@ public final class OmniforgeLaws {
         return false;
     }
 
-    static void strike(OmniforgeRevenantEntity boss, LivingEntity target, float damage, boolean heavy, boolean erase) {
-        ServerLevel level = (ServerLevel) boss.level();
-        if (DreamArenaManager.protectedNow(target)) return;
-        if (!heavy) {
-            boolean drain = target instanceof ServerPlayer p && (VoidArmorEvents.isFullSet(p) || SoulArmor.shield(p) > 0);
-            boolean hit = target.hurt(level.damageSources().mobAttack(boss), damage);
-            if (drain && target instanceof ServerPlayer p && p.isAlive() && (hit || !p.getAbilities().invulnerable)) {
-                int soul = SoulArmor.soulEnergy(p);
-                int left = Math.max(0, soul - 180 - soul / 50);
-                SoulArmor.setSoul(p, left);
-                p.getPersistentData().putLong(SUPPRESS, level.getGameTime() + 80);
-                p.getPersistentData().putInt(CEILING, left);
-            }
-            return;
+    static void replenish(ServerPlayer player) {
+        player.getPersistentData().remove(SUPPRESS);
+        player.heal(player.getMaxHealth() * .15F);
+        SoulArmor.addSoul(player, 1500);
+    }
+
+    // Direct health loss skips vanilla's private totem check. Reuse it, including Forge's use event.
+    private static boolean checkTotem(ServerPlayer player, DamageSource source) {
+        try {
+            var method = net.minecraftforge.fml.util.ObfuscationReflectionHelper.findMethod(
+                    LivingEntity.class, "m_21262_", DamageSource.class);
+            return (boolean) method.invoke(player, source);
+        } catch (ReflectiveOperationException | RuntimeException error) {
+            com.mojang.logging.LogUtils.getLogger().error("Cannot run totem check", error);
+            return false;
         }
-        if (DreamArenaSession.get(level).devGod()) return;
+    }
+
+    static boolean strike(OmniforgeRevenantEntity boss, LivingEntity target, float damage, boolean heavy, boolean erase) {
+        ServerLevel level = (ServerLevel) boss.level();
+        if (DreamArenaSession.get(level).devGod() || DreamArenaManager.protectedNow(target)) return false;
+        if (!heavy && target instanceof ServerPlayer p && (VoidArmorEvents.isFullSet(p) || SoulArmor.shield(p) > 0)) {
+            int soul = SoulArmor.soulEnergy(p);
+            int remaining = Math.max(0, soul - 180 - soul / 50);
+            SoulArmor.setSoul(p, remaining);
+            p.getPersistentData().putLong(SUPPRESS, level.getGameTime() + 80);
+            p.getPersistentData().putInt(CEILING, remaining);
+        }
         boolean execute = erase && target.getHealth() < target.getMaxHealth() * 0.25F;
         if (execute && !(target instanceof Player)) {
             level.sendParticles(ParticleTypes.END_ROD, target.getX(), target.getY()+1, target.getZ(), 40, .45, .6, .45, .2);
             target.discard();
             if (!target.isRemoved()) target.setRemoved(Entity.RemovalReason.DISCARDED);
-            return;
+            return false;
         }
         DamageSource source = ModDamageTypes.source(level, ModDamageTypes.SOVEREIGN_TRUE, boss, boss);
         float left = execute ? 0 : Math.max(0, target.getHealth() - damage);
+        boolean lethal = left <= 0 && target instanceof ServerPlayer && (!execute || OmniforgeConfig.REVIVE.get());
+        if (lethal) {
+            float applied = net.minecraftforge.common.ForgeHooks.onLivingDamage(target, source, Math.max(target.getHealth(), damage));
+            left = Math.max(0, target.getHealth() - Math.max(0, applied));
+        }
         target.getCombatTracker().recordDamage(source, target.getHealth() - left);
         target.setHealth(left);
         level.broadcastDamageEvent(target, source);
-        if (target.getHealth() <= 0) target.die(source);
+        if (target.getHealth() <= 0 && !(lethal && checkTotem((ServerPlayer) target, source))) target.die(source);
+        if (lethal && target.isAlive()) DreamArenaManager.revived((ServerPlayer) target);
+        return target.isAlive();
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
