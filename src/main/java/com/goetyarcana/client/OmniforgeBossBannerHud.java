@@ -459,12 +459,14 @@ public final class OmniforgeBossBannerHud {
     }
 
     private static void renderEndFlash(GuiGraphics gg, int sw, int sh, float alpha) {
-        int a = Mth.clamp((int) (alpha * 255.0F), 0, 200);
-        int coreA = Mth.clamp((int) (alpha * 180.0F), 0, 150);
-        // 紫金柔光全屏爆闪
+        int a = Mth.clamp((int) (alpha * 225.0F), 0, 200);
+        int coreA = Mth.clamp((int) (alpha * 195.0F), 0, 175);
+        int halfH = Math.max(1, sh / 2);
+        // 紫金柔光全屏爆闪 + 上下对称羽化渐变圣光（彻底消除硬水平切割线）
         gg.fill(0, 0, sw, sh, (a << 24) | 0xE6C4FF);
-        int band = Math.max(8, (int) (sh * 0.28F));
-        gg.fill(0, sh / 2 - band, sw, sh / 2 + band, (coreA << 24) | 0xFFF2D4);
+        int midCol = (coreA << 24) | 0xFFF2D4;
+        gg.fillGradient(0, 0, sw, halfH, 0x00FFF2D4, midCol);
+        gg.fillGradient(0, halfH, sw, sh, midCol, 0x00FFF2D4);
     }
 
     private static void renderCenterBanner(Minecraft mc, GuiGraphics gg, int sw, int sh, float partialTick) {

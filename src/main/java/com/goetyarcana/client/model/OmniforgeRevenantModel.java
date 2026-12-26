@@ -547,7 +547,7 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
             float ease = easeInOutCubic(p);
             float snap = p > 0.78F ? Mth.sin((p - 0.78F) / 0.22F * (float) Math.PI) : 0.0F;
             blendRate = p > 0.75F ? 0.85F : 0.56F;
-            switch (atk.animation()) {
+            switch (atk) {
                 case MOON_CUT -> {
                     tHArmRX = Mth.lerp(ease, -0.2F, -2.20F) + snap * 2.42F;
                     tHTorsoY = -ease * 0.50F + snap * 0.86F;

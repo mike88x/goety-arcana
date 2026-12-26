@@ -226,7 +226,7 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
         } else if (state == OmniforgeRevenantEntity.COMBAT) {
             OmniforgeAttack atk = entity.attack();
             if (atk != null) {
-                renderTelegraphZones(entity, atk, partialTick, time, ps, buf);
+                OmniforgeAttackVfx.renderActive(entity, atk, partialTick, time, ps, buf);
             }
         }
 
@@ -466,43 +466,7 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
         if (age < 0.0F || age > BURST_DURATION) return;
 
         float bp = age / BURST_DURATION;
-        float fade = (1.0F - bp) * (1.0F - bp);
-        OmniforgeAttack atk = tr.burstAttack;
-        int rgb = atk.color;
-        float r = ((rgb >> 16) & 0xFF) / 255.0F;
-        float g = ((rgb >> 8) & 0xFF) / 255.0F;
-        float b = (rgb & 0xFF) / 255.0F;
-
-        double ex = Mth.lerp(partialTick, entity.xo, entity.getX());
-        double ey = Mth.lerp(partialTick, entity.yo, entity.getY());
-        double ez = Mth.lerp(partialTick, entity.zo, entity.getZ());
-        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
-
-        ps.pushPose();
-        Matrix4f mat = ps.last().pose();
-        List<OmniforgeAttack.Zone> zones = atk.zones(tr.burstAim, atk.duration());
-        for (OmniforgeAttack.Zone zone : zones) {
-            Vec3 c = zone.center();
-            float cx = (float) (c.x - ex);
-            float cy = (float) (c.y - ey + 0.08D);
-            float cz = (float) (c.z - ez);
-            float outer = (float) zone.outer();
-            float waveR = Mth.lerp(bp, Math.max(0.4F, outer * 0.6F), outer + (atk.heavy ? 2.4F : 1.1F));
-            drawRing(vc, mat, cx, cy, cz, Math.max(0.1F, waveR - 0.35F), waveR, 1.0F, 0.96F, 0.86F, 0.82F * fade);
-            if (atk.heavy) {
-                float pRad = Math.max(0.25F, outer * 0.34F * (1.0F - bp * 0.45F));
-                drawPrismBeam(vc, mat, cx, cy, cz, pRad, 14.0F * (0.45F + 0.55F * (1.0F - bp * 0.3F)),
-                        time * 0.12F, r, g, b, 0.48F * fade);
-                drawPrismBeam(vc, mat, cx, cy, cz, pRad * 0.46F, 14.5F,
-                        -time * 0.16F, 1.0F, 0.96F, 0.88F, 0.64F * fade);
-                float waveR2 = Mth.lerp(bp, 0.4F, outer + 3.6F);
-                drawRing(vc, mat, cx, cy + 0.18F, cz, Math.max(0.1F, waveR2 - 0.25F), waveR2, r, g, b, 0.72F * fade);
-            } else {
-                float pRad = Math.max(0.18F, outer * 0.26F * (1.0F - bp * 0.5F));
-                drawPrismBeam(vc, mat, cx, cy, cz, pRad, 2.6F * (1.0F - bp * 0.35F), time * 0.10F, r, g, b, 0.52F * fade);
-            }
-        }
-        ps.popPose();
+        OmniforgeAttackVfx.renderBurst(entity, tr.burstAttack, tr.burstAim, bp, time, ps, buf);
     }
 
     private void renderResonanceColumn(OmniforgeRevenantEntity entity, BlockPos colPos,
@@ -557,7 +521,7 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
 
         ps.pushPose();
         Matrix4f mat = ps.last().pose();
-        for (OmniforgeAttack.Zone zone : atk.zones(entity.aim(), entity.actionTick() - atk.windup)) {
+        for (OmniforgeAttack.Zone zone : atk.zones(entity.aim())) {
             Vec3 c = zone.center();
             float cx = (float) (c.x - ex);
             float cy = (float) (c.y - ey + 0.075D);
