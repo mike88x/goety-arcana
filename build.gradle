@@ -9,7 +9,10 @@ version = devBuild ? "${mod_version}-dev" : mod_version
 
 if (devBuild) {
     sourceSets.main.java.srcDir 'src/dev/java'
-    sourceSets.main.resources.srcDir 'src/dev/resources'
+    // Dev resources take priority over main when the same path exists (e.g. the spiral tower biome tag:
+    // release -> soul_dream_sea, dev -> dev_sandbox_flat). Exclude duplicates instead of failing.
+    sourceSets.main.resources.srcDirs = ['src/dev/resources', 'src/main/resources']
+    tasks.named('processResources') { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
 }
 group = mod_group_id
 

@@ -17,7 +17,7 @@ import net.minecraft.world.level.material.Fluids;
 import javax.annotation.Nullable;
 
 /**
- * 「活体梦渊星图」客户端增量地形采样器 + 双螺旋通天星塔 V4 印柱/光幕实时对齐扫描器（V3.3）
+ * 「活体梦渊星图」客户端增量地形采样器 + 双螺旋通天星塔 V5.2.1 印柱/光幕实时对齐扫描器（V3.3）
  * - 以玩家为中心按步长 2 采样 49x49 网格（覆盖 96x96 格），每 tick 仅扫 3 行，零卡顿
  * - 自动兼容寂梦魂渊 & Dev 试炼维度（goetyarcana:dev_sandbox）
  * - 严格纯原生客户端逻辑，零 Mixin / 零反射 / 零后台线程
@@ -35,18 +35,19 @@ public final class DreamAtlasTerrainSampler {
     public static final byte KIND_LAND = 2;
     public static final byte KIND_FLOATING = 3;
 
-    /** V4 苍月双螺旋通天星塔 6 根印柱相对 base 原点 (0,0,0) 的精确偏移（与 _spiral_sanctum_v4_meta.json 严格一致）。 */
+    /** V5.2.1 苍月双螺旋通天星塔 6 根印柱相对 base 原点 (0,0,0) 的精确偏移（与 DreamSanctumLayout.SPIRAL_NODES 严格一致）。 */
     public static final BlockPos[][] NODE_OFFSETS = {
-            {new BlockPos(8, 3, 30), new BlockPos(32, 3, 30)},       // Tier 1: base 双海门尖塔
-            {new BlockPos(-15, 36, 9), new BlockPos(62, 42, 20)},    // Tier 2: rituals / alchemy
-            {new BlockPos(-14, 60, 20), new BlockPos(54, 68, 20)}    // Tier 3: observatory / reliquary
+            {new BlockPos(8, 7, 28), new BlockPos(32, 7, 28)},       // Tier 1: base 双海门尖塔 (V5.2.1)
+            {new BlockPos(-15, 37, 10), new BlockPos(61, 46, 20)},   // Tier 2: rituals / alchemy (V5.2.1)
+            {new BlockPos(-15, 77, 20), new BlockPos(55, 71, 20)}    // Tier 3: observatory / reliquary (V5.2.1)
     };
+    private static final BlockPos LEGACY_T2_WEST_NODE = new BlockPos(-15, 37, 9);
 
-    /** V4 三道光幕相对 base 原点的中心偏移。 */
+    /** V5.2.1 三道光幕相对 base 原点的中心偏移（与 DreamSanctumLayout.SPIRAL_BARRIERS 严格一致）。 */
     public static final BlockPos[] BARRIER_CENTERS = {
-            new BlockPos(20, 5, 33),   // Tier 1: base 南侧螺旋入口
-            new BlockPos(8, 44, 20),   // Tier 2: mid1 西侧上段弧门
-            new BlockPos(20, 68, 10)   // Tier 3: mid2 顶端通往星冠门
+            new BlockPos(20, 7, 30),   // Tier 1: base 螺旋入口 (19..21, 6..9, 30)
+            new BlockPos(20, 51, 28),  // Tier 2: mid1 上段弧门 (19..21, 50..53, 28)
+            new BlockPos(13, 77, 20)   // Tier 3: mid2 顶端星冠门 (13, 76..79, 19..21)
     };
 
     /** V4 塔巅苍月终末星门核心（crown 本地 (16,13,16)，origin (4,72,4)）相对 base 原点。 */
@@ -317,13 +318,13 @@ public final class DreamAtlasTerrainSampler {
                 }
             }
         }
-        // 在玩家周围轻扫寻找任意螺旋印柱（支持 /place structure 零目标 NBT 自动对齐！）
+        // 步长 1 扫描玩家周围寻找任意螺旋印柱（修复原步长 2 导致 75% 奇偶漏扫，支持 /place structure 自动对齐）
         BlockPos ppos = player.blockPosition();
-        int minY = Math.max(58, ppos.getY() - 28);
-        int maxY = Math.min(165, ppos.getY() + 28);
+        int minY = Math.max(58, ppos.getY() - 18);
+        int maxY = Math.min(165, ppos.getY() + 18);
         BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
-        for (int dx = -30; dx <= 30; dx += 2) {
-            for (int dz = -30; dz <= 30; dz += 2) {
+        for (int dx = -20; dx <= 20; dx++) {
+            for (int dz = -20; dz <= 20; dz++) {
                 int wx = ppos.getX() + dx;
                 int wz = ppos.getZ() + dz;
                 if (!level.hasChunk(SectionPos.blockToSectionCoord(wx), SectionPos.blockToSectionCoord(wz))) continue;
@@ -338,6 +339,15 @@ public final class DreamAtlasTerrainSampler {
                                 BlockPos candOrigin = mpos.subtract(NODE_OFFSETS[ti][idx].rotate(rot));
                                 if (tryRefreshFromOrigin(level, candOrigin, rot)) {
                                     alignedOrigin = candOrigin;
+                                    alignedRotation = rot;
+                                    hasAlignedSanctum = true;
+                                    return;
+                                }
+                            }
+                            if (ti == 1) {
+                                BlockPos candLegacy = mpos.subtract(LEGACY_T2_WEST_NODE.rotate(rot));
+                                if (tryRefreshFromOrigin(level, candLegacy, rot)) {
+                                    alignedOrigin = candLegacy;
                                     alignedRotation = rot;
                                     hasAlignedSanctum = true;
                                     return;
@@ -361,6 +371,16 @@ public final class DreamAtlasTerrainSampler {
                     nodeSeen[t][i] = true;
                     nodeLit[t][i] = st.getValue(SanctumSealNodeBlock.LIT);
                     matched++;
+                } else if (t == 1 && i == 0) {
+                    BlockPos legacyNp = sanctumLocalToWorld(LEGACY_T2_WEST_NODE, origin, rot);
+                    if (level.hasChunk(SectionPos.blockToSectionCoord(legacyNp.getX()), SectionPos.blockToSectionCoord(legacyNp.getZ()))) {
+                        BlockState legacySt = level.getBlockState(legacyNp);
+                        if (legacySt.is(ModBlocks.SANCTUM_SEAL_NODE.get()) && legacySt.getValue(SanctumSealNodeBlock.TIER) == 2) {
+                            nodeSeen[t][i] = true;
+                            nodeLit[t][i] = legacySt.getValue(SanctumSealNodeBlock.LIT);
+                            matched++;
+                        }
+                    }
                 }
             }
         }

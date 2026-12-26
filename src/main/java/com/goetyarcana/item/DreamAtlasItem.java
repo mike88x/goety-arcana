@@ -29,6 +29,8 @@ import java.util.List;
 public final class DreamAtlasItem extends Item {
     public static final TagKey<Structure> GRAND_SANCTUM_TAG = TagKey.create(
             Registries.STRUCTURE, new ResourceLocation(GoetyArcanaMod.MOD_ID, "dream_grand_sanctum_locator"));
+    private static final ResourceLocation DEV_SANDBOX_ID =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "dev_sandbox");
 
     public DreamAtlasItem(Properties properties) {
         super(properties);
@@ -43,12 +45,18 @@ public final class DreamAtlasItem extends Item {
             return InteractionResultHolder.pass(stack);
         }
         player.getCooldowns().addCooldown(this, 40);
-        if (server.dimension() != ModDimensions.DREAM_ABYSS) {
+        boolean supportedDim = server.dimension() == ModDimensions.DREAM_ABYSS
+                || server.dimension().location().equals(DEV_SANDBOX_ID);
+        if (!supportedDim) {
             sp.displayClientMessage(Component.translatable("message.goetyarcana.dream_atlas.not_in_abyss")
                     .withStyle(ChatFormatting.GRAY), true);
             return InteractionResultHolder.fail(stack);
         }
-        BlockPos found = server.findNearestMapStructure(GRAND_SANCTUM_TAG, sp.blockPosition(), 160, false);
+        // 两段式定位兜底：先近距离快速命中，未找到再扩大搜索半径
+        BlockPos found = server.findNearestMapStructure(GRAND_SANCTUM_TAG, sp.blockPosition(), 120, false);
+        if (found == null) {
+            found = server.findNearestMapStructure(GRAND_SANCTUM_TAG, sp.blockPosition(), 260, false);
+        }
         if (found == null) {
             sp.displayClientMessage(Component.translatable("message.goetyarcana.dream_atlas.not_found")
                     .withStyle(ChatFormatting.DARK_PURPLE), true);
