@@ -178,6 +178,23 @@ public final class ModSounds {
 
     public static final RegistryObject<SoundEvent> DREAM_GAZER_TAPE_STATIC = register("dream_gazer_tape_static");
 
+    // Omniforge Revenant — combat cues and three streamed music acts.
+    public static final RegistryObject<SoundEvent> OMNIFORGE_INTRO = register("omniforge_intro");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_PHASE_SHIFT = register("omniforge_phase_shift");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_BANISH_CHAIN = register("omniforge_banish_chain");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_BANISH_FINALE = register("omniforge_banish_finale");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_LAW_REJECT = register("omniforge_law_reject");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_LAW_BREAK = register("omniforge_law_break");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_CAST_LIGHT = register("omniforge_cast_light");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_CAST_HEAVY = register("omniforge_cast_heavy");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_IMPACT_ARCANE = register("omniforge_impact_arcane");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_IMPACT_CATACLYSM = register("omniforge_impact_cataclysm");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_RESONANCE_CLAIM = register("omniforge_resonance_claim");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_SIGIL_INVOKE = register("omniforge_sigil_invoke");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_BGM_ACT1 = register("omniforge_bgm_act1");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_BGM_ACT2 = register("omniforge_bgm_act2");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_BGM_ACT3 = register("omniforge_bgm_act3");
+
     private ModSounds() {
     }
 

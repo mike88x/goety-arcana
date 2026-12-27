@@ -36,11 +36,32 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/omniforge_revenant.png");
     private static final ResourceLocation GLOW_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/omniforge_revenant_glow.png");
-    private static final ResourceLocation WHITE_TEX =
-            new ResourceLocation("minecraft", "textures/misc/white.png");
+    private static final ResourceLocation ATLAS_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/omniforge_vfx_atlas.png");
+
+    // 1024x512 (8x4) 魔法特效图集索引（与 OmniforgeAttackVfx 严格一致）
+    private static final int T_RUNE_RING = 0;
+    private static final int T_CRYSTAL_FACET = 4;
+    private static final int T_RUNE_BEAM = 5;
+    private static final int T_FROST_CURTAIN = 12;
+    private static final int T_MAGMA_CURTAIN = 13;
+    private static final int T_WIND_CURTAIN = 14;
+    private static final int T_VOID_VORTEX = 17;
+    private static final int T_ERASURE_CURTAIN = 20;
+    private static final int T_JUDGMENT_SEAL = 25;
+    private static final int T_FORGED_CHAIN = 28;
+    private static final int T_ANCHOR_PYLON = 29;
+    private static final float PAD_U = 3.0F / 1024.0F;
+    private static final float PAD_V = 3.0F / 512.0F;
+    private static final float WU = (3 * 128 + 64) / 1024.0F;
+    private static final float WV = (3 * 128 + 64) / 512.0F;
+
+    private static final int[] SCHOOL_RGB = {
+            0x98EAFF, 0x66E8A2, 0xFF7636, 0xB87AE0, 0x7AD4FF, 0xD698FF,
+            0xCCF6EE, 0x76DEFF, 0x3E9EDA, 0x78E060, 0xB052F2
+    };
 
     private static final int RING_SEGS = 44;
-    private static final int PRISM_SIDES = 8;
     private static final int BURST_DURATION = 14;
     private static final double BANISH_LIFT_MAX = 3.15D;
 
@@ -267,8 +288,9 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
     }
 
     /**
-     * 庞大开场仪式（两档兼容旧 60t / 新 160t）：
-     * 3 层逆转巨型法阵（外环 14.0F）+ 26 格高双层八棱聚能光柱 + 8 道外围仪式能量光缆 + 28 格苍月威压冲击波。
+     * V3.3 庞大开场仪式（两档兼容旧 60t / 新 160t）：
+     * 3 层高精图集星渊巨阵（14.0F）+ 26 格符文流光光柱 + 8 座 3D 锚桩与锻造锁链汇聚
+     * + 11 派系律法星晶符印环 + 无缝苍青气浪冲击波。
      */
     private void renderIntroRitual(OmniforgeRevenantEntity entity, float partialTick, float time,
                                    PoseStack ps, MultiBufferSource buf) {
@@ -279,40 +301,56 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
         float introLift = (float) computeIntroLift(t);
         float coreY = 2.6F + introLift;
 
-        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
+        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucentEmissive(ATLAS_TEX));
         ps.pushPose();
         Matrix4f mat = ps.last().pose();
 
-        // 1. 3 层逆转巨型星渊召唤法阵（最大外环半径 14.0F）
-        float rOuter = Mth.lerp(openP, 2.2F, 14.0F);
-        float rMid = Mth.lerp(openP, 1.5F, 9.2F);
-        float rIn = Mth.lerp(openP, 0.9F, 4.4F);
-        drawRing(vc, mat, 0, 0.08F, 0, Math.max(0.2F, rOuter - 0.34F), rOuter, 0.56F, 0.88F, 1.0F, 0.78F * fade);
-        drawRing(vc, mat, 0, 0.10F, 0, Math.max(0.2F, rMid - 0.26F), rMid, 0.76F, 0.52F, 1.0F, 0.70F * fade);
-        drawRing(vc, mat, 0, 0.12F, 0, Math.max(0.2F, rIn - 0.22F), rIn, 0.90F, 0.97F, 1.0F, 0.82F * fade);
-        drawSpokes(vc, mat, 0, 0.11F, 0, rIn, rOuter, 8, 0.16F, time * 0.022F, 0.68F, 0.92F, 1.0F, 0.58F * fade);
-        drawSpokes(vc, mat, 0, 0.12F, 0, rIn * 0.6F, rMid, 8, 0.12F, -time * 0.036F, 0.84F, 0.62F, 1.0F, 0.54F * fade);
+        // 1. 3 层逆转高精图集星渊召唤巨阵（最大外环半径 14.0F）
+        float rOuter = Mth.lerp(openP, 2.4F, 14.0F);
+        float rMid = Mth.lerp(openP, 1.6F, 9.2F);
+        float rIn = Mth.lerp(openP, 1.0F, 4.5F);
+        drawAtlasGroundTile(vc, mat, 0, 0.07F, 0, rOuter, time * 0.018F, T_RUNE_RING, 0.62F, 0.90F, 1.0F, 0.86F * fade);
+        drawAtlasGroundTile(vc, mat, 0, 0.09F, 0, rMid, -time * 0.026F, T_JUDGMENT_SEAL, 0.84F, 0.68F, 1.0F, 0.78F * fade);
+        drawAtlasGroundTile(vc, mat, 0, 0.11F, 0, rIn, time * 0.042F, T_VOID_VORTEX, 0.66F, 0.86F, 1.0F, 0.82F * fade);
 
-        // 2. 26 格高双层八棱聚能光柱
+        // 2. 26 格高双层符文流光聚能光柱（T_RUNE_BEAM，告别纯色硬筒）
         float beamFocus = t > 118.0F ? Mth.clamp((t - 118.0F) / 22.0F, 0.0F, 1.0F) : 0.0F;
-        float beamOuterR = Mth.lerp(openP, 0.8F, 2.35F) * (1.0F - beamFocus * 0.35F);
-        float beamCoreR = Mth.lerp(openP, 0.3F, 0.92F) * (1.0F + beamFocus * 0.25F);
-        drawPrismBeam(vc, mat, 0, 0.08F, 0, beamOuterR, 26.0F, time * 0.045F, 0.52F, 0.86F, 1.0F, 0.30F * fade);
-        drawPrismBeam(vc, mat, 0, 0.08F, 0, beamCoreR, 26.0F, -time * 0.085F, 0.92F, 0.98F, 1.0F, 0.48F * fade);
+        float beamOuterR = Mth.lerp(openP, 0.9F, 2.4F) * (1.0F - beamFocus * 0.35F);
+        float beamCoreR = Mth.lerp(openP, 0.35F, 0.95F) * (1.0F + beamFocus * 0.25F);
+        drawAtlasBeam(vc, mat, 0, 0.08F, 0, beamOuterR, 26.0F, time * 0.045F, 0.56F, 0.88F, 1.0F, 0.56F * fade);
+        drawAtlasBeam(vc, mat, 0, 0.08F, 0, beamCoreR, 26.0F, -time * 0.085F, 0.92F, 0.98F, 1.0F, 0.72F * fade);
 
-        // 3. 8 道外围仪式能量光缆：舞台外沿 (r=13.0F, y=0.25F) 直连 Boss 高空凝核
+        // 3. 8 座外围 3D 符文锚桩 (r=13.0F) + 90° 互锁锻造能量锁链汇聚高空 Boss 凝核
         for (int i = 0; i < 8; i++) {
-            float ang = i * (Mth.TWO_PI / 8.0F) + time * 0.014F;
+            float ang = i * (Mth.TWO_PI / 8.0F) + time * 0.008F;
             float sx = Mth.cos(ang) * 13.0F;
             float sz = Mth.sin(ang) * 13.0F;
-            float tx = Mth.cos(ang) * 0.65F;
-            float tz = Mth.sin(ang) * 0.65F;
+            drawAnchorPylon(vc, mat, sx, 0.06F, sz, 2.3F * openP + 0.3F, time + i, 0.62F, 0.90F, 1.0F, 0.92F * fade);
+            float tx = Mth.cos(ang) * 0.75F;
+            float tz = Mth.sin(ang) * 0.75F;
             boolean cyan = (i % 2 == 0);
-            drawEnergyCable(vc, mat, sx, 0.25F, sz, tx, coreY, tz, 0.14F, 10, time, i,
-                    cyan ? 0.56F : 0.82F, cyan ? 0.90F : 0.52F, 1.0F, 0.82F * fade * openP);
+            drawForgedChain(vc, mat, sx, 2.1F * openP + 0.2F, sz, tx, coreY, tz,
+                    0.28F, 0.96F, 1.1F, time, i,
+                    cyan ? 0.68F : 0.86F, cyan ? 0.94F : 0.72F, 1.0F, 0.92F * fade * openP);
         }
 
-        // 4. 苍月威压横扫冲击波（兼容 48..60t 旧后端与 118..156t 新后端高潮）
+        // 4. 11 派系律法星晶符印环：围绕 Boss 公转并随开场进度逐步吸合入体
+        float absorb = smoothstep(Mth.clamp((t - 60.0F) / 70.0F, 0.0F, 1.0F));
+        float sigilR = Mth.lerp(absorb, 5.2F * openP + 0.8F, 0.85F);
+        float sigilA = (1.0F - absorb * 0.55F) * fade * openP;
+        if (sigilA > 0.04F) {
+            for (int i = 0; i < 11; i++) {
+                float ang = i * (Mth.TWO_PI / 11.0F) + time * (0.04F + absorb * 0.09F);
+                float sx = Mth.cos(ang) * sigilR;
+                float sz = Mth.sin(ang) * sigilR;
+                float sy = coreY + Mth.sin(time * 0.08F + i * 0.9F) * 0.65F * (1.0F - absorb);
+                int rgb = SCHOOL_RGB[i];
+                drawAtlasCrystal(vc, mat, sx, sy, sz, 0.44F, time * 0.12F + i,
+                        ((rgb >> 16) & 0xFF) / 255.0F, ((rgb >> 8) & 0xFF) / 255.0F, (rgb & 0xFF) / 255.0F, sigilA);
+            }
+        }
+
+        // 5. 苍月威压无缝冲击波（兼容 48..60t 旧后端与 118..156t 新后端高潮）
         float waveP = -1.0F;
         if (t >= 118.0F && t <= 156.0F) {
             waveP = (t - 118.0F) / 38.0F;
@@ -321,15 +359,16 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
         }
         if (waveP >= 0.0F) {
             float wr = Mth.lerp(easeOutCubic(waveP), 1.6F, 28.0F);
-            float wa = (1.0F - waveP) * 0.90F;
-            drawRing(vc, mat, 0, 0.18F, 0, Math.max(0.2F, wr - 0.85F), wr, 0.82F, 0.96F, 1.0F, wa);
-            drawCylinderWall(vc, mat, 0, 0.12F, 0, wr, 2.8F * (1.0F - waveP * 0.5F), 0.66F, 0.90F, 1.0F, wa * 0.52F);
+            float wa = (1.0F - waveP) * 0.92F;
+            drawAtlasGroundTile(vc, mat, 0, 0.14F, 0, wr, -time * 0.02F, T_RUNE_RING, 0.84F, 0.96F, 1.0F, wa);
+            drawAtlasCurtainWall(vc, mat, 0, 0.10F, 0, wr, 3.6F * (1.0F - waveP * 0.4F),
+                    T_WIND_CURTAIN, time * 0.04F, 0.72F, 0.94F, 1.0F, wa * 0.78F, 32);
         }
         ps.popPose();
     }
 
     /**
-     * 真无缝两段式变身过场：Boss 周围双层交叉 3D 光茧圣环 + 8 道螺旋能量柱 + 30 格全场空间重构波纹光墙。
+     * V3.3 真无缝两段式变身过场：符文光柱 + 双层图集光茧圣环 + 30 格无缝主题帷幕波纹墙。
      */
     private void renderTransitionRitual(OmniforgeRevenantEntity entity, float partialTick, float time,
                                         PoseStack ps, MultiBufferSource buf) {
@@ -341,52 +380,56 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
         float env = preSwitch ? (0.35F + 0.65F * p) : (1.0F - smoothstep(p));
         int phase = entity.phase();
         float rA = 0.46F, gA = 0.88F, bA = 1.0F;
-        float rB = 1.0F, gB = 0.52F, bB = 0.24F;
+        float rB = 1.0F, gB = 0.56F, bB = 0.28F;
+        int curtainTile = T_FROST_CURTAIN;
         if (phase >= 8) {
-            rA = 0.92F; gA = 0.22F; bA = 0.42F;
-            rB = 1.0F; gB = 0.82F; bB = 0.38F;
+            rA = 0.98F; gA = 0.28F; bA = 0.46F;
+            rB = 1.0F; gB = 0.84F; bB = 0.42F;
+            curtainTile = T_ERASURE_CURTAIN;
+        } else if (phase == 5) {
+            curtainTile = T_MAGMA_CURTAIN;
         } else if (phase < 4) {
-            rA = 0.66F; gA = 0.38F; bA = 1.0F;
-            rB = 0.42F; gB = 0.94F; bB = 0.72F;
+            rA = 0.72F; gA = 0.42F; bA = 1.0F;
+            rB = 0.46F; gB = 0.96F; bB = 0.74F;
+            curtainTile = T_WIND_CURTAIN;
         }
 
-        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
+        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucentEmissive(ATLAS_TEX));
         ps.pushPose();
         Matrix4f mat = ps.last().pose();
 
-        // 1. 全场 3D 空间重构波纹光墙（1.5F -> 30.0F 横扫整个 65x65 舞台）
+        // 1. 全场 3D 空间重构无缝帷幕波纹墙（1.5F -> 30.0F 横扫整个 65x65 舞台）
         float waveR = Mth.lerp(easeOutCubic(p), 1.5F, 30.0F);
-        float waveAlpha = (preSwitch ? Mth.sin(p * (float) Math.PI) : (1.0F - p)) * 0.86F;
-        drawRing(vc, mat, 0, 0.14F, 0, Math.max(0.2F, waveR - 0.85F), waveR, rA, gA, bA, waveAlpha);
-        drawRing(vc, mat, 0, 0.18F, 0, Math.max(0.2F, waveR * 0.74F - 0.35F), waveR * 0.74F, rB, gB, bB, waveAlpha * 0.78F);
-        drawCylinderWall(vc, mat, 0, 0.10F, 0, waveR, 5.2F * (0.45F + 0.55F * waveAlpha), rA, gA, bA, waveAlpha * 0.46F);
-        drawCylinderWall(vc, mat, 0, 0.10F, 0, waveR + 0.35F, 2.2F, rB, gB, bB, waveAlpha * 0.62F);
+        float waveAlpha = (preSwitch ? Mth.sin(p * (float) Math.PI) : (1.0F - p)) * 0.88F;
+        drawAtlasGroundTile(vc, mat, 0, 0.13F, 0, waveR, time * 0.02F, T_RUNE_RING, rA, gA, bA, waveAlpha * 0.82F);
+        drawAtlasCurtainWall(vc, mat, 0, 0.10F, 0, waveR, 5.6F * (0.45F + 0.55F * waveAlpha),
+                curtainTile, time * 0.03F, rA, gA, bA, waveAlpha * 0.78F, 32);
 
-        // 2. Boss 周围双层交叉 3D 光茧圣环 + 贯通光柱
+        // 2. Boss 周围双层倾斜图集光茧圣环 + 符文流光光柱
         float liftY = preSwitch ? smoothstep(p) * 1.65F : (1.0F - smoothstep(Mth.clamp(p / 0.85F, 0.0F, 1.0F))) * 1.65F;
         float coreY = 1.9F + liftY;
-        float cocoonR = preSwitch ? Mth.lerp(p, 3.0F, 1.25F) : Mth.lerp(easeOutCubic(p), 1.25F, 4.4F);
-        drawPrismBeam(vc, mat, 0, 0.08F, 0, 1.75F * (0.45F + env * 0.75F), 22.0F, time * 0.09F, rA, gA, bA, 0.38F * env);
-        drawRing(vc, mat, 0, coreY - 0.6F, 0, Math.max(0.2F, cocoonR - 0.24F), cocoonR, rA, gA, bA, 0.85F * env);
-        drawRing(vc, mat, 0, coreY + 0.6F, 0, Math.max(0.2F, cocoonR * 0.85F - 0.20F), cocoonR * 0.85F, rB, gB, bB, 0.80F * env);
-        drawSpokes(vc, mat, 0, coreY, 0, 0.4F, cocoonR + 0.6F, 6, 0.12F, time * 0.12F, 1.0F, 0.94F, 0.82F, 0.68F * env);
+        float cocoonR = preSwitch ? Mth.lerp(p, 3.2F, 1.35F) : Mth.lerp(easeOutCubic(p), 1.35F, 4.6F);
+        drawAtlasBeam(vc, mat, 0, 0.08F, 0, 1.85F * (0.45F + env * 0.75F), 22.0F, time * 0.09F, rA, gA, bA, 0.62F * env);
+        drawAtlasTiltedRing(vc, mat, 0, coreY, 0, cocoonR, 0.45F, time * 0.11F, T_RUNE_RING, rA, gA, bA, 0.92F * env);
+        drawAtlasTiltedRing(vc, mat, 0, coreY, 0, cocoonR * 0.90F, -0.58F, -time * 0.13F, T_JUDGMENT_SEAL, rB, gB, bB, 0.88F * env);
 
-        // 3. 8 道螺旋上升裂变能量柱
+        // 3. 8 枚裂变晶面符印螺旋上升
         for (int i = 0; i < 8; i++) {
             float ang = i * (Mth.TWO_PI / 8.0F) + time * 0.09F;
             float rad = 2.4F + p * 4.4F;
             float px = Mth.cos(ang) * rad;
             float pz = Mth.sin(ang) * rad;
             boolean alt = (i % 2 == 0);
-            drawPrismBeam(vc, mat, px, 0.08F, pz, 0.24F, 8.5F * env + 1.8F, -time * 0.14F,
-                    alt ? rA : rB, alt ? gA : gB, alt ? bA : bB, 0.58F * env);
+            drawAtlasBeam(vc, mat, px, 0.08F, pz, 0.30F, 8.5F * env + 1.8F, -time * 0.14F,
+                    alt ? rA : rB, alt ? gA : gB, alt ? bA : bB, 0.68F * env);
         }
         ps.popPose();
     }
 
     /**
-     * 电影级 7 秒「逆仪放逐」3D 世界演出：
-     * 地面 3 层逆转紫金大法阵 + 贯通天地八棱吸扯光柱 + 高空双层封印圣环 + 8 道实时紧咬 Boss 躯干的密实锁链带。
+     * V3.3 电影级 7 秒「逆仪放逐」3D 世界演出（彻底告别斑马警戒条！）：
+     * 地面 3 层高精圣印大法阵 + 8 座 3D 符文锚桩 + 8 道 90° 互锁镂空锻造锁链
+     * + 2 道贴身枷锁环 + 高空封印圣轮与 4 道肩部辅链 + 透亮紫金符文吸扯光柱。
      */
     private void renderBanishRitual(OmniforgeRevenantEntity entity, float partialTick, float time,
                                     PoseStack ps, MultiBufferSource buf) {
@@ -399,60 +442,62 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
         float shock = t > 133.0F ? Mth.clamp((t - 133.0F) / 7.0F, 0.0F, 1.0F) : 0.0F;
         float fadeIn = Mth.clamp(t / 10.0F, 0.0F, 1.0F);
 
-        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
+        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucentEmissive(ATLAS_TEX));
         ps.pushPose();
         Matrix4f mat = ps.last().pose();
 
-        // 1. 地面 3 层逆向旋转紫金大法阵 + 8 根径向符光束
-        float r1 = 2.4F * (1.0F - implosion * 0.45F);
+        // 1. 地面 3 层逆向旋转高精图集封印大法阵
+        float r1 = 2.6F * (1.0F - implosion * 0.45F);
         float r2 = 4.6F * (1.0F - implosion * 0.35F);
-        float r3 = 6.6F * (1.0F - implosion * 0.20F);
-        drawRing(vc, mat, 0, 0.07F, 0, Math.max(0.2F, r1 - 0.18F), r1, 1.0F, 0.82F, 0.38F, 0.86F * fadeIn);
-        drawRing(vc, mat, 0, 0.08F, 0, Math.max(0.2F, r2 - 0.22F), r2, 0.72F, 0.36F, 1.0F, 0.80F * fadeIn);
-        drawRing(vc, mat, 0, 0.09F, 0, Math.max(0.2F, r3 - 0.28F), r3, 1.0F, 0.80F, 0.42F, 0.90F * fadeIn);
-        drawRing(vc, mat, 0, 0.06F, 0, 0.0F, r1, 0.56F, 0.24F, 0.84F, 0.26F * fadeIn);
-        drawSpokes(vc, mat, 0, 0.10F, 0, r1, r3, 8, 0.14F, time * 0.025F, 1.0F, 0.86F, 0.52F, 0.65F * fadeIn);
-        drawSpokes(vc, mat, 0, 0.11F, 0, r1, r2, 8, 0.10F, -time * 0.042F, 0.76F, 0.46F, 1.0F, 0.62F * fadeIn);
+        float r3 = 6.8F * (1.0F - implosion * 0.20F);
+        drawAtlasGroundTile(vc, mat, 0, 0.07F, 0, r3, time * 0.018F, T_JUDGMENT_SEAL, 1.0F, 0.84F, 0.48F, 0.90F * fadeIn);
+        drawAtlasGroundTile(vc, mat, 0, 0.09F, 0, r2, -time * 0.032F, T_RUNE_RING, 0.78F, 0.50F, 1.0F, 0.86F * fadeIn);
+        drawAtlasGroundTile(vc, mat, 0, 0.11F, 0, r1, time * 0.055F, T_VOID_VORTEX, 0.82F, 0.46F, 1.0F, 0.88F * fadeIn);
 
-        // 2. 贯通天地的八棱星渊吸扯光柱（118-133t 骤然收细蓄能，133-140t 双层爆开）
-        float beamRad = Mth.lerp(implosion, 1.35F + 0.15F * Mth.sin(time * 0.25F), 0.32F);
-        float coreRad = Mth.lerp(implosion, 0.55F, 0.16F);
-        drawPrismBeam(vc, mat, 0, 0.08F, 0, beamRad, 13.0F, time * 0.045F, 0.68F, 0.34F, 0.98F, 0.30F * fadeIn + implosion * 0.22F);
-        drawPrismBeam(vc, mat, 0, 0.08F, 0, coreRad, 13.5F, -time * 0.075F, 1.0F, 0.92F, 0.78F, 0.46F * fadeIn + implosion * 0.36F);
+        // 2. 透亮紫金符文流光吸扯光柱（118-133t 骤然收细蓄能，133-140t 双层爆开）
+        float beamRad = Mth.lerp(implosion, 1.45F + 0.15F * Mth.sin(time * 0.25F), 0.36F);
+        float coreRad = Mth.lerp(implosion, 0.60F, 0.18F);
+        drawAtlasBeam(vc, mat, 0, 0.08F, 0, beamRad, 14.0F, time * 0.045F, 0.74F, 0.40F, 1.0F, 0.62F * fadeIn + implosion * 0.22F);
+        drawAtlasBeam(vc, mat, 0, 0.08F, 0, coreRad, 14.5F, -time * 0.075F, 1.0F, 0.94F, 0.82F, 0.78F * fadeIn + implosion * 0.20F);
         if (shock > 0.001F) {
-            float sr1 = Mth.lerp(shock, 0.8F, 11.5F);
-            float sr2 = Mth.lerp(shock, 0.4F, 7.8F);
-            drawRing(vc, mat, 0, 0.16F, 0, Math.max(0.1F, sr1 - 0.65F), sr1, 1.0F, 0.92F, 0.74F, 0.92F * (1.0F - shock));
-            drawRing(vc, mat, 0, bossCenterY, 0, Math.max(0.1F, sr2 - 0.55F), sr2, 0.86F, 0.58F, 1.0F, 0.88F * (1.0F - shock));
-            drawPrismBeam(vc, mat, 0, 0.08F, 0, Mth.lerp(shock, 0.5F, 3.8F), 18.0F, time * 0.12F, 1.0F, 0.95F, 0.85F, 0.68F * (1.0F - shock));
+            float sr1 = Mth.lerp(shock, 1.2F, 12.0F);
+            float sr2 = Mth.lerp(shock, 0.8F, 8.2F);
+            drawAtlasGroundTile(vc, mat, 0, 0.15F, 0, sr1, time * 0.05F, T_RUNE_RING, 1.0F, 0.92F, 0.76F, 0.94F * (1.0F - shock));
+            drawAtlasTiltedRing(vc, mat, 0, bossCenterY, 0, sr2, 0.18F, -time * 0.09F, T_JUDGMENT_SEAL, 0.92F, 0.68F, 1.0F, 0.90F * (1.0F - shock));
+            drawAtlasBeam(vc, mat, 0, 0.08F, 0, Mth.lerp(shock, 0.6F, 4.0F), 18.5F, time * 0.12F, 1.0F, 0.95F, 0.85F, 0.78F * (1.0F - shock));
         }
 
-        // 3. 高空 y=7.8 悬停大型双层逆转封印圣环 + 8 枚放射刻度齿
-        float sealY = 7.8F;
-        float sealScale = 1.0F - implosion * 0.55F;
-        float srIn = 3.2F * sealScale;
-        float srOut = 4.5F * sealScale;
-        drawRing(vc, mat, 0, sealY, 0, Math.max(0.2F, srIn - 0.24F), srIn, 0.84F, 0.52F, 1.0F, 0.88F * fadeIn);
-        drawRing(vc, mat, 0, sealY + 0.08F, 0, Math.max(0.2F, srOut - 0.28F), srOut, 1.0F, 0.82F, 0.40F, 0.92F * fadeIn);
-        drawSpokes(vc, mat, 0, sealY + 0.04F, 0, srIn, srOut + 0.85F * sealScale, 8, 0.18F, -time * 0.055F, 1.0F, 0.86F, 0.50F, 0.85F * fadeIn);
+        // 3. Boss 躯干周围 2 道贴身反向倾斜旋转的紫金枷锁环
+        float shackleR = Mth.lerp(implosion, 1.95F, 0.55F);
+        drawAtlasTiltedRing(vc, mat, 0, bossCenterY + 0.15F, 0, shackleR, 0.52F, time * 0.10F, T_JUDGMENT_SEAL, 1.0F, 0.86F, 0.48F, 0.92F * fadeIn);
+        drawAtlasTiltedRing(vc, mat, 0, bossCenterY - 0.15F, 0, shackleR * 0.92F, -0.62F, -time * 0.13F, T_RUNE_RING, 0.84F, 0.54F, 1.0F, 0.88F * fadeIn);
 
-        // 4. 8 道密实紫金封印锁链带：地面 r=6.2 直连 Boss 实时躯干中心高度 bossCenterY（零空气脱节！）
-        float chainAnchorR = Mth.lerp(tight, 6.2F, 5.4F);
+        // 4. 高空 y=7.8 悬停巨型封印圣轮
+        float sealY = 7.8F;
+        float sealScale = 1.0F - implosion * 0.52F;
+        drawAtlasGroundTile(vc, mat, 0, sealY, 0, 4.8F * sealScale, -time * 0.038F, T_JUDGMENT_SEAL, 1.0F, 0.86F, 0.48F, 0.94F * fadeIn);
+        drawAtlasGroundTile(vc, mat, 0, sealY + 0.06F, 0, 3.4F * sealScale, time * 0.056F, T_RUNE_RING, 0.84F, 0.54F, 1.0F, 0.90F * fadeIn);
+
+        // 5. 8 座 3D 符文锚桩 + 8 道 90° 交替互锁镂空锻造锁链直锁 Boss 躯干高度 bossCenterY
+        float chainAnchorR = Mth.lerp(tight, 6.2F, 5.5F);
         for (int i = 0; i < 8; i++) {
-            float ang = i * (Mth.TWO_PI / 8.0F) + time * (0.008F + tight * 0.02F);
+            float ang = i * (Mth.TWO_PI / 8.0F) + time * (0.006F + tight * 0.014F);
             float sx = Mth.cos(ang) * chainAnchorR;
             float sz = Mth.sin(ang) * chainAnchorR;
-            float tx = Mth.cos(ang) * Mth.lerp(implosion, 0.85F, 0.12F);
-            float tz = Mth.sin(ang) * Mth.lerp(implosion, 0.85F, 0.12F);
-            drawChainBand(vc, mat, sx, 0.18F, sz, tx, bossCenterY, tz,
-                    0.16F + implosion * 0.06F, 12, time, i, fadeIn);
-            // 后段高空拉升辅链：从圣环直连 Boss 躯干
-            if (p > 0.15F) {
+            drawAnchorPylon(vc, mat, sx, 0.06F, sz, 2.05F, time + i, 1.0F, 0.86F, 0.56F, fadeIn);
+            float tx = Mth.cos(ang) * Mth.lerp(implosion, 0.88F, 0.14F);
+            float tz = Mth.sin(ang) * Mth.lerp(implosion, 0.88F, 0.14F);
+            drawForgedChain(vc, mat, sx, 1.90F, sz, tx, bossCenterY, tz,
+                    0.28F + implosion * 0.04F, 0.88F, Mth.lerp(implosion, -0.22F, -0.02F), time, i,
+                    1.0F, 0.94F, 0.84F, fadeIn);
+            // 后段高空拉升 4 道辅链：从封印圣轮直锁 Boss 双肩
+            if (p > 0.15F && i % 2 == 0) {
                 float uAlpha = Mth.clamp((p - 0.15F) / 0.25F, 0.0F, 1.0F) * fadeIn;
-                float ux = Mth.cos(ang + 0.39F) * srIn;
-                float uz = Mth.sin(ang + 0.39F) * srIn;
-                drawChainBand(vc, mat, ux, sealY, uz, tx, bossCenterY + 0.45F, tz,
-                        0.12F, 10, -time * 1.1F, i + 4, uAlpha * 0.88F);
+                float ux = Mth.cos(ang + 0.39F) * (3.1F * sealScale);
+                float uz = Mth.sin(ang + 0.39F) * (3.1F * sealScale);
+                drawForgedChain(vc, mat, ux, sealY, uz, tx, bossCenterY + 0.45F, tz,
+                        0.24F, 0.82F, Mth.lerp(implosion, 0.14F, 0.02F), -time * 1.1F, i + 4,
+                        0.92F, 0.78F, 1.0F, uAlpha * 0.92F);
             }
         }
         ps.popPose();
@@ -469,223 +514,203 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
         OmniforgeAttackVfx.renderBurst(entity, tr.burstAttack, tr.burstAim, bp, time, ps, buf);
     }
 
-    private void renderResonanceColumn(OmniforgeRevenantEntity entity, BlockPos colPos,
-                                       float partialTick, float time, PoseStack ps, MultiBufferSource buf) {
-        double ex = Mth.lerp(partialTick, entity.xo, entity.getX());
-        double ey = Mth.lerp(partialTick, entity.yo, entity.getY());
-        double ez = Mth.lerp(partialTick, entity.zo, entity.getZ());
-        Vec3 p = Vec3.atBottomCenterOf(colPos);
-        float cx = (float) (p.x - ex);
-        float cy = (float) (p.y - ey + 0.08D);
-        float cz = (float) (p.z - ez);
+    // =========================================================================
+    // V3.3 图集原生 3D 原语（单面 4 顶点 emit，依赖 entityTranslucentEmissive NO_CULL 防 Z-fighting）
+    // =========================================================================
 
-        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
-        ps.pushPose();
-        Matrix4f mat = ps.last().pose();
-        // 12 格高旋转八棱奥术棱柱光束 + 白金内芯
-        drawPrismBeam(vc, mat, cx, cy, cz, 0.56F + Mth.sin(time * 0.14F) * 0.05F, 12.0F, time * 0.05F, 1.0F, 0.84F, 0.36F, 0.32F);
-        drawPrismBeam(vc, mat, cx, cy, cz, 0.24F, 12.5F, -time * 0.09F, 1.0F, 0.98F, 0.84F, 0.62F);
-        // 底部双层旋转接引圆环
-        drawRing(vc, mat, cx, cy, cz, 1.18F, 1.38F, 1.0F, 0.86F, 0.42F, 0.88F);
-        drawRing(vc, mat, cx, cy + 0.03F, cz, 1.55F, 1.70F, 0.82F, 0.95F, 1.0F, 0.62F);
-        drawSpokes(vc, mat, cx, cy + 0.02F, cz, 0.55F, 1.65F, 6, 0.09F, time * 0.06F, 1.0F, 0.90F, 0.54F, 0.72F);
-        // 3 圈匀速上升光环
-        for (int k = 0; k < 3; k++) {
-            float rp = ((time * 0.028F) + k / 3.0F) % 1.0F;
-            float ry = cy + rp * 9.0F;
-            float rr = Mth.lerp(rp, 1.10F, 0.52F);
-            float ra = Mth.sin(rp * (float) Math.PI) * 0.82F;
-            drawRing(vc, mat, cx, ry, cz, Math.max(0.1F, rr - 0.10F), rr, 1.0F, 0.95F, 0.72F, ra);
-        }
-        ps.popPose();
-    }
+    private static float tileU0(int tile) { return ((tile % 8) * 128) / 1024.0F + PAD_U; }
+    private static float tileV0(int tile) { return ((tile / 8) * 128) / 512.0F + PAD_V; }
+    private static float tileU1(int tile) { return (((tile % 8) + 1) * 128) / 1024.0F - PAD_U; }
+    private static float tileV1(int tile) { return (((tile / 8) + 1) * 128) / 512.0F - PAD_V; }
 
-    private void renderTelegraphZones(OmniforgeRevenantEntity entity, OmniforgeAttack atk,
-                                      float partialTick, float time, PoseStack ps, MultiBufferSource buf) {
-        float progress = Mth.clamp((entity.actionTick() + partialTick) / (float) Math.max(1, atk.windup), 0.0F, 1.0F);
-        int rgb = atk.color;
-        float r = ((rgb >> 16) & 0xFF) / 255.0F;
-        float g = ((rgb >> 8) & 0xFF) / 255.0F;
-        float b = (rgb & 0xFF) / 255.0F;
-        boolean flash = atk.heavy && (atk.windup - entity.actionTick()) <= 6 && (entity.actionTick() % 2 == 0);
-        if (flash) {
-            r = 1.0F;
-            g = 0.95F;
-            b = 0.76F;
-        }
-
-        double ex = Mth.lerp(partialTick, entity.xo, entity.getX());
-        double ey = Mth.lerp(partialTick, entity.yo, entity.getY());
-        double ez = Mth.lerp(partialTick, entity.zo, entity.getZ());
-        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
-
-        ps.pushPose();
-        Matrix4f mat = ps.last().pose();
-        for (OmniforgeAttack.Zone zone : atk.zones(entity.aim())) {
-            Vec3 c = zone.center();
-            float cx = (float) (c.x - ex);
-            float cy = (float) (c.y - ey + 0.075D);
-            float cz = (float) (c.z - ez);
-            float outer = (float) zone.outer();
-            float inner = (float) zone.inner();
-
-            // 淡底危险区 + 高亮外警告环
-            drawRing(vc, mat, cx, cy - 0.005F, cz, inner, outer, r, g, b, (atk.heavy ? 0.16F : 0.10F) + (flash ? 0.16F : 0.0F));
-            drawRing(vc, mat, cx, cy, cz, Math.max(0.1F, outer - 0.18F), outer, r, g, b, flash ? 0.96F : 0.82F);
-            // 内安全圈环（ECLIPSE / POLAR_RING）
-            if (inner > 0.15F) {
-                drawRing(vc, mat, cx, cy, cz, inner, inner + 0.18F, r, g, b, 0.72F);
-            }
-            // 充能扩散提示环
-            float fillR = Mth.lerp(progress, inner, outer);
-            drawRing(vc, mat, cx, cy + 0.005F, cz, Math.max(inner, fillR - 0.24F), fillR, 1.0F, 0.95F, 0.82F,
-                    (atk.heavy ? 0.48F : 0.34F) + progress * 0.34F);
-            if (atk.heavy) {
-                drawSpokes(vc, mat, cx, cy + 0.008F, cz, Math.max(0.25F, inner), outer, 6, 0.08F, time * 0.03F, r, g, b, 0.42F);
-            }
-        }
-        ps.popPose();
-    }
-
-    private static void drawPrismBeam(VertexConsumer vc, Matrix4f mat, float cx, float baseY, float cz,
-                                      float radius, float height, float rot,
-                                      float r, float g, float b, float alpha) {
-        float topY = baseY + height;
-        for (int i = 0; i < PRISM_SIDES; i++) {
-            float a0 = rot + i * (Mth.TWO_PI / PRISM_SIDES);
-            float a1 = rot + (i + 1) * (Mth.TWO_PI / PRISM_SIDES);
-            float x0 = cx + Mth.cos(a0) * radius;
-            float z0 = cz + Mth.sin(a0) * radius;
-            float x1 = cx + Mth.cos(a1) * radius;
-            float z1 = cz + Mth.sin(a1) * radius;
-            float aTop = alpha * 0.18F;
-            emitV(vc, mat, x0, baseY, z0, r, g, b, alpha);
-            emitV(vc, mat, x1, baseY, z1, r, g, b, alpha);
-            emitV(vc, mat, x1, topY, z1, r, g, b, aTop);
-            emitV(vc, mat, x0, topY, z0, r, g, b, aTop);
-        }
-    }
-
-    private static void drawSpokes(VertexConsumer vc, Matrix4f mat, float cx, float cy, float cz,
-                                   float rIn, float rOut, int count, float halfW, float rot,
-                                   float r, float g, float b, float alpha) {
-        for (int i = 0; i < count; i++) {
-            float ang = rot + i * (Mth.TWO_PI / count);
-            float dx = Mth.cos(ang), dz = Mth.sin(ang);
-            float px = -dz * halfW, pz = dx * halfW;
-            emitV(vc, mat, cx + dx * rIn - px, cy, cz + dz * rIn - pz, r, g, b, alpha);
-            emitV(vc, mat, cx + dx * rIn + px, cy, cz + dz * rIn + pz, r, g, b, alpha);
-            emitV(vc, mat, cx + dx * rOut + px, cy, cz + dz * rOut + pz, r, g, b, alpha * 0.45F);
-            emitV(vc, mat, cx + dx * rOut - px, cy, cz + dz * rOut - pz, r, g, b, alpha * 0.45F);
-        }
-    }
-
-    /** 绘制连续交错的紫金实体宽带锁链，带周期性亮金锁环节 */
-    private static void drawChainBand(VertexConsumer vc, Matrix4f mat,
-                                      float x0, float y0, float z0, float x1, float y1, float z1,
-                                      float width, int segs, float time, int seed, float alphaScale) {
-        float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
-        float horizLen = Math.max(0.001F, Mth.sqrt(dx * dx + dz * dz));
-        float sx = -dz / horizLen * width;
-        float sz = dx / horizLen * width;
-        for (int k = 0; k < segs; k++) {
-            float t0 = k / (float) segs;
-            float t1 = (k + 1) / (float) segs;
-            // 轻微受拉紧波纹
-            float sag0 = Mth.sin(t0 * (float) Math.PI) * -0.18F;
-            float sag1 = Mth.sin(t1 * (float) Math.PI) * -0.18F;
-            float ax = Mth.lerp(t0, x0, x1), ay = Mth.lerp(t0, y0, y1) + sag0, az = Mth.lerp(t0, z0, z1);
-            float bx = Mth.lerp(t1, x0, x1), by = Mth.lerp(t1, y0, y1) + sag1, bz = Mth.lerp(t1, z0, z1);
-            boolean goldLink = ((k + seed + (int) (time * 0.25F)) % 2 == 0);
-            float r = goldLink ? 1.0F : 0.72F;
-            float g = goldLink ? 0.84F : 0.36F;
-            float b = goldLink ? 0.40F : 1.0F;
-            float a = (goldLink ? 0.94F : 0.76F) * alphaScale;
-            // 横带
-            emitV(vc, mat, ax - sx, ay, az - sz, r, g, b, a);
-            emitV(vc, mat, ax + sx, ay, az + sz, r, g, b, a);
-            emitV(vc, mat, bx + sx, by, bz + sz, r, g, b, a);
-            emitV(vc, mat, bx - sx, by, bz - sz, r, g, b, a);
-            // 正交竖带（让锁链从任何视角都立体饱满）
-            float vy = width * 0.95F;
-            emitV(vc, mat, ax, ay - vy, az, r, g, b, a * 0.9F);
-            emitV(vc, mat, ax, ay + vy, az, r, g, b, a * 0.9F);
-            emitV(vc, mat, bx, by + vy, bz, r, g, b, a * 0.9F);
-            emitV(vc, mat, bx, by - vy, bz, r, g, b, a * 0.9F);
-        }
-    }
-
-    /** 绘制 3D 仪式汇聚能量光缆（带流动脉冲高亮节）。 */
-    private static void drawEnergyCable(VertexConsumer vc, Matrix4f mat,
-                                        float x0, float y0, float z0, float x1, float y1, float z1,
-                                        float width, int segs, float time, int seed,
-                                        float cr, float cg, float cb, float alphaScale) {
-        float dx = x1 - x0, dz = z1 - z0;
-        float horizLen = Math.max(0.001F, Mth.sqrt(dx * dx + dz * dz));
-        float sx = -dz / horizLen * width;
-        float sz = dx / horizLen * width;
-        for (int k = 0; k < segs; k++) {
-            float t0 = k / (float) segs;
-            float t1 = (k + 1) / (float) segs;
-            float arc0 = Mth.sin(t0 * (float) Math.PI) * 1.45F;
-            float arc1 = Mth.sin(t1 * (float) Math.PI) * 1.45F;
-            float ax = Mth.lerp(t0, x0, x1), ay = Mth.lerp(t0, y0, y1) + arc0, az = Mth.lerp(t0, z0, z1);
-            float bx = Mth.lerp(t1, x0, x1), by = Mth.lerp(t1, y0, y1) + arc1, bz = Mth.lerp(t1, z0, z1);
-            float pulse = 0.55F + 0.45F * Mth.sin(t0 * 8.0F - time * 0.35F + seed);
-            float a = Mth.clamp(alphaScale * pulse, 0.0F, 1.0F);
-            emitV(vc, mat, ax - sx, ay, az - sz, cr, cg, cb, a);
-            emitV(vc, mat, ax + sx, ay, az + sz, cr, cg, cb, a);
-            emitV(vc, mat, bx + sx, by, bz + sz, cr, cg, cb, a);
-            emitV(vc, mat, bx - sx, by, bz - sz, cr, cg, cb, a);
-            float vy = width * 0.9F;
-            emitV(vc, mat, ax, ay - vy, az, 1.0F, 0.97F, 0.90F, a * 0.72F);
-            emitV(vc, mat, ax, ay + vy, az, 1.0F, 0.97F, 0.90F, a * 0.72F);
-            emitV(vc, mat, bx, by + vy, bz, 1.0F, 0.97F, 0.90F, a * 0.72F);
-            emitV(vc, mat, bx, by - vy, bz, 1.0F, 0.97F, 0.90F, a * 0.72F);
-        }
-    }
-
-    /** 绘制全场立体圆柱发光波纹幕墙（底实顶虚，用于开场冲击波与无缝重构浪潮）。 */
-    private static void drawCylinderWall(VertexConsumer vc, Matrix4f mat, float cx, float baseY, float cz,
-                                         float radius, float height, float r, float g, float b, float alpha) {
-        float topY = baseY + height;
-        for (int i = 0; i < RING_SEGS; i++) {
-            float a0 = (float) (i * (Math.PI * 2.0D / RING_SEGS));
-            float a1 = (float) ((i + 1) * (Math.PI * 2.0D / RING_SEGS));
-            float x0 = cx + Mth.cos(a0) * radius;
-            float z0 = cz + Mth.sin(a0) * radius;
-            float x1 = cx + Mth.cos(a1) * radius;
-            float z1 = cz + Mth.sin(a1) * radius;
-            emitV(vc, mat, x0, baseY, z0, r, g, b, alpha);
-            emitV(vc, mat, x1, baseY, z1, r, g, b, alpha);
-            emitV(vc, mat, x1, topY, z1, r, g, b, 0.0F);
-            emitV(vc, mat, x0, topY, z0, r, g, b, 0.0F);
-        }
-    }
-
-    private static void drawRing(VertexConsumer vc, Matrix4f mat, float cx, float cy, float cz,
-                                 float rIn, float rOut, float r, float g, float b, float a) {
-        for (int i = 0; i < RING_SEGS; i++) {
-            float a0 = (float) (i * (Math.PI * 2.0D / RING_SEGS));
-            float a1 = (float) ((i + 1) * (Math.PI * 2.0D / RING_SEGS));
-            float c0 = Mth.cos(a0), s0 = Mth.sin(a0);
-            float c1 = Mth.cos(a1), s1 = Mth.sin(a1);
-            emitV(vc, mat, cx + c0 * rIn, cy, cz + s0 * rIn, r, g, b, a);
-            emitV(vc, mat, cx + c0 * rOut, cy, cz + s0 * rOut, r, g, b, a);
-            emitV(vc, mat, cx + c1 * rOut, cy, cz + s1 * rOut, r, g, b, a);
-            emitV(vc, mat, cx + c1 * rIn, cy, cz + s1 * rIn, r, g, b, a);
-        }
-    }
-
-    private static void emitV(VertexConsumer vc, Matrix4f mat, float x, float y, float z,
-                              float r, float g, float b, float a) {
+    private static void emitUV(VertexConsumer vc, Matrix4f mat, float x, float y, float z,
+                               float u, float v, float r, float g, float b, float a) {
         vc.vertex(mat, x, y, z)
-                .color(r, g, b, a)
-                .uv(0.5F, 0.5F)
+                .color(r, g, b, Mth.clamp(a, 0.0F, 1.0F))
+                .uv(u, v)
                 .overlayCoords(OverlayTexture.NO_OVERLAY)
                 .uv2(LightTexture.FULL_BRIGHT)
                 .normal(0.0F, 1.0F, 0.0F)
                 .endVertex();
+    }
+
+    private static void drawAtlasGroundTile(VertexConsumer vc, Matrix4f mat, float cx, float cy, float cz,
+                                            float halfSize, float rot, int tile,
+                                            float r, float g, float b, float a) {
+        float c = Mth.cos(rot), s = Mth.sin(rot);
+        float dx = c * halfSize, dz = s * halfSize;
+        float px = -s * halfSize, pz = c * halfSize;
+        float u0 = tileU0(tile), v0 = tileV0(tile), u1 = tileU1(tile), v1 = tileV1(tile);
+        emitUV(vc, mat, cx - dx - px, cy, cz - dz - pz, u0, v0, r, g, b, a);
+        emitUV(vc, mat, cx + dx - px, cy, cz + dz - pz, u1, v0, r, g, b, a);
+        emitUV(vc, mat, cx + dx + px, cy, cz + dz + pz, u1, v1, r, g, b, a);
+        emitUV(vc, mat, cx - dx + px, cy, cz - dz + pz, u0, v1, r, g, b, a);
+    }
+
+    private static void drawAtlasTiltedRing(VertexConsumer vc, Matrix4f mat, float cx, float cy, float cz,
+                                            float halfSize, float tilt, float rot, int tile,
+                                            float r, float g, float b, float a) {
+        float c = Mth.cos(rot), s = Mth.sin(rot);
+        float ct = Mth.cos(tilt), st = Mth.sin(tilt);
+        float u0 = tileU0(tile), v0 = tileV0(tile), u1 = tileU1(tile), v1 = tileV1(tile);
+        float[] sx = {-halfSize, halfSize, halfSize, -halfSize};
+        float[] sz = {-halfSize, -halfSize, halfSize, halfSize};
+        float[] wx = new float[4], wy = new float[4], wz = new float[4];
+        for (int i = 0; i < 4; i++) {
+            float rx = sx[i] * c - sz[i] * s;
+            float rz = sx[i] * s + sz[i] * c;
+            wx[i] = cx + rx;
+            wy[i] = cy + rz * st;
+            wz[i] = cz + rz * ct;
+        }
+        emitUV(vc, mat, wx[0], wy[0], wz[0], u0, v0, r, g, b, a);
+        emitUV(vc, mat, wx[1], wy[1], wz[1], u1, v0, r, g, b, a);
+        emitUV(vc, mat, wx[2], wy[2], wz[2], u1, v1, r, g, b, a);
+        emitUV(vc, mat, wx[3], wy[3], wz[3], u0, v1, r, g, b, a);
+    }
+
+    private static void drawAtlasBeam(VertexConsumer vc, Matrix4f mat, float cx, float baseY, float cz,
+                                      float radius, float height, float rot,
+                                      float r, float g, float b, float alpha) {
+        float topY = baseY + height;
+        float u0 = tileU0(T_RUNE_BEAM), v0 = tileV0(T_RUNE_BEAM), u1 = tileU1(T_RUNE_BEAM), v1 = tileV1(T_RUNE_BEAM);
+        int sides = 6;
+        for (int i = 0; i < sides; i++) {
+            float a0 = rot + i * (Mth.TWO_PI / sides);
+            float a1 = rot + (i + 1) * (Mth.TWO_PI / sides);
+            emitUV(vc, mat, cx + Mth.cos(a0) * radius, baseY, cz + Mth.sin(a0) * radius, u0, v1, r, g, b, alpha);
+            emitUV(vc, mat, cx + Mth.cos(a1) * radius, baseY, cz + Mth.sin(a1) * radius, u1, v1, r, g, b, alpha);
+            emitUV(vc, mat, cx + Mth.cos(a1) * radius, topY, cz + Mth.sin(a1) * radius, u1, v0, r, g, b, alpha * 0.72F);
+            emitUV(vc, mat, cx + Mth.cos(a0) * radius, topY, cz + Mth.sin(a0) * radius, u0, v0, r, g, b, alpha * 0.72F);
+        }
+    }
+
+    private static void drawAtlasCurtainWall(VertexConsumer vc, Matrix4f mat, float cx, float baseY, float cz,
+                                             float radius, float height, int tile, float scrollU,
+                                             float r, float g, float b, float alpha, int segs) {
+        float topY = baseY + height;
+        float u0 = tileU0(tile), v0 = tileV0(tile), u1 = tileU1(tile), v1 = tileV1(tile);
+        int useSegs = Math.max(24, segs);
+        for (int i = 0; i < useSegs; i++) {
+            float a0 = (i / (float) useSegs) * Mth.TWO_PI + scrollU;
+            float a1 = ((i + 1) / (float) useSegs) * Mth.TWO_PI + scrollU;
+            float su0 = (i % 2 == 0) ? u0 : u1;
+            float su1 = (i % 2 == 0) ? u1 : u0;
+            emitUV(vc, mat, cx + Mth.cos(a0) * radius, baseY, cz + Mth.sin(a0) * radius, su0, v1, r, g, b, alpha);
+            emitUV(vc, mat, cx + Mth.cos(a1) * radius, baseY, cz + Mth.sin(a1) * radius, su1, v1, r, g, b, alpha);
+            emitUV(vc, mat, cx + Mth.cos(a1) * radius, topY, cz + Mth.sin(a1) * radius, su1, v0, r, g, b, alpha);
+            emitUV(vc, mat, cx + Mth.cos(a0) * radius, topY, cz + Mth.sin(a0) * radius, su0, v0, r, g, b, alpha);
+        }
+    }
+
+    private static void drawAtlasCrystal(VertexConsumer vc, Matrix4f mat, float cx, float cy, float cz,
+                                         float radius, float rot, float r, float g, float b, float a) {
+        float[] bx = new float[4], bz = new float[4];
+        for (int i = 0; i < 4; i++) {
+            float ang = rot + i * (Mth.PI * 0.5F);
+            bx[i] = cx + Mth.cos(ang) * radius;
+            bz[i] = cz + Mth.sin(ang) * radius;
+        }
+        float topY = cy + radius * 1.4F;
+        float botY = cy - radius * 1.4F;
+        float u0 = tileU0(T_CRYSTAL_FACET), v0 = tileV0(T_CRYSTAL_FACET);
+        float u1 = tileU1(T_CRYSTAL_FACET), v1 = tileV1(T_CRYSTAL_FACET);
+        float um = (u0 + u1) * 0.5F;
+        for (int i = 0; i < 4; i++) {
+            int j = (i + 1) % 4;
+            float sh = (i % 2 == 0) ? 1.0F : 0.78F;
+            emitUV(vc, mat, bx[i], cy, bz[i], u0, v1, r * sh, g * sh, b * sh, a);
+            emitUV(vc, mat, bx[j], cy, bz[j], u1, v1, r * sh, g * sh, b * sh, a);
+            emitUV(vc, mat, cx, topY, cz, um, v0, r * sh, g * sh, b * sh, a);
+            emitUV(vc, mat, cx, topY, cz, um, v0, r * sh, g * sh, b * sh, a);
+            emitUV(vc, mat, bx[i], cy, bz[i], u0, v0, r * sh * 0.78F, g * sh * 0.78F, b * sh * 0.78F, a);
+            emitUV(vc, mat, bx[j], cy, bz[j], u1, v0, r * sh * 0.78F, g * sh * 0.78F, b * sh * 0.78F, a);
+            emitUV(vc, mat, cx, botY, cz, um, v1, r * sh * 0.78F, g * sh * 0.78F, b * sh * 0.78F, a);
+            emitUV(vc, mat, cx, botY, cz, um, v1, r * sh * 0.78F, g * sh * 0.78F, b * sh * 0.78F, a);
+        }
+    }
+
+    /** 3D 符文锁魂锚桩（4 面削顶桩体 + 旋转基阵 + 顶部锚晶）。 */
+    private static void drawAnchorPylon(VertexConsumer vc, Matrix4f mat, float cx, float baseY, float cz,
+                                        float height, float time, float r, float g, float b, float alpha) {
+        drawAtlasGroundTile(vc, mat, cx, baseY + 0.02F, cz, 0.92F, time * 0.05F, T_RUNE_RING, r, g, b, alpha * 0.78F);
+        float wBot = 0.34F, wTop = 0.22F;
+        float u0 = tileU0(T_ANCHOR_PYLON), v0 = tileV0(T_ANCHOR_PYLON);
+        float u1 = tileU1(T_ANCHOR_PYLON), v1 = tileV1(T_ANCHOR_PYLON);
+        float[] angs = {0.0F, Mth.PI * 0.5F, Mth.PI, Mth.PI * 1.5F};
+        for (int i = 0; i < 4; i++) {
+            float a0 = angs[i] + 0.785F;
+            float a1 = angs[(i + 1) % 4] + 0.785F;
+            float sh = (i % 2 == 0) ? 1.0F : 0.78F;
+            emitUV(vc, mat, cx + Mth.cos(a0) * wBot, baseY, cz + Mth.sin(a0) * wBot, u0, v1, r * sh, g * sh, b * sh, alpha);
+            emitUV(vc, mat, cx + Mth.cos(a1) * wBot, baseY, cz + Mth.sin(a1) * wBot, u1, v1, r * sh, g * sh, b * sh, alpha);
+            emitUV(vc, mat, cx + Mth.cos(a1) * wTop, baseY + height, cz + Mth.sin(a1) * wTop, u1, v0, r * sh, g * sh, b * sh, alpha);
+            emitUV(vc, mat, cx + Mth.cos(a0) * wTop, baseY + height, cz + Mth.sin(a0) * wTop, u0, v0, r * sh, g * sh, b * sh, alpha);
+        }
+        drawAtlasCrystal(vc, mat, cx, baseY + height + 0.28F, cz, 0.24F, time * 0.14F, r, g, b, alpha);
+    }
+
+    /**
+     * V3.3 360° 无死角双正交交错 3D 镂空锻造符文锁链（两道 90° 正交且相位错开半节的连续单面链带）。
+     */
+    private static void drawForgedChain(VertexConsumer vc, Matrix4f mat,
+                                        float x0, float y0, float z0, float x1, float y1, float z1,
+                                        float halfW, float linkLen, float arcY, float time, int seed,
+                                        float r, float g, float b, float alphaScale) {
+        float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+        float dist = Math.max(0.1F, Mth.sqrt(dx * dx + dy * dy + dz * dz));
+        float ux = dx / dist, uy = dy / dist, uz = dz / dist;
+        // 构造正交双翼向量（s1, s2），A/B 双带严格正交 90° 且零共面 Z-fighting
+        float rx = -uz, rz = ux;
+        float rLen = Mth.sqrt(rx * rx + rz * rz);
+        float s1x, s1y, s1z;
+        if (rLen < 0.001F) {
+            s1x = 1.0F; s1y = 0.0F; s1z = 0.0F;
+        } else {
+            s1x = rx / rLen; s1y = 0.0F; s1z = rz / rLen;
+        }
+        float s2x = uy * s1z - uz * s1y;
+        float s2y = uz * s1x - ux * s1z;
+        float s2z = ux * s1y - uy * s1x;
+
+        int links = Math.max(3, Math.round(dist / Math.max(0.45F, linkLen)));
+        float u0 = tileU0(T_FORGED_CHAIN), v0 = tileV0(T_FORGED_CHAIN);
+        float u1 = tileU1(T_FORGED_CHAIN), v1 = tileV1(T_FORGED_CHAIN);
+
+        // A 带（法翼 s1，完整链节 0..links-1）
+        float wx1 = s1x * halfW, wy1 = s1y * halfW, wz1 = s1z * halfW;
+        for (int k = 0; k < links; k++) {
+            float t0 = k / (float) links;
+            float t1 = (k + 1) / (float) links;
+            float ax = Mth.lerp(t0, x0, x1), ay = Mth.lerp(t0, y0, y1) + Mth.sin(t0 * Mth.PI) * arcY, az = Mth.lerp(t0, z0, z1);
+            float bx = Mth.lerp(t1, x0, x1), by = Mth.lerp(t1, y0, y1) + Mth.sin(t1 * Mth.PI) * arcY, bz = Mth.lerp(t1, z0, z1);
+            float pulse = 0.84F + 0.16F * Mth.sin(t0 * 9.0F - time * 0.28F + seed);
+            float cr = Math.min(1.0F, r * pulse), cg = Math.min(1.0F, g * pulse), cb = Math.min(1.0F, b * pulse);
+            emitUV(vc, mat, ax - wx1, ay - wy1, az - wz1, u0, v0, cr, cg, cb, alphaScale);
+            emitUV(vc, mat, ax + wx1, ay + wy1, az + wz1, u1, v0, cr, cg, cb, alphaScale);
+            emitUV(vc, mat, bx + wx1, by + wy1, bz + wz1, u1, v1, cr, cg, cb, alphaScale);
+            emitUV(vc, mat, bx - wx1, by - wy1, bz - wz1, u0, v1, cr, cg, cb, alphaScale);
+        }
+
+        // B 带（法翼 s2，与 A 带正交 90° 且相位错开 +0.5 节，端头按比例精确裁切 UV）
+        float wx2 = s2x * halfW, wy2 = s2y * halfW, wz2 = s2z * halfW;
+        for (int k = 0; k <= links; k++) {
+            float raw0 = (k - 0.5F) / (float) links;
+            float raw1 = (k + 0.5F) / (float) links;
+            float t0 = Math.max(0.0F, raw0);
+            float t1 = Math.min(1.0F, raw1);
+            if (t1 <= t0 + 1.0E-4F) continue;
+            float vA = Mth.lerp((t0 - raw0) / (raw1 - raw0), v0, v1);
+            float vB = Mth.lerp((t1 - raw0) / (raw1 - raw0), v0, v1);
+            float ax = Mth.lerp(t0, x0, x1), ay = Mth.lerp(t0, y0, y1) + Mth.sin(t0 * Mth.PI) * arcY, az = Mth.lerp(t0, z0, z1);
+            float bx = Mth.lerp(t1, x0, x1), by = Mth.lerp(t1, y0, y1) + Mth.sin(t1 * Mth.PI) * arcY, bz = Mth.lerp(t1, z0, z1);
+            float pulse = 0.80F + 0.20F * Mth.sin(t0 * 9.0F - time * 0.28F + seed + 1.57F);
+            float cr = Math.min(1.0F, r * pulse), cg = Math.min(1.0F, g * pulse), cb = Math.min(1.0F, b * pulse);
+            emitUV(vc, mat, ax - wx2, ay - wy2, az - wz2, u0, vA, cr, cg, cb, alphaScale);
+            emitUV(vc, mat, ax + wx2, ay + wy2, az + wz2, u1, vA, cr, cg, cb, alphaScale);
+            emitUV(vc, mat, bx + wx2, by + wy2, bz + wz2, u1, vB, cr, cg, cb, alphaScale);
+            emitUV(vc, mat, bx - wx2, by - wy2, bz - wz2, u0, vB, cr, cg, cb, alphaScale);
+        }
     }
 
     @Override

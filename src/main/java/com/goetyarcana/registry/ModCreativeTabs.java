@@ -68,6 +68,7 @@ public final class ModCreativeTabs {
         output.accept(ModItems.DREAM_MANTA_SPAWN_EGG.get());
         output.accept(ModItems.SOUL_RIFT_KEY.get());
         output.accept(ModItems.SOUL_WAYFINDER.get());
+        output.accept(ModItems.OMNIFORGE_RITE_SIGIL.get());
         output.accept(ModItems.SHRIEK_ALTAR.get());
         output.accept(ModItems.SHRIEK_PILLAR.get());
         output.accept(ModItems.SHRIEK_BRAZIER.get());

@@ -5,6 +5,7 @@ import com.goetyarcana.arena.DreamArenaManager;
 import com.goetyarcana.arena.DreamArenaSession;
 import com.goetyarcana.registry.ModDimensions;
 import com.goetyarcana.registry.ModEntities;
+import com.goetyarcana.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -13,7 +14,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -53,6 +53,7 @@ public final class OmniforgeRevenantEntity extends Monster {
     private int instance = -1, elapsed, sequence, cooldown, nextColumn;
     private float snapshotMaxHealth = 1500, realHealth = 1500, adaptiveDr;
     private long hardInvulnUntilTick;
+    private long lastLawBreakTick = Long.MIN_VALUE;
     private boolean initialized, banishFinished, devForcePurge;
     private int columnMask, pendingPhase, absentTicks;
     private long retrackAt = -1;
@@ -199,7 +200,7 @@ public final class OmniforgeRevenantEntity extends Monster {
         if (!(buff != null && buff.until > now && (buff.mask & mask) != 0) && !OmniforgeLaws.matches(source, attacker, mask)) {
             if (hints.getOrDefault(attacker.getUUID(), 0L) <= now) {
                 hints.put(attacker.getUUID(), now + 15);
-                playSound(SoundEvents.ANVIL_LAND, .35F, 1.9F);
+                playSound(ModSounds.OMNIFORGE_LAW_REJECT.get(), .65F, 1);
                 arena().sendParticles(new DustParticleOptions(new Vector3f(.6F,.45F,.7F), 1.6F),
                         getX(),getY()+2,getZ(),22,.8,1,.8,.05);
                 if (attacker instanceof ServerPlayer p)
@@ -212,7 +213,7 @@ public final class OmniforgeRevenantEntity extends Monster {
         if (realHealth >= before) return false;
         hardInvulnUntilTick = now + 14;
         adaptiveDr = Math.min(.62F, adaptiveDr + .09F);
-        playSound(SoundEvents.AMETHYST_BLOCK_BREAK, 1, .6F);
+        playLawBreak();
         arena().sendParticles(ParticleTypes.CRIT, getX(), getY()+2, getZ(), 12, .6, 1, .6, .1);
         if (realHealth <= OmniforgeLaws.floor(snapshotMaxHealth, phase())) {
             if (phase() == 8) banish();
@@ -279,18 +280,26 @@ public final class OmniforgeRevenantEntity extends Monster {
         chunks.addEntity(this);
     }
 
+    // A single hit can also interrupt a heavy cast. Play the shatter only once.
+    void playLawBreak() {
+        long now = level().getGameTime();
+        if (lastLawBreakTick == now) return;
+        lastLawBreakTick = now;
+        playSound(ModSounds.OMNIFORGE_LAW_BREAK.get(), 1, 1);
+    }
+
     void stagger() { stagger(45); }
 
     void stagger(int duration) {
         adaptiveDr = 0;
         resetAction(duration);
-        playSound(SoundEvents.SHIELD_BREAK, 1, .7F);
+        playLawBreak();
         arena().sendParticles(ParticleTypes.END_ROD, getX(), getY()+2, getZ(), 45, 1, 1, 1, .2);
     }
 
     void backlash() {
         arena().sendParticles(ParticleTypes.SOUL_FIRE_FLAME, getX(),getY()+1,getZ(),90,1,1,1,.18);
-        playSound(SoundEvents.GENERIC_EXPLODE,1.5F,.65F);
+        playSound(ModSounds.OMNIFORGE_IMPACT_CATACLYSM.get(), 1, 1);
         stagger(80);
     }
 
@@ -306,7 +315,6 @@ public final class OmniforgeRevenantEntity extends Monster {
         entityData.set(COLUMN, Optional.empty());
         buffs.clear();
         resetAction(22);
-        playSound(SoundEvents.BEACON_AMBIENT, 2, .55F);
         publish();
         return true;
     }
@@ -325,8 +333,7 @@ public final class OmniforgeRevenantEntity extends Monster {
         if (ritual && (phase() == 4 || phase() == 7))
             DreamArenaSession.get(arena()).checkpoint(instance, phase());
         for (ServerPlayer p : players()) OmniforgeLaws.replenish(p);
-        playSound(SoundEvents.WARDEN_ROAR, 2, .85F);
-        playSound(SoundEvents.ANVIL_BREAK, 2, .7F);
+        playSound(ModSounds.OMNIFORGE_PHASE_SHIFT.get(), 1, 1);
         refreshTheme();
     }
 
@@ -346,8 +353,7 @@ public final class OmniforgeRevenantEntity extends Monster {
         var center = slot().stage().spawn(instance);
         teleportTo(center.x, center.y, center.z);
         for (ServerPlayer player : players()) player.clearFire();
-        playSound(SoundEvents.CHAIN_PLACE, 2.0F, .65F);
-        playSound(SoundEvents.BEACON_DEACTIVATE, 2, .5F);
+        playSound(ModSounds.OMNIFORGE_BANISH_CHAIN.get(), 1, 1);
         refreshTheme();
         publish();
     }
@@ -404,7 +410,7 @@ public final class OmniforgeRevenantEntity extends Monster {
             if (state() == BANISHING) {
                 if (elapsed >= 140) {
                     arena().sendParticles(ParticleTypes.END_ROD, getX(), getY()+5, getZ(), 300, 3, 3, 3, .4);
-                    playSound(SoundEvents.END_PORTAL_SPAWN, 1, .75F);
+                    playSound(ModSounds.OMNIFORGE_BANISH_FINALE.get(), 1, 1);
                     if (ritual) {
                         DreamArenaSession.get(arena()).checkpoint(instance, 0);
                         spawnAtLocation(Items.NETHER_STAR);
@@ -417,11 +423,10 @@ public final class OmniforgeRevenantEntity extends Monster {
             } else if (elapsed >= (state() == INTRO ? 160 : 90)) {
                 if (state() == INTRO) {
                     snapshot();
-                    playSound(SoundEvents.BEACON_ACTIVATE, 2, .85F);
                 } else {
-                    playSound(SoundEvents.END_PORTAL_SPAWN, 1.6F, 1.3F);
                     particleRing(36, .85, .35, .39);
                 }
+                playSound(ModSounds.OMNIFORGE_BANISH_FINALE.get(), .65F, 1);
                 entityData.set(DATA_STATE, COMBAT);
                 elapsed = 0;
                 resetAction(22);
@@ -448,13 +453,11 @@ public final class OmniforgeRevenantEntity extends Monster {
 
     private void ritualEffects() {
         if (state() == INTRO) {
-            if (elapsed == 1) playSound(SoundEvents.LIGHTNING_BOLT_THUNDER, 1.2F, .7F);
+            if (elapsed == 1) playSound(ModSounds.OMNIFORGE_INTRO.get(), 1, 1);
             if (elapsed == 118) {
-                playSound(SoundEvents.WARDEN_ROAR, 2, .75F);
                 particleRing(72, 1, .2, .8);
             }
             if (elapsed <= 115 && elapsed % 12 == 0) {
-                playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 2F, .6F + elapsed * .011F);
                 particleRing(20, 10, .25, -.42);
             }
         } else if (state() == TRANSITION) {
@@ -463,13 +466,10 @@ public final class OmniforgeRevenantEntity extends Monster {
             if (elapsed == 45) foldStage();
             if (elapsed % 4 == 0) particleRing(32, Math.abs(elapsed-45)*.65, .35, elapsed < 45 ? -.25 : .25);
         } else if (state() == BANISHING) {
-            if (elapsed == 40 || elapsed == 80 || elapsed == 115) {
-                playSound(SoundEvents.CHAIN_PLACE, 2F, .7F + elapsed * .008F);
-                playSound(SoundEvents.ANVIL_USE, .8F, .55F + elapsed * .006F);
-            }
+            if (elapsed == 40 || elapsed == 80 || elapsed == 115)
+                playSound(ModSounds.OMNIFORGE_BANISH_CHAIN.get(), .75F, 1);
             if (elapsed >= 120 && elapsed <= 138 && elapsed % 2 == 0) {
                 float progress = (elapsed - 120) / 18F;
-                playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.7F, 1F + progress);
                 particleRing(10, 3.5 - 3 * progress, 5.0, -.29 + .25 * progress);
             }
         }
@@ -503,8 +503,7 @@ public final class OmniforgeRevenantEntity extends Monster {
             entityData.set(AIM, BlockPos.containing(point.x, center.y, point.z));
             entityData.set(DATA_ATTACK_ID, move.id);
             entityData.set(DATA_ATTACK_TICK, 0);
-            playSound(move.heavy ? SoundEvents.WARDEN_SONIC_CHARGE : SoundEvents.EVOKER_PREPARE_ATTACK,
-                    2.5F, move.heavy ? .8F : 1.35F);
+            playSound(move.heavy ? ModSounds.OMNIFORGE_CAST_HEAVY.get() : ModSounds.OMNIFORGE_CAST_LIGHT.get(), 1, 1);
             return;
         }
         entityData.set(DATA_ATTACK_TICK, actionTick() + 1);
@@ -513,8 +512,8 @@ public final class OmniforgeRevenantEntity extends Monster {
         encounter.field(move, aim(), frame, zones, contenders);
         if (!move.pulse(frame)) return;
         if (frame == 0) {
-            playSound(move.heavy ? SoundEvents.WARDEN_SONIC_BOOM : SoundEvents.TRIDENT_HIT_GROUND, 2, .8F);
             if (!encounter.cast(move, aim(), target)) return;
+            playSound(move.heavy ? ModSounds.OMNIFORGE_IMPACT_CATACLYSM.get() : ModSounds.OMNIFORGE_IMPACT_ARCANE.get(), 1, 1);
         }
         for (var zone : zones) {
             Vec3 at = zone.center();
@@ -568,7 +567,7 @@ public final class OmniforgeRevenantEntity extends Monster {
             columnMask = Integer.lowestOneBit(mask);
             if (Integer.bitCount(mask) > 1 && random.nextBoolean()) columnMask = Integer.highestOneBit(mask);
             entityData.set(DATA_COLUMN_MASK, columnMask);
-            playSound(SoundEvents.BEACON_ACTIVATE, 1.6F, 1.4F);
+            playSound(ModSounds.OMNIFORGE_RESONANCE_CLAIM.get(), 1, 1);
         }
         BlockPos column = column().orElse(null);
         if (column == null) return;

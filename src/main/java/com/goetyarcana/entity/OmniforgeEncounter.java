@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.*;
-import net.minecraft.sounds.SoundEvents;
+import com.goetyarcana.registry.ModSounds;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.raid.Raider;
@@ -64,7 +64,7 @@ final class OmniforgeEncounter {
             removeBlock(pos);
         } else if (type == Blocks.AMETHYST_BLOCK) clearBlocks();
         else return false;
-        boss.playSound(SoundEvents.AMETHYST_BLOCK_BREAK,2,.7F);
+        boss.playLawBreak();
         return true;
     }
 
@@ -174,7 +174,7 @@ final class OmniforgeEncounter {
     }
 
     private void squad(Vec3 aim, ServerPlayer target) {
-        boss.playSound(SoundEvents.RAID_HORN.value(),2,1);
+        boss.playSound(ModSounds.OMNIFORGE_SIGIL_INVOKE.get(), 1, 1);
         // Slot zero is the leader. Only a fresh squad can roll the Vizier.
         int occupied = 0;
         if (guarded()) {

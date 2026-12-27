@@ -1,0 +1,39 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": {
+    "item": "minecraft:echo_shard"
+  },
+  "craftType": "magic",
+  "soulCost": 500,
+  "duration": 20,
+  "ingredients": [
+    {
+      "item": "goetyarcana:void_alloy_ingot"
+    },
+    {
+      "item": "goetyarcana:void_alloy_ingot"
+    },
+    {
+      "item": "goetyarcana:soul_iron_ingot"
+    },
+    {
+      "item": "goetyarcana:soul_iron_ingot"
+    },
+    {
+      "item": "goetyarcana:dream_bloom"
+    },
+    {
+      "item": "goetyarcana:dream_bloom"
+    },
+    {
+      "item": "minecraft:crying_obsidian"
+    },
+    {
+      "item": "minecraft:amethyst_shard"
+    }
+  ],
+  "result": {
+    "item": "goetyarcana:omniforge_rite_sigil"
+  }
+}

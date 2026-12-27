@@ -3,7 +3,12 @@ package com.goetyarcana.client.fx;
 import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.entity.OmniforgeRevenantEntity;
 import com.goetyarcana.registry.ModDimensions;
+import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.AABB;
+import net.minecraftforge.registries.ForgeRegistries;
 import java.util.List;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -119,6 +124,30 @@ public final class DreamArenaSkyFX {
                 rgb(0x64F2FF), rgb(0x9CB2FF),
                 rgb(0xDDF8FF), rgb(0x78F4FF)
         ));
+        // 6. V4.1 冥骨圣陵台（P2：幽绿冥雾 + 苍白骨月）
+        register(new SkyTheme(
+                "NECRO_CRYPT", false, CELESTIAL_MOON,
+                rgb(0x1D3B38), rgb(0x122628), rgb(0x081418), rgb(0x050C0E), rgb(0x183430),
+                rgb(0x1D3B38), rgb(0x122628), rgb(0x081418),
+                rgb(0x5CF2A6), rgb(0xA8E8DA),
+                rgb(0xDCFFF0), rgb(0x68F4AE)
+        ));
+        // 7. V4.1 盘根星占古坛（P4：古林靛紫 + 毒翠紫晶极光）
+        register(new SkyTheme(
+                "WILD_ORACLE", false, CELESTIAL_MOON,
+                rgb(0x2A3E36), rgb(0x1D2234), rgb(0x100B22), rgb(0x080612), rgb(0x243430),
+                rgb(0x2A3E36), rgb(0x1D2234), rgb(0x100B22),
+                rgb(0x78EC6E), rgb(0xCC86FF),
+                rgb(0xE6FFDC), rgb(0xB878FF)
+        ));
+        // 8. V4.1 万法终末圣穹（P8：双极终末苍穹 + 鎏金星紫天裂）
+        register(new SkyTheme(
+                "APOTHEOSIS_ECLIPSE", true, CELESTIAL_RIFT,
+                rgb(0x2B4678), rgb(0x1A2852), rgb(0x0C1028), rgb(0x080614), rgb(0x362C58),
+                rgb(0x7A3C66), rgb(0x4A2248), rgb(0x1C0C24),
+                rgb(0xFFD678), rgb(0xC87EFF),
+                rgb(0xFFF6D6), rgb(0xFFE088)
+        ));
     }
 
     private static final SkyTheme DEFAULT_THEME = THEMES.get("PALE_MOON");
@@ -146,6 +175,8 @@ public final class DreamArenaSkyFX {
     private static float moonWeight = 1.0F;
     private static float riftWeight = 0.0F;
     private static float eclipseWeight = 0.0F;
+    private static ArenaBossMusicInstance arenaBgm = null;
+    private static String arenaBgmKey = "";
 
     private DreamArenaSkyFX() {}
 
@@ -190,6 +221,7 @@ public final class DreamArenaSkyFX {
         activeAlpha = Mth.lerp(0.14F, activeAlpha, targetAlpha);
         if (Math.abs(activeAlpha - targetAlpha) < 0.005F) activeAlpha = targetAlpha;
 
+        tickArenaBgm(Minecraft.getInstance(), inArena);
         if (!inArena) {
             maxSeenTransition = 20;
             return;
@@ -618,6 +650,63 @@ public final class DreamArenaSkyFX {
         }
     }
 
+
+    private static void tickArenaBgm(Minecraft mc, boolean inArena) {
+        if (mc.level == null || mc.player == null) {
+            if (arenaBgm != null) { arenaBgm.stopImmediately(); arenaBgm = null; arenaBgmKey = ""; }
+            return;
+        }
+        if (mc.isPaused()) return;
+        String desired = "";
+        if (inArena) {
+            if (clientTick % 40L == 0L) mc.getMusicManager().stopPlaying();
+            AABB box = mc.player.getBoundingBox().inflate(96.0D);
+            List<OmniforgeRevenantEntity> list = mc.level.getEntitiesOfClass(
+                    OmniforgeRevenantEntity.class, box, e -> e.isAlive() && !e.isRemoved());
+            if (!list.isEmpty()) {
+                OmniforgeRevenantEntity boss = list.get(0);
+                int st = boss.state();
+                if (st != OmniforgeRevenantEntity.BANISHING) {
+                    int p = boss.phase();
+                    desired = p >= 7 ? "omniforge_bgm_act3" : (p >= 4 ? "omniforge_bgm_act2" : "omniforge_bgm_act1");
+                }
+            }
+        }
+        if (desired.isEmpty()) {
+            if (arenaBgm != null) { arenaBgm.setTargetVolume(0.0F); if (arenaBgm.isStopped()) { arenaBgm = null; arenaBgmKey = ""; } }
+            return;
+        }
+        if (!desired.equals(arenaBgmKey) || arenaBgm == null || arenaBgm.isStopped()) {
+            if (arenaBgm != null) arenaBgm.setTargetVolume(0.0F);
+            SoundEvent se = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation(GoetyArcanaMod.MOD_ID, desired));
+            if (se == null) return;
+            arenaBgmKey = desired;
+            arenaBgm = new ArenaBossMusicInstance(se);
+            arenaBgm.setTargetVolume(desired.endsWith("act3") ? 0.68F : (desired.endsWith("act2") ? 0.64F : 0.62F));
+            mc.getSoundManager().play(arenaBgm);
+        } else {
+            arenaBgm.setTargetVolume(desired.endsWith("act3") ? 0.68F : (desired.endsWith("act2") ? 0.64F : 0.62F));
+        }
+    }
+
+    private static final class ArenaBossMusicInstance extends AbstractTickableSoundInstance {
+        private float targetVolume = 0.0F;
+        ArenaBossMusicInstance(SoundEvent event) {
+            super(event, SoundSource.MUSIC, SoundInstance.createUnseededRandom());
+            this.looping = true;
+            this.delay = 0;
+            this.volume = 0.01F;
+            this.pitch = 1.0F;
+            this.relative = true;
+            this.attenuation = SoundInstance.Attenuation.NONE;
+        }
+        void setTargetVolume(float v) { this.targetVolume = v; }
+        void stopImmediately() { this.stop(); }
+        @Override public void tick() {
+            this.volume = Mth.lerp(0.05F, this.volume, this.targetVolume);
+            if (this.targetVolume <= 0.001F && this.volume < 0.015F) this.stop();
+        }
+    }
 
     // ==========================================================================
     //  开场/无缝转场/放逐期间极度克制的低频微震屏（严格限幅 <= 1.4 度，零晕眩）
