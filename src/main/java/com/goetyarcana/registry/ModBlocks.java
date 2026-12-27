@@ -23,6 +23,31 @@ public final class ModBlocks {
     public static final DeferredRegister<Block> BLOCKS =
             DeferredRegister.create(ForgeRegistries.BLOCKS, GoetyArcanaMod.MOD_ID);
 
+    // Temporary arena obstacles, deliberately without item forms.
+    public static final RegistryObject<Block> OMNIFORGE_GEO_WALL = BLOCKS.register("omniforge_geo_wall",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PURPLE).strength(-1.0F, 3600000.0F)
+                    .sound(SoundType.AMETHYST_CLUSTER).noOcclusion()
+                    .lightLevel(s -> 5).isViewBlocking((s, l, p) -> true)));
+
+    public static final RegistryObject<Block> OMNIFORGE_GEO_CORE = BLOCKS.register("omniforge_geo_core",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_MAGENTA).strength(-1.0F, 3600000.0F)
+                    .sound(SoundType.AMETHYST).noOcclusion()
+                    .lightLevel(s -> 12).isViewBlocking((s, l, p) -> false)));
+
+    public static final RegistryObject<Block> OMNIFORGE_RIME_PILLAR = BLOCKS.register("omniforge_rime_pillar",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.ICE).strength(-1.0F, 3600000.0F)
+                    .sound(SoundType.GLASS).noOcclusion()
+                    .lightLevel(s -> 6).isViewBlocking((s, l, p) -> false)));
+
+    public static final RegistryObject<Block> OMNIFORGE_SOUL_TOMB = BLOCKS.register("omniforge_soul_tomb",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK).strength(-1.0F, 3600000.0F)
+                    .sound(SoundType.DEEPSLATE).noOcclusion()
+                    .lightLevel(s -> 7).isViewBlocking((s, l, p) -> false)));
+
     public static final RegistryObject<Block> SANCTUM_BARRIER = BLOCKS.register("sanctum_barrier",
             () -> new com.goetyarcana.block.SanctumBarrierBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_PURPLE)

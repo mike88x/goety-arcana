@@ -178,7 +178,7 @@ public final class ModSounds {
 
     public static final RegistryObject<SoundEvent> DREAM_GAZER_TAPE_STATIC = register("dream_gazer_tape_static");
 
-    // Omniforge Revenant — combat cues and three streamed music acts.
+    // Omniforge Revenant — combat cues, four acts and a one-shot coda.
     public static final RegistryObject<SoundEvent> OMNIFORGE_INTRO = register("omniforge_intro");
     public static final RegistryObject<SoundEvent> OMNIFORGE_PHASE_SHIFT = register("omniforge_phase_shift");
     public static final RegistryObject<SoundEvent> OMNIFORGE_BANISH_CHAIN = register("omniforge_banish_chain");
@@ -194,6 +194,8 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> OMNIFORGE_BGM_ACT1 = register("omniforge_bgm_act1");
     public static final RegistryObject<SoundEvent> OMNIFORGE_BGM_ACT2 = register("omniforge_bgm_act2");
     public static final RegistryObject<SoundEvent> OMNIFORGE_BGM_ACT3 = register("omniforge_bgm_act3");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_BGM_ACT4 = register("omniforge_bgm_act4");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_BGM_BANISH = register("omniforge_bgm_banish");
 
     private ModSounds() {
     }

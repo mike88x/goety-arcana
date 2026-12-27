@@ -1010,7 +1010,7 @@
       {
         "name": "goetyarcana:omniforge/omniforge_bgm_act1",
         "stream": true,
-        "volume": 0.62
+        "volume": 0.92
       }
     ]
   },
@@ -1020,7 +1020,7 @@
       {
         "name": "goetyarcana:omniforge/omniforge_bgm_act2",
         "stream": true,
-        "volume": 0.64
+        "volume": 0.96
       }
     ]
   },
@@ -1030,7 +1030,27 @@
       {
         "name": "goetyarcana:omniforge/omniforge_bgm_act3",
         "stream": true,
-        "volume": 0.68
+        "volume": 0.98
+      }
+    ]
+  },
+  "omniforge_bgm_act4": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "goetyarcana:omniforge/omniforge_bgm_act4",
+        "stream": true,
+        "volume": 1.0
+      }
+    ]
+  },
+  "omniforge_bgm_banish": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "goetyarcana:omniforge/omniforge_bgm_banish",
+        "stream": true,
+        "volume": 0.9
       }
     ]
   }

@@ -86,7 +86,16 @@ public final class OmniforgeLaws {
     }
 
     public static String stage(int phase) {
-        return phase >= 5 && phase < 8 ? "frost_inferno" : "pale_moon";
+        return switch (phase) {
+            case 2 -> "necropolis_crypt";
+            case 3 -> "illager_masque";
+            case 4 -> "wild_oracle";
+            case 5 -> "frost_inferno";
+            case 6 -> "storm_tempest";
+            case 7 -> "abyss_void";
+            case 8 -> "omniforge_apotheosis";
+            default -> "pale_moon";
+        };
     }
 
     static Component types(int mask) {

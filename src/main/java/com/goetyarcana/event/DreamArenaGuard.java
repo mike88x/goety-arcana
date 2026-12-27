@@ -146,6 +146,17 @@ public final class DreamArenaGuard {
             DreamArenaManager.rescue(p, stage, index, true);
     }
 
+    @SubscribeEvent public static void onCameoTracked(PlayerEvent.StartTracking event) {
+        Entity guest = event.getTarget();
+        if (!(event.getEntity() instanceof ServerPlayer player) || !arena(guest.level())
+                || !guest.getPersistentData().getBoolean(DreamArenaManager.TEMPORARY)) return;
+        var id = ForgeRegistries.ENTITY_TYPES.getKey(guest.getType());
+        if (id == null || !"goety".equals(id.getNamespace())) return;
+        // Goety 2.5.61.1 re-enables visibility in AI. Its callback only unsubscribes the
+        // viewer from bossInfo, including pending viewers, without untracking the entity.
+        if ("vizier".equals(id.getPath()) || "apostle".equals(id.getPath())) guest.stopSeenByPlayer(player);
+    }
+
     @SubscribeEvent public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer p && arena(p.level())) {
             var data = DreamArenaSession.get(p.serverLevel());

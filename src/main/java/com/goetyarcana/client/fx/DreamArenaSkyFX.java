@@ -658,6 +658,8 @@ public final class DreamArenaSkyFX {
         }
         if (mc.isPaused()) return;
         String desired = "";
+        boolean oneShot = false;
+        float desiredVol = 0.92F;
         if (inArena) {
             if (clientTick % 40L == 0L) mc.getMusicManager().stopPlaying();
             AABB box = mc.player.getBoundingBox().inflate(96.0D);
@@ -666,36 +668,70 @@ public final class DreamArenaSkyFX {
             if (!list.isEmpty()) {
                 OmniforgeRevenantEntity boss = list.get(0);
                 int st = boss.state();
-                if (st != OmniforgeRevenantEntity.BANISHING) {
+                if (st == OmniforgeRevenantEntity.BANISHING) {
+                    desired = "omniforge_bgm_banish";
+                    oneShot = true;
+                    desiredVol = 0.90F;
+                } else {
                     int p = boss.phase();
-                    desired = p >= 7 ? "omniforge_bgm_act3" : (p >= 4 ? "omniforge_bgm_act2" : "omniforge_bgm_act1");
+                    if (p >= 8) {
+                        boolean hasAct4 = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation(GoetyArcanaMod.MOD_ID, "omniforge_bgm_act4")) != null;
+                        desired = hasAct4 ? "omniforge_bgm_act4" : "omniforge_bgm_act3";
+                        desiredVol = 1.00F;
+                    } else if (p >= 6) {
+                        desired = "omniforge_bgm_act3";
+                        desiredVol = 0.98F;
+                    } else if (p >= 4) {
+                        desired = "omniforge_bgm_act2";
+                        desiredVol = 0.96F;
+                    } else {
+                        desired = "omniforge_bgm_act1";
+                        desiredVol = 0.92F;
+                    }
                 }
             }
         }
         if (desired.isEmpty()) {
+            if (inArena && "omniforge_bgm_banish".equals(arenaBgmKey) && arenaBgm != null) {
+                boolean stillPlaying = !arenaBgm.isStopped()
+                        && arenaBgm.aliveTicks < 600
+                        && (arenaBgm.aliveTicks < 40 || mc.getSoundManager().isActive(arenaBgm));
+                if (stillPlaying) {
+                    arenaBgm.setTargetVolume(0.92F);
+                    return;
+                }
+                arenaBgm = null;
+                arenaBgmKey = "";
+                return;
+            }
             if (arenaBgm != null) { arenaBgm.setTargetVolume(0.0F); if (arenaBgm.isStopped()) { arenaBgm = null; arenaBgmKey = ""; } }
+            return;
+        }
+        if (oneShot && desired.equals(arenaBgmKey)) {
+            if (arenaBgm != null && !arenaBgm.isStopped()) arenaBgm.setTargetVolume(desiredVol);
             return;
         }
         if (!desired.equals(arenaBgmKey) || arenaBgm == null || arenaBgm.isStopped()) {
             if (arenaBgm != null) arenaBgm.setTargetVolume(0.0F);
             SoundEvent se = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation(GoetyArcanaMod.MOD_ID, desired));
-            if (se == null) return;
+            if (se == null) { arenaBgmKey = oneShot ? desired : ""; return; }
             arenaBgmKey = desired;
-            arenaBgm = new ArenaBossMusicInstance(se);
-            arenaBgm.setTargetVolume(desired.endsWith("act3") ? 0.68F : (desired.endsWith("act2") ? 0.64F : 0.62F));
+            arenaBgm = new ArenaBossMusicInstance(se, !oneShot);
+            arenaBgm.setTargetVolume(desiredVol);
             mc.getSoundManager().play(arenaBgm);
         } else {
-            arenaBgm.setTargetVolume(desired.endsWith("act3") ? 0.68F : (desired.endsWith("act2") ? 0.64F : 0.62F));
+            arenaBgm.setTargetVolume(desiredVol);
         }
     }
 
     private static final class ArenaBossMusicInstance extends AbstractTickableSoundInstance {
         private float targetVolume = 0.0F;
-        ArenaBossMusicInstance(SoundEvent event) {
+        int aliveTicks = 0;
+        ArenaBossMusicInstance(SoundEvent event, boolean loop) {
             super(event, SoundSource.MUSIC, SoundInstance.createUnseededRandom());
-            this.looping = true;
+            this.looping = loop;
             this.delay = 0;
-            this.volume = 0.01F;
+            this.volume = loop ? 0.62F : 0.82F;
             this.pitch = 1.0F;
             this.relative = true;
             this.attenuation = SoundInstance.Attenuation.NONE;
@@ -703,7 +739,9 @@ public final class DreamArenaSkyFX {
         void setTargetVolume(float v) { this.targetVolume = v; }
         void stopImmediately() { this.stop(); }
         @Override public void tick() {
-            this.volume = Mth.lerp(0.05F, this.volume, this.targetVolume);
+            this.aliveTicks++;
+            float rate = this.targetVolume > this.volume ? 0.24F : 0.06F;
+            this.volume = Mth.lerp(rate, this.volume, this.targetVolume);
             if (this.targetVolume <= 0.001F && this.volume < 0.015F) this.stop();
         }
     }
@@ -729,7 +767,13 @@ public final class DreamArenaSkyFX {
             else if (t >= 116.0F && t <= 144.0F) amp = Mth.sin((t - 116.0F) / 28.0F * (float) Math.PI) * 1.0F;
             else if (t >= 48.0F && t <= 60.0F) amp = Mth.sin((t - 48.0F) / 12.0F * (float) Math.PI) * 0.55F;
         } else if (st == OmniforgeRevenantEntity.TRANSITION) {
-            amp = 0.58F + 0.25F * Mth.sin(t * 0.45F);
+            if (t < 42.0F) {
+                amp = 0.14F + 0.42F * (t / 42.0F);
+            } else if (t <= 54.0F) {
+                amp = 0.55F + 0.65F * Mth.sin(((t - 42.0F) / 12.0F) * (float) Math.PI);
+            } else {
+                amp = 0.52F * Mth.clamp(1.0F - (t - 54.0F) / 36.0F, 0.0F, 1.0F);
+            }
         } else if (st == OmniforgeRevenantEntity.BANISHING) {
             if (t >= 118.0F) amp = Mth.clamp((t - 118.0F) / 16.0F, 0.0F, 1.0F) * 0.96F;
             else amp = 0.26F + 0.14F * Mth.sin(t * 0.35F);

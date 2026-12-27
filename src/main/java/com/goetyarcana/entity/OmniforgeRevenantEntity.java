@@ -107,13 +107,7 @@ public final class OmniforgeRevenantEntity extends Monster {
     public Optional<BlockPos> column() { return entityData.get(COLUMN); }
     public int columnMask() { return entityData.get(DATA_COLUMN_MASK); }
     public String skyTheme(String fallback) {
-        if (state() == BANISHING) return "BANISHING";
-        return switch (phase()) {
-            case 8 -> "BLOOD_ECLIPSE";
-            case 7 -> "VOID_SINGULARITY";
-            case 6 -> "STORM_ABYSS";
-            default -> fallback;
-        };
+        return state() == BANISHING ? "BANISHING" : fallback;
     }
 
     private ServerLevel arena() { return (ServerLevel) level(); }

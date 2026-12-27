@@ -37,10 +37,13 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
         int lastCombatPhase = 1;
         int lastRenderedPhase = -1;
         int lastState = -1;
-        int lastAttackId = 0;
+        float lastAttackId = 0;
         float morphElapsed = 0.0F;
         float recoveryTimer = 0.0F;
         int recoveryAtkId = 0;
+        float lastRealHp = -1.0F;
+        float lastAdaptiveDr = 0.0F;
+        float staggerTimer = 0.0F;
         boolean seeded = false;
 
         // 增量积分旋转角（彻底消除 ageInTicks * 变化速率 导致的暴跳抽搐）
@@ -60,16 +63,16 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
         float heraldTorsoX = 0.04F, heraldTorsoY = 0.0F;
         float heraldArmLX = -0.14F, heraldArmLZ = -0.10F, heraldArmRX = -0.18F, heraldArmRZ = 0.10F;
         float heraldHaloX = 0.0F;
-        float ossianTorsoX = 0.04F, ossianArmLX = -0.22F, ossianArmRX = -0.20F, ossianArmRZ = 0.12F;
-        float jesterTorsoY = 0.0F, jesterArmLX = -0.18F, jesterArmRX = -0.18F, jesterCrossZ = 0.0F;
-        float oracleTorsoX = 0.04F, oracleArmLX = -0.15F, oracleArmRX = -0.20F, oracleAntlersX = 0.0F;
+        float ossianTorsoX = 0.04F, ossianTorsoY = 0.0F, ossianArmLX = -0.22F, ossianArmLZ = -0.10F, ossianArmRX = -0.20F, ossianArmRZ = 0.12F;
+        float jesterTorsoX = 0.04F, jesterTorsoY = 0.0F, jesterArmLX = -0.18F, jesterArmLZ = -0.10F, jesterArmRX = -0.18F, jesterArmRZ = 0.10F, jesterCrossZ = 0.0F;
+        float oracleTorsoX = 0.04F, oracleTorsoY = 0.0F, oracleArmLX = -0.15F, oracleArmLZ = -0.10F, oracleArmRX = -0.20F, oracleArmRZ = 0.10F, oracleAntlersX = 0.0F;
         float rivenTorsoX = 0.06F, rivenTorsoY = 0.0F;
         float rivenArmLX = -0.28F, rivenArmLZ = -0.14F, rivenArmRX = -0.22F, rivenArmRZ = 0.14F;
         float rivenWingLY = -0.22F, rivenWingRY = 0.22F;
-        float tempestTorsoX = 0.05F, tempestArmLX = -0.20F, tempestArmRX = -0.20F;
+        float tempestTorsoX = 0.05F, tempestTorsoY = 0.0F, tempestArmLX = -0.20F, tempestArmLZ = -0.12F, tempestArmRX = -0.20F, tempestArmRZ = 0.12F;
         float tempestWingLY = -0.18F, tempestWingRY = 0.18F;
-        float abyssGateX = 0.0F, abyssTentLZ = 0.0F, abyssTentRZ = 0.0F;
-        float finalCoreX = 0.0F, finalRingX = 0.22F, finalLimbsZ = 0.0F, finalTendrilsX = 0.10F;
+        float abyssGateX = 0.0F, abyssGateY = 0.0F, abyssTentLZ = 0.0F, abyssTentRZ = 0.0F;
+        float finalCoreX = 0.0F, finalCoreY = 0.0F, finalRingX = 0.22F, finalLimbsZ = 0.0F, finalTendrilsX = 0.10F;
     }
 
     private static final Map<Integer, AnimState> ANIM_STATES = new ConcurrentHashMap<>();
@@ -1070,12 +1073,31 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
         }
         if (state == OmniforgeRevenantEntity.COMBAT && st.lastAttackId > 0 && curAtkId == 0) {
             st.recoveryTimer = 10.0F;
-            st.recoveryAtkId = st.lastAttackId;
+            st.recoveryAtkId = (int) st.lastAttackId;
         } else if (curAtkId > 0 || state != OmniforgeRevenantEntity.COMBAT) {
             st.recoveryTimer = 0.0F;
         } else if (st.recoveryTimer > 0.0F) {
             st.recoveryTimer = Math.max(0.0F, st.recoveryTimer - dt);
         }
+        // 纯客户端「破律踉跄」检测：监测 DATA_REAL_HP 骤降或动态减伤骤清
+        float curRealHp = entity.getEntityData().get(OmniforgeRevenantEntity.DATA_REAL_HP);
+        float maxHp = Math.max(1.0F, entity.getEntityData().get(OmniforgeRevenantEntity.DATA_MAX_HP));
+        float curAdaptiveDr = entity.getEntityData().get(OmniforgeRevenantEntity.DATA_ADAPTIVE_DR);
+        if (state == OmniforgeRevenantEntity.COMBAT && st.lastRenderedPhase == phase) {
+            boolean heavyHit = st.lastRealHp > 0.0F && (st.lastRealHp - curRealHp) >= maxHp * 0.015F;
+            boolean lawBroken = st.lastAdaptiveDr > 0.12F && curAdaptiveDr <= 0.001F && curAtkId == 0;
+            if (heavyHit || lawBroken) {
+                st.staggerTimer = 14.0F;
+            }
+        } else {
+            st.staggerTimer = 0.0F;
+        }
+        if (st.staggerTimer > 0.0F) {
+            st.staggerTimer = Math.max(0.0F, st.staggerTimer - dt);
+        }
+        st.lastRealHp = curRealHp;
+        st.lastAdaptiveDr = curAdaptiveDr;
+
         st.lastAttackId = curAtkId;
         st.lastState = state;
         st.lastRenderedPhase = phase;
@@ -1087,9 +1109,15 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
         float tHArmRX = -0.18F + Mth.sin(ageInTicks * 0.07F) * 0.08F, tHArmRZ = 0.10F;
         float tHHaloX = 0.0F;
 
-        float tOTorsoX = 0.04F, tOArmLX = -0.22F + Mth.sin(ageInTicks * 0.07F) * 0.08F, tOArmRX = -0.20F, tOArmRZ = 0.12F;
-        float tJTorsoY = Mth.sin(ageInTicks * 0.06F) * 0.08F, tJArmLX = -0.18F, tJArmRX = -0.18F, tJCrossZ = Mth.sin(ageInTicks * 0.05F) * 0.06F;
-        float tOrTorsoX = 0.04F, tOrArmLX = -0.15F, tOrArmRX = -0.20F + Mth.sin(ageInTicks * 0.07F) * 0.06F, tOrAntlersX = 0.0F;
+        float tOTorsoX = 0.04F, tOTorsoY = 0.0F;
+        float tOArmLX = -0.22F + Mth.sin(ageInTicks * 0.07F) * 0.08F, tOArmLZ = -0.10F;
+        float tOArmRX = -0.20F, tOArmRZ = 0.12F;
+        float tJTorsoX = 0.04F, tJTorsoY = Mth.sin(ageInTicks * 0.06F) * 0.08F;
+        float tJArmLX = -0.18F, tJArmLZ = -0.10F, tJArmRX = -0.18F, tJArmRZ = 0.10F;
+        float tJCrossZ = Mth.sin(ageInTicks * 0.05F) * 0.06F;
+        float tOrTorsoX = 0.04F, tOrTorsoY = 0.0F;
+        float tOrArmLX = -0.15F, tOrArmLZ = -0.10F, tOrArmRX = -0.20F + Mth.sin(ageInTicks * 0.07F) * 0.06F, tOrArmRZ = 0.10F;
+        float tOrAntlersX = 0.0F;
 
         float tRTorsoX = 0.06F, tRTorsoY = 0.0F;
         float tRArmLX = -0.28F + Mth.sin(ageInTicks * 0.08F) * 0.10F, tRArmLZ = -0.14F;
@@ -1097,12 +1125,13 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
         float tRWingLY = -0.22F - Mth.sin(ageInTicks * 0.09F) * 0.22F;
         float tRWingRY = 0.22F + Mth.sin(ageInTicks * 0.09F) * 0.22F;
 
-        float tTTorsoX = 0.05F, tTArmLX = -0.20F, tTArmRX = -0.20F;
+        float tTTorsoX = 0.05F, tTTorsoY = 0.0F;
+        float tTArmLX = -0.20F, tTArmLZ = -0.12F, tTArmRX = -0.20F, tTArmRZ = 0.12F;
         float tTWingLY = -0.18F - Mth.sin(ageInTicks * 0.11F) * 0.22F, tTWingRY = 0.18F + Mth.sin(ageInTicks * 0.11F) * 0.22F;
-        float tAGateX = Mth.sin(ageInTicks * 0.05F) * 0.06F;
+        float tAGateX = Mth.sin(ageInTicks * 0.05F) * 0.06F, tAGateY = 0.0F;
         float tATentLZ = Mth.sin(ageInTicks * 0.12F) * 0.14F, tATentRZ = -Mth.sin(ageInTicks * 0.12F) * 0.14F;
 
-        float tFCoreX = Mth.sin(ageInTicks * 0.05F) * 0.08F;
+        float tFCoreX = Mth.sin(ageInTicks * 0.05F) * 0.08F, tFCoreY = 0.0F;
         float tFRingX = 0.22F;
         float tFLimbsZ = Mth.sin(ageInTicks * 0.06F) * 0.08F;
         float tFTendrilsX = 0.10F + Mth.sin(ageInTicks * 0.16F) * 0.22F;
@@ -1120,18 +1149,34 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
         float banishSpeed = 0.12F;
         float blendRate = 0.42F;
 
-        // 2. 战斗三段式动作曲线（蓄力 -> 爆发释放 -> 惯性收招缓冲）
+        // 2. V4.6 战斗三段式 29/29 招完整专属动作库（全部联动 P8 form_final 骨骼）
         if (state == OmniforgeRevenantEntity.COMBAT && atk != null) {
             float p = Mth.clamp(smoothTick / (float) Math.max(1, atk.windup), 0.0F, 1.0F);
             float ease = easeInOutCubic(p);
             float snap = p > 0.78F ? Mth.sin((p - 0.78F) / 0.22F * (float) Math.PI) : 0.0F;
-            blendRate = p > 0.75F ? 0.85F : 0.56F;
+            blendRate = p > 0.75F ? 0.86F : 0.56F;
             switch (atk) {
                 case MOON_CUT -> {
                     tHArmRX = Mth.lerp(ease, -0.2F, -2.20F) + snap * 2.42F;
                     tHTorsoY = -ease * 0.50F + snap * 0.86F;
                     tHTorsoX = 0.04F + snap * 0.24F;
                     haloSpeed = 0.06F + ease * 0.14F;
+                    tJArmRX = -1.65F * ease + snap * 2.10F;
+                    tJArmLX = -1.35F * ease + snap * 1.65F;
+                    tJTorsoY = -ease * 0.42F + snap * 0.78F;
+                    tFCoreY = -ease * 0.36F + snap * 0.72F;
+                    tFRingX = 0.22F + ease * 0.58F - snap * 0.42F;
+                    ringSpeed = 0.06F + ease * 0.20F;
+                }
+                case DIAL -> {
+                    float sweep = p * (float) Math.PI * 1.5F;
+                    tHArmRX = -1.25F * ease;
+                    tHArmRZ = 0.28F + Mth.sin(sweep) * 0.55F * ease;
+                    tHTorsoY = Mth.sin(sweep * 0.5F) * 0.38F * ease;
+                    haloSpeed = 0.11F + ease * 0.18F;
+                    tFCoreY = Mth.sin(sweep * 0.5F) * 0.45F * ease;
+                    tFRingX = 0.22F + 0.36F * ease;
+                    ringSpeed = 0.14F + ease * 0.24F;
                 }
                 case CONSTELLATION -> {
                     tHArmLX = -ease * 1.68F;
@@ -1139,6 +1184,9 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
                     tHArmLZ = -0.46F * ease;
                     tHArmRZ = 0.46F * ease;
                     haloSpeed = 0.06F + ease * 0.28F;
+                    tOArmLX = -1.55F * ease;
+                    tOArmRX = -1.55F * ease;
+                    ossianSpeed = 0.08F + ease * 0.24F;
                     ringSpeed = 0.06F + ease * 0.30F;
                     tFLimbsZ = Mth.sin(ageInTicks * 0.35F) * 0.20F * ease;
                 }
@@ -1148,20 +1196,134 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
                     tHArmLX = -2.08F * ease;
                     tHArmRZ = 0.40F * ease;
                     tHArmLZ = -0.40F * ease;
+                    tHTorsoX = 0.04F - ease * 0.22F + snap * 0.46F;
                     tHHaloX = ease * 0.46F;
                     haloSpeed = 0.08F + ease * 0.34F;
+                    tFCoreX = -0.26F * ease + snap * 0.42F;
+                    tFRingX = 0.22F + ease * 0.88F;
+                    ringSpeed = 0.10F + ease * 0.32F;
+                }
+                case TOMBS -> {
+                    tOArmLX = -1.45F * ease + snap * 1.65F;
+                    tOArmRX = -1.45F * ease + snap * 1.65F;
+                    tOArmLZ = -0.44F * ease;
+                    tOArmRZ = 0.44F * ease;
+                    tOTorsoX = 0.04F + ease * 0.28F + snap * 0.18F;
+                    ossianSpeed = 0.06F + ease * 0.18F;
+                    tFCoreX = 0.22F * ease + snap * 0.16F;
+                    tFTendrilsX = 0.34F * ease;
+                }
+                case HARVEST -> {
+                    tOArmRX = -2.28F * ease + snap * 2.68F;
+                    tOArmLX = -0.95F * ease + snap * 1.15F;
+                    tOArmRZ = 0.46F * ease - snap * 0.56F;
+                    tOTorsoY = -ease * 0.58F + snap * 0.96F;
+                    tOTorsoX = 0.04F - ease * 0.16F + snap * 0.36F;
+                    ossianSpeed = 0.09F + ease * 0.30F;
+                    tFCoreY = -ease * 0.46F + snap * 0.86F;
+                    tFCoreX = 0.10F + snap * 0.32F;
+                    tFLimbsZ = -0.24F * ease + snap * 0.42F;
+                }
+                case HORN -> {
+                    tJArmLX = -1.96F * ease;
+                    tJArmRX = -1.96F * ease;
+                    tJArmLZ = -0.34F * ease;
+                    tJArmRZ = 0.34F * ease;
+                    tJTorsoX = -0.28F * ease + snap * 0.24F;
+                    tJCrossZ = Mth.sin(ageInTicks * 0.85F) * 0.24F * ease;
+                    jesterSpeed = 0.10F + ease * 0.26F;
+                    tFCoreX = -0.26F * ease;
+                    crownSpeed = -0.06F - ease * 0.20F;
+                }
+                case DECOY -> {
+                    tJTorsoY = Mth.sin(p * 14.0F) * 0.58F * ease;
+                    tJTorsoX = Mth.cos(p * 10.0F) * 0.18F * ease;
+                    tJArmRX = -1.48F * ease + snap * 1.98F;
+                    tJArmLX = -0.82F * ease - snap * 0.96F;
+                    tJArmRZ = 0.54F * ease - snap * 0.72F;
+                    tJArmLZ = -0.54F * ease + snap * 0.72F;
+                    tJCrossZ = Mth.sin(ageInTicks * 0.48F) * 0.26F * ease;
+                    jesterSpeed = -0.18F - ease * 0.34F;
+                    tFCoreY = Mth.sin(p * 14.0F) * 0.48F * ease;
+                    tFLimbsZ = Mth.cos(p * 12.0F) * 0.28F * ease;
+                }
+                case CRYSTAL -> {
+                    tOrArmLX = -1.18F * ease;
+                    tOrArmLZ = -0.28F * ease;
+                    tOrArmRX = -1.92F * ease + snap * 2.15F;
+                    tOrTorsoY = -0.22F * ease + snap * 0.32F;
+                    tOrAntlersX = 0.12F * ease;
+                    astroSpeed = 0.14F + ease * 0.30F;
+                    tFCoreX = -0.12F * ease + snap * 0.26F;
+                    tFRingX = 0.22F + ease * 0.42F;
+                }
+                case BRIARS -> {
+                    tOrArmLX = -1.35F * ease;
+                    tOrArmRX = -1.35F * ease;
+                    tOrArmLZ = -0.78F * ease + snap * 0.42F;
+                    tOrArmRZ = 0.78F * ease - snap * 0.42F;
+                    tOrTorsoX = 0.20F * ease;
+                    tOrAntlersX = 0.30F * ease;
+                    astroSpeed = 0.10F + ease * 0.24F;
+                    tFLimbsZ = 0.26F * ease;
+                    tFTendrilsX = 0.30F + ease * 0.32F;
+                }
+                case QUAKE -> {
+                    tOrArmLX = -2.18F * ease + snap * 2.52F;
+                    tOrArmRX = -2.18F * ease + snap * 2.52F;
+                    tOrTorsoX = -0.20F * ease + snap * 0.52F;
+                    tOrAntlersX = -0.14F * ease + snap * 0.34F;
+                    tRootY = bob - ease * 4.5F + snap * 4.8F;
+                    astroSpeed = 0.12F + ease * 0.28F;
+                    tFCoreX = -0.22F * ease + snap * 0.46F;
+                    tFRingX = 0.22F + snap * 0.65F;
+                }
+                case ROOTS -> {
+                    tOrArmRX = -1.65F * ease + snap * 2.10F;
+                    tOrArmLX = -0.65F * ease - ease * 0.85F;
+                    tOrTorsoX = 0.14F * ease + snap * 0.18F;
+                    tOrAntlersX = Mth.sin(ageInTicks * 0.95F) * 0.16F * ease + 0.16F * ease;
+                    astroSpeed = 0.16F + ease * 0.32F;
+                    tFTendrilsX = 0.42F * ease + Mth.sin(ageInTicks * 0.55F) * 0.24F * ease;
+                }
+                case PRISON -> {
+                    float close = snap > 0.0F ? snap : ease * 0.22F;
+                    tOrArmLX = -1.42F * ease;
+                    tOrArmRX = -1.42F * ease;
+                    tOrArmLZ = Mth.lerp(close, -0.96F * ease, 0.38F);
+                    tOrArmRZ = Mth.lerp(close, 0.96F * ease, -0.38F);
+                    tOrTorsoX = -0.12F * ease + snap * 0.28F;
+                    tOrAntlersX = 0.24F * ease;
+                    astroSpeed = p < 0.72F ? 0.02F : -0.44F;
+                    tFRingX = 0.22F + ease * 0.96F;
+                    ringSpeed = p < 0.72F ? 0.02F : -0.40F;
                 }
                 case RIME -> {
                     tRArmLX = -2.18F * ease + snap * 2.48F;
                     tRWingLY = -0.22F - ease * 0.84F + snap * 0.32F;
                     tRTorsoX = 0.06F + snap * 0.28F;
                     tRTorsoY = -ease * 0.30F + snap * 0.52F;
+                    tFCoreY = -ease * 0.28F + snap * 0.46F;
+                    tFCoreX = 0.08F + snap * 0.22F;
                 }
                 case EMBERS -> {
                     tRArmRX = -2.18F * ease + snap * 2.48F;
                     tRWingRY = 0.22F + ease * 0.84F - snap * 0.32F;
                     tRTorsoX = 0.06F + snap * 0.28F;
                     tRTorsoY = ease * 0.30F - snap * 0.52F;
+                    tFCoreY = ease * 0.28F - snap * 0.46F;
+                    tFCoreX = 0.08F + snap * 0.22F;
+                }
+                case FIRESTORM -> {
+                    float alt = Mth.sin(ageInTicks * 0.65F) * ease;
+                    tRArmLX = -1.65F * ease + alt * 0.62F;
+                    tRArmRX = -1.65F * ease - alt * 0.62F;
+                    tRWingLY = -0.30F - (0.55F + 0.42F * alt) * ease;
+                    tRWingRY = 0.30F + (0.55F - 0.42F * alt) * ease;
+                    tRTorsoX = 0.24F * ease;
+                    tRTorsoY = alt * 0.24F;
+                    tFLimbsZ = alt * 0.30F;
+                    tFTendrilsX = 0.28F + Mth.sin(ageInTicks * 0.60F) * 0.28F * ease;
                 }
                 case POLAR_RING -> {
                     tRootY = bob - ease * 5.5F;
@@ -1171,78 +1333,183 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
                     tRArmRZ = 0.90F * ease;
                     tRArmLX = -0.68F * ease;
                     tRArmRX = -0.68F * ease;
+                    tFRingX = 0.22F + ease * 0.64F;
+                    ringSpeed = 0.12F + ease * 0.26F;
                 }
                 case CONFLUENCE -> {
                     tRootY = bob - ease * 11.5F;
                     tRArmLX = -1.98F * ease;
                     tRArmRX = -1.98F * ease;
-                    tRArmLZ = -0.36F * ease;
-                    tRArmRZ = 0.36F * ease;
+                    tRArmLZ = -0.36F * ease + snap * 0.56F;
+                    tRArmRZ = 0.36F * ease - snap * 0.56F;
                     tRWingLY = -0.35F - Mth.sin(ageInTicks * 0.52F) * 0.42F * ease;
                     tRWingRY = 0.35F + Mth.sin(ageInTicks * 0.52F) * 0.42F * ease;
                     tRTorsoY = Mth.sin(p * 12.0F) * 0.14F * ease;
+                    tFCoreX = -0.28F * ease + snap * 0.36F;
+                    tFRingX = 0.22F + ease * 1.05F;
+                    ringSpeed = 0.14F + ease * 0.36F;
+                }
+                case GALE -> {
+                    tTArmRX = -1.90F * ease + snap * 2.15F;
+                    tTArmRZ = 0.48F * ease - snap * 0.72F;
+                    tTWingRY = 0.24F + ease * 0.88F;
+                    tTTorsoY = -ease * 0.36F + snap * 0.68F;
+                    vortexSpeed = 0.42F + ease * 0.36F;
+                    tFCoreY = -ease * 0.34F + snap * 0.62F;
+                }
+                case GUST -> {
+                    float push = snap > 0.0F ? snap : 0.0F;
+                    tTArmLX = -1.15F * ease;
+                    tTArmRX = -1.15F * ease;
+                    tTArmLZ = Mth.lerp(push, 0.32F * ease, -0.96F);
+                    tTArmRZ = Mth.lerp(push, -0.32F * ease, 0.96F);
+                    tTWingLY = Mth.lerp(push, 0.20F * ease, -0.98F);
+                    tTWingRY = Mth.lerp(push, -0.20F * ease, 0.98F);
+                    tTTorsoX = -0.14F * ease + snap * 0.32F;
+                    vortexSpeed = 0.32F + snap * 0.38F;
+                    tFLimbsZ = push * 0.38F;
+                }
+                case GRID -> {
+                    float cross = Mth.sin(p * 10.0F) * ease;
+                    tTArmLX = -1.55F * ease;
+                    tTArmRX = -1.55F * ease;
+                    tTArmLZ = -0.45F * ease + cross * 0.55F;
+                    tTArmRZ = 0.45F * ease + cross * 0.55F;
+                    tTWingLY = -0.78F * ease;
+                    tTWingRY = 0.78F * ease;
+                    vortexSpeed = 0.28F + ease * 0.22F;
+                    tFRingX = 0.22F + ease * 0.72F;
+                }
+                case THUNDER -> {
+                    tTArmRX = -2.62F * ease + snap * 2.86F;
+                    tTArmLX = -0.58F * ease;
+                    tTTorsoX = -0.24F * ease + snap * 0.38F;
+                    tTWingLY = -0.22F - ease * 0.65F;
+                    tTWingRY = 0.22F + ease * 0.65F;
+                    vortexSpeed = 0.38F + ease * 0.38F;
+                    tFCoreX = -0.24F * ease + snap * 0.40F;
+                }
+                case EYE -> {
+                    float burst = snap > 0.0F ? snap : 0.0F;
+                    tRootY = bob - ease * 9.5F;
+                    tTArmLX = -1.75F * ease;
+                    tTArmRX = -1.75F * ease;
+                    tTWingLY = Mth.lerp(burst, 0.46F * ease, -1.08F);
+                    tTWingRY = Mth.lerp(burst, -0.46F * ease, 1.08F);
+                    vortexSpeed = 0.52F + ease * 0.44F;
+                    tFRingX = 0.22F + ease * 1.18F;
+                    ringSpeed = 0.16F + ease * 0.34F;
+                }
+                case WAVE -> {
+                    tRootY = bob - ease * 6.5F;
+                    tAGateX = 0.28F * ease + snap * 0.26F;
+                    tATentLZ = -0.68F * ease + snap * 0.92F;
+                    tATentRZ = 0.68F * ease - snap * 0.92F;
+                    abyssCrownSpeed = 0.10F + ease * 0.22F;
+                    tFCoreX = 0.24F * ease + snap * 0.22F;
+                    tFTendrilsX = 0.44F * ease;
+                }
+                case UNDERTOW -> {
+                    tAGateX = -0.26F * ease;
+                    tATentLZ = -0.82F * ease + snap * 1.08F;
+                    tATentRZ = 0.82F * ease - snap * 1.08F;
+                    abyssCrownSpeed = -0.10F - ease * 0.26F;
+                    tFCoreX = -0.24F * ease;
+                    tFTendrilsX = -0.28F * ease;
+                }
+                case VORTEX -> {
+                    tRootY = bob - ease * 7.5F;
+                    tAGateX = -0.10F * ease;
+                    tAGateY = Mth.sin(ageInTicks * 0.28F) * 0.22F * ease;
+                    tATentLZ = 0.56F * ease;
+                    tATentRZ = -0.56F * ease;
+                    abyssCrownSpeed = -0.18F - ease * 0.34F;
+                    ringSpeed = -0.14F - ease * 0.36F;
+                }
+                case GATES -> {
+                    tAGateY = Mth.sin(ageInTicks * 0.72F) * 0.18F * ease;
+                    tATentLZ = -1.02F * ease;
+                    tATentRZ = 1.02F * ease;
+                    abyssCrownSpeed = 0.12F + ease * 0.24F;
+                    tFLimbsZ = Mth.sin(ageInTicks * 0.55F) * 0.36F * ease;
+                    tFCoreY = Mth.sin(ageInTicks * 0.65F) * 0.16F * ease;
                 }
                 case ERASURE -> {
                     tRootY = bob - ease * 12.5F;
-                    tFCoreX = -ease * 0.34F;
-                    tFRingX = 0.22F + ease * 1.12F;
-                    ringSpeed = 0.10F + ease * 0.38F;
-                    crownSpeed = -0.09F - ease * 0.24F;
+                    tAGateX = -0.32F * ease;
+                    tATentLZ = -0.88F * ease;
+                    tATentRZ = 0.88F * ease;
+                    abyssCrownSpeed = 0.14F + ease * 0.30F;
+                    tFCoreX = -ease * 0.38F;
+                    tFRingX = 0.22F + ease * 1.18F;
+                    ringSpeed = 0.12F + ease * 0.40F;
+                    crownSpeed = -0.10F - ease * 0.26F;
                     tFLimbsZ = Mth.sin(ageInTicks * 0.48F) * 0.34F * ease;
                     tFTendrilsX = 0.16F + Mth.sin(ageInTicks * 0.44F) * 0.32F * ease;
                 }
-                case TOMBS, HARVEST -> {
-                    tOArmRX = -1.95F * ease + snap * 2.15F;
-                    tOArmLX = -1.35F * ease;
-                    tOTorsoX = 0.08F + snap * 0.20F;
-                    ossianSpeed = 0.07F + ease * 0.22F;
-                }
-                case HORN, DECOY -> {
-                    tJArmRX = -1.72F * ease + snap * 1.98F;
-                    tJArmLX = -1.72F * ease + snap * 1.98F;
-                    tJTorsoY = Mth.sin(p * 10.0F) * 0.35F * ease;
-                    tJCrossZ = Mth.sin(ageInTicks * 0.36F) * 0.18F * ease;
-                    jesterSpeed = 0.12F + ease * 0.28F;
-                }
-                case CRYSTAL, BRIARS, PRISON, QUAKE, ROOTS -> {
-                    tOrArmRX = -1.85F * ease + snap * 2.15F;
-                    tOrArmLX = -0.85F * ease;
-                    tOrTorsoX = -0.10F * ease + snap * 0.28F;
-                    tOrAntlersX = 0.18F * ease;
-                    astroSpeed = 0.14F + ease * 0.34F;
-                }
-                case GALE, GRID, EYE, GUST, THUNDER -> {
-                    tRootY = bob - ease * 6.5F;
-                    tTArmLX = -1.85F * ease + snap * 1.95F;
-                    tTArmRX = -1.85F * ease + snap * 1.95F;
-                    tTWingLY = -0.22F - ease * 0.85F;
-                    tTWingRY = 0.22F + ease * 0.85F;
-                    vortexSpeed = 0.34F + ease * 0.32F;
-                }
-                case WAVE, VORTEX, UNDERTOW, GATES -> {
-                    tRootY = bob - ease * 7.5F;
-                    tAGateX = -0.20F * ease + snap * 0.28F;
-                    tATentLZ = -0.58F * ease + snap * 0.72F;
-                    tATentRZ = 0.58F * ease - snap * 0.72F;
-                    abyssCrownSpeed = 0.08F + ease * 0.22F;
+                case JUDGMENT -> {
+                    tRootY = bob - ease * 14.5F + snap * 6.5F;
+                    tFCoreX = -0.44F * ease + snap * 0.82F;
+                    tFRingX = 0.22F + ease * 1.23F;
+                    ringSpeed = 0.18F + ease * 0.48F;
+                    crownSpeed = -0.16F - ease * 0.34F;
+                    tFLimbsZ = (0.42F * ease + Mth.sin(ageInTicks * 0.62F) * 0.18F * ease) * (1.0F - snap * 0.65F);
+                    tFTendrilsX = -0.26F * ease + snap * 0.72F;
                 }
             }
         } else if (state == OmniforgeRevenantEntity.COMBAT && st.recoveryTimer > 0.0F) {
-            // 惯性收招缓冲：余势自然回弹，避免 1 帧硬跳回待机
+            // V4.6 扩展惯性收招缓冲：覆盖全部斩击、重砸与大招余势
             float rec = st.recoveryTimer / 10.0F;
             blendRate = 0.28F;
-            if (st.recoveryAtkId == OmniforgeAttack.MOON_CUT.id) {
-                tHArmRX = Mth.lerp(rec, tHArmRX, 0.22F);
-                tHTorsoY = 0.28F * rec;
-                tHTorsoX = 0.04F + 0.10F * rec;
-            } else if (st.recoveryAtkId == OmniforgeAttack.RIME.id) {
+            int rid = st.recoveryAtkId;
+            if (rid == OmniforgeAttack.MOON_CUT.id) {
+                tHArmRX = Mth.lerp(rec, tHArmRX, 0.24F);
+                tHTorsoY = 0.30F * rec;
+                tHTorsoX = 0.04F + 0.12F * rec;
+                tFCoreY = 0.26F * rec;
+            } else if (rid == OmniforgeAttack.HARVEST.id) {
+                tOArmRX = Mth.lerp(rec, tOArmRX, 0.34F);
+                tOTorsoY = 0.36F * rec;
+                tOTorsoX = 0.04F + 0.18F * rec;
+                tFCoreY = 0.32F * rec;
+            } else if (rid == OmniforgeAttack.DECOY.id) {
+                tJTorsoY = -0.26F * rec;
+                tJArmRX = Mth.lerp(rec, tJArmRX, 0.24F);
+                tJArmLX = Mth.lerp(rec, tJArmLX, -0.36F);
+            } else if (rid == OmniforgeAttack.QUAKE.id) {
+                tOrTorsoX = 0.28F * rec;
+                tOrArmRX = Mth.lerp(rec, tOrArmRX, 0.30F);
+                tOrArmLX = Mth.lerp(rec, tOrArmLX, 0.30F);
+                tFCoreX = 0.26F * rec;
+            } else if (rid == OmniforgeAttack.RIME.id) {
                 tRArmLX = Mth.lerp(rec, tRArmLX, 0.28F);
                 tRTorsoY = 0.22F * rec;
                 tRTorsoX = 0.06F + 0.12F * rec;
-            } else if (st.recoveryAtkId == OmniforgeAttack.EMBERS.id) {
+            } else if (rid == OmniforgeAttack.EMBERS.id) {
                 tRArmRX = Mth.lerp(rec, tRArmRX, 0.28F);
                 tRTorsoY = -0.22F * rec;
                 tRTorsoX = 0.06F + 0.12F * rec;
+            } else if (rid == OmniforgeAttack.THUNDER.id) {
+                tTArmRX = Mth.lerp(rec, tTArmRX, 0.28F);
+                tTTorsoX = 0.22F * rec;
+                tFCoreX = 0.20F * rec;
+            } else if (rid == OmniforgeAttack.GUST.id) {
+                tTArmLZ = -0.44F * rec;
+                tTArmRZ = 0.44F * rec;
+                tTWingLY = -0.46F * rec;
+                tTWingRY = 0.46F * rec;
+            } else if (rid == OmniforgeAttack.WAVE.id) {
+                tAGateX = 0.20F * rec;
+                tATentLZ = 0.32F * rec;
+                tATentRZ = -0.32F * rec;
+            } else if (rid == OmniforgeAttack.JUDGMENT.id || rid == OmniforgeAttack.ERASURE.id
+                    || rid == OmniforgeAttack.ECLIPSE.id || rid == OmniforgeAttack.CONFLUENCE.id) {
+                tRootY = bob + 2.4F * rec;
+                tFCoreX = 0.34F * rec;
+                tHTorsoX = 0.24F * rec;
+                tRTorsoX = 0.22F * rec;
+                tAGateX = 0.22F * rec;
+                tFTendrilsX = 0.42F * rec;
             }
         } else if (state == OmniforgeRevenantEntity.INTRO) {
             // 两档兼容庞大开场：0..55t 凝核压降到位（兼容旧 60t），55..160t 延长威压高潮
@@ -1327,27 +1594,70 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
                 float openAmt = (1.0F - easeInOutCubic(settle)) * burst;
                 tRootX = Mth.sin(ageInTicks * 1.6F) * (0.8F * (1.0F - settle));
                 tRootY = bob - (1.0F - easeOutCubic(settle)) * 4.5F;
-                tHTorsoX = -0.16F * openAmt;
-                tHArmLZ = -0.10F - 0.56F * openAmt;
-                tHArmRZ = 0.10F + 0.56F * openAmt;
-                tOArmRX = -1.10F * openAmt;
-                tOArmLX = -1.10F * openAmt;
-                tJArmRX = -0.95F * openAmt;
-                tJArmLX = -0.95F * openAmt;
-                tOrArmRX = -0.95F * openAmt;
-                tOrAntlersX = 0.28F * openAmt;
-                tRTorsoX = -0.18F * openAmt;
-                tRWingLY = -0.22F - 0.85F * openAmt;
-                tRWingRY = 0.22F + 0.85F * openAmt;
-                tRArmLZ = -0.14F - 0.52F * openAmt;
-                tRArmRZ = 0.14F + 0.52F * openAmt;
-                tTWingLY = -0.18F - 0.88F * openAmt;
-                tTWingRY = 0.18F + 0.88F * openAmt;
-                tATentLZ = -0.68F * openAmt;
-                tATentRZ = 0.68F * openAmt;
-                tFCoreX = -0.22F * openAmt;
-                tFRingX = 0.22F + 0.65F * openAmt;
-                tFLimbsZ = Mth.sin(ageInTicks * 0.45F) * 0.22F * openAmt;
+                if (phase == 2) {
+                    // P2 冥骨圣陵：转身甩镰 + 冥环疾旋献祭亮相
+                    tOTorsoY = -0.58F * openAmt;
+                    tOTorsoX = -0.14F * openAmt;
+                    tOArmRX = -1.65F * openAmt;
+                    tOArmRZ = 0.42F * openAmt;
+                    tOArmLX = -1.05F * openAmt;
+                    ossianSpeed = 0.26F * openAmt + 0.06F;
+                } else if (phase == 3) {
+                    // P3 诡律戏台：魔偶诡异歪头鞠躬 + 双铡大幅外展 + 提线十字架大摆
+                    tRootZRot = 0.14F * openAmt;
+                    tJTorsoX = 0.30F * openAmt;
+                    tJTorsoY = Mth.sin(ageInTicks * 0.28F) * 0.26F * openAmt;
+                    tJArmRX = -1.12F * openAmt;
+                    tJArmLX = -1.12F * openAmt;
+                    tJArmRZ = 0.72F * openAmt;
+                    tJArmLZ = -0.72F * openAmt;
+                    tJCrossZ = Mth.sin(ageInTicks * 0.34F) * 0.32F * openAmt;
+                    jesterSpeed = 0.34F;
+                } else if (phase == 4) {
+                    // P4 盘根星占：鹿角昂首展开 + 星仪双轴狂旋 + 星杖压地
+                    tOrTorsoX = -0.22F * openAmt;
+                    tOrAntlersX = 0.36F * openAmt;
+                    tOrArmRX = -0.85F * openAmt + 0.42F * openAmt;
+                    tOrArmLX = -1.45F * openAmt;
+                    astroSpeed = 0.38F;
+                } else if (phase == 5) {
+                    // P5 霜焰双极：冰火双翼错拍撕裂大张 + 双臂十字斩开
+                    tRTorsoX = -0.20F * openAmt;
+                    tRWingLY = -0.22F - 0.96F * openAmt;
+                    tRWingRY = 0.22F + 0.96F * openAmt;
+                    tRArmLX = -0.88F * openAmt;
+                    tRArmRX = -0.88F * openAmt;
+                    tRArmLZ = -0.76F * openAmt;
+                    tRArmRZ = 0.76F * openAmt;
+                } else if (phase == 6) {
+                    // P6 风暴圣坛：风暴双翼雷刃高举 + 涡核高速轰鸣旋起
+                    tRootY = bob - 5.2F * (1.0F - easeOutCubic(settle));
+                    tTTorsoX = -0.18F * openAmt;
+                    tTWingLY = -0.18F - 0.98F * openAmt;
+                    tTWingRY = 0.18F + 0.98F * openAmt;
+                    tTArmLX = -1.88F * openAmt;
+                    tTArmRX = -1.88F * openAmt;
+                    vortexSpeed = 0.56F;
+                } else if (phase == 7) {
+                    // P7 深渊门扉：门扉后仰大开 + 左右巨触浪式张开
+                    tAGateX = -0.28F * openAmt;
+                    tATentLZ = -0.88F * openAmt;
+                    tATentRZ = 0.88F * openAmt;
+                    abyssCrownSpeed = 0.24F;
+                } else if (phase >= 8) {
+                    // P8 万法终末圣穹：高悬抬升 + 圣环大仰角绽放 + 圣肢触须齐张
+                    tRootY = bob - 8.5F * (1.0F - easeOutCubic(settle));
+                    tFCoreX = -0.32F * openAmt;
+                    tFRingX = 0.22F + 0.98F * openAmt;
+                    tFLimbsZ = 0.34F * openAmt + Mth.sin(ageInTicks * 0.42F) * 0.16F * openAmt;
+                    tFTendrilsX = 0.38F * openAmt;
+                    ringSpeed = 0.44F;
+                    crownSpeed = -0.34F;
+                } else {
+                    tHTorsoX = -0.16F * openAmt;
+                    tHArmLZ = -0.10F - 0.56F * openAmt;
+                    tHArmRZ = 0.10F + 0.56F * openAmt;
+                }
             }
         } else if (isBanishing) {
             // 升空轨迹统一交给 OmniforgeRenderer.scale() 精确控制，确保世界锁链锚点 100% 对齐躯干
@@ -1359,6 +1669,22 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
             tFTendrilsX = 0.25F + Mth.sin(ageInTicks * 0.85F) * 0.35F;
             banishSpeed = 0.12F + p * 0.34F;
             blendRate = 0.60F;
+        }
+
+        // 破律踉跄叠加（仅在无蓄力空窗期完整呈现，不破坏招式可读性）
+        if (state == OmniforgeRevenantEntity.COMBAT && st.staggerTimer > 0.0F && curAtkId == 0) {
+            float sg = Mth.sin((st.staggerTimer / 14.0F) * (float) Math.PI);
+            blendRate = Math.max(blendRate, 0.72F);
+            tRootX += Mth.sin(ageInTicks * 2.8F) * 1.1F * sg;
+            tRootZRot += 0.14F * sg;
+            tHTorsoX -= 0.28F * sg; tHArmLZ -= 0.34F * sg; tHArmRZ += 0.34F * sg;
+            tOTorsoX -= 0.28F * sg; tOArmLZ -= 0.30F * sg; tOArmRZ += 0.30F * sg;
+            tJTorsoX -= 0.28F * sg; tJArmLZ -= 0.34F * sg; tJArmRZ += 0.34F * sg;
+            tOrTorsoX -= 0.28F * sg; tOrArmLZ -= 0.30F * sg; tOrArmRZ += 0.30F * sg;
+            tRTorsoX -= 0.28F * sg; tRArmLZ -= 0.36F * sg; tRArmRZ += 0.36F * sg;
+            tTTorsoX -= 0.28F * sg; tTArmLZ -= 0.36F * sg; tTArmRZ += 0.36F * sg;
+            tAGateX -= 0.24F * sg; tATentLZ -= 0.30F * sg; tATentRZ += 0.30F * sg;
+            tFCoreX -= 0.28F * sg; tFLimbsZ += 0.26F * sg;
         }
 
         // 3. 推进增量积分转环角度
@@ -1390,18 +1716,26 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
         st.heraldHaloX = Mth.lerp(alpha, st.heraldHaloX, tHHaloX);
 
         st.ossianTorsoX = Mth.lerp(alpha, st.ossianTorsoX, tOTorsoX);
+        st.ossianTorsoY = Mth.lerp(alpha, st.ossianTorsoY, tOTorsoY);
         st.ossianArmLX = Mth.lerp(alpha, st.ossianArmLX, tOArmLX);
+        st.ossianArmLZ = Mth.lerp(alpha, st.ossianArmLZ, tOArmLZ);
         st.ossianArmRX = Mth.lerp(alpha, st.ossianArmRX, tOArmRX);
         st.ossianArmRZ = Mth.lerp(alpha, st.ossianArmRZ, tOArmRZ);
 
+        st.jesterTorsoX = Mth.lerp(alpha, st.jesterTorsoX, tJTorsoX);
         st.jesterTorsoY = Mth.lerp(alpha, st.jesterTorsoY, tJTorsoY);
         st.jesterArmLX = Mth.lerp(alpha, st.jesterArmLX, tJArmLX);
+        st.jesterArmLZ = Mth.lerp(alpha, st.jesterArmLZ, tJArmLZ);
         st.jesterArmRX = Mth.lerp(alpha, st.jesterArmRX, tJArmRX);
+        st.jesterArmRZ = Mth.lerp(alpha, st.jesterArmRZ, tJArmRZ);
         st.jesterCrossZ = Mth.lerp(alpha, st.jesterCrossZ, tJCrossZ);
 
         st.oracleTorsoX = Mth.lerp(alpha, st.oracleTorsoX, tOrTorsoX);
+        st.oracleTorsoY = Mth.lerp(alpha, st.oracleTorsoY, tOrTorsoY);
         st.oracleArmLX = Mth.lerp(alpha, st.oracleArmLX, tOrArmLX);
+        st.oracleArmLZ = Mth.lerp(alpha, st.oracleArmLZ, tOrArmLZ);
         st.oracleArmRX = Mth.lerp(alpha, st.oracleArmRX, tOrArmRX);
+        st.oracleArmRZ = Mth.lerp(alpha, st.oracleArmRZ, tOrArmRZ);
         st.oracleAntlersX = Mth.lerp(alpha, st.oracleAntlersX, tOrAntlersX);
 
         st.rivenTorsoX = Mth.lerp(alpha, st.rivenTorsoX, tRTorsoX);
@@ -1414,16 +1748,21 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
         st.rivenWingRY = Mth.lerp(alpha, st.rivenWingRY, tRWingRY);
 
         st.tempestTorsoX = Mth.lerp(alpha, st.tempestTorsoX, tTTorsoX);
+        st.tempestTorsoY = Mth.lerp(alpha, st.tempestTorsoY, tTTorsoY);
         st.tempestArmLX = Mth.lerp(alpha, st.tempestArmLX, tTArmLX);
+        st.tempestArmLZ = Mth.lerp(alpha, st.tempestArmLZ, tTArmLZ);
         st.tempestArmRX = Mth.lerp(alpha, st.tempestArmRX, tTArmRX);
+        st.tempestArmRZ = Mth.lerp(alpha, st.tempestArmRZ, tTArmRZ);
         st.tempestWingLY = Mth.lerp(alpha, st.tempestWingLY, tTWingLY);
         st.tempestWingRY = Mth.lerp(alpha, st.tempestWingRY, tTWingRY);
 
         st.abyssGateX = Mth.lerp(alpha, st.abyssGateX, tAGateX);
+        st.abyssGateY = Mth.lerp(alpha, st.abyssGateY, tAGateY);
         st.abyssTentLZ = Mth.lerp(alpha, st.abyssTentLZ, tATentLZ);
         st.abyssTentRZ = Mth.lerp(alpha, st.abyssTentRZ, tATentRZ);
 
         st.finalCoreX = Mth.lerp(alpha, st.finalCoreX, tFCoreX);
+        st.finalCoreY = Mth.lerp(alpha, st.finalCoreY, tFCoreY);
         st.finalRingX = Mth.lerp(alpha, st.finalRingX, tFRingX);
         st.finalLimbsZ = Mth.lerp(alpha, st.finalLimbsZ, tFLimbsZ);
         st.finalTendrilsX = Mth.lerp(alpha, st.finalTendrilsX, tFTendrilsX);
@@ -1459,16 +1798,19 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
         }
         if (showOssian) {
             this.ossianTorso.xRot = st.ossianTorsoX;
+            this.ossianTorso.yRot = st.ossianTorsoY;
             this.ossianHead.yRot = yawRad;
             this.ossianHead.xRot = pitchRad;
             this.ossianSpineTail.xRot = 0.08F + Mth.sin(ageInTicks * 0.11F) * 0.10F;
             this.ossianArmL.xRot = st.ossianArmLX;
+            this.ossianArmL.zRot = st.ossianArmLZ;
             this.ossianArmR.xRot = st.ossianArmRX;
             this.ossianArmR.zRot = st.ossianArmRZ;
             this.ossianSubArms.zRot = Mth.sin(ageInTicks * 0.10F) * 0.08F;
             this.ossianHalo.zRot = st.ossianHaloAngle;
         }
         if (showJester) {
+            this.jesterTorso.xRot = st.jesterTorsoX;
             this.jesterTorso.yRot = st.jesterTorsoY;
             this.jesterHead.yRot = yawRad;
             this.jesterHead.xRot = pitchRad;
@@ -1476,16 +1818,21 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
             this.jesterMasks.yRot = st.jesterMaskAngle;
             this.jesterCross.zRot = st.jesterCrossZ;
             this.jesterArmL.xRot = st.jesterArmLX;
+            this.jesterArmL.zRot = st.jesterArmLZ;
             this.jesterArmR.xRot = st.jesterArmRX;
+            this.jesterArmR.zRot = st.jesterArmRZ;
         }
         if (showOracle) {
             this.oracleTorso.xRot = st.oracleTorsoX;
+            this.oracleTorso.yRot = st.oracleTorsoY;
             this.oracleHead.yRot = yawRad * 0.7F;
             this.oracleHead.xRot = pitchRad * 0.6F;
             this.oracleAstrolabe.yRot = st.oracleAstrolabeAngle;
             this.oracleAstrolabe.zRot = st.oracleAstrolabeAngle * 0.72F;
             this.oracleArmL.xRot = st.oracleArmLX;
+            this.oracleArmL.zRot = st.oracleArmLZ;
             this.oracleArmR.xRot = st.oracleArmRX;
+            this.oracleArmR.zRot = st.oracleArmRZ;
             this.oracleAntlers.xRot = st.oracleAntlersX;
         }
         if (showRiven) {
@@ -1502,17 +1849,20 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
         }
         if (showTempest) {
             this.tempestTorso.xRot = st.tempestTorsoX;
+            this.tempestTorso.yRot = st.tempestTorsoY;
             this.tempestHead.yRot = yawRad;
             this.tempestHead.xRot = pitchRad;
             this.tempestVortex.yRot = st.tempestVortexAngle;
             this.tempestArmL.xRot = st.tempestArmLX;
+            this.tempestArmL.zRot = st.tempestArmLZ;
             this.tempestArmR.xRot = st.tempestArmRX;
+            this.tempestArmR.zRot = st.tempestArmRZ;
             this.tempestWingL.yRot = st.tempestWingLY;
             this.tempestWingR.yRot = st.tempestWingRY;
         }
         if (showAbyss) {
             this.abyssGate.xRot = st.abyssGateX;
-            this.abyssGate.yRot = yawRad * 0.35F;
+            this.abyssGate.yRot = yawRad * 0.35F + st.abyssGateY;
             this.abyssCrown.yRot = st.abyssCrownAngle;
             this.abyssCrown.y = -21.0F + Mth.sin(ageInTicks * 0.09F) * 1.1F;
             this.abyssMaw.xRot = Mth.sin(ageInTicks * 0.14F) * 0.12F;
@@ -1521,7 +1871,7 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
         }
         if (showFinal) {
             this.finalCore.xRot = st.finalCoreX;
-            this.finalCore.yRot = yawRad * 0.45F + Mth.sin(ageInTicks * 0.04F) * 0.12F;
+            this.finalCore.yRot = yawRad * 0.45F + Mth.sin(ageInTicks * 0.04F) * 0.12F + st.finalCoreY;
             this.finalCrown.y = -14.0F + Mth.sin(ageInTicks * 0.11F) * 1.1F;
             this.finalCrown.yRot = st.finalCrownAngle;
             this.finalLimbs.zRot = st.finalLimbsZ;

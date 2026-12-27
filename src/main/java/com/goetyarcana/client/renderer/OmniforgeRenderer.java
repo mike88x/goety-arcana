@@ -112,6 +112,11 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
         }
     }
 
+    private static float easeInOutCubic(float t) {
+        float c = Mth.clamp(t, 0.0F, 1.0F);
+        return c < 0.5F ? 4.0F * c * c * c : 1.0F - (float) Math.pow(-2.0F * c + 2.0F, 3.0D) / 2.0F;
+    }
+
     private static float smoothstep(float t) {
         float x = Mth.clamp(t, 0.0F, 1.0F);
         return x * x * (3.0F - 2.0F * x);
@@ -368,7 +373,10 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
     }
 
     /**
-     * V3.3 真无缝两段式变身过场：符文光柱 + 双层图集光茧圣环 + 30 格无缝主题帷幕波纹墙。
+     * V4.6 90t 三幕折界空间重构过场（严格单次 buf.getBuffer，零白块贴图）：
+     * - 第一幕 (preSwitch 0..44t)：旧界帷幕由外向内倒吸 (28 -> 1.4) + 8 柱螺旋收拢进奇点
+     * - 第二幕 (postSwitch 45..55t)：折界奇点缝合爆裂 + 8 晶面星芒爆射
+     * - 第三幕 (postSwitch 45..90t)：7 阶段专属配色新界帷幕横扫展开 (1.4 -> 31.0)
      */
     private void renderTransitionRitual(OmniforgeRevenantEntity entity, float partialTick, float time,
                                         PoseStack ps, MultiBufferSource buf) {
@@ -378,19 +386,34 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
                 ? Mth.clamp((time - tt.preStartAge) / 45.0F, 0.0F, 1.0F)
                 : Mth.clamp((time - tt.postStartAge) / 45.0F, 0.0F, 1.0F);
         float env = preSwitch ? (0.35F + 0.65F * p) : (1.0F - smoothstep(p));
-        int phase = entity.phase();
-        float rA = 0.46F, gA = 0.88F, bA = 1.0F;
-        float rB = 1.0F, gB = 0.56F, bB = 0.28F;
-        int curtainTile = T_FROST_CURTAIN;
+        int phase = Mth.clamp(entity.phase(), 1, 8);
+        // 7 阶段专属折界配色与帷幕图块
+        float rA = 0.38F, gA = 0.96F, bA = 0.68F;
+        float rB = 0.74F, gB = 0.96F, bB = 0.88F;
+        int curtainTile = T_WIND_CURTAIN;
         if (phase >= 8) {
-            rA = 0.98F; gA = 0.28F; bA = 0.46F;
-            rB = 1.0F; gB = 0.84F; bB = 0.42F;
+            rA = 0.98F; gA = 0.26F; bA = 0.44F;
+            rB = 1.00F; gB = 0.86F; bB = 0.44F;
             curtainTile = T_ERASURE_CURTAIN;
+        } else if (phase == 7) {
+            rA = 0.30F; gA = 0.54F; bA = 1.00F;
+            rB = 0.62F; gB = 0.34F; bB = 1.00F;
+            curtainTile = T_FROST_CURTAIN;
+        } else if (phase == 6) {
+            rA = 0.58F; gA = 0.92F; bA = 1.00F;
+            rB = 1.00F; gB = 0.92F; bB = 0.50F;
+            curtainTile = T_FROST_CURTAIN;
         } else if (phase == 5) {
+            rA = 0.44F; gA = 0.88F; bA = 1.00F;
+            rB = 1.00F; gB = 0.48F; bB = 0.24F;
             curtainTile = T_MAGMA_CURTAIN;
-        } else if (phase < 4) {
-            rA = 0.72F; gA = 0.42F; bA = 1.0F;
-            rB = 0.46F; gB = 0.96F; bB = 0.74F;
+        } else if (phase == 4) {
+            rA = 0.52F; gA = 0.92F; bA = 0.38F;
+            rB = 0.80F; gB = 0.52F; bB = 1.00F;
+            curtainTile = T_WIND_CURTAIN;
+        } else if (phase == 3) {
+            rA = 0.84F; gA = 0.36F; bA = 0.98F;
+            rB = 0.98F; gB = 0.80F; bB = 0.42F;
             curtainTile = T_WIND_CURTAIN;
         }
 
@@ -398,30 +421,73 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
         ps.pushPose();
         Matrix4f mat = ps.last().pose();
 
-        // 1. 全场 3D 空间重构无缝帷幕波纹墙（1.5F -> 30.0F 横扫整个 65x65 舞台）
-        float waveR = Mth.lerp(easeOutCubic(p), 1.5F, 30.0F);
-        float waveAlpha = (preSwitch ? Mth.sin(p * (float) Math.PI) : (1.0F - p)) * 0.88F;
-        drawAtlasGroundTile(vc, mat, 0, 0.13F, 0, waveR, time * 0.02F, T_RUNE_RING, rA, gA, bA, waveAlpha * 0.82F);
-        drawAtlasCurtainWall(vc, mat, 0, 0.10F, 0, waveR, 5.6F * (0.45F + 0.55F * waveAlpha),
-                curtainTile, time * 0.03F, rA, gA, bA, waveAlpha * 0.78F, 32);
-
-        // 2. Boss 周围双层倾斜图集光茧圣环 + 符文流光光柱
         float liftY = preSwitch ? smoothstep(p) * 1.65F : (1.0F - smoothstep(Mth.clamp(p / 0.85F, 0.0F, 1.0F))) * 1.65F;
         float coreY = 1.9F + liftY;
-        float cocoonR = preSwitch ? Mth.lerp(p, 3.2F, 1.35F) : Mth.lerp(easeOutCubic(p), 1.35F, 4.6F);
-        drawAtlasBeam(vc, mat, 0, 0.08F, 0, 1.85F * (0.45F + env * 0.75F), 22.0F, time * 0.09F, rA, gA, bA, 0.62F * env);
-        drawAtlasTiltedRing(vc, mat, 0, coreY, 0, cocoonR, 0.45F, time * 0.11F, T_RUNE_RING, rA, gA, bA, 0.92F * env);
-        drawAtlasTiltedRing(vc, mat, 0, coreY, 0, cocoonR * 0.90F, -0.58F, -time * 0.13F, T_JUDGMENT_SEAL, rB, gB, bB, 0.88F * env);
 
-        // 3. 8 枚裂变晶面符印螺旋上升
-        for (int i = 0; i < 8; i++) {
-            float ang = i * (Mth.TWO_PI / 8.0F) + time * 0.09F;
-            float rad = 2.4F + p * 4.4F;
-            float px = Mth.cos(ang) * rad;
-            float pz = Mth.sin(ang) * rad;
-            boolean alt = (i % 2 == 0);
-            drawAtlasBeam(vc, mat, px, 0.08F, pz, 0.30F, 8.5F * env + 1.8F, -time * 0.14F,
-                    alt ? rA : rB, alt ? gA : gB, alt ? bA : bB, 0.68F * env);
+        if (preSwitch) {
+            // 第一幕：旧界倒吸收缩 (28.0F -> 1.4F)
+            float waveR = Mth.lerp(easeInOutCubic(p), 28.0F, 1.4F);
+            float waveAlpha = Mth.sin(p * (float) Math.PI) * 0.88F;
+            drawAtlasGroundTile(vc, mat, 0, 0.13F, 0, waveR, -time * 0.036F, T_VOID_VORTEX, rA, gA, bA, waveAlpha * 0.86F);
+            drawAtlasCurtainWall(vc, mat, 0, 0.10F, 0, waveR, 5.2F * (0.45F + 0.55F * p),
+                    curtainTile, -time * 0.042F, rA, gA, bA, waveAlpha * 0.78F, 32);
+
+            float cocoonR = Mth.lerp(p, 3.6F, 1.15F);
+            drawAtlasBeam(vc, mat, 0, 0.08F, 0, Mth.lerp(p, 1.9F, 0.85F), 22.0F, time * 0.10F, rA, gA, bA, 0.58F * env);
+            drawAtlasTiltedRing(vc, mat, 0, coreY, 0, cocoonR, 0.45F, -time * 0.13F, T_RUNE_RING, rA, gA, bA, 0.90F * env);
+            drawAtlasTiltedRing(vc, mat, 0, coreY, 0, cocoonR * 0.88F, -0.58F, time * 0.15F, T_JUDGMENT_SEAL, rB, gB, bB, 0.86F * env);
+
+            // 8 道裂隙符文光柱由外围 12.0F 螺旋收拢至 2.2F 奇点
+            for (int i = 0; i < 8; i++) {
+                float ang = i * (Mth.TWO_PI / 8.0F) - time * (0.06F + p * 0.08F);
+                float rad = Mth.lerp(easeInOutCubic(p), 12.0F, 2.2F);
+                float px = Mth.cos(ang) * rad;
+                float pz = Mth.sin(ang) * rad;
+                boolean alt = (i % 2 == 0);
+                drawAtlasBeam(vc, mat, px, 0.08F, pz, 0.28F, 7.5F * env + 1.5F, time * 0.14F,
+                        alt ? rA : rB, alt ? gA : gB, alt ? bA : bB, 0.68F * env);
+            }
+        } else {
+            // 第二幕：postSwitch 前 10t 折界奇点缝合爆裂 + 8 晶面星芒爆射
+            if (p < 0.25F) {
+                float sp = p / 0.25F;
+                float sa = (1.0F - sp);
+                drawAtlasGroundTile(vc, mat, 0, 0.16F, 0, Mth.lerp(easeOutCubic(sp), 1.0F, 8.8F), time * 0.08F,
+                        T_JUDGMENT_SEAL, 1.0F, 0.96F, 0.86F, 0.96F * sa);
+                drawAtlasBeam(vc, mat, 0, 0.08F, 0, Mth.lerp(sp, 0.65F, 2.6F), 28.0F, time * 0.18F,
+                        1.0F, 0.98F, 0.92F, 0.92F * sa);
+                for (int i = 0; i < 8; i++) {
+                    float ang = i * (Mth.TWO_PI / 8.0F) + sp * 0.65F;
+                    float cr = Mth.lerp(easeOutCubic(sp), 0.8F, 7.6F);
+                    float cy = coreY + (i % 2 == 0 ? 1.1F : -0.6F) * sp;
+                    drawAtlasCrystal(vc, mat, Mth.cos(ang) * cr, cy, Mth.sin(ang) * cr, 0.56F * (0.45F + 0.55F * sa),
+                            time * 0.22F + i, rB, gB, bB, 0.95F * sa);
+                }
+            }
+
+            // 第三幕：新界专属配色帷幕墙与双层符文波纹轰然横扫全场 (1.4F -> 31.0F)
+            float waveR = Mth.lerp(easeOutCubic(p), 1.4F, 31.0F);
+            float waveAlpha = (1.0F - p) * 0.92F;
+            drawAtlasGroundTile(vc, mat, 0, 0.13F, 0, waveR, time * 0.025F, T_RUNE_RING, rA, gA, bA, waveAlpha * 0.84F);
+            drawAtlasCurtainWall(vc, mat, 0, 0.10F, 0, waveR, 5.8F * (0.45F + 0.55F * waveAlpha),
+                    curtainTile, time * 0.032F, rA, gA, bA, waveAlpha * 0.80F, 32);
+
+            float cocoonR = Mth.lerp(easeOutCubic(p), 1.25F, 5.2F);
+            drawAtlasBeam(vc, mat, 0, 0.08F, 0, 1.95F * (0.40F + env * 0.78F), 24.0F, time * 0.09F, rA, gA, bA, 0.64F * env);
+            drawAtlasTiltedRing(vc, mat, 0, coreY, 0, cocoonR, 0.45F, time * 0.11F, T_RUNE_RING, rA, gA, bA, 0.92F * env);
+            drawAtlasTiltedRing(vc, mat, 0, coreY, 0, cocoonR * 0.90F, -0.58F, -time * 0.13F, T_JUDGMENT_SEAL, rB, gB, bB, 0.88F * env);
+
+            // 8 枚阶段色晶面符印沿新界外围螺旋升腾后平滑淡出
+            for (int i = 0; i < 8; i++) {
+                float ang = i * (Mth.TWO_PI / 8.0F) + time * 0.09F;
+                float rad = 2.8F + p * 6.4F;
+                float px = Mth.cos(ang) * rad;
+                float pz = Mth.sin(ang) * rad;
+                float cy = 0.65F + p * 5.8F + Mth.sin(time * 0.12F + i) * 0.35F;
+                boolean alt = (i % 2 == 0);
+                drawAtlasCrystal(vc, mat, px, cy, pz, 0.42F, time * 0.14F + i,
+                        alt ? rA : rB, alt ? gA : gB, alt ? bA : bB, 0.82F * env);
+            }
         }
         ps.popPose();
     }

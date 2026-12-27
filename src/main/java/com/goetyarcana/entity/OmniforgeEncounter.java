@@ -1,6 +1,7 @@
 package com.goetyarcana.entity;
 
 import com.goetyarcana.arena.*;
+import com.goetyarcana.registry.ModBlocks;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.*;
@@ -32,7 +33,12 @@ final class OmniforgeEncounter {
     private UUID leader, apostle;
     private boolean rolled;
     private long expires, consumedAt;
-    private static final Block[] MATERIALS = {Blocks.AMETHYST_BLOCK, Blocks.TINTED_GLASS, Blocks.BLUE_ICE, Blocks.CRYING_OBSIDIAN};
+    // Persisted indices 0..3 belong to old fights. Keep them removable after an upgrade.
+    private static final Block[] MATERIALS = {
+            Blocks.AMETHYST_BLOCK, Blocks.TINTED_GLASS, Blocks.BLUE_ICE, Blocks.CRYING_OBSIDIAN,
+            ModBlocks.OMNIFORGE_GEO_CORE.get(), ModBlocks.OMNIFORGE_GEO_WALL.get(),
+            ModBlocks.OMNIFORGE_RIME_PILLAR.get(), ModBlocks.OMNIFORGE_SOUL_TOMB.get()
+    };
 
     OmniforgeEncounter(OmniforgeRevenantEntity boss) { this.boss = boss; }
     private ServerLevel level() { return (ServerLevel)boss.level(); }
@@ -59,10 +65,10 @@ final class OmniforgeEncounter {
 
     boolean breakCore(BlockPos pos) {
         Block type = blocks.get(pos);
-        if (type == Blocks.CRYING_OBSIDIAN) {
+        if (tombs.contains(pos)) {
             tombs.remove(pos);
             removeBlock(pos);
-        } else if (type == Blocks.AMETHYST_BLOCK) clearBlocks();
+        } else if (type == ModBlocks.OMNIFORGE_GEO_CORE.get() || type == Blocks.AMETHYST_BLOCK) clearBlocks();
         else return false;
         boss.playLawBreak();
         return true;
@@ -113,10 +119,10 @@ final class OmniforgeEncounter {
             for (int i=-4;i<=4;i++) {
                 if (move == RIME && Math.abs(i)!=2 || move == CRYSTAL && i==side*2) continue;
                 BlockPos foot = swap ? base.offset(side*3,0,i) : base.offset(i,0,side*3);
-                for (int y=0;y<3;y++) place(foot.above(y), move == RIME ? Blocks.BLUE_ICE :
-                        i==0 && y==1 ? Blocks.AMETHYST_BLOCK : Blocks.TINTED_GLASS);
+                for (int y=0;y<3;y++) place(foot.above(y), move == RIME ? ModBlocks.OMNIFORGE_RIME_PILLAR.get() :
+                        i==0 && y==1 ? ModBlocks.OMNIFORGE_GEO_CORE.get() : ModBlocks.OMNIFORGE_GEO_WALL.get());
                 if (move == PRISON && Math.abs(i)<3)
-                    for (int y=0;y<3;y++) place(swap ? base.offset(i,y,side*3) : base.offset(side*3,y,i),Blocks.TINTED_GLASS);
+                    for (int y=0;y<3;y++) place(swap ? base.offset(i,y,side*3) : base.offset(side*3,y,i),ModBlocks.OMNIFORGE_GEO_WALL.get());
             }
         }
     }
@@ -210,7 +216,7 @@ final class OmniforgeEncounter {
                 expires = level().getGameTime()+300;
                 for (var zone : move.zones(aim)) {
                     BlockPos pos = BlockPos.containing(zone.center());
-                    if (place(pos,Blocks.CRYING_OBSIDIAN)) {
+                    if (place(pos,ModBlocks.OMNIFORGE_SOUL_TOMB.get())) {
                         tombs.add(pos);
                         spawn(EntityType.ZOMBIE,zone.center().add(0,1,0),target);
                     }
@@ -362,7 +368,7 @@ final class OmniforgeEncounter {
             if (i < 0 || i >= MATERIALS.length) continue;
             BlockPos pos = BlockPos.of(entry.getLong("Pos"));
             blocks.put(pos,MATERIALS[i]);
-            if (i==3) tombs.add(pos);
+            if (MATERIALS[i] == Blocks.CRYING_OBSIDIAN || MATERIALS[i] == ModBlocks.OMNIFORGE_SOUL_TOMB.get()) tombs.add(pos);
         }
         expires = tag.getLong("Expires");
         for (Tag id : tag.getList("Adds",Tag.TAG_INT_ARRAY)) mobs.add(NbtUtils.loadUUID(id));

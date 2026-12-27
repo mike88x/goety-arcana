@@ -12,6 +12,12 @@ public final class DreamArenaStageRegistry {
     static {
         register("pale_moon", 45, 28, 45, 6, 18.5, "PALE_MOON");
         register("frost_inferno", 65, 34, 65, 8, 28.0, "FROST_INFERNO");
+        register("necropolis_crypt",     65, 34, 65, 8, 28.0, "NECRO_CRYPT");
+        register("illager_masque",       65, 34, 65, 8, 28.0, "BLOOD_ECLIPSE");
+        register("wild_oracle",          65, 34, 65, 8, 28.0, "WILD_ORACLE");
+        register("storm_tempest",        65, 34, 65, 8, 28.0, "STORM_ABYSS");
+        register("abyss_void",           65, 34, 65, 8, 28.0, "VOID_SINGULARITY");
+        register("omniforge_apotheosis", 65, 34, 65, 8, 28.0, "APOTHEOSIS_ECLIPSE");
     }
 
     private static void register(String id, int x, int y, int z, int floor, double radius, String theme) {
