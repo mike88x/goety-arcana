@@ -21,16 +21,16 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 万法织骸 V3.1 — 11 派系 29 招 3D 具象技能特效 + 11 派系专属借律共鸣点渲染器。
+ * 万法织骸 V3.2 — 11 派系 29 招 3D 具象技能特效 + 11 派系专属借律共鸣点渲染器。
  * <p>纯原生 MC 1.20.1 / Forge 47.3.22：零 Mixin、零自定义 Shader、零加法混合、零 RenderType.eyes、零关闭混合。</p>
- * <p>全部立体面片升级为「图集纹理 + 亮色发光棱边 + 内核光柱」，正反双面 emit，彻底消除纯色低模塑料感与背面剔除。</p>
+ * <p>V3.2 关键修复：全程单批次 {@code entityTranslucentEmissive(ATLAS_TEX)} 提交（彻底杜绝原版 BufferSource
+ * 双 getBuffer 覆盖导致整张图集变实心纯白方板），纯色几何统一采样 SOFT_GLOW 圆心纯白校准像素 (WU, WV)，
+ * 并移除同平面正反重叠 emit，依赖 RenderType 原生 NO_CULL 双面可见，彻底根治斜向 Z-fighting 摩尔纹。</p>
  */
 public final class OmniforgeAttackVfx {
 
     private static final ResourceLocation ATLAS_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/omniforge_vfx_atlas.png");
-    private static final ResourceLocation WHITE_TEX =
-            new ResourceLocation("minecraft", "textures/misc/white.png");
 
     // 16 块 128x128 魔法图集索引（col, row）
     private static final int T_RUNE_RING = 0;
@@ -51,6 +51,9 @@ public final class OmniforgeAttackVfx {
     private static final int T_SOFT_GLOW = 15;
 
     private static final float PAD = 3.0F / 512.0F;
+    // SOFT_GLOW (col=3, row=3) 圆心纯白不透明校准核，所有纯色几何统一采样此 UV
+    private static final float WU = (3 * 128 + 64) / 512.0F;
+    private static final float WV = (3 * 128 + 64) / 512.0F;
     private static volatile boolean columnMaskProbed = false;
     private static volatile Method columnMaskMethod = null;
 
@@ -121,8 +124,9 @@ public final class OmniforgeAttackVfx {
         float cb = flash ? 0.78F : (rgb & 0xFF) / 255.0F;
 
         List<OmniforgeAttack.Zone> zones = atk.zones(aim, Math.max(0, (int) Math.floor(Math.max(0.0F, frame))));
-        VertexConsumer vca = buf.getBuffer(RenderType.entityTranslucentEmissive(ATLAS_TEX));
-        VertexConsumer vcw = buf.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
+        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucentEmissive(ATLAS_TEX));
+        VertexConsumer vca = vc;
+        VertexConsumer vcw = vc;
 
         ps.pushPose();
         Matrix4f mat = ps.last().pose();
@@ -189,8 +193,9 @@ public final class OmniforgeAttackVfx {
         double ex = entity.getX();
         double ey = entity.getY();
         double ez = entity.getZ();
-        VertexConsumer vca = buf.getBuffer(RenderType.entityTranslucentEmissive(ATLAS_TEX));
-        VertexConsumer vcw = buf.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
+        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucentEmissive(ATLAS_TEX));
+        VertexConsumer vca = vc;
+        VertexConsumer vcw = vc;
 
         int burstTile = switch (atk) {
             case MOON_CUT, DIAL, CONSTELLATION -> T_RUNE_RING;
@@ -257,9 +262,10 @@ public final class OmniforgeAttackVfx {
         // 贴地大型齿轮星盘 + 悬浮二重星环
         drawGroundTile(vca, mat, ax, ay, az, 12.0F, rot, T_RUNE_RING, r, g, b, 0.62F);
         drawGroundTile(vca, mat, ax, ay + 3.2F, az, 5.2F, -rot * 1.8F, T_RUNE_RING, 0.85F, 0.98F, 1.0F, 0.48F * progress);
-        // 4 臂 20 格苍青激光壁（发动时抬高变明亮）
+        // 4 臂 20 格苍青激光壁（通透主体 + 高亮顶边与中轴棱光）
         float wallH = frame >= 0.0F ? 2.8F : (0.45F + 0.65F * progress);
-        float wallA = frame >= 0.0F ? 0.78F : (0.34F + 0.30F * progress);
+        float wallA = frame >= 0.0F ? 0.48F : (0.24F + 0.22F * progress);
+        float edgeA = Math.min(1.0F, wallA + 0.42F);
         for (int i = 0; i < 4; i++) {
             float a = rot + i * (Mth.PI * 0.5F);
             float x0 = ax + Mth.cos(a) * 1.6F;
@@ -268,7 +274,9 @@ public final class OmniforgeAttackVfx {
             float z1 = az + Mth.sin(a) * 20.5F;
             drawVerticalQuad(vcw, mat, x0, ay, z0, x1, ay, z1, wallH,
                     flash ? 1.0F : 0.68F, 0.94F, 1.0F, wallA);
-            drawRibbonGround(vcw, mat, x0, ay + 0.03F, z0, x1, ay + 0.03F, z1, 1.35F, r, g, b, wallA * 0.32F);
+            drawEdgeRib(vcw, mat, x0, ay + wallH, z0, x1, ay + wallH, z1, 0.085F, 0.88F, 0.98F, 1.0F, edgeA);
+            drawEdgeRib(vcw, mat, x0, ay + wallH * 0.5F, z0, x1, ay + wallH * 0.5F, z1, 0.065F, 0.88F, 0.98F, 1.0F, edgeA * 0.85F);
+            drawRibbonGround(vcw, mat, x0, ay + 0.03F, z0, x1, ay + 0.03F, z1, 1.35F, r, g, b, wallA * 0.36F);
         }
     }
 
@@ -774,8 +782,9 @@ public final class OmniforgeAttackVfx {
         float cz = (float) (p.z - ez);
         int school = resolveColumnSchool(entity, colPos);
 
-        VertexConsumer vca = buf.getBuffer(RenderType.entityTranslucentEmissive(ATLAS_TEX));
-        VertexConsumer vcw = buf.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
+        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucentEmissive(ATLAS_TEX));
+        VertexConsumer vca = vc;
+        VertexConsumer vcw = vc;
         ps.pushPose();
         Matrix4f mat = ps.last().pose();
 
@@ -864,8 +873,8 @@ public final class OmniforgeAttackVfx {
                             0.12F, 5, time * 1.7F + i * 3.1F, 0.76F, 0.94F, 1.0F, 0.92F);
                 }
             }
-            case 8 -> { // 深渊：沧溟潮汐涡柱（贴 WAVE_CREST 螺旋水柱 + 白沫浪环 + 深海珍珠核）
-                drawGroundTile(vca, mat, cx, cy, cz, 2.4F, -time * 0.06F, T_WAVE_CREST, 0.84F, 0.96F, 1.0F, 0.88F);
+            case 8 -> { // 深渊：沧溟潮汐涡柱（圆形 WIND_SWIRL 海蓝涡旋底阵 + 螺旋水柱 + 白沫浪环 + 深海珍珠核）
+                drawGroundTile(vca, mat, cx, cy, cz, 2.4F, -time * 0.06F, T_WIND_SWIRL, 0.36F, 0.82F, 1.0F, 0.92F);
                 drawTexturedFunnel(vca, vcw, mat, cx, cy, cz, 0.95F, 0.65F, 4.6F, -time * 0.16F,
                         T_WAVE_CREST, 0.76F, 0.94F, 1.0F, 0.82F, 0.90F, 0.98F, 1.0F, 5);
                 drawPrismBeam(vcw, mat, cx, cy, cz, 0.26F, 12.6F, time * 0.06F, 0.30F, 0.68F, 1.0F, 0.36F, 8);
@@ -905,7 +914,7 @@ public final class OmniforgeAttackVfx {
     }
 
     // =========================================================================
-    // 底层原生几何原语（正反双面 emit，统一 FULL_BRIGHT + NO_OVERLAY）
+    // 底层原生几何原语（单面 4 顶点 emit，依赖 entityTranslucentEmissive 原生 NO_CULL 双面可见）
     // =========================================================================
 
     private static float easeOut(float t) {
@@ -936,14 +945,11 @@ public final class OmniforgeAttackVfx {
                                float x2, float y2, float z2, float u2, float v2,
                                float x3, float y3, float z3, float u3, float v3,
                                float r, float g, float b, float a) {
+        // entityTranslucentEmissive 原生自带 NO_CULL，仅发射单面 4 顶点避免同平面 Z-fighting 斜纹与双倍叠加
         emit(vc, mat, x0, y0, z0, u0, v0, r, g, b, a);
         emit(vc, mat, x1, y1, z1, u1, v1, r, g, b, a);
         emit(vc, mat, x2, y2, z2, u2, v2, r, g, b, a);
         emit(vc, mat, x3, y3, z3, u3, v3, r, g, b, a);
-        emit(vc, mat, x3, y3, z3, u3, v3, r, g, b, a);
-        emit(vc, mat, x2, y2, z2, u2, v2, r, g, b, a);
-        emit(vc, mat, x1, y1, z1, u1, v1, r, g, b, a);
-        emit(vc, mat, x0, y0, z0, u0, v0, r, g, b, a);
     }
 
     private static void drawGroundTile(VertexConsumer vc, Matrix4f mat, float cx, float cy, float cz,
@@ -1060,10 +1066,10 @@ public final class OmniforgeAttackVfx {
                     0.82F, 0.96F, 1.0F, 0.92F);
             // 浪峰白沫棱边
             quadDS(vcw, mat,
-                    tx0, topY - 0.4F, wz + 1.65F, 0, 0,
-                    tx1, topY - 0.4F, wz + 1.65F, 1, 0,
-                    tx1, topY + 0.35F, wz + 2.25F, 1, 1,
-                    tx0, topY + 0.35F, wz + 2.25F, 0, 1,
+                    tx0, topY - 0.4F, wz + 1.65F, WU, WV,
+                    tx1, topY - 0.4F, wz + 1.65F, WU, WV,
+                    tx1, topY + 0.35F, wz + 2.25F, WU, WV,
+                    tx0, topY + 0.35F, wz + 2.25F, WU, WV,
                     0.94F, 0.99F, 1.0F, 0.88F);
         }
     }
@@ -1090,10 +1096,10 @@ public final class OmniforgeAttackVfx {
             float ox0 = Mth.cos(a0) * (rx + 0.28F), oy0 = Mth.sin(a0) * (ry + 0.28F);
             float ox1 = Mth.cos(a1) * (rx + 0.28F), oy1 = Mth.sin(a1) * (ry + 0.28F);
             quadDS(vcw, mat,
-                    cx + c * lx0, cy + ly0, cz + s * lx0, 0, 0,
-                    cx + c * lx1, cy + ly1, cz + s * lx1, 1, 0,
-                    cx + c * ox1, cy + oy1, cz + s * ox1, 1, 1,
-                    cx + c * ox0, cy + oy0, cz + s * ox0, 0, 1,
+                    cx + c * lx0, cy + ly0, cz + s * lx0, WU, WV,
+                    cx + c * lx1, cy + ly1, cz + s * lx1, WU, WV,
+                    cx + c * ox1, cy + oy1, cz + s * ox1, WU, WV,
+                    cx + c * ox0, cy + oy0, cz + s * ox0, WU, WV,
                     0.96F, 0.72F, 1.0F, a);
         }
     }
@@ -1108,25 +1114,25 @@ public final class OmniforgeAttackVfx {
             float dx = (i == 0 ? bladeW : 0.0F);
             float dz = (i == 1 ? bladeW : 0.0F);
             quadDS(vc, mat,
-                    cx, tipY, cz, 0, 0,
-                    cx + dx, tipY + bladeH * 0.25F, cz + dz, 1, 0,
-                    cx + dx * 0.8F, guardY, cz + dz * 0.8F, 1, 1,
-                    cx - dx * 0.8F, guardY, cz - dz * 0.8F, 0, 1,
+                    cx, tipY, cz, WU, WV,
+                    cx + dx, tipY + bladeH * 0.25F, cz + dz, WU, WV,
+                    cx + dx * 0.8F, guardY, cz + dz * 0.8F, WU, WV,
+                    cx - dx * 0.8F, guardY, cz - dz * 0.8F, WU, WV,
                     r, g, b, a);
             quadDS(vc, mat,
-                    cx, tipY, cz, 0, 0,
-                    cx - dx * 0.8F, guardY, cz - dz * 0.8F, 1, 0,
-                    cx - dx, tipY + bladeH * 0.25F, cz - dz, 1, 1,
-                    cx, tipY, cz, 0, 1,
+                    cx, tipY, cz, WU, WV,
+                    cx - dx * 0.8F, guardY, cz - dz * 0.8F, WU, WV,
+                    cx - dx, tipY + bladeH * 0.25F, cz - dz, WU, WV,
+                    cx, tipY, cz, WU, WV,
                     r, g, b, a);
             // 护手横翼
             float gw = 2.6F * scale;
             float gx = (i == 0 ? gw : 0.0F), gz = (i == 1 ? gw : 0.0F);
             quadDS(vc, mat,
-                    cx - gx, guardY - 0.25F, cz - gz, 0, 0,
-                    cx + gx, guardY - 0.25F, cz + gz, 1, 0,
-                    cx + gx * 0.82F, guardY + 0.35F, cz + gz * 0.82F, 1, 1,
-                    cx - gx * 0.82F, guardY + 0.35F, cz - gz * 0.82F, 0, 1,
+                    cx - gx, guardY - 0.25F, cz - gz, WU, WV,
+                    cx + gx, guardY - 0.25F, cz + gz, WU, WV,
+                    cx + gx * 0.82F, guardY + 0.35F, cz + gz * 0.82F, WU, WV,
+                    cx - gx * 0.82F, guardY + 0.35F, cz - gz * 0.82F, WU, WV,
                     1.0F, 0.96F, 0.74F, a);
         }
     }
@@ -1139,10 +1145,10 @@ public final class OmniforgeAttackVfx {
             float c0 = Mth.cos(a0), s0 = Mth.sin(a0);
             float c1 = Mth.cos(a1), s1 = Mth.sin(a1);
             quadDS(vc, mat,
-                    cx + c0 * rIn, cy, cz + s0 * rIn, 0, 0,
-                    cx + c1 * rIn, cy, cz + s1 * rIn, 1, 0,
-                    cx + c1 * rOut, cy, cz + s1 * rOut, 1, 1,
-                    cx + c0 * rOut, cy, cz + s0 * rOut, 0, 1,
+                    cx + c0 * rIn, cy, cz + s0 * rIn, WU, WV,
+                    cx + c1 * rIn, cy, cz + s1 * rIn, WU, WV,
+                    cx + c1 * rOut, cy, cz + s1 * rOut, WU, WV,
+                    cx + c0 * rOut, cy, cz + s0 * rOut, WU, WV,
                     r, g, b, a);
         }
     }
@@ -1162,10 +1168,10 @@ public final class OmniforgeAttackVfx {
             float x0 = cx + Mth.cos(a0) * radius, z0 = cz + Mth.sin(a0) * radius;
             float x1 = cx + Mth.cos(a1) * radius, z1 = cz + Mth.sin(a1) * radius;
             quadDS(vc, mat,
-                    x0, baseY, z0, 0, 1,
-                    x1, baseY, z1, 1, 1,
-                    x1, topY, z1, 1, 0,
-                    x0, topY, z0, 0, 0,
+                    x0, baseY, z0, WU, WV,
+                    x1, baseY, z1, WU, WV,
+                    x1, topY, z1, WU, WV,
+                    x0, topY, z0, WU, WV,
                     r, g, b, a);
         }
     }
@@ -1184,10 +1190,10 @@ public final class OmniforgeAttackVfx {
                 float c0 = Mth.cos(a0), s0 = Mth.sin(a0);
                 float c1 = Mth.cos(a1), s1 = Mth.sin(a1);
                 quadDS(vc, mat,
-                        cx + c0 * r0, y0, cz + s0 * r0, 0, 1,
-                        cx + c1 * r0, y0, cz + s1 * r0, 1, 1,
-                        cx + c1 * r1, y1, cz + s1 * r1, 1, 0,
-                        cx + c0 * r1, y1, cz + s0 * r1, 0, 0,
+                        cx + c0 * r0, y0, cz + s0 * r0, WU, WV,
+                        cx + c1 * r0, y0, cz + s1 * r0, WU, WV,
+                        cx + c1 * r1, y1, cz + s1 * r1, WU, WV,
+                        cx + c0 * r1, y1, cz + s0 * r1, WU, WV,
                         r, g, b, aBand);
             }
         }
@@ -1213,7 +1219,7 @@ public final class OmniforgeAttackVfx {
                 float x10 = cx + Mth.cos(a1 + w0) * rad0, z10 = cz + Mth.sin(a1 + w0) * rad0;
                 float x11 = cx + Mth.cos(a1 + w1) * rad1, z11 = cz + Mth.sin(a1 + w1) * rad1;
                 float x01 = cx + Mth.cos(a0 + w1) * rad1, z01 = cz + Mth.sin(a0 + w1) * rad1;
-                quadDS(vc, mat, x00, y0, z00, 0, 1, x10, y0, z10, 1, 1, x11, y1, z11, 1, 0, x01, y1, z01, 0, 0,
+                quadDS(vc, mat, x00, y0, z00, WU, WV, x10, y0, z10, WU, WV, x11, y1, z11, WU, WV, x01, y1, z01, WU, WV,
                         r, g, b, a * (0.35F + 0.65F * (1.0F - t0 * 0.6F)));
             }
         }
@@ -1227,10 +1233,10 @@ public final class OmniforgeAttackVfx {
             float a0 = rot + i * (Mth.TWO_PI / sides);
             float a1 = rot + (i + 1) * (Mth.TWO_PI / sides);
             quadDS(vc, mat,
-                    cx + Mth.cos(a0) * radius, baseY, cz + Mth.sin(a0) * radius, 0, 1,
-                    cx + Mth.cos(a1) * radius, baseY, cz + Mth.sin(a1) * radius, 1, 1,
-                    cx + Mth.cos(a1) * radius, topY, cz + Mth.sin(a1) * radius, 1, 0,
-                    cx + Mth.cos(a0) * radius, topY, cz + Mth.sin(a0) * radius, 0, 0,
+                    cx + Mth.cos(a0) * radius, baseY, cz + Mth.sin(a0) * radius, WU, WV,
+                    cx + Mth.cos(a1) * radius, baseY, cz + Mth.sin(a1) * radius, WU, WV,
+                    cx + Mth.cos(a1) * radius, topY, cz + Mth.sin(a1) * radius, WU, WV,
+                    cx + Mth.cos(a0) * radius, topY, cz + Mth.sin(a0) * radius, WU, WV,
                     r, g, b, a);
         }
     }
@@ -1248,10 +1254,10 @@ public final class OmniforgeAttackVfx {
         for (int i = 0; i < 4; i++) {
             int j = (i + 1) % 4;
             quadDS(vc, mat,
-                    bx[i], baseY, bz[i], 0, 1,
-                    bx[j], baseY, bz[j], 1, 1,
-                    cx, tipY, cz, 0.5F, 0,
-                    cx, tipY, cz, 0.5F, 0,
+                    bx[i], baseY, bz[i], WU, WV,
+                    bx[j], baseY, bz[j], WU, WV,
+                    cx, tipY, cz, WU, WV,
+                    cx, tipY, cz, WU, WV,
                     r, g, b, a);
         }
     }
@@ -1266,10 +1272,10 @@ public final class OmniforgeAttackVfx {
                                          float x0, float y0, float z0, float x1, float y1, float z1,
                                          float height, float r, float g, float b, float a) {
         quadDS(vc, mat,
-                x0, y0, z0, 0, 1,
-                x1, y1, z1, 1, 1,
-                x1, y1 + height, z1, 1, 0,
-                x0, y0 + height, z0, 0, 0,
+                x0, y0, z0, WU, WV,
+                x1, y1, z1, WU, WV,
+                x1, y1 + height, z1, WU, WV,
+                x0, y0 + height, z0, WU, WV,
                 r, g, b, a);
     }
 
@@ -1281,10 +1287,10 @@ public final class OmniforgeAttackVfx {
         float px = -dz / len * (width * 0.5F);
         float pz = dx / len * (width * 0.5F);
         quadDS(vc, mat,
-                x0 - px, y0, z0 - pz, 0, 0,
-                x0 + px, y0, z0 + pz, 1, 0,
-                x1 + px, y1, z1 + pz, 1, 1,
-                x1 - px, y1, z1 - pz, 0, 1,
+                x0 - px, y0, z0 - pz, WU, WV,
+                x0 + px, y0, z0 + pz, WU, WV,
+                x1 + px, y1, z1 + pz, WU, WV,
+                x1 - px, y1, z1 - pz, WU, WV,
                 r, g, b, a);
     }
 
@@ -1298,8 +1304,8 @@ public final class OmniforgeAttackVfx {
             float sag1 = Mth.sin(t1 * Mth.PI) * 0.75F;
             float ax = Mth.lerp(t0, x0, x1), ay = Mth.lerp(t0, y0, y1) + sag0, az = Mth.lerp(t0, z0, z1);
             float bx = Mth.lerp(t1, x0, x1), by = Mth.lerp(t1, y0, y1) + sag1, bz = Mth.lerp(t1, z0, z1);
-            quadDS(vc, mat, ax, ay - halfW, az, 0, 0, bx, by - halfW, bz, 1, 0, bx, by + halfW, bz, 1, 1, ax, ay + halfW, az, 0, 1, r, g, b, a);
-            quadDS(vc, mat, ax - halfW, ay, az, 0, 0, bx - halfW, by, bz, 1, 0, bx + halfW, by, bz, 1, 1, ax + halfW, ay, az, 0, 1, r, g, b, a * 0.9F);
+            quadDS(vc, mat, ax, ay - halfW, az, WU, WV, bx, by - halfW, bz, WU, WV, bx, by + halfW, bz, WU, WV, ax, ay + halfW, az, WU, WV, r, g, b, a);
+            quadDS(vc, mat, ax - halfW, ay, az, WU, WV, bx - halfW, by, bz, WU, WV, bx + halfW, by, bz, WU, WV, ax + halfW, ay, az, WU, WV, r, g, b, a * 0.9F);
         }
     }
 
@@ -1315,8 +1321,8 @@ public final class OmniforgeAttackVfx {
             float nx = Mth.lerp(t, x0, x1) + jx;
             float ny = Mth.lerp(t, y0, y1) + jy;
             float nz = Mth.lerp(t, z0, z1) + jz;
-            quadDS(vc, mat, px - halfW, py, pz, 0, 0, nx - halfW, ny, nz, 1, 0, nx + halfW, ny, nz, 1, 1, px + halfW, py, pz, 0, 1, r, g, b, a);
-            quadDS(vc, mat, px, py - halfW, pz, 0, 0, nx, ny - halfW, nz, 1, 0, nx, ny + halfW, nz, 1, 1, px, py + halfW, pz, 0, 1, 1.0F, 1.0F, 0.90F, a);
+            quadDS(vc, mat, px - halfW, py, pz, WU, WV, nx - halfW, ny, nz, WU, WV, nx + halfW, ny, nz, WU, WV, px + halfW, py, pz, WU, WV, r, g, b, a);
+            quadDS(vc, mat, px, py - halfW, pz, WU, WV, nx, ny - halfW, nz, WU, WV, nx, ny + halfW, nz, WU, WV, px, py + halfW, pz, WU, WV, 1.0F, 1.0F, 0.90F, a);
             px = nx;
             py = ny;
             pz = nz;
@@ -1330,8 +1336,8 @@ public final class OmniforgeAttackVfx {
     private static void drawEdgeRib(VertexConsumer vc, Matrix4f mat,
                                     float x0, float y0, float z0, float x1, float y1, float z1,
                                     float halfW, float r, float g, float b, float a) {
-        quadDS(vc, mat, x0 - halfW, y0, z0, 0, 0, x1 - halfW, y1, z1, 1, 0, x1 + halfW, y1, z1, 1, 1, x0 + halfW, y0, z0, 0, 1, r, g, b, a);
-        quadDS(vc, mat, x0, y0, z0 - halfW, 0, 0, x1, y1, z1 - halfW, 1, 0, x1, y1, z1 + halfW, 1, 1, x0, y0, z0 + halfW, 0, 1, r, g, b, a * 0.92F);
+        quadDS(vc, mat, x0 - halfW, y0, z0, WU, WV, x1 - halfW, y1, z1, WU, WV, x1 + halfW, y1, z1, WU, WV, x0 + halfW, y0, z0, WU, WV, r, g, b, a);
+        quadDS(vc, mat, x0, y0, z0 - halfW, WU, WV, x1, y1, z1 - halfW, WU, WV, x1, y1, z1 + halfW, WU, WV, x0, y0, z0 + halfW, WU, WV, r, g, b, a * 0.92F);
     }
 
     private static void drawTexturedPyramid(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
@@ -1511,10 +1517,10 @@ public final class OmniforgeAttackVfx {
             float gw = 2.85F * scale;
             float gx = (i == 0 ? gw : 0.0F), gz = (i == 1 ? gw : 0.0F);
             quadDS(vcw, mat,
-                    cx - gx, guardY - 0.28F, cz - gz, 0, 0,
-                    cx + gx, guardY - 0.28F, cz + gz, 1, 0,
-                    cx + gx * 0.85F, guardY + 0.42F, cz + gz * 0.85F, 1, 1,
-                    cx - gx * 0.85F, guardY + 0.42F, cz - gz * 0.85F, 0, 1,
+                    cx - gx, guardY - 0.28F, cz - gz, WU, WV,
+                    cx + gx, guardY - 0.28F, cz + gz, WU, WV,
+                    cx + gx * 0.85F, guardY + 0.42F, cz + gz * 0.85F, WU, WV,
+                    cx - gx * 0.85F, guardY + 0.42F, cz - gz * 0.85F, WU, WV,
                     1.0F, 0.96F, 0.72F, a);
         }
         // 中央刺目白金剑脊核 + 剑柄旋转光环
