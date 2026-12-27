@@ -16,13 +16,14 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * 万法织骸 V3 — 11 派系 29 招 3D 具象技能特效渲染器。
+ * 万法织骸 V3.1 — 11 派系 29 招 3D 具象技能特效 + 11 派系专属借律共鸣点渲染器。
  * <p>纯原生 MC 1.20.1 / Forge 47.3.22：零 Mixin、零自定义 Shader、零加法混合、零 RenderType.eyes、零关闭混合。</p>
- * <p>全部薄片采用正反双面 emit，彻底消除背面剔除穿帮；统一使用 512x512 魔法特效图集（4x4 共 16 块）。</p>
+ * <p>全部立体面片升级为「图集纹理 + 亮色发光棱边 + 内核光柱」，正反双面 emit，彻底消除纯色低模塑料感与背面剔除。</p>
  */
 public final class OmniforgeAttackVfx {
 
@@ -50,8 +51,51 @@ public final class OmniforgeAttackVfx {
     private static final int T_SOFT_GLOW = 15;
 
     private static final float PAD = 3.0F / 512.0F;
+    private static volatile boolean columnMaskProbed = false;
+    private static volatile Method columnMaskMethod = null;
 
     private OmniforgeAttackVfx() {
+    }
+
+    /**
+     * 解析借律共鸣点对应的 11 派系索引（0=魔法 .. 10=虚空）。
+     * 优先通过一次性缓存反射调用后端可选的 columnMask()；否则从 DATA_WEAKNESS_MASK + 坐标哈希稳定选取。
+     */
+    private static int resolveColumnSchool(OmniforgeRevenantEntity entity, BlockPos colPos) {
+        if (!columnMaskProbed) {
+            columnMaskProbed = true;
+            try {
+                Method m = OmniforgeRevenantEntity.class.getMethod("columnMask");
+                m.setAccessible(true);
+                columnMaskMethod = m;
+            } catch (NoSuchMethodException | SecurityException ignored) {
+                columnMaskMethod = null;
+            }
+        }
+        Method m = columnMaskMethod;
+        if (m != null) {
+            try {
+                Object val = m.invoke(entity);
+                if (val instanceof Integer mask && mask > 0) {
+                    return Integer.numberOfTrailingZeros(mask) % 11;
+                }
+            } catch (Throwable ignored) {
+                // 回退至弱点掩码确定性选择
+            }
+        }
+        int weakMask = entity.getEntityData().get(OmniforgeRevenantEntity.DATA_WEAKNESS_MASK) & 0x7FF;
+        if (weakMask == 0) return Math.floorMod(entity.phase() - 1, 11);
+        int bitCount = Integer.bitCount(weakMask);
+        if (bitCount == 1) return Integer.numberOfTrailingZeros(weakMask);
+        int pick = Math.floorMod(colPos.getX() * 31 + colPos.getZ() * 17 + entity.phase() * 7, bitCount);
+        int seen = 0;
+        for (int i = 0; i < 11; i++) {
+            if ((weakMask & (1 << i)) != 0) {
+                if (seen == pick) return i;
+                seen++;
+            }
+        }
+        return Integer.numberOfTrailingZeros(weakMask);
     }
 
     public static void renderActive(OmniforgeRevenantEntity entity, OmniforgeAttack atk,
@@ -364,10 +408,11 @@ public final class OmniforgeAttackVfx {
         float cy = (float) (zones.get(0).center().y - ey + 0.08D);
         float cz = (float) (zones.get(0).center().z - ez);
         drawGroundTile(vca, mat, cx, cy, cz, 4.2F, time * 0.02F, T_THORN_SIGIL, 0.96F, 0.90F, 1.0F, 0.88F);
-        float h = (frame >= 0.0F ? 3.2F : (0.6F + 2.2F * progress));
+        float h = (frame >= 0.0F ? 3.4F : (0.6F + 2.4F * progress));
         for (int i = 0; i < 6; i++) {
             float a = i * (Mth.TWO_PI / 6.0F);
-            drawPyramid(vcw, mat, cx + Mth.cos(a) * 2.6F, cy, cz + Mth.sin(a) * 2.6F, 0.52F, h, a, 0.80F, 0.52F, 1.0F, 0.78F);
+            drawTexturedPyramid(vca, vcw, mat, cx + Mth.cos(a) * 2.6F, cy, cz + Mth.sin(a) * 2.6F, 0.56F, h, a,
+                    T_THORN_SIGIL, 0.86F, 0.62F, 1.0F, 0.86F, 0.98F, 0.86F, 1.0F);
         }
     }
 
@@ -377,49 +422,51 @@ public final class OmniforgeAttackVfx {
         float t = frame >= 0.0F ? Math.min(frame, 32.0F) : 0.0F;
         float rIn = frame >= 0.0F ? (t * 0.32F) : (0.5F + progress * 1.2F);
         float rOut = rIn + 3.0F;
-        drawRing(vcw, mat, ax, ay + 0.03F, az, rIn, rOut, 0.92F, 0.68F, 0.34F, 0.42F, 36);
+        drawRing(vcw, mat, ax, ay + 0.03F, az, rIn, rOut, 0.92F, 0.68F, 0.34F, 0.38F, 36);
         drawGroundTile(vca, mat, ax, ay, az, rOut, time * 0.02F, T_THORN_SIGIL, 1.0F, 0.94F, 0.84F, 0.58F);
-        // 沿震波前缘一排排破土顶起的 3D 琥珀晶岩尖锥
+        // 沿震波前缘一排排破土顶起的纹理化 3D 琥珀晶岩尖锥
         int spikes = 16;
         float spikeR = (rIn + rOut) * 0.5F;
-        float spikeH = frame >= 0.0F ? (2.8F * (0.55F + 0.45F * Mth.sin(t * 0.3F))) : (0.7F + 1.2F * progress);
+        float spikeH = frame >= 0.0F ? (3.0F * (0.55F + 0.45F * Mth.sin(t * 0.3F))) : (0.7F + 1.3F * progress);
         for (int i = 0; i < spikes; i++) {
             float a = i * (Mth.TWO_PI / spikes);
-            drawPyramid(vcw, mat, ax + Mth.cos(a) * spikeR, ay, az + Mth.sin(a) * spikeR,
-                    0.56F, spikeH, a, 0.92F, 0.64F, 0.28F, 0.86F);
+            drawTexturedPyramid(vca, vcw, mat, ax + Mth.cos(a) * spikeR, ay, az + Mth.sin(a) * spikeR,
+                    0.60F, spikeH, a, T_MAGMA_CRACK, 0.98F, 0.78F, 0.42F, 0.90F, 1.0F, 0.92F, 0.68F);
         }
     }
 
     private static void renderBriars(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
                                      List<OmniforgeAttack.Zone> zones, double ex, double ey, double ez,
                                      float progress, float frame, float time, float r, float g, float b) {
-        float h = frame >= 0.0F ? 2.6F : (0.5F + 1.8F * progress);
+        float h = frame >= 0.0F ? 2.7F : (0.5F + 1.9F * progress);
         for (int i = 0; i < zones.size(); i++) {
             OmniforgeAttack.Zone z = zones.get(i);
             float cx = (float) (z.center().x - ex);
             float cy = (float) (z.center().y - ey + 0.08D);
             float cz = (float) (z.center().z - ez);
-            drawGroundTile(vca, mat, cx, cy, cz, (float) z.outer(), time * 0.02F + i, T_THORN_SIGIL, 0.56F, 0.86F, 0.32F, 0.82F);
-            // 交叉 3 簇墨绿带刺荆棘锥 + 顶部毒紫孢子冠
+            drawGroundTile(vca, mat, cx, cy, cz, (float) z.outer(), time * 0.02F + i, T_THORN_SIGIL, 0.68F, 0.94F, 0.44F, 0.86F);
+            // 交叉 3 簇纹理带刺荆棘锥 + 顶部毒紫孢子冠
             for (int k = 0; k < 3; k++) {
                 float a = k * 2.094F + i;
-                drawPyramid(vcw, mat, cx + Mth.cos(a) * 0.65F, cy, cz + Mth.sin(a) * 0.65F, 0.42F, h, a, 0.32F, 0.72F, 0.24F, 0.84F);
+                drawTexturedPyramid(vca, vcw, mat, cx + Mth.cos(a) * 0.65F, cy, cz + Mth.sin(a) * 0.65F, 0.45F, h, a,
+                        T_THORN_SIGIL, 0.44F, 0.86F, 0.34F, 0.88F, 0.76F, 1.0F, 0.56F);
             }
-            drawOctahedron(vcw, mat, cx, cy + h * 0.92F, cz, 0.42F, time * 0.08F + i, 0.74F, 0.36F, 0.92F, 0.86F);
+            drawOctahedron(vcw, mat, cx, cy + h * 0.92F, cz, 0.44F, time * 0.08F + i, 0.82F, 0.42F, 1.0F, 0.90F);
         }
     }
 
     private static void renderRoots(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
                                     List<OmniforgeAttack.Zone> zones, double ex, double ey, double ez,
                                     float progress, float frame, float time, float r, float g, float b) {
-        float h = frame >= 0.0F ? 1.9F : (0.4F + 1.3F * progress);
+        float h = frame >= 0.0F ? 2.1F : (0.4F + 1.4F * progress);
         for (int i = 0; i < zones.size(); i++) {
             OmniforgeAttack.Zone z = zones.get(i);
             float cx = (float) (z.center().x - ex);
             float cy = (float) (z.center().y - ey + 0.08D);
             float cz = (float) (z.center().z - ez);
-            drawGroundTile(vca, mat, cx, cy, cz, (float) z.outer(), -time * 0.025F + i, T_THORN_SIGIL, 0.46F, 0.82F, 0.22F, 0.85F);
-            drawPyramid(vcw, mat, cx, cy, cz, 0.48F, h, i * 0.8F, 0.38F, 0.64F, 0.20F, 0.88F);
+            drawGroundTile(vca, mat, cx, cy, cz, (float) z.outer(), -time * 0.025F + i, T_THORN_SIGIL, 0.56F, 0.90F, 0.32F, 0.88F);
+            drawTexturedPyramid(vca, vcw, mat, cx, cy, cz, 0.52F, h, i * 0.8F,
+                    T_THORN_SIGIL, 0.46F, 0.78F, 0.28F, 0.90F, 0.84F, 1.0F, 0.56F);
         }
     }
 
@@ -427,17 +474,18 @@ public final class OmniforgeAttackVfx {
                                      float ax, float ay, float az, float progress, float frame, float time,
                                      float r, float g, float b, boolean flash) {
         // 中心 r<=1.8 翠金安全印记
-        drawGroundTile(vca, mat, ax, ay, az, 1.9F, time * 0.025F, T_SAFE_DOME, 0.36F, 1.0F, 0.68F, 0.92F);
-        drawRing(vcw, mat, ax, ay + 0.03F, az, 1.8F, 7.0F, flash ? 1.0F : 0.72F, 0.84F, 0.32F, 0.24F + 0.16F * progress, 36);
-        // 12 根紫金晶刺牢笼栏杆
-        float barH = 4.6F * (0.35F + 0.65F * progress);
+        drawGroundTile(vca, mat, ax, ay, az, 1.9F, time * 0.025F, T_SAFE_DOME, 0.48F, 1.0F, 0.76F, 0.94F);
+        drawRing(vcw, mat, ax, ay + 0.03F, az, 1.8F, 7.0F, flash ? 1.0F : 0.72F, 0.84F, 0.32F, 0.22F + 0.14F * progress, 36);
+        // 12 根纹理紫金晶刺牢笼栏杆
+        float barH = 4.8F * (0.35F + 0.65F * progress);
         for (int i = 0; i < 12; i++) {
             float a = i * (Mth.TWO_PI / 12.0F);
             float px = ax + Mth.cos(a) * 6.9F;
             float pz = az + Mth.sin(a) * 6.9F;
-            drawPyramid(vcw, mat, px, ay, pz, 0.44F, barH, a, 0.76F, 0.48F, 0.96F, 0.86F);
+            drawTexturedPyramid(vca, vcw, mat, px, ay, pz, 0.48F, barH, a,
+                    T_THORN_SIGIL, 0.84F, 0.56F, 1.0F, 0.88F, 1.0F, 0.88F, 0.46F);
         }
-        drawRing(vcw, mat, ax, ay + barH * 0.75F, az, 6.6F, 7.1F, 0.96F, 0.82F, 0.36F, 0.78F, 28);
+        drawRing(vcw, mat, ax, ay + barH * 0.75F, az, 6.6F, 7.1F, 0.96F, 0.84F, 0.42F, 0.82F, 28);
     }
 
     // =========================================================================
@@ -450,11 +498,12 @@ public final class OmniforgeAttackVfx {
         float cx = (float) (zones.get(0).center().x - ex);
         float cy = (float) (zones.get(0).center().y - ey + 0.08D);
         float cz = (float) (zones.get(0).center().z - ez);
-        drawGroundTile(vca, mat, cx, cy, cz, 3.4F, time * 0.02F, T_FROST_FLAKE, 0.62F, 0.92F, 1.0F, 0.90F);
-        float h = frame >= 0.0F ? 4.4F : (0.8F + 3.2F * progress);
+        drawGroundTile(vca, mat, cx, cy, cz, 3.4F, time * 0.02F, T_FROST_FLAKE, 0.82F, 0.96F, 1.0F, 0.92F);
+        float h = frame >= 0.0F ? 4.6F : (0.8F + 3.4F * progress);
         for (int i = 0; i < 6; i++) {
             float a = i * (Mth.TWO_PI / 6.0F);
-            drawPyramid(vcw, mat, cx + Mth.cos(a) * 2.1F, cy, cz + Mth.sin(a) * 2.1F, 0.62F, h, a, 0.56F, 0.90F, 1.0F, 0.76F);
+            drawTexturedPyramid(vca, vcw, mat, cx + Mth.cos(a) * 2.1F, cy, cz + Mth.sin(a) * 2.1F, 0.66F, h, a,
+                    T_FROST_FLAKE, 0.72F, 0.94F, 1.0F, 0.84F, 0.94F, 1.0F, 1.0F);
         }
     }
 
@@ -462,12 +511,13 @@ public final class OmniforgeAttackVfx {
                                         float ax, float ay, float az, float progress, float frame, float time,
                                         float r, float g, float b) {
         // 中心 r<=2.5 翠青安全区
-        drawGroundTile(vca, mat, ax, ay, az, 2.5F, time * 0.02F, T_SAFE_DOME, 0.36F, 1.0F, 0.80F, 0.86F);
-        drawGroundTile(vca, mat, ax, ay - 0.01F, az, 8.1F, -time * 0.018F, T_FROST_FLAKE, 0.58F, 0.88F, 1.0F, 0.52F);
-        float h = frame >= 0.0F ? 3.8F : (0.5F + 2.4F * progress);
+        drawGroundTile(vca, mat, ax, ay, az, 2.5F, time * 0.02F, T_SAFE_DOME, 0.48F, 1.0F, 0.84F, 0.90F);
+        drawGroundTile(vca, mat, ax, ay - 0.01F, az, 8.1F, -time * 0.018F, T_FROST_FLAKE, 0.76F, 0.94F, 1.0F, 0.56F);
+        float h = frame >= 0.0F ? 4.0F : (0.5F + 2.6F * progress);
         for (int i = 0; i < 10; i++) {
             float a = i * (Mth.TWO_PI / 10.0F) + time * 0.01F;
-            drawPyramid(vcw, mat, ax + Mth.cos(a) * 5.2F, ay, az + Mth.sin(a) * 5.2F, 0.68F, h, a, 0.64F, 0.92F, 1.0F, 0.74F);
+            drawTexturedPyramid(vca, vcw, mat, ax + Mth.cos(a) * 5.2F, ay, az + Mth.sin(a) * 5.2F, 0.70F, h, a,
+                    T_FROST_FLAKE, 0.76F, 0.95F, 1.0F, 0.82F, 0.94F, 1.0F, 1.0F);
         }
     }
 
@@ -481,8 +531,8 @@ public final class OmniforgeAttackVfx {
             float cz = (float) (z.center().z - ez);
             drawGroundTile(vca, mat, cx, cy, cz, 2.0F, time * 0.025F + i, T_MAGMA_CRACK, 1.0F, 0.96F, 0.90F, 0.92F);
             float h = frame >= 0.0F ? 5.6F : (1.2F + 2.8F * progress);
-            drawPrismBeam(vcw, mat, cx, cy, cz, 0.68F * (0.45F + 0.55F * progress), h, time * 0.12F + i,
-                    1.0F, 0.42F, 0.12F, 0.48F, 6);
+            drawTexturedFunnel(vca, vcw, mat, cx, cy, cz, 0.62F, 0.88F, h, time * 0.14F + i,
+                    T_MAGMA_CRACK, 1.0F, 0.84F, 0.72F, 0.72F, 1.0F, 0.86F, 0.34F, 4);
         }
     }
 
@@ -493,25 +543,30 @@ public final class OmniforgeAttackVfx {
         float cy = (float) (zones.get(0).center().y - ey + 0.08D);
         float cz = (float) (zones.get(0).center().z - ez);
         drawGroundTile(vca, mat, cx, cy, cz, 3.8F, time * 0.08F, T_MAGMA_CRACK, 1.0F, 0.96F, 0.90F, 0.92F);
-        // 多层高速扭曲螺旋火焰龙卷漏斗
-        drawFunnelTornado(vcw, mat, cx, cy, cz, 0.9F, 3.6F, 8.8F, time * 0.22F, 1.0F, 0.38F, 0.10F, 0.62F, 6);
-        drawFunnelTornado(vcw, mat, cx, cy + 0.2F, cz, 0.45F, 1.8F, 9.2F, -time * 0.30F, 1.0F, 0.82F, 0.30F, 0.72F, 5);
+        // 纹理滚动 + 螺旋能量丝带双层火焰龙卷漏斗
+        drawTexturedFunnel(vca, vcw, mat, cx, cy, cz, 0.95F, 3.7F, 8.8F, time * 0.22F,
+                T_MAGMA_CRACK, 1.0F, 0.90F, 0.80F, 0.78F, 1.0F, 0.86F, 0.36F, 6);
+        drawTexturedFunnel(vca, vcw, mat, cx, cy + 0.2F, cz, 0.48F, 1.9F, 9.2F, -time * 0.30F,
+                T_MAGMA_CRACK, 1.0F, 0.96F, 0.82F, 0.68F, 1.0F, 0.96F, 0.66F, 5);
     }
 
     private static void renderConfluence(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
                                          float ax, float ay, float az, float progress, float frame, float time, boolean flash) {
-        // 台心 r<=3.5 翠白庇护穹顶（一眼懂快钻台心！）
-        drawGroundTile(vca, mat, ax, ay + 0.03F, az, 3.6F, time * 0.03F, T_SAFE_DOME, 0.40F, 1.0F, 0.80F, 0.96F);
-        drawDome(vcw, mat, ax, ay, az, 3.5F, 3.4F, 0.48F, 1.0F, 0.86F, 0.30F, 20, 4);
-        drawRing(vcw, mat, ax, ay + 0.04F, az, 3.35F, 3.65F, 0.65F, 1.0F, 0.90F, 0.95F, 32);
+        // 台心 r<=3.5 翠白纹理庇护穹顶（一眼懂快钻台心！）
+        drawGroundTile(vca, mat, ax, ay + 0.03F, az, 3.6F, time * 0.03F, T_SAFE_DOME, 0.56F, 1.0F, 0.86F, 0.96F);
+        drawTexturedDome(vca, vcw, mat, ax, ay, az, 3.5F, 3.4F, T_SAFE_DOME, time * 0.04F,
+                0.68F, 1.0F, 0.88F, 0.62F, 0.82F, 1.0F, 0.94F, 20, 4);
+        drawRing(vcw, mat, ax, ay + 0.04F, az, 3.35F, 3.65F, 0.72F, 1.0F, 0.92F, 0.95F, 32);
 
-        // 左半场冰蓝弧墙 + 右半场赤橙熔岩弧墙从外向内合拢对撞！
+        // 左半场纹理冰晶弧墙 + 右半场纹理焦岩熔火弧墙从外向内合拢对撞！
         float wallR = Mth.lerp(progress, 22.0F, 4.4F);
         float wallH = 6.2F;
-        drawArcWall(vcw, mat, ax, ay, az, wallR, wallH, Mth.PI * 0.5F, Mth.PI * 1.5F,
-                flash ? 1.0F : 0.48F, 0.88F, 1.0F, 0.58F + 0.24F * progress, 20);
-        drawArcWall(vcw, mat, ax, ay, az, wallR, wallH, -Mth.PI * 0.5F, Mth.PI * 0.5F,
-                flash ? 1.0F : 1.0F, 0.44F, 0.14F, 0.58F + 0.24F * progress, 20);
+        drawTexturedArcWall(vca, vcw, mat, ax, ay, az, wallR, wallH, Mth.PI * 0.5F, Mth.PI * 1.5F,
+                T_FROST_FLAKE, time * 0.04F, flash ? 1.0F : 0.76F, 0.94F, 1.0F, 0.74F + 0.16F * progress,
+                0.92F, 1.0F, 1.0F, 20);
+        drawTexturedArcWall(vca, vcw, mat, ax, ay, az, wallR, wallH, -Mth.PI * 0.5F, Mth.PI * 0.5F,
+                T_MAGMA_CRACK, -time * 0.04F, 1.0F, flash ? 0.98F : 0.88F, 0.76F, 0.74F + 0.16F * progress,
+                1.0F, 0.88F, 0.42F, 20);
         // 交界处冰火底纹预警环
         drawGroundTile(vca, mat, ax, ay - 0.01F, az, Math.max(4.5F, wallR), time * 0.02F, T_MAGMA_CRACK, 1.0F, 0.95F, 0.90F, 0.42F);
     }
@@ -526,9 +581,11 @@ public final class OmniforgeAttackVfx {
         float cx = (float) (zones.get(0).center().x - ex);
         float cy = (float) (zones.get(0).center().y - ey + 0.08D);
         float cz = (float) (zones.get(0).center().z - ez);
-        drawGroundTile(vca, mat, cx, cy, cz, 3.8F, time * 0.12F, T_WIND_SWIRL, 0.78F, 0.98F, 1.0F, 0.88F);
-        drawFunnelTornado(vcw, mat, cx, cy, cz, 0.8F, 3.8F, 9.0F, time * 0.26F, 0.74F, 0.98F, 0.96F, 0.46F, 6);
-        drawFunnelTornado(vcw, mat, cx, cy + 0.3F, cz, 0.4F, 2.0F, 9.4F, -time * 0.34F, 0.92F, 1.0F, 1.0F, 0.54F, 5);
+        drawGroundTile(vca, mat, cx, cy, cz, 3.8F, time * 0.12F, T_WIND_SWIRL, 0.84F, 0.99F, 1.0F, 0.90F);
+        drawTexturedFunnel(vca, vcw, mat, cx, cy, cz, 0.85F, 3.8F, 9.0F, time * 0.26F,
+                T_WIND_SWIRL, 0.82F, 0.99F, 1.0F, 0.68F, 0.94F, 1.0F, 1.0F, 6);
+        drawTexturedFunnel(vca, vcw, mat, cx, cy + 0.3F, cz, 0.42F, 2.0F, 9.4F, -time * 0.34F,
+                T_WIND_SWIRL, 0.94F, 1.0F, 1.0F, 0.60F, 0.80F, 1.0F, 0.98F, 5);
     }
 
     private static void renderGust(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
@@ -583,13 +640,16 @@ public final class OmniforgeAttackVfx {
         float cx = (float) (zones.get(0).center().x - ex);
         float cy = (float) (zones.get(0).center().y - ey + 0.08D);
         float cz = (float) (zones.get(0).center().z - ez);
-        // 移动台风眼内圈 r<=5.0：醒目翠青安全庇护穹顶！
-        drawGroundTile(vca, mat, cx, cy + 0.02F, cz, 5.1F, time * 0.04F, T_SAFE_DOME, 0.38F, 1.0F, 0.82F, 0.92F);
-        drawDome(vcw, mat, cx, cy, cz, 5.0F, 4.2F, 0.36F, 1.0F, 0.84F, 0.24F, 24, 4);
-        drawRing(vcw, mat, cx, cy + 0.04F, cz, 4.8F, 5.15F, 0.60F, 1.0F, 0.92F, 0.95F, 36);
-        // 外围高速旋转巨型风墙
-        drawCylinderWall(vcw, mat, cx, cy, cz, 5.6F, 8.5F, flash ? 1.0F : 0.72F, 0.94F, 1.0F, 0.28F, 28);
-        drawFunnelTornado(vcw, mat, cx, cy, cz, 5.8F, 15.5F, 11.0F, time * 0.14F, 0.70F, 0.92F, 1.0F, 0.24F, 5);
+        // 移动台风眼内圈 r<=5.0：醒目翠青纹理安全庇护穹顶！
+        drawGroundTile(vca, mat, cx, cy + 0.02F, cz, 5.1F, time * 0.04F, T_SAFE_DOME, 0.56F, 1.0F, 0.88F, 0.94F);
+        drawTexturedDome(vca, vcw, mat, cx, cy, cz, 5.0F, 4.2F, T_SAFE_DOME, -time * 0.03F,
+                0.60F, 1.0F, 0.90F, 0.54F, 0.84F, 1.0F, 0.96F, 24, 4);
+        drawRing(vcw, mat, cx, cy + 0.04F, cz, 4.8F, 5.15F, 0.66F, 1.0F, 0.94F, 0.95F, 36);
+        // 外围高速旋转巨型纹理风墙
+        drawTexturedArcWall(vca, vcw, mat, cx, cy, cz, 5.6F, 8.5F, 0.0F, Mth.TWO_PI,
+                T_WIND_SWIRL, time * 0.06F, flash ? 1.0F : 0.84F, 0.96F, 1.0F, 0.36F, 0.90F, 1.0F, 1.0F, 28);
+        drawTexturedFunnel(vca, vcw, mat, cx, cy, cz, 5.8F, 15.5F, 11.0F, time * 0.14F,
+                T_WIND_SWIRL, 0.78F, 0.94F, 1.0F, 0.34F, 0.88F, 1.0F, 1.0F, 5);
     }
 
     // =========================================================================
@@ -654,19 +714,22 @@ public final class OmniforgeAttackVfx {
                                       OmniforgeRevenantEntity entity,
                                       float ax, float ay, float az, double ex, double ey, double ez,
                                       float progress, float frame, float time, boolean flash) {
-        // 全场暗红法则裂网穹顶压顶收缩
+        // 全场暗红法则裂网穹顶压顶收缩（纹理 + 发光棱边）
         float domeH = Mth.lerp(progress, 15.0F, 8.0F);
         drawGroundTile(vca, mat, ax, ay - 0.01F, az, 26.0F, time * 0.01F, T_ERASURE_GRID, 1.0F, 0.92F, 0.94F, 0.34F + 0.24F * progress);
-        drawCylinderWall(vcw, mat, ax, ay, az, 25.0F, domeH, flash ? 1.0F : 0.92F, 0.14F, 0.32F, 0.30F + 0.20F * progress, 32);
-        // 若存在免死借律光柱：绘制脚下直连光柱的金色牵引指引带 + 翠金免死庇护罩！
+        drawTexturedArcWall(vca, vcw, mat, ax, ay, az, 25.0F, domeH, 0.0F, Mth.TWO_PI,
+                T_ERASURE_GRID, time * 0.015F, flash ? 1.0F : 0.98F, 0.84F, 0.88F, 0.38F + 0.20F * progress,
+                1.0F, 0.32F, 0.48F, 32);
+        // 若存在免死借律光柱：绘制脚下直连光柱的金色牵引指引带 + 翠金免死纹理庇护罩！
         Optional<BlockPos> colOpt = entity.column();
         if (colOpt.isPresent()) {
             Vec3 cp = Vec3.atBottomCenterOf(colOpt.get());
             float gx = (float) (cp.x - ex);
             float gy = (float) (cp.y - ey + 0.10D);
             float gz = (float) (cp.z - ez);
-            drawGroundTile(vca, mat, gx, gy + 0.02F, gz, 2.8F, time * 0.05F, T_SAFE_DOME, 0.42F, 1.0F, 0.68F, 0.98F);
-            drawDome(vcw, mat, gx, gy, gz, 2.4F, 3.2F, 1.0F, 0.92F, 0.44F, 0.44F, 16, 4);
+            drawGroundTile(vca, mat, gx, gy + 0.02F, gz, 2.8F, time * 0.05F, T_SAFE_DOME, 0.56F, 1.0F, 0.78F, 0.98F);
+            drawTexturedDome(vca, vcw, mat, gx, gy, gz, 2.4F, 3.2F, T_SAFE_DOME, time * 0.06F,
+                    1.0F, 0.94F, 0.58F, 0.56F, 1.0F, 0.96F, 0.68F, 16, 4);
             var player = Minecraft.getInstance().player;
             if (player != null) {
                 float px = (float) (player.getX() - ex);
@@ -683,16 +746,162 @@ public final class OmniforgeAttackVfx {
 
     private static void renderJudgment(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
                                        float ax, float ay, float az, float progress, float frame, float time, boolean flash) {
-        // 中心 r<=3.5 高耸翠金庇护星符光罩（十里外一眼锁定安全区！）
-        drawGroundTile(vca, mat, ax, ay + 0.03F, az, 3.6F, time * 0.03F, T_SAFE_DOME, 0.44F, 1.0F, 0.72F, 0.98F);
-        drawGroundTile(vca, mat, ax, ay + 0.01F, az, 12.0F, -time * 0.015F, T_JUDGMENT_SEAL, 1.0F, 0.84F, 0.38F, 0.52F);
-        drawDome(vcw, mat, ax, ay, az, 3.5F, 4.4F, 0.52F, 1.0F, 0.78F, 0.34F, 22, 4);
-        drawPrismBeam(vcw, mat, ax, ay, az, 1.4F, 16.0F, time * 0.06F, 0.46F, 1.0F, 0.76F, 0.22F, 8);
+        // 中心 r<=3.5 高耸翠金纹理庇护星符光罩（十里外一眼锁定安全区！）
+        drawGroundTile(vca, mat, ax, ay + 0.03F, az, 3.6F, time * 0.03F, T_SAFE_DOME, 0.56F, 1.0F, 0.80F, 0.98F);
+        drawGroundTile(vca, mat, ax, ay + 0.01F, az, 12.0F, -time * 0.015F, T_JUDGMENT_SEAL, 1.0F, 0.94F, 0.78F, 0.58F);
+        drawTexturedDome(vca, vcw, mat, ax, ay, az, 3.5F, 4.4F, T_SAFE_DOME, time * 0.04F,
+                0.66F, 1.0F, 0.86F, 0.58F, 1.0F, 0.92F, 0.56F, 22, 4);
+        drawPrismBeam(vcw, mat, ax, ay, az, 1.4F, 16.0F, time * 0.06F, 0.52F, 1.0F, 0.80F, 0.24F, 8);
         // 高空巨型金色多环裁决圣剑/星轮虚影向下压落
         float swordY = ay + Mth.lerp(progress, 15.5F, 5.2F);
-        drawGroundTile(vca, mat, ax, swordY + 3.0F, az, 6.2F, time * 0.09F, T_JUDGMENT_SEAL, 1.0F, 0.88F, 0.44F, 0.90F);
-        drawGroundTile(vca, mat, ax, swordY + 1.4F, az, 4.0F, -time * 0.13F, T_RUNE_RING, 1.0F, 0.96F, 0.72F, 0.85F);
-        drawJudgmentSword(vcw, mat, ax, swordY, az, 1.0F, flash ? 1.0F : 1.0F, 0.90F, 0.48F, 0.92F);
+        drawGroundTile(vca, mat, ax, swordY + 3.0F, az, 6.2F, time * 0.09F, T_JUDGMENT_SEAL, 1.0F, 0.96F, 0.78F, 0.94F);
+        drawGroundTile(vca, mat, ax, swordY + 1.4F, az, 4.0F, -time * 0.13F, T_RUNE_RING, 1.0F, 0.98F, 0.82F, 0.88F);
+        drawGlowingJudgmentSword(vca, vcw, mat, ax, swordY, az, 1.05F, time, 1.0F, flash ? 0.98F : 0.90F, 0.48F, 0.95F);
+    }
+
+    // =========================================================================
+    // 11 派系专属 3D 借律共鸣点（Resonance Column）
+    // =========================================================================
+
+    public static void renderResonanceColumn(OmniforgeRevenantEntity entity, BlockPos colPos,
+                                             float partialTick, float time, PoseStack ps, MultiBufferSource buf) {
+        double ex = Mth.lerp(partialTick, entity.xo, entity.getX());
+        double ey = Mth.lerp(partialTick, entity.yo, entity.getY());
+        double ez = Mth.lerp(partialTick, entity.zo, entity.getZ());
+        Vec3 p = Vec3.atBottomCenterOf(colPos);
+        float cx = (float) (p.x - ex);
+        float cy = (float) (p.y - ey + 0.08D);
+        float cz = (float) (p.z - ez);
+        int school = resolveColumnSchool(entity, colPos);
+
+        VertexConsumer vca = buf.getBuffer(RenderType.entityTranslucentEmissive(ATLAS_TEX));
+        VertexConsumer vcw = buf.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
+        ps.pushPose();
+        Matrix4f mat = ps.last().pose();
+
+        // 统一远距离可辨认的细白金指引光束（每派系主色各不相同）
+        switch (school) {
+            case 0 -> { // 魔法：苍青星象仪（3 层正交逆转星环陀螺 + 八面星核）
+                drawGroundTile(vca, mat, cx, cy, cz, 2.2F, time * 0.03F, T_RUNE_RING, 0.72F, 0.94F, 1.0F, 0.94F);
+                drawPrismBeam(vcw, mat, cx, cy, cz, 0.28F, 12.5F, time * 0.08F, 0.54F, 0.90F, 1.0F, 0.42F, 8);
+                drawTiltedRingTile(vca, mat, cx, cy + 2.4F, cz, 1.65F, 0.55F, time * 0.09F, T_RUNE_RING, 0.78F, 0.96F, 1.0F, 0.92F);
+                drawTiltedRingTile(vca, mat, cx, cy + 2.4F, cz, 1.45F, -0.78F, -time * 0.12F, T_RUNE_RING, 0.96F, 0.92F, 0.72F, 0.88F);
+                drawTiltedRingTile(vca, mat, cx, cy + 2.4F, cz, 1.25F, 1.15F, time * 0.15F, T_RUNE_RING, 0.60F, 0.92F, 1.0F, 0.85F);
+                drawOctahedron(vcw, mat, cx, cy + 2.4F, cz, 0.52F, time * 0.14F, 0.82F, 0.98F, 1.0F, 0.96F);
+            }
+            case 1 -> { // 死灵：冥骨招魂龛（幽绿纹理裂骨尖碑 + 3 枚绕飞魂火菱晶）
+                drawGroundTile(vca, mat, cx, cy, cz, 2.3F, -time * 0.03F, T_SOUL_RUNE, 0.52F, 1.0F, 0.74F, 0.94F);
+                drawPrismBeam(vcw, mat, cx, cy, cz, 0.30F, 11.5F, -time * 0.06F, 0.34F, 0.96F, 0.66F, 0.38F, 6);
+                drawTexturedPyramid(vca, vcw, mat, cx, cy, cz, 0.76F, 3.8F, time * 0.025F,
+                        T_SOUL_RUNE, 0.48F, 0.98F, 0.72F, 0.88F, 0.82F, 1.0F, 0.90F);
+                for (int i = 0; i < 3; i++) {
+                    float a = time * 0.09F + i * (Mth.TWO_PI / 3.0F);
+                    float oy = cy + 1.8F + Mth.sin(time * 0.12F + i * 2.1F) * 0.65F;
+                    drawOctahedron(vcw, mat, cx + Mth.cos(a) * 1.35F, oy, cz + Mth.sin(a) * 1.35F, 0.32F, a, 0.64F, 1.0F, 0.82F, 0.95F);
+                }
+            }
+            case 2 -> { // 下界：焦狱火炉塔（熔脉纹棱柱 + 双层螺旋烈焰丝带 + 红金熔火王冠）
+                drawGroundTile(vca, mat, cx, cy, cz, 2.4F, time * 0.035F, T_MAGMA_CRACK, 1.0F, 0.94F, 0.82F, 0.96F);
+                drawPrismBeam(vcw, mat, cx, cy, cz, 0.34F, 12.5F, time * 0.09F, 1.0F, 0.46F, 0.14F, 0.42F, 6);
+                drawTexturedFunnel(vca, vcw, mat, cx, cy, cz, 0.82F, 0.56F, 3.4F, time * 0.18F,
+                        T_MAGMA_CRACK, 1.0F, 0.88F, 0.72F, 0.86F, 1.0F, 0.82F, 0.30F, 4);
+                drawRing(vcw, mat, cx, cy + 3.6F, cz, 0.95F, 1.28F, 1.0F, 0.78F, 0.24F, 0.92F, 16);
+                drawOctahedron(vcw, mat, cx, cy + 3.9F, cz, 0.46F, -time * 0.12F, 1.0F, 0.56F, 0.18F, 0.95F);
+            }
+            case 3 -> { // 灾厄：诡律战旗碑（紫金高耸旗杆光幕 + 飘动战旗带 + 扩散声波环）
+                drawGroundTile(vca, mat, cx, cy, cz, 2.4F, time * 0.025F, T_ILLAGER_BANNER, 1.0F, 0.92F, 0.74F, 0.95F);
+                drawPrismBeam(vcw, mat, cx, cy, cz, 0.22F, 13.0F, 0.0F, 0.96F, 0.78F, 0.34F, 0.52F, 6);
+                float sway = Mth.sin(time * 0.12F) * 0.28F;
+                drawVerticalQuad(vcw, mat, cx, cy + 1.8F, cz, cx + 1.85F, cy + 1.8F + sway, cz + 0.35F, 2.4F, 0.68F, 0.32F, 0.92F, 0.86F);
+                drawVerticalQuad(vcw, mat, cx, cy + 2.2F, cz, cx + 1.95F, cy + 2.2F + sway, cz + 0.35F, 0.45F, 1.0F, 0.86F, 0.38F, 0.95F);
+                float waveR = 0.8F + ((time * 0.04F) % 1.0F) * 2.4F;
+                drawRing(vcw, mat, cx, cy + 0.12F, cz, Math.max(0.1F, waveR - 0.16F), waveR, 1.0F, 0.82F, 0.36F, 0.78F * (1.0F - (waveR - 0.8F) / 2.4F), 20);
+            }
+            case 4 -> { // 霜冻：凛冬晶簇棱柱（6 根斜向冰川棱锥 + 悬浮高速旋转六角雪花盘）
+                drawGroundTile(vca, mat, cx, cy, cz, 2.3F, -time * 0.02F, T_FROST_FLAKE, 0.86F, 0.98F, 1.0F, 0.94F);
+                drawPrismBeam(vcw, mat, cx, cy, cz, 0.26F, 12.8F, time * 0.06F, 0.62F, 0.92F, 1.0F, 0.42F, 6);
+                for (int i = 0; i < 6; i++) {
+                    float a = i * (Mth.TWO_PI / 6.0F);
+                    drawTexturedPyramid(vca, vcw, mat, cx + Mth.cos(a) * 0.82F, cy, cz + Mth.sin(a) * 0.82F,
+                            0.36F, 2.1F + (i % 2) * 0.9F, a, T_FROST_FLAKE, 0.78F, 0.96F, 1.0F, 0.88F, 0.96F, 1.0F, 1.0F);
+                }
+                drawGroundTile(vca, mat, cx, cy + 3.4F + Mth.sin(time * 0.1F) * 0.2F, cz, 1.45F, time * 0.14F, T_FROST_FLAKE, 0.90F, 0.99F, 1.0F, 0.95F);
+            }
+            case 5 -> { // 占卜：地脉浮石星簇（晶岩基座 + 4 块上下公转琥珀浮石 + 紫金连线）
+                drawGroundTile(vca, mat, cx, cy, cz, 2.3F, time * 0.025F, T_THORN_SIGIL, 0.96F, 0.88F, 1.0F, 0.92F);
+                drawPrismBeam(vcw, mat, cx, cy, cz, 0.24F, 12.2F, -time * 0.07F, 0.86F, 0.60F, 1.0F, 0.36F, 6);
+                drawTexturedPyramid(vca, vcw, mat, cx, cy, cz, 0.72F, 2.1F, 0.4F,
+                        T_THORN_SIGIL, 0.88F, 0.64F, 1.0F, 0.88F, 1.0F, 0.86F, 0.48F);
+                for (int i = 0; i < 4; i++) {
+                    float a = time * 0.08F + i * (Mth.PI * 0.5F);
+                    float ox = cx + Mth.cos(a) * 1.45F;
+                    float oy = cy + 2.4F + Mth.sin(time * 0.11F + i * 1.57F) * 0.65F;
+                    float oz = cz + Mth.sin(a) * 1.45F;
+                    drawOctahedron(vcw, mat, ox, oy, oz, 0.38F, -a, 1.0F, 0.80F, 0.36F, 0.94F);
+                    drawCable(vcw, mat, cx, cy + 1.9F, cz, ox, oy, oz, 0.06F, 4, 0.86F, 0.56F, 1.0F, 0.78F);
+                }
+            }
+            case 6 -> { // 烈风：疾风旋涡碑（纹理螺旋小龙卷柱 + 3 道绕飞青白切风弧刃）
+                drawGroundTile(vca, mat, cx, cy, cz, 2.3F, time * 0.11F, T_WIND_SWIRL, 0.84F, 0.99F, 1.0F, 0.92F);
+                drawTexturedFunnel(vca, vcw, mat, cx, cy, cz, 0.48F, 1.45F, 5.2F, time * 0.28F,
+                        T_WIND_SWIRL, 0.82F, 0.99F, 1.0F, 0.74F, 0.96F, 1.0F, 1.0F, 5);
+                drawPrismBeam(vcw, mat, cx, cy, cz, 0.20F, 13.0F, -time * 0.12F, 0.78F, 1.0F, 0.98F, 0.32F, 6);
+                for (int i = 0; i < 3; i++) {
+                    float yaw = time * 0.14F + i * (Mth.TWO_PI / 3.0F);
+                    drawSlashArc(vca, mat, cx, cy + 2.2F + i * 0.65F, cz, 1.55F, 0.65F, yaw, 0.22F,
+                            T_MOON_SLASH, 0.86F, 1.0F, 1.0F, 0.90F);
+                }
+            }
+            case 7 -> { // 风暴：引雷避雷塔（蓝白晶尖塔 + 塔顶向四周狂舞 4 道锯齿电弧 + 天际引雷丝）
+                drawGroundTile(vca, mat, cx, cy, cz, 2.4F, time * 0.04F, T_RUNE_RING, 1.0F, 0.94F, 0.56F, 0.94F);
+                drawTexturedPyramid(vca, vcw, mat, cx, cy, cz, 0.66F, 4.4F, time * 0.03F,
+                        T_STORM_ARC, 0.78F, 0.94F, 1.0F, 0.86F, 1.0F, 0.96F, 0.64F);
+                drawBillboardCross(vca, mat, cx, cy + 5.2F, cz, 1.4F, time * 0.12F, T_STORM_ARC, 1.0F, 0.98F, 0.74F, 0.92F);
+                drawLightningLine(vcw, mat, cx, cy + 14.0F, cz, cx, cy + 4.2F, cz, 0.20F, 8, time * 1.4F, 1.0F, 0.96F, 0.56F, 0.96F);
+                for (int i = 0; i < 4; i++) {
+                    float a = time * 0.07F + i * (Mth.PI * 0.5F);
+                    drawLightningLine(vcw, mat, cx, cy + 4.1F, cz, cx + Mth.cos(a) * 1.85F, cy + 0.6F, cz + Mth.sin(a) * 1.85F,
+                            0.12F, 5, time * 1.7F + i * 3.1F, 0.76F, 0.94F, 1.0F, 0.92F);
+                }
+            }
+            case 8 -> { // 深渊：沧溟潮汐涡柱（贴 WAVE_CREST 螺旋水柱 + 白沫浪环 + 深海珍珠核）
+                drawGroundTile(vca, mat, cx, cy, cz, 2.4F, -time * 0.06F, T_WAVE_CREST, 0.84F, 0.96F, 1.0F, 0.88F);
+                drawTexturedFunnel(vca, vcw, mat, cx, cy, cz, 0.95F, 0.65F, 4.6F, -time * 0.16F,
+                        T_WAVE_CREST, 0.76F, 0.94F, 1.0F, 0.82F, 0.90F, 0.98F, 1.0F, 5);
+                drawPrismBeam(vcw, mat, cx, cy, cz, 0.26F, 12.6F, time * 0.06F, 0.30F, 0.68F, 1.0F, 0.36F, 8);
+                drawOctahedron(vcw, mat, cx, cy + 4.4F + Mth.sin(time * 0.1F) * 0.25F, cz, 0.56F, time * 0.09F, 0.72F, 0.94F, 1.0F, 0.96F);
+                float foamR = 1.0F + ((time * 0.035F) % 1.0F) * 1.9F;
+                drawRing(vcw, mat, cx, cy + 0.10F, cz, Math.max(0.1F, foamR - 0.18F), foamR, 0.88F, 0.98F, 1.0F, 0.85F * (1.0F - (foamR - 1.0F) / 1.9F), 20);
+            }
+            case 9 -> { // 荒野：古木灵藤圣柱（3 股墨绿螺旋藤蔓锥柱 + 盛放翠绿/毒紫立体花冠星核）
+                drawGroundTile(vca, mat, cx, cy, cz, 2.3F, time * 0.02F, T_THORN_SIGIL, 0.66F, 0.96F, 0.42F, 0.94F);
+                drawPrismBeam(vcw, mat, cx, cy, cz, 0.26F, 12.2F, time * 0.05F, 0.48F, 0.90F, 0.34F, 0.34F, 6);
+                for (int i = 0; i < 3; i++) {
+                    float a = time * 0.04F + i * (Mth.TWO_PI / 3.0F);
+                    drawTexturedPyramid(vca, vcw, mat, cx + Mth.cos(a) * 0.62F, cy, cz + Mth.sin(a) * 0.62F,
+                            0.44F, 3.6F, a, T_THORN_SIGIL, 0.44F, 0.86F, 0.30F, 0.90F, 0.78F, 1.0F, 0.56F);
+                }
+                drawOctahedron(vcw, mat, cx, cy + 3.9F, cz, 0.54F, time * 0.10F, 0.82F, 0.46F, 1.0F, 0.95F);
+                drawRing(vcw, mat, cx, cy + 3.6F, cz, 0.72F, 1.15F, 0.56F, 1.0F, 0.48F, 0.85F, 14);
+            }
+            default -> { // 10 虚空：星渊迷你黑洞柱（双层倾斜吸积盘微型黑洞 + 微型紫黑椭圆裂隙门框）
+                drawGroundTile(vca, mat, cx, cy, cz, 2.4F, -time * 0.06F, T_VOID_VORTEX, 0.88F, 0.52F, 1.0F, 0.94F);
+                drawPrismBeam(vcw, mat, cx, cy, cz, 0.26F, 12.8F, -time * 0.09F, 0.66F, 0.26F, 1.0F, 0.38F, 8);
+                drawBillboardCross(vca, mat, cx, cy + 2.8F, cz, 1.25F, time * 0.12F, T_VOID_VORTEX, 0.92F, 0.52F, 1.0F, 0.98F);
+                drawTiltedRingTile(vca, mat, cx, cy + 2.8F, cz, 1.95F, 0.46F, time * 0.16F, T_VOID_VORTEX, 0.76F, 0.32F, 1.0F, 0.90F);
+                drawTiltedRingTile(vca, mat, cx, cy + 2.8F, cz, 1.65F, -0.58F, -time * 0.20F, T_RUNE_RING, 0.98F, 0.82F, 1.0F, 0.78F);
+                drawPortalArch(vca, vcw, mat, cx, cy + 2.8F, cz, 1.20F, 1.85F, time * 0.06F, 0.82F, 0.36F, 1.0F, 0.88F);
+            }
+        }
+        // 统一 2 圈柔和上升提示光环，确保玩家 20 格开外一眼锁定借律点
+        for (int k = 0; k < 2; k++) {
+            float rp = ((time * 0.032F) + k * 0.5F) % 1.0F;
+            float ry = cy + rp * 8.5F;
+            float rr = Mth.lerp(rp, 1.25F, 0.52F);
+            float ra = Mth.sin(rp * Mth.PI) * 0.72F;
+            drawRing(vcw, mat, cx, ry, cz, Math.max(0.1F, rr - 0.10F), rr, 1.0F, 0.96F, 0.82F, ra, 18);
+        }
+        ps.popPose();
     }
 
     // =========================================================================
@@ -1112,5 +1321,205 @@ public final class OmniforgeAttackVfx {
             py = ny;
             pz = nz;
         }
+    }
+
+    // =========================================================================
+    // V3.1 升级原语：图集纹理面片 + 亮色发光棱边 + 内核光柱（彻底消除塑料素面感）
+    // =========================================================================
+
+    private static void drawEdgeRib(VertexConsumer vc, Matrix4f mat,
+                                    float x0, float y0, float z0, float x1, float y1, float z1,
+                                    float halfW, float r, float g, float b, float a) {
+        quadDS(vc, mat, x0 - halfW, y0, z0, 0, 0, x1 - halfW, y1, z1, 1, 0, x1 + halfW, y1, z1, 1, 1, x0 + halfW, y0, z0, 0, 1, r, g, b, a);
+        quadDS(vc, mat, x0, y0, z0 - halfW, 0, 0, x1, y1, z1 - halfW, 1, 0, x1, y1, z1 + halfW, 1, 1, x0, y0, z0 + halfW, 0, 1, r, g, b, a * 0.92F);
+    }
+
+    private static void drawTexturedPyramid(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
+                                            float cx, float baseY, float cz, float halfW, float height, float rot,
+                                            int tile, float r, float g, float b, float a,
+                                            float er, float eg, float eb) {
+        float[] bx = new float[4], bz = new float[4];
+        for (int i = 0; i < 4; i++) {
+            float ang = rot + i * (Mth.PI * 0.5F);
+            bx[i] = cx + Mth.cos(ang) * halfW;
+            bz[i] = cz + Mth.sin(ang) * halfW;
+        }
+        float tipY = baseY + height;
+        float u0 = tileU0(tile), v0 = tileV0(tile), u1 = tileU1(tile), v1 = tileV1(tile);
+        float um = (u0 + u1) * 0.5F;
+        for (int i = 0; i < 4; i++) {
+            int j = (i + 1) % 4;
+            quadDS(vca, mat,
+                    bx[i], baseY, bz[i], u0, v1,
+                    bx[j], baseY, bz[j], u1, v1,
+                    cx, tipY, cz, um, v0,
+                    cx, tipY, cz, um, v0,
+                    r, g, b, a);
+            // 锐利发光棱边
+            drawEdgeRib(vcw, mat, bx[i], baseY, bz[i], cx, tipY, cz, 0.036F, er, eg, eb, Math.min(1.0F, a + 0.14F));
+        }
+        // 内部高亮晶核光柱
+        drawPrismBeam(vcw, mat, cx, baseY, cz, halfW * 0.22F, height * 0.82F, rot, er, eg, eb, a * 0.42F, 4);
+    }
+
+    private static void drawTexturedArcWall(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
+                                            float cx, float baseY, float cz, float radius, float height,
+                                            float startAng, float endAng, int tile, float scrollU,
+                                            float r, float g, float b, float a,
+                                            float er, float eg, float eb, int segs) {
+        float topY = baseY + height;
+        float u0 = tileU0(tile), v0 = tileV0(tile), u1 = tileU1(tile), v1 = tileV1(tile);
+        float uw = u1 - u0;
+        for (int i = 0; i < segs; i++) {
+            float t0 = i / (float) segs;
+            float t1 = (i + 1) / (float) segs;
+            float a0 = Mth.lerp(t0, startAng, endAng);
+            float a1 = Mth.lerp(t1, startAng, endAng);
+            float x0 = cx + Mth.cos(a0) * radius, z0 = cz + Mth.sin(a0) * radius;
+            float x1 = cx + Mth.cos(a1) * radius, z1 = cz + Mth.sin(a1) * radius;
+            float su0 = u0 + ((t0 * 2.0F + scrollU) % 1.0F) * uw * 0.85F;
+            float su1 = Math.min(u1, su0 + uw * 0.28F);
+            quadDS(vca, mat,
+                    x0, baseY, z0, su0, v1,
+                    x1, baseY, z1, su1, v1,
+                    x1, topY, z1, su1, v0,
+                    x0, topY, z0, su0, v0,
+                    r, g, b, a);
+            // 顶部与底部锋刃高光棱边
+            drawEdgeRib(vcw, mat, x0, topY, z0, x1, topY, z1, 0.085F, er, eg, eb, Math.min(1.0F, a + 0.24F));
+            drawEdgeRib(vcw, mat, x0, baseY + 0.05F, z0, x1, baseY + 0.05F, z1, 0.065F, er, eg, eb, a * 0.85F);
+        }
+    }
+
+    private static void drawTexturedDome(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
+                                         float cx, float baseY, float cz, float radius, float height,
+                                         int tile, float rot, float r, float g, float b, float a,
+                                         float er, float eg, float eb, int segs, int rings) {
+        float u0 = tileU0(tile), v0 = tileV0(tile), u1 = tileU1(tile), v1 = tileV1(tile);
+        for (int j = 0; j < rings; j++) {
+            float p0 = (j / (float) rings) * (Mth.PI * 0.5F);
+            float p1 = ((j + 1) / (float) rings) * (Mth.PI * 0.5F);
+            float r0 = Mth.cos(p0) * radius, y0 = baseY + Mth.sin(p0) * height;
+            float r1 = Mth.cos(p1) * radius, y1 = baseY + Mth.sin(p1) * height;
+            float tv0 = Mth.lerp(j / (float) rings, v1, v0);
+            float tv1 = Mth.lerp((j + 1) / (float) rings, v1, v0);
+            float aBand = a * (1.0F - j * 0.14F);
+            for (int i = 0; i < segs; i++) {
+                float a0 = rot + i * (Mth.TWO_PI / segs);
+                float a1 = rot + (i + 1) * (Mth.TWO_PI / segs);
+                float tu0 = Mth.lerp((i % 4) / 4.0F, u0, u1);
+                float tu1 = Mth.lerp(((i % 4) + 1) / 4.0F, u0, u1);
+                float c0 = Mth.cos(a0), s0 = Mth.sin(a0);
+                float c1 = Mth.cos(a1), s1 = Mth.sin(a1);
+                quadDS(vca, mat,
+                        cx + c0 * r0, y0, cz + s0 * r0, tu0, tv0,
+                        cx + c1 * r0, y0, cz + s1 * r0, tu1, tv0,
+                        cx + c1 * r1, y1, cz + s1 * r1, tu1, tv1,
+                        cx + c0 * r1, y1, cz + s0 * r1, tu0, tv1,
+                        r, g, b, aBand);
+            }
+        }
+        // 6 条立体发光经线骨架
+        for (int k = 0; k < 6; k++) {
+            float ang = rot + k * (Mth.PI / 3.0F);
+            for (int j = 0; j < rings; j++) {
+                float p0 = (j / (float) rings) * (Mth.PI * 0.5F);
+                float p1 = ((j + 1) / (float) rings) * (Mth.PI * 0.5F);
+                drawEdgeRib(vcw, mat,
+                        cx + Mth.cos(ang) * Mth.cos(p0) * radius, baseY + Mth.sin(p0) * height, cz + Mth.sin(ang) * Mth.cos(p0) * radius,
+                        cx + Mth.cos(ang) * Mth.cos(p1) * radius, baseY + Mth.sin(p1) * height, cz + Mth.sin(ang) * Mth.cos(p1) * radius,
+                        0.045F, er, eg, eb, 0.88F);
+            }
+        }
+        drawRing(vcw, mat, cx, baseY + 0.05F, cz, Math.max(0.1F, radius - 0.14F), radius + 0.14F, er, eg, eb, 0.90F, segs);
+    }
+
+    private static void drawTexturedFunnel(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
+                                           float cx, float baseY, float cz, float rBot, float rTop, float height,
+                                           float rot, int tile, float r, float g, float b, float a,
+                                           float er, float eg, float eb, int layers) {
+        float u0 = tileU0(tile), v0 = tileV0(tile), u1 = tileU1(tile), v1 = tileV1(tile);
+        for (int j = 0; j < layers; j++) {
+            float t0 = j / (float) layers;
+            float t1 = (j + 1) / (float) layers;
+            float rad0 = Mth.lerp(t0, rBot, rTop);
+            float rad1 = Mth.lerp(t1, rBot, rTop);
+            float y0 = baseY + t0 * height;
+            float y1 = baseY + t1 * height;
+            float w0 = rot + t0 * 4.5F;
+            float w1 = rot + t1 * 4.5F;
+            float tv0 = Mth.lerp(t0, v1, v0);
+            float tv1 = Mth.lerp(t1, v1, v0);
+            int segs = 12;
+            for (int i = 0; i < segs; i++) {
+                float a0 = i * (Mth.TWO_PI / segs);
+                float a1 = (i + 1) * (Mth.TWO_PI / segs);
+                float tu0 = Mth.lerp((i % 3) / 3.0F, u0, u1);
+                float tu1 = Mth.lerp(((i % 3) + 1) / 3.0F, u0, u1);
+                float x00 = cx + Mth.cos(a0 + w0) * rad0, z00 = cz + Mth.sin(a0 + w0) * rad0;
+                float x10 = cx + Mth.cos(a1 + w0) * rad0, z10 = cz + Mth.sin(a1 + w0) * rad0;
+                float x11 = cx + Mth.cos(a1 + w1) * rad1, z11 = cz + Mth.sin(a1 + w1) * rad1;
+                float x01 = cx + Mth.cos(a0 + w1) * rad1, z01 = cz + Mth.sin(a0 + w1) * rad1;
+                quadDS(vca, mat, x00, y0, z00, tu0, tv0, x10, y0, z10, tu1, tv0, x11, y1, z11, tu1, tv1, x01, y1, z01, tu0, tv1,
+                        r, g, b, a * (0.42F + 0.58F * (1.0F - t0 * 0.55F)));
+            }
+        }
+        // 3 条盘旋上升的亮色螺旋能量丝带
+        for (int s = 0; s < 3; s++) {
+            float baseAng = rot + s * (Mth.TWO_PI / 3.0F);
+            for (int j = 0; j < layers; j++) {
+                float t0 = j / (float) layers;
+                float t1 = (j + 1) / (float) layers;
+                float rad0 = Mth.lerp(t0, rBot, rTop) + 0.08F;
+                float rad1 = Mth.lerp(t1, rBot, rTop) + 0.08F;
+                float ang0 = baseAng + t0 * 5.2F;
+                float ang1 = baseAng + t1 * 5.2F;
+                drawEdgeRib(vcw, mat,
+                        cx + Mth.cos(ang0) * rad0, baseY + t0 * height, cz + Mth.sin(ang0) * rad0,
+                        cx + Mth.cos(ang1) * rad1, baseY + t1 * height, cz + Mth.sin(ang1) * rad1,
+                        0.065F, er, eg, eb, 0.92F * (1.0F - t0 * 0.35F));
+            }
+        }
+        // 内芯细亮柱
+        drawPrismBeam(vcw, mat, cx, baseY, cz, Math.max(0.14F, rBot * 0.25F), height * 0.92F, -rot, er, eg, eb, a * 0.48F, 6);
+    }
+
+    private static void drawGlowingJudgmentSword(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
+                                                 float cx, float tipY, float cz, float scale, float time,
+                                                 float r, float g, float b, float a) {
+        float bladeH = 7.8F * scale;
+        float bladeW = 0.82F * scale;
+        float guardY = tipY + bladeH * 0.72F;
+        float u0 = tileU0(T_MOON_SLASH), v0 = tileV0(T_MOON_SLASH), u1 = tileU1(T_MOON_SLASH), v1 = tileV1(T_MOON_SLASH);
+        for (int i = 0; i < 2; i++) {
+            float dx = (i == 0 ? bladeW : 0.0F);
+            float dz = (i == 1 ? bladeW : 0.0F);
+            // 纹理宽刃面
+            quadDS(vca, mat,
+                    cx, tipY, cz, (u0 + u1) * 0.5F, v1,
+                    cx + dx, tipY + bladeH * 0.26F, cz + dz, u1, v0,
+                    cx + dx * 0.82F, guardY, cz + dz * 0.82F, u1, v0,
+                    cx - dx * 0.82F, guardY, cz - dz * 0.82F, u0, v0,
+                    r, g, b, a);
+            quadDS(vca, mat,
+                    cx, tipY, cz, (u0 + u1) * 0.5F, v1,
+                    cx - dx * 0.82F, guardY, cz - dz * 0.82F, u0, v0,
+                    cx - dx, tipY + bladeH * 0.26F, cz - dz, u0, v0,
+                    cx, tipY, cz, (u0 + u1) * 0.5F, v1,
+                    r, g, b, a);
+            // 羽翼雕花护手
+            float gw = 2.85F * scale;
+            float gx = (i == 0 ? gw : 0.0F), gz = (i == 1 ? gw : 0.0F);
+            quadDS(vcw, mat,
+                    cx - gx, guardY - 0.28F, cz - gz, 0, 0,
+                    cx + gx, guardY - 0.28F, cz + gz, 1, 0,
+                    cx + gx * 0.85F, guardY + 0.42F, cz + gz * 0.85F, 1, 1,
+                    cx - gx * 0.85F, guardY + 0.42F, cz - gz * 0.85F, 0, 1,
+                    1.0F, 0.96F, 0.72F, a);
+        }
+        // 中央刺目白金剑脊核 + 剑柄旋转光环
+        drawPrismBeam(vcw, mat, cx, tipY + 0.2F, cz, 0.22F * scale, bladeH * 0.96F, time * 0.14F, 1.0F, 0.98F, 0.84F, 0.92F, 6);
+        drawRing(vcw, mat, cx, guardY + 1.25F * scale, cz, 1.05F * scale, 1.42F * scale, 1.0F, 0.88F, 0.44F, 0.94F, 20);
+        drawGroundTile(vca, mat, cx, guardY + 1.28F * scale, cz, 1.65F * scale, -time * 0.10F, T_JUDGMENT_SEAL, 1.0F, 0.95F, 0.72F, 0.88F);
     }
 }

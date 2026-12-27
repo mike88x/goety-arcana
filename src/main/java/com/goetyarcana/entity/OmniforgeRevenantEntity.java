@@ -44,6 +44,7 @@ public final class OmniforgeRevenantEntity extends Monster {
     public static final EntityDataAccessor<Integer> DATA_ATTACK_TICK = key(EntityDataSerializers.INT);
     private static final EntityDataAccessor<BlockPos> AIM = key(EntityDataSerializers.BLOCK_POS);
     private static final EntityDataAccessor<Optional<BlockPos>> COLUMN = key(EntityDataSerializers.OPTIONAL_BLOCK_POS);
+    private static final EntityDataAccessor<Integer> DATA_COLUMN_MASK = key(EntityDataSerializers.INT);
 
     private static <T> EntityDataAccessor<T> key(EntityDataSerializer<T> serializer) {
         return SynchedEntityData.defineId(OmniforgeRevenantEntity.class, serializer);
@@ -94,6 +95,7 @@ public final class OmniforgeRevenantEntity extends Monster {
         entityData.define(DATA_ATTACK_TICK, 0);
         entityData.define(AIM, BlockPos.ZERO);
         entityData.define(COLUMN, Optional.empty());
+        entityData.define(DATA_COLUMN_MASK, 0);
     }
 
     public int phase() { return entityData.get(DATA_PHASE); }
@@ -102,6 +104,7 @@ public final class OmniforgeRevenantEntity extends Monster {
     public OmniforgeAttack attack() { return OmniforgeAttack.byId(entityData.get(DATA_ATTACK_ID)); }
     public Vec3 aim() { return Vec3.atBottomCenterOf(entityData.get(AIM)); }
     public Optional<BlockPos> column() { return entityData.get(COLUMN); }
+    public int columnMask() { return entityData.get(DATA_COLUMN_MASK); }
     public String skyTheme(String fallback) {
         if (state() == BANISHING) return "BANISHING";
         return switch (phase()) {
@@ -494,6 +497,7 @@ public final class OmniforgeRevenantEntity extends Monster {
                 Vec3 altar = target.position().lerp(center,.35);
                 entityData.set(COLUMN, Optional.of(BlockPos.containing(altar.x+3,center.y,altar.z)));
                 columnMask = Integer.lowestOneBit(OmniforgeLaws.weakness(phase()));
+                entityData.set(DATA_COLUMN_MASK, columnMask);
                 nextColumn = 120;
             }
             entityData.set(AIM, BlockPos.containing(point.x, center.y, point.z));
@@ -563,6 +567,7 @@ public final class OmniforgeRevenantEntity extends Monster {
             int mask = OmniforgeLaws.weakness(phase());
             columnMask = Integer.lowestOneBit(mask);
             if (Integer.bitCount(mask) > 1 && random.nextBoolean()) columnMask = Integer.highestOneBit(mask);
+            entityData.set(DATA_COLUMN_MASK, columnMask);
             playSound(SoundEvents.BEACON_ACTIVATE, 1.6F, 1.4F);
         }
         BlockPos column = column().orElse(null);

@@ -233,10 +233,10 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
         // 招式结算后的立体爆发光柱与扩散冲击波
         renderAttackBursts(entity, partialTick, time, ps, buf);
 
-        // 共鸣光柱：立体旋转八棱奥术光束 + 底部接引环 + 上升光环
+        // 共鸣光柱：V3.1 11 派系专属 3D 借律圣物祭坛
         Optional<BlockPos> colOpt = entity.column();
         if (colOpt.isPresent()) {
-            renderResonanceColumn(entity, colOpt.get(), partialTick, time, ps, buf);
+            OmniforgeAttackVfx.renderResonanceColumn(entity, colOpt.get(), partialTick, time, ps, buf);
         }
     }
 
