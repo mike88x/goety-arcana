@@ -14,6 +14,10 @@ import com.goetyarcana.registry.ModSounds;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.raid.Raider;
+import net.minecraft.world.entity.monster.*;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.damagesource.DamageSource;
+import com.goetyarcana.registry.ModEntities;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.*;
@@ -30,7 +34,21 @@ final class OmniforgeEncounter {
     private final Set<BlockPos> tombs = new HashSet<>();
     private final Set<UUID> mobs = new HashSet<>();
     private final List<Mob> dolls = new ArrayList<>();
-    private UUID leader, apostle;
+    private UUID leader, apostle, rime;
+    static final String OWNER = "goetyarcana.omniforge_owner";
+    private static final String UNDEAD = "goetyarcana.omniforge_undead";
+    private static final String CAPTAIN = "goetyarcana.omniforge_captain";
+    private static final String[] DEAD = {
+            "minecraft:zombie","minecraft:husk","minecraft:drowned","minecraft:skeleton","minecraft:stray",
+            "minecraft:wither_skeleton","goety:hostile_zombie_vindicator","goety:hostile_zombie_mountaineer",
+            "goety:hostile_skeleton_pillager","goety:wraith","goety:border_wraith","goety:muck_wraith",
+            "goety:bone_spider","goety:haunt","goety:haunted_armor","goetyarcana:shriek_wraith","goetyarcana:shriek_lanternbearer"
+    };
+    private static final String[] RAID = {
+            "minecraft:vindicator","goety:piker","goety:ripper","goety:crusher","goety:inquillager",
+            "minecraft:ravager","minecraft:pillager","minecraft:evoker","minecraft:illusioner",
+            "goety:conquillager","goety:cryologer","goety:storm_caster","goety:envioker","goety:heretic","goety:preacher"
+    };
     private boolean rolled;
     private long expires, consumedAt;
     // Persisted indices 0..3 belong to old fights. Keep them removable after an upgrade.
@@ -42,7 +60,7 @@ final class OmniforgeEncounter {
 
     OmniforgeEncounter(OmniforgeRevenantEntity boss) { this.boss = boss; }
     private ServerLevel level() { return (ServerLevel)boss.level(); }
-    boolean friendly(Entity entity) { return mobs.contains(entity.getUUID()) || dolls.contains(entity); }
+    boolean friendly(Entity entity) { return OmniforgeGuests.owns(boss, entity) || mobs.contains(entity.getUUID()) || dolls.contains(entity); }
     boolean guarded() { return leader != null && level().getEntity(leader) instanceof Mob m && m.isAlive(); }
 
     private boolean place(BlockPos pos, Block type) {
@@ -68,14 +86,23 @@ final class OmniforgeEncounter {
         if (tombs.contains(pos)) {
             tombs.remove(pos);
             removeBlock(pos);
-        } else if (type == ModBlocks.OMNIFORGE_GEO_CORE.get() || type == Blocks.AMETHYST_BLOCK) clearBlocks();
+        } else if (type == ModBlocks.OMNIFORGE_GEO_CORE.get() || type == Blocks.AMETHYST_BLOCK) {
+            clearBlocks();
+            if (boss.empowered() && boss.phase() == 4) boss.weaken();
+        }
         else return false;
         boss.playLawBreak();
         return true;
     }
 
     private void dismiss() {
-        for (UUID id : mobs) if (level().getEntity(id) instanceof Mob m) m.discard();
+        for (UUID id : mobs) if (level().getEntity(id) instanceof Mob m) {
+            if (m instanceof RimecasterLichEntity lich) lich.clearMinions(level());
+            m.discard();
+        }
+        boss.syncGuard(null, 0);
+        rolled = false;
+        rime = null;
         mobs.clear();
         leader = apostle = null;
     }
@@ -116,7 +143,8 @@ final class OmniforgeEncounter {
         BlockPos base = BlockPos.containing(aim);
         boolean swap = level().random.nextBoolean();
         for (int side : new int[]{-1,1}) {
-            for (int i=-4;i<=4;i++) {
+            int span = boss.empowered() && move == CRYSTAL ? 6 : 4;
+            for (int i=-span;i<=span;i++) {
                 if (move == RIME && Math.abs(i)!=2 || move == CRYSTAL && i==side*2) continue;
                 BlockPos foot = swap ? base.offset(side*3,0,i) : base.offset(i,0,side*3);
                 for (int y=0;y<3;y++) place(foot.above(y), move == RIME ? ModBlocks.OMNIFORGE_RIME_PILLAR.get() :
@@ -134,11 +162,24 @@ final class OmniforgeEncounter {
     }
 
     private Mob spawn(EntityType<?> type, Vec3 at, LivingEntity target) {
+        return spawn(type, at, target, false);
+    }
+
+    private Mob spawn(EntityType<?> type, Vec3 at, LivingEntity target, boolean undead) {
         if (type == null || type == EntityType.PIG || !(type.create(level()) instanceof Mob m)) return null;
+        if (undead && (!(m instanceof Enemy) || m.getMobType() != MobType.UNDEAD || m.getMaxHealth() > 80)) return null;
         m.setPos(at);
         for (int i=0;i<4 && !level().noCollision(m);i++) m.setPos(m.position().add(0,1,0));
         if (!level().noCollision(m)) return null;
         m.finalizeSpawn(level(),level().getCurrentDifficultyAt(m.blockPosition()),MobSpawnType.MOB_SUMMONED,null,null);
+        if (undead) {
+            m.getPersistentData().putBoolean(UNDEAD, true);
+            if (m instanceof Zombie zombie) configureZombie(zombie);
+        }
+        m.getPersistentData().putUUID(OWNER, boss.getUUID());
+        m.setPersistenceRequired();
+        if (m instanceof PatrollingMonster patrol) patrol.setPatrolLeader(false);
+        if (m.getItemBySlot(EquipmentSlot.HEAD).is(Items.WHITE_BANNER)) m.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
         if (m instanceof Raider r) { r.setPatrolLeader(false); r.setCanJoinRaid(false); }
         for (EquipmentSlot slot : EquipmentSlot.values()) m.setDropChance(slot,0);
         m.getPersistentData().putBoolean(DreamArenaManager.TEMPORARY,true);
@@ -148,17 +189,58 @@ final class OmniforgeEncounter {
         return m;
     }
 
-    private static void hideBar(Mob mob) throws ReflectiveOperationException {
-        var field = mob.getClass().getDeclaredField("bossInfo");
-        field.setAccessible(true);
-        ((ServerBossEvent)field.get(mob)).setVisible(false);
+    private Mob live(UUID id) {
+        return id != null && level().getEntity(id) instanceof Mob m && m.isAlive()
+                && !(m instanceof RimecasterLichEntity lich && lich.isDying()) ? m : null;
+    }
+
+    private long count(String tag) {
+        return mobs.stream().map(this::live).filter(m -> m != null && m.getPersistentData().getBoolean(tag)).count();
+    }
+
+    boolean canHarvest() { return !tombs.isEmpty() || count(UNDEAD) > 0; }
+
+    private void configureZombie(Zombie z) {
+        var hp = z.getAttribute(Attributes.MAX_HEALTH);
+        var aid = z.getAttribute(Attributes.SPAWN_REINFORCEMENTS_CHANCE);
+        if (aid == null || hp == null) return;
+        // finalizeSpawn can independently roll a vanilla leader. Re-roll under the encounter cap.
+        for (var attribute : List.of(hp, aid))
+            for (var mod : List.copyOf(attribute.getModifiers()))
+                if ("Leader zombie bonus".equals(mod.getName())) attribute.removeModifier(mod);
+        z.setHealth(z.getMaxHealth());
+        if (!boss.empowered() || count(CAPTAIN) >= OmniforgeConfig.EMPOWERED_ZOMBIE_LEADER_CAP.get()
+                || level().random.nextDouble() >= OmniforgeConfig.EMPOWERED_ZOMBIE_LEADER_CHANCE.get()) return;
+        aid.addPermanentModifier(new AttributeModifier("Leader zombie bonus", .5 + level().random.nextDouble()*.25, AttributeModifier.Operation.ADDITION));
+        hp.addPermanentModifier(new AttributeModifier("Leader zombie bonus", 1 + level().random.nextDouble()*3, AttributeModifier.Operation.MULTIPLY_TOTAL));
+        z.setHealth(z.getMaxHealth());
+        z.setCanBreakDoors(true);
+        z.getPersistentData().putBoolean(CAPTAIN, true);
+    }
+
+    private static EntityType<?> type(String name) {
+        return ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation(name));
+    }
+
+    void undead(Vec3 at, LivingEntity target) {
+        if (count(UNDEAD) >= OmniforgeConfig.UNDEAD_TOTAL_CAP.get()) return;
+        int first = level().random.nextInt(DEAD.length);
+        for (int i=0;i<DEAD.length;i++)
+            if (spawn(type(DEAD[(first+i)%DEAD.length]), at, target, true) != null) return;
+    }
+
+    private void clearUndead() {
+        mobs.removeIf(id -> {
+            if (!(level().getEntity(id) instanceof Mob m) || !m.getPersistentData().getBoolean(UNDEAD)) return false;
+            m.discard();
+            return true;
+        });
     }
 
     private Mob cameo(String id, Vec3 pos, LivingEntity target) {
         Mob mob = spawn(ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("goety",id)),pos,target);
         if (mob == null) return null;
         try {
-            hideBar(mob);
             if (id.equals("vizier")) {
                 mob.getAttribute(Attributes.MAX_HEALTH).setBaseValue(150);
                 mob.setHealth(150);
@@ -181,50 +263,107 @@ final class OmniforgeEncounter {
 
     private void squad(Vec3 aim, ServerPlayer target) {
         boss.playSound(ModSounds.OMNIFORGE_SIGIL_INVOKE.get(), 1, 1);
-        // Slot zero is the leader. Only a fresh squad can roll the Vizier.
         int occupied = 0;
-        if (guarded()) {
-            occupied = 1;
-            for (UUID id : mobs) {
-                if (id.equals(leader) || !(level().getEntity(id) instanceof Mob mob) || !mob.isAlive()) continue;
-                if (mob.getType() == EntityType.VINDICATOR || mob.getType() == EntityType.PILLAGER) occupied++;
+        boolean ravager = false;
+        for (UUID id : List.copyOf(mobs)) {
+            Mob mob = live(id);
+            if (mob == null || mob.getPersistentData().getBoolean(UNDEAD)) continue;
+            if (!guarded()) {
+                mob.discard();
+                mobs.remove(id);
+            } else {
+                occupied++;
+                ravager |= mob.getType() == EntityType.RAVAGER;
             }
-        } else {
-            dismiss();
         }
         int count = 4 + level().random.nextInt(2);
-        for (int i=occupied;i<count;i++) {
+        for (int i=occupied; i<count; i++) {
             Vec3 at = aim.add(12,0,i*2-4);
-            Mob m = i==0 && boss.phase()==3 && OmniforgeConfig.VIZIER.get() && level().random.nextFloat()<.08F
-                    ? cameo("vizier",at,target) : null;
-            boolean phantom = m != null;
-            if (m == null) m = spawn(i%2==0 ? EntityType.VINDICATOR : EntityType.PILLAGER,at,target);
-            if (i == 0 && m != null) {
+            Mob m = null;
+            if (i == 0 && boss.phase() == 3) {
+                double chance = boss.empowered() ? OmniforgeConfig.EMPOWERED_VIZIER_CHANCE.get() : .08;
+                if (OmniforgeConfig.VIZIER.get() && level().random.nextDouble() < chance) m = cameo("vizier",at,target);
+                if (m == null) m = spawn(type("goety:minister"),at,target);
+                if (m == null) {
+                    String elite = switch (level().random.nextInt(3)) {
+                        case 0 -> "goety:crusher";
+                        case 1 -> "minecraft:evoker";
+                        default -> "minecraft:illusioner";
+                    };
+                    m = spawn(type(elite),at,target);
+                }
+            }
+            if (m == null) {
+                var pick = type(RAID[level().random.nextInt(RAID.length)]);
+                if (!ravager || pick != EntityType.RAVAGER) m = spawn(pick,at,target);
+                if (m == null) m = spawn(EntityType.VINDICATOR,at,target);
+            }
+            if (m == null) continue;
+            ravager |= m.getType() == EntityType.RAVAGER;
+            if (i == 0) {
                 leader = m.getUUID();
-                m.setItemSlot(EquipmentSlot.HEAD,new ItemStack(Items.PURPLE_BANNER));
-                m.setCustomName(Component.translatable(phantom ? "omniforge.goetyarcana.vizier" : "omniforge.goetyarcana.leader")
-                        .withStyle(phantom ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GOLD));
-                m.setCustomNameVisible(true);
+                if (boss.empowered() && boss.phase() == 3 && !vizierAlive()) {
+                    m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(OmniforgeConfig.EMPOWERED_LEADER_HEALTH.get());
+                    m.setHealth(m.getMaxHealth());
+                }
+                m.setCustomNameVisible(false);
             }
         }
+        syncGuard();
+    }
+
+    boolean vizierAlive() { return guarded() && live(leader).getType() == type("goety:vizier"); }
+    boolean fire() { return boss.empowered() && live(apostle) != null && OmniforgeConfig.APOSTLE_HELLFIRE_CONVERSION.get(); }
+    float frost() { return boss.empowered() && live(rime) != null ? OmniforgeConfig.RIMECASTER_FROST_DAMAGE_MULT.get().floatValue() : 1F; }
+
+    boolean absorb(DamageSource source, float amount) {
+        Mob guest = live(apostle);
+        if (guest == null) return false;
+        float before = guest.getHealth();
+        guest.hurt(source, amount);
+        if (guest.isAlive() && guest.getHealth() >= before && guest.invulnerableTime <= 0) {
+            guest.setHealth(Math.max(0, before - Math.min(2, amount * .1F)));
+            guest.invulnerableTime = 10;
+            if (guest.getHealth() <= 0) guest.die(source);
+        }
+        return true;
+    }
+
+    private void syncGuard() {
+        Mob guard = boss.phase() == 3 ? live(leader) : boss.phase() == 5 && boss.empowered() ? live(apostle) : null;
+        if (guard != null) {
+            Vec3 delta = guard.position().subtract(boss.center());
+            if (delta.horizontalDistance() > boss.radius() || delta.y < -6 || delta.y > 18) {
+                Vec3 at = boss.center().add(6, 1, 0);
+                for (int i=0;i<5;i++,at=at.add(0,1,0))
+                    if (level().noCollision(guard, guard.getBoundingBox().move(at.subtract(guard.position())))) {
+                        guard.teleportTo(at.x, at.y, at.z);
+                        guard.setDeltaMovement(Vec3.ZERO);
+                        break;
+                    }
+            }
+        }
+        boss.syncGuard(guard, boss.phase() == 5 ? 3 : boss.empowered() && vizierAlive() ? 2 : 1);
     }
 
     boolean cast(OmniforgeAttack move, Vec3 aim, ServerPlayer target) {
         switch (move) {
             case TOMBS -> {
-                clear();
+                clearBlocks();
+                clearUndead();
                 expires = level().getGameTime()+300;
                 for (var zone : move.zones(aim)) {
                     BlockPos pos = BlockPos.containing(zone.center());
                     if (place(pos,ModBlocks.OMNIFORGE_SOUL_TOMB.get())) {
                         tombs.add(pos);
-                        spawn(EntityType.ZOMBIE,zone.center().add(0,1,0),target);
+                        undead(zone.center().add(0,1,0),target);
                     }
                 }
             }
             case HARVEST -> {
-                boolean empty = mobs.stream().noneMatch(id -> level().getEntity(id) instanceof Mob m && m.isAlive());
-                clear();
+                boolean empty = count(UNDEAD) == 0;
+                clearBlocks();
+                clearUndead();
                 if (empty) { boss.backlash(); return false; }
             }
             case HORN -> squad(aim,target);
@@ -239,13 +378,18 @@ final class OmniforgeEncounter {
         if (now >= expires && !blocks.isEmpty()) clearBlocks();
         if (now % 50 == 0) {
             mobs.removeIf(id -> level().getEntity(id) instanceof Mob mob && !mob.isAlive());
-            for (var tomb : tombs) if (mobs.size()<10)
-                spawn(EntityType.ZOMBIE,Vec3.atBottomCenterOf(tomb.above()),players.get(0));
+            for (var tomb : tombs)
+                undead(Vec3.atBottomCenterOf(tomb.above()),players.get(0));
         }
         if (boss.phase()==5 && !rolled) {
             rolled = true;
-            if (OmniforgeConfig.APOSTLE.get() && level().random.nextFloat()<.015F) {
-                Mob guest = cameo("apostle",boss.center().add(-10,4,0),boss);
+            if (boss.empowered() && level().random.nextDouble() < OmniforgeConfig.EMPOWERED_RIMECASTER_CHANCE.get()) {
+                Mob lich = spawn(ModEntities.RIMECASTER_LICH.get(), boss.center().add(10,0,0), players.get(0));
+                if (lich != null) rime = lich.getUUID();
+            }
+            double chance = boss.empowered() ? OmniforgeConfig.EMPOWERED_APOSTLE_CHANCE.get() : .015;
+            if (OmniforgeConfig.APOSTLE.get() && level().random.nextDouble() < chance) {
+                Mob guest = cameo("apostle",boss.center().add(-10,4,0),boss.empowered() ? players.get(0) : boss);
                 if (guest != null) {
                     apostle = guest.getUUID();
                     consumedAt = now+900;
@@ -253,6 +397,13 @@ final class OmniforgeEncounter {
                             Component.translatable("omniforge.goetyarcana.apostle").withStyle(ChatFormatting.DARK_RED)));
                 }
             }
+        }
+        syncGuard();
+        if (boss.empowered()) {
+            Mob guest = live(apostle);
+            if (guest != null && (!(guest.getTarget() instanceof ServerPlayer p) || !players.contains(p)))
+                guest.setTarget(players.get(0));
+            return;
         }
         if (apostle != null && level().getEntity(apostle) instanceof Mob guest) {
             if (now >= consumedAt || guest.getHealth() <= guest.getMaxHealth()*.7F) {
@@ -331,12 +482,16 @@ final class OmniforgeEncounter {
                 default -> {}
             }
         }
-        if ((move == VORTEX || move == GALE) && !DreamArenaSession.get(level()).devGod()) {
+        boolean wave = boss.empowered() && move == WAVE && frame >= 0;
+        if ((wave || move == VORTEX || move == GALE) && !DreamArenaSession.get(level()).devGod()) {
             for (var p : players) {
                 if (DreamArenaManager.protectedNow(p)) continue;
-                Vec3 d = p.position().subtract(eye).multiply(1,0,1);
+                Vec3 focus = wave ? aim : eye;
+                if (move == GALE && zones.size() == 2 && p.distanceToSqr(zones.get(1).center()) < p.distanceToSqr(eye))
+                    focus = zones.get(1).center();
+                Vec3 d = p.position().subtract(focus).multiply(1,0,1);
                 if (d.length()> (move==GALE ? 9 : 24)) continue;
-                p.setDeltaMovement(p.getDeltaMovement().add(d.normalize().scale(move==GALE ? .16 : -.09)));
+                p.setDeltaMovement(p.getDeltaMovement().add(d.normalize().scale(wave ? -.025 : move==GALE ? .16 : -.09)));
                 p.hurtMarked = true;
             }
         }
@@ -357,6 +512,7 @@ final class OmniforgeEncounter {
         tag.put("Adds",ids);
         if (leader != null) tag.putUUID("Leader",leader);
         if (apostle != null) tag.putUUID("Apostle",apostle);
+        if (rime != null) tag.putUUID("Rime",rime);
         tag.putBoolean("Rolled",rolled);
         tag.putLong("ConsumedAt",consumedAt);
     }
@@ -374,6 +530,7 @@ final class OmniforgeEncounter {
         for (Tag id : tag.getList("Adds",Tag.TAG_INT_ARRAY)) mobs.add(NbtUtils.loadUUID(id));
         if (tag.hasUUID("Leader")) leader = tag.getUUID("Leader");
         if (tag.hasUUID("Apostle")) apostle = tag.getUUID("Apostle");
+        if (tag.hasUUID("Rime")) rime = tag.getUUID("Rime");
         rolled = tag.getBoolean("Rolled");
         consumedAt = tag.getLong("ConsumedAt");
     }

@@ -194,7 +194,11 @@ public final class OmniforgeLaws {
             if (!target.isRemoved()) target.setRemoved(Entity.RemovalReason.DISCARDED);
             return false;
         }
-        DamageSource source = ModDamageTypes.source(level, ModDamageTypes.SOVEREIGN_TRUE, boss, boss);
+        var move = boss.attack();
+        if (move == OmniforgeAttack.RIME || move == OmniforgeAttack.POLAR_RING) damage *= boss.encounter().frost();
+        boolean hellfire = (move == OmniforgeAttack.EMBERS || move == OmniforgeAttack.FIRESTORM) && boss.encounter().fire();
+        DamageSource source = ModDamageTypes.source(level, hellfire ? com.Polarice3.Goety.utils.ModDamageSource.HELLFIRE
+                : ModDamageTypes.SOVEREIGN_TRUE, boss, boss);
         float left = execute ? 0 : Math.max(0, target.getHealth() - damage);
         boolean lethal = left <= 0 && target instanceof ServerPlayer && (!execute || OmniforgeConfig.REVIVE.get());
         if (lethal) {

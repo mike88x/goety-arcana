@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -75,8 +76,117 @@ public final class OmniforgeAttackVfx {
     private static final float WV = (3 * 128 + 64) / 512.0F;
     private static volatile boolean columnMaskProbed = false;
     private static volatile Method columnMaskMethod = null;
+    private static volatile boolean empoweredProbed = false;
+    private static volatile Method empoweredMethod = null;
+    private static volatile boolean guardTargetIdProbed = false;
+    private static volatile Method guardTargetIdMethod = null;
+    private static volatile boolean guardKindProbed = false;
+    private static volatile Method guardKindMethod = null;
+    private static volatile boolean effectiveWindupProbed = false;
+    private static volatile Method effectiveWindupMethod = null;
 
     private OmniforgeAttackVfx() {
+    }
+
+    /** 软探测后端 OmniforgeRevenantEntity#empowered()，零硬编译依赖。 */
+    public static boolean isEmpowered(OmniforgeRevenantEntity entity) {
+        if (entity == null) return false;
+        if (!empoweredProbed) {
+            empoweredProbed = true;
+            try {
+                Method m = OmniforgeRevenantEntity.class.getMethod("empowered");
+                m.setAccessible(true);
+                empoweredMethod = m;
+            } catch (NoSuchMethodException | SecurityException ignored) {
+                empoweredMethod = null;
+            }
+        }
+        Method m = empoweredMethod;
+        if (m == null) return false;
+        try {
+            Object val = m.invoke(entity);
+            return val instanceof Boolean b && b;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** 软探测后端 OmniforgeRevenantEntity#guardTargetId()（缺失返回 -1）。 */
+    public static int getGuardTargetId(OmniforgeRevenantEntity entity) {
+        if (entity == null) return -1;
+        if (!guardTargetIdProbed) {
+            guardTargetIdProbed = true;
+            try {
+                Method m = OmniforgeRevenantEntity.class.getMethod("guardTargetId");
+                m.setAccessible(true);
+                guardTargetIdMethod = m;
+            } catch (NoSuchMethodException | SecurityException ignored) {
+                guardTargetIdMethod = null;
+            }
+        }
+        Method m = guardTargetIdMethod;
+        if (m == null) return -1;
+        try {
+            Object val = m.invoke(entity);
+            return val instanceof Integer id ? id : -1;
+        } catch (Throwable ignored) {
+            return -1;
+        }
+    }
+
+    /** 软探测后端 OmniforgeRevenantEntity#guardKind()（0=无, 1=非宰相队长50%减伤, 2=宰相无敌, 3=常驻使徒承伤）。 */
+    public static int getGuardKind(OmniforgeRevenantEntity entity) {
+        if (entity == null) return 0;
+        if (!guardKindProbed) {
+            guardKindProbed = true;
+            try {
+                Method m = OmniforgeRevenantEntity.class.getMethod("guardKind");
+                m.setAccessible(true);
+                guardKindMethod = m;
+            } catch (NoSuchMethodException | SecurityException ignored) {
+                guardKindMethod = null;
+            }
+        }
+        Method m = guardKindMethod;
+        if (m == null) return 0;
+        try {
+            Object val = m.invoke(entity);
+            return val instanceof Integer k ? k : 0;
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    /** 软探测后端 OmniforgeRevenantEntity#effectiveWindup()，缺失时按增效默认倍率回退。 */
+    public static int getEffectiveWindup(OmniforgeRevenantEntity entity, OmniforgeAttack atk) {
+        if (atk == null) return 0;
+        if (entity != null) {
+            if (!effectiveWindupProbed) {
+                effectiveWindupProbed = true;
+                try {
+                    Method m = OmniforgeRevenantEntity.class.getMethod("effectiveWindup");
+                    m.setAccessible(true);
+                    effectiveWindupMethod = m;
+                } catch (NoSuchMethodException | SecurityException ignored) {
+                    effectiveWindupMethod = null;
+                }
+            }
+            Method m = effectiveWindupMethod;
+            if (m != null) {
+                try {
+                    Object val = m.invoke(entity);
+                    if (val instanceof Integer w && w > 0) {
+                        return w;
+                    }
+                } catch (Throwable ignored) {
+                    // 回退至客户端估算
+                }
+            }
+            if (isEmpowered(entity)) {
+                return Math.max(10, Math.round(atk.windup * (atk.heavy ? 0.85F : 0.78F)));
+            }
+        }
+        return atk.windup;
     }
 
     /**
@@ -123,9 +233,11 @@ public final class OmniforgeAttackVfx {
     public static void renderActive(OmniforgeRevenantEntity entity, OmniforgeAttack atk,
                                     float partialTick, float time, PoseStack ps, MultiBufferSource buf) {
         if (atk == null) return;
+        boolean empowered = isEmpowered(entity);
+        int effWindup = Math.max(1, getEffectiveWindup(entity, atk));
         float smoothTick = entity.actionTick() + partialTick;
-        float progress = Mth.clamp(smoothTick / (float) Math.max(1, atk.windup), 0.0F, 1.0F);
-        float frame = smoothTick - atk.windup;
+        float progress = Mth.clamp(smoothTick / (float) effWindup, 0.0F, 1.0F);
+        float frame = smoothTick - effWindup;
         boolean releasing = frame >= 0.0F;
 
         double ex = Mth.lerp(partialTick, entity.xo, entity.getX());
@@ -136,7 +248,7 @@ public final class OmniforgeAttackVfx {
         float ay = (float) (aim.y - ey + 0.08D);
         float az = (float) (aim.z - ez);
 
-        boolean flash = atk.heavy && !releasing && (atk.windup - smoothTick) <= 6.0F && (entity.actionTick() % 2 == 0);
+        boolean flash = atk.heavy && !releasing && (effWindup - smoothTick) <= 6.0F && (entity.actionTick() % 2 == 0);
         int rgb = atk.color;
         float cr = flash ? 1.0F : ((rgb >> 16) & 0xFF) / 255.0F;
         float cg = flash ? 0.96F : ((rgb >> 8) & 0xFF) / 255.0F;
@@ -153,7 +265,7 @@ public final class OmniforgeAttackVfx {
         switch (atk) {
             // ── 魔法 (P1) ───────────────────────────────────────────────────────
             case MOON_CUT -> renderMoonCut(vca, vcw, mat, ax, ay, az, progress, frame, time, cr, cg, cb, flash);
-            case DIAL -> renderDial(vca, vcw, mat, ax, ay, az, progress, frame, time, cr, cg, cb, flash);
+            case DIAL -> renderDial(vca, vcw, mat, ax, ay, az, progress, frame, time, cr, cg, cb, flash, empowered);
             case CONSTELLATION -> renderConstellation(vca, vcw, mat, zones, ex, ey, ez, progress, frame, time, cr, cg, cb);
             case ECLIPSE -> renderEclipse(vca, vcw, mat, ax, ay, az, progress, frame, time, cr, cg, cb, flash);
 
@@ -180,14 +292,14 @@ public final class OmniforgeAttackVfx {
             case CONFLUENCE -> renderConfluence(vca, vcw, mat, ax, ay, az, progress, frame, time, flash);
 
             // ── 烈风 & 风暴 (P6) ────────────────────────────────────────────────
-            case GALE -> renderGale(vca, vcw, mat, zones, ex, ey, ez, progress, frame, time, cr, cg, cb);
+            case GALE -> renderGale(vca, vcw, mat, zones, ex, ey, ez, ax, az, progress, frame, time, cr, cg, cb, empowered);
             case GUST -> renderGust(vca, vcw, mat, ax, ay, az, progress, frame, time, cr, cg, cb);
-            case GRID -> renderGrid(vca, vcw, mat, ax, ay, az, progress, frame, time, cr, cg, cb);
+            case GRID -> renderGrid(vca, vcw, mat, ax, ay, az, progress, frame, time, cr, cg, cb, empowered);
             case THUNDER -> renderThunder(vca, vcw, mat, zones, ex, ey, ez, progress, frame, time, cr, cg, cb);
             case EYE -> renderEye(vca, vcw, mat, zones, ex, ey, ez, progress, frame, time, flash);
 
             // ── 深渊 & 虚空 (P7) ────────────────────────────────────────────────
-            case WAVE -> renderWave(vca, vcw, mat, ax, ay, az, progress, frame, time, flash);
+            case WAVE -> renderWave(vca, vcw, mat, ax, ay, az, progress, frame, time, flash, empowered);
             case UNDERTOW -> renderUndertow(vca, vcw, mat, ax, ay, az, progress, frame, time, cr, cg, cb);
             case VORTEX -> renderVortex(vca, vcw, mat, ax, ay, az, progress, frame, time, cr, cg, cb);
             case GATES -> renderGates(vca, vcw, mat, zones, ex, ey, ez, progress, frame, time, cr, cg, cb);
@@ -197,6 +309,87 @@ public final class OmniforgeAttackVfx {
             case JUDGMENT -> renderJudgment(vca, vcw, mat, ax, ay, az, progress, frame, time, flash);
         }
 
+        ps.popPose();
+    }
+
+    /** 增效模式脚底与腰侧反向双环暗绯鎏金星轨（单 buffer 调用）。 */
+    public static void renderEmpoweredAura(OmniforgeRevenantEntity entity, float time, PoseStack ps, MultiBufferSource buf) {
+        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucentEmissive(ATLAS_TEX));
+        ps.pushPose();
+        Matrix4f mat = ps.last().pose();
+        float pulse = 0.85F + 0.15F * Mth.sin(time * 0.14F);
+        drawGroundTile(vc, mat, 0.0F, 0.12F, 0.0F, 2.95F, time * 0.045F, T_RUNE_RING,
+                0.96F, 0.34F, 0.44F, 0.56F * pulse);
+        drawGroundTile(vc, mat, 0.0F, 0.16F, 0.0F, 2.25F, -time * 0.068F, T_RUNE_RING,
+                1.0F, 0.82F, 0.40F, 0.48F * pulse);
+        drawTiltedRingTile(vc, mat, 0.0F, 1.85F, 0.0F, 2.15F, 0.36F, time * 0.062F, T_RUNE_RING,
+                0.98F, 0.62F, 0.34F, 0.36F * pulse);
+        ps.popPose();
+    }
+
+    /** P3 队长 3D 紫金悬浮战旗/护持链 & P5 使徒猩红鎏金承伤双股链（单 buffer 调用）。 */
+    public static void renderGuardLinkAndBanner(OmniforgeRevenantEntity entity, float partialTick,
+                                                float time, PoseStack ps, MultiBufferSource buf) {
+        int kind = getGuardKind(entity);
+        int targetId = getGuardTargetId(entity);
+        if (kind <= 0 || targetId < 0 || entity.level() == null) return;
+        Entity target = entity.level().getEntity(targetId);
+        if (target == null || !target.isAlive() || target == entity) return;
+
+        double ex = Mth.lerp(partialTick, entity.xo, entity.getX());
+        double ey = Mth.lerp(partialTick, entity.yo, entity.getY());
+        double ez = Mth.lerp(partialTick, entity.zo, entity.getZ());
+        float tx = (float) (Mth.lerp(partialTick, target.xo, target.getX()) - ex);
+        float ty = (float) (Mth.lerp(partialTick, target.yo, target.getY()) - ey);
+        float tz = (float) (Mth.lerp(partialTick, target.zo, target.getZ()) - ez);
+        float bossMidY = entity.getBbHeight() * 0.56F;
+        float targetMidY = ty + target.getBbHeight() * 0.55F;
+
+        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucentEmissive(ATLAS_TEX));
+        ps.pushPose();
+        Matrix4f mat = ps.last().pose();
+
+        if (kind == 1 || kind == 2) {
+            boolean isVizier = (kind == 2);
+            float bTop = ty + target.getBbHeight() + 0.85F;
+            float bob = Mth.sin(time * 0.10F) * 0.08F;
+            // 3D 双面交叉紫金诡律悬浮战旗（替代头顶文本，兼容宰相/教父模型）
+            drawBillboardCross(vc, mat, tx, bTop + 0.85F + bob, tz, isVizier ? 0.78F : 0.62F,
+                    time * 0.02F, T_ILLAGER_BANNER,
+                    isVizier ? 1.0F : 0.90F, isVizier ? 0.82F : 0.66F, isVizier ? 0.42F : 1.0F, 0.95F);
+            // 鎏金旗顶微光核
+            drawBillboardCross(vc, mat, tx, bTop + (isVizier ? 1.66F : 1.48F) + bob, tz,
+                    isVizier ? 0.28F : 0.22F, -time * 0.08F, T_SOFT_GLOW,
+                    1.0F, 0.90F, 0.52F, 0.92F);
+            // 护持能量链：1=淡紫单股光缆，2=亮金紫双股螺旋无敌锁链 + 队长脚底紫金阵环
+            if (isVizier) {
+                drawGroundTile(vc, mat, tx, ty + 0.08F, tz, 1.85F, time * 0.05F, T_RUNE_RING,
+                        1.0F, 0.84F, 0.36F, 0.82F);
+                drawCable(vc, mat, tx, targetMidY + 0.22F, tz, 0.0F, bossMidY + 0.28F, 0.0F,
+                        0.095F, 12, 1.0F, 0.86F, 0.38F, 0.88F);
+                drawCable(vc, mat, tx, targetMidY - 0.18F, tz, 0.0F, bossMidY - 0.22F, 0.0F,
+                        0.085F, 12, 0.82F, 0.46F, 1.0F, 0.82F);
+            } else {
+                drawCable(vc, mat, tx, targetMidY, tz, 0.0F, bossMidY, 0.0F,
+                        0.068F, 10, 0.78F, 0.54F, 1.0F, 0.68F);
+            }
+        } else if (kind == 3) {
+            // P5 常驻使徒猩红鎏金双股承伤能量链 + 流动光球节点
+            drawGroundTile(vc, mat, tx, ty + 0.08F, tz, 2.05F, -time * 0.06F, T_MAGMA_CRACK,
+                    1.0F, 0.42F, 0.18F, 0.76F);
+            drawCable(vc, mat, 0.0F, bossMidY + 0.22F, 0.0F, tx, targetMidY + 0.22F, tz,
+                    0.105F, 12, 1.0F, 0.28F, 0.22F, 0.90F);
+            drawCable(vc, mat, 0.0F, bossMidY - 0.22F, 0.0F, tx, targetMidY - 0.22F, tz,
+                    0.088F, 12, 1.0F, 0.76F, 0.30F, 0.85F);
+            for (int i = 0; i < 3; i++) {
+                float u = (time * 0.045F + i / 3.0F) % 1.0F;
+                float px = Mth.lerp(u, 0.0F, tx);
+                float py = Mth.lerp(u, bossMidY, targetMidY) + Mth.sin(u * Mth.PI) * 0.75F;
+                float pz = Mth.lerp(u, 0.0F, tz);
+                drawBillboardCross(vc, mat, px, py, pz, 0.34F, time * 0.15F + i, T_SOFT_GLOW,
+                        1.0F, 0.84F, 0.36F, 0.96F);
+            }
+        }
         ps.popPose();
     }
 
@@ -286,14 +479,15 @@ public final class OmniforgeAttackVfx {
 
     private static void renderDial(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
                                    float ax, float ay, float az, float progress, float frame, float time,
-                                   float r, float g, float b, boolean flash) {
-        float rot = frame >= 0.0F ? (frame * 0.029F) : (time * 0.008F);
+                                   float r, float g, float b, boolean flash, boolean empowered) {
+        float speedMul = empowered ? 1.45F : 1.0F;
+        float rot = frame >= 0.0F ? (frame * 0.029F * speedMul) : (time * 0.008F * speedMul);
         // 贴地大型齿轮星盘 + 悬浮二重星环
-        drawGroundTile(vca, mat, ax, ay, az, 12.0F, rot, T_RUNE_RING, r, g, b, 0.62F);
-        drawGroundTile(vca, mat, ax, ay + 3.2F, az, 5.2F, -rot * 1.8F, T_RUNE_RING, 0.85F, 0.98F, 1.0F, 0.48F * progress);
+        drawGroundTile(vca, mat, ax, ay, az, 12.0F, rot, T_RUNE_RING, r, g, b, empowered ? 0.74F : 0.62F);
+        drawGroundTile(vca, mat, ax, ay + 3.2F, az, 5.2F, -rot * 1.8F, T_RUNE_RING, 0.85F, 0.98F, 1.0F, (empowered ? 0.60F : 0.48F) * progress);
         // 4 臂 20 格苍青激光刃壁（T_BEAM_WALL 多段平铺无拉伸，告别纯色硬板与粗白线）
         float wallH = frame >= 0.0F ? 2.8F : (0.55F + 0.75F * progress);
-        float wallA = frame >= 0.0F ? 0.82F : (0.42F + 0.30F * progress);
+        float wallA = frame >= 0.0F ? (empowered ? 0.94F : 0.82F) : (0.42F + 0.30F * progress);
         for (int i = 0; i < 4; i++) {
             float a = rot + i * (Mth.PI * 0.5F);
             float x0 = ax + Mth.cos(a) * 1.6F;
@@ -621,15 +815,33 @@ public final class OmniforgeAttackVfx {
 
     private static void renderGale(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
                                    List<OmniforgeAttack.Zone> zones, double ex, double ey, double ez,
-                                   float progress, float frame, float time, float r, float g, float b) {
-        float cx = (float) (zones.get(0).center().x - ex);
-        float cy = (float) (zones.get(0).center().y - ey + 0.08D);
-        float cz = (float) (zones.get(0).center().z - ez);
-        drawGroundTile(vca, mat, cx, cy, cz, 3.8F, time * 0.12F, T_WIND_SWIRL, 0.84F, 0.99F, 1.0F, 0.90F);
-        drawTexturedFunnel(vca, vcw, mat, cx, cy, cz, 0.85F, 3.8F, 9.0F, time * 0.26F,
-                T_WIND_SWIRL, 0.82F, 0.99F, 1.0F, 0.68F, 0.94F, 1.0F, 1.0F, 6);
-        drawTexturedFunnel(vca, vcw, mat, cx, cy + 0.3F, cz, 0.42F, 2.0F, 9.4F, -time * 0.34F,
-                T_WIND_SWIRL, 0.94F, 1.0F, 1.0F, 0.60F, 0.80F, 1.0F, 0.98F, 5);
+                                   float ax, float az,
+                                   float progress, float frame, float time, float r, float g, float b, boolean empowered) {
+        int count = zones.size();
+        for (int i = 0; i < count; i++) {
+            float cx = (float) (zones.get(i).center().x - ex);
+            float cy = (float) (zones.get(i).center().y - ey + 0.08D);
+            float cz = (float) (zones.get(i).center().z - ez);
+            float sign = (i % 2 == 0) ? 1.0F : -1.0F;
+            drawGroundTile(vca, mat, cx, cy, cz, 3.8F, time * 0.12F * sign, T_WIND_SWIRL, 0.84F, 0.99F, 1.0F, 0.90F);
+            drawTexturedFunnel(vca, vcw, mat, cx, cy, cz, 0.85F, 3.8F, 9.0F, time * 0.26F * sign,
+                    T_WIND_SWIRL, 0.82F, 0.99F, 1.0F, 0.68F, 0.94F, 1.0F, 1.0F, 6);
+            drawTexturedFunnel(vca, vcw, mat, cx, cy + 0.3F, cz, 0.42F, 2.0F, 9.4F, -time * 0.34F * sign,
+                    T_WIND_SWIRL, 0.94F, 1.0F, 1.0F, 0.60F, 0.80F, 1.0F, 0.98F, 5);
+        }
+        // 增效模式且后端仅返回 1 个 zone 时，中心对称补绘第二龙卷
+        if (empowered && count == 1) {
+            float c0x = (float) (zones.get(0).center().x - ex);
+            float cy = (float) (zones.get(0).center().y - ey + 0.08D);
+            float c0z = (float) (zones.get(0).center().z - ez);
+            float mx = ax * 2.0F - c0x;
+            float mz = az * 2.0F - c0z;
+            drawGroundTile(vca, mat, mx, cy, mz, 3.8F, -time * 0.12F, T_WIND_SWIRL, 0.84F, 0.99F, 1.0F, 0.90F);
+            drawTexturedFunnel(vca, vcw, mat, mx, cy, mz, 0.85F, 3.8F, 9.0F, -time * 0.26F,
+                    T_WIND_SWIRL, 0.82F, 0.99F, 1.0F, 0.68F, 0.94F, 1.0F, 1.0F, 6);
+            drawTexturedFunnel(vca, vcw, mat, mx, cy + 0.3F, mz, 0.42F, 2.0F, 9.4F, time * 0.34F,
+                    T_WIND_SWIRL, 0.94F, 1.0F, 1.0F, 0.60F, 0.80F, 1.0F, 0.98F, 5);
+        }
     }
 
     private static void renderGust(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
@@ -645,7 +857,7 @@ public final class OmniforgeAttackVfx {
 
     private static void renderGrid(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
                                    float ax, float ay, float az, float progress, float frame, float time,
-                                   float r, float g, float b) {
+                                   float r, float g, float b, boolean empowered) {
         float h = frame >= 0.0F ? 3.2F : (0.8F + 1.8F * progress);
         float a = frame >= 0.0F ? 0.92F : (0.45F + 0.40F * progress);
         // 十字高压电网双层锯齿电弧丝带
@@ -653,6 +865,14 @@ public final class OmniforgeAttackVfx {
         drawLightningLine(vcw, mat, ax, ay + h * 0.5F, az - 10.5F, ax, ay + h * 0.5F, az + 10.5F, 0.22F, 14, time + 3.0F, 1.0F, 0.94F, 0.48F, a);
         drawRibbonGround(vcw, mat, ax - 10.5F, ay + 0.03F, az, ax + 10.5F, ay + 0.03F, az, 1.45F, 1.0F, 0.90F, 0.42F, 0.34F);
         drawRibbonGround(vcw, mat, ax, ay + 0.03F, az - 10.5F, ax, ay + 0.03F, az + 10.5F, 1.45F, 1.0F, 0.90F, 0.42F, 0.34F);
+        // 增效模式：叠加 45° 斜十字高压电弧电网
+        if (empowered) {
+            float d = 7.4F;
+            drawLightningLine(vcw, mat, ax - d, ay + h * 0.55F, az - d, ax + d, ay + h * 0.55F, az + d, 0.18F, 12, time + 5.0F, 0.62F, 0.92F, 1.0F, a * 0.85F);
+            drawLightningLine(vcw, mat, ax - d, ay + h * 0.55F, az + d, ax + d, ay + h * 0.55F, az - d, 0.18F, 12, time + 8.0F, 0.62F, 0.92F, 1.0F, a * 0.85F);
+            drawRibbonGround(vcw, mat, ax - d, ay + 0.04F, az - d, ax + d, ay + 0.04F, az + d, 1.05F, 0.55F, 0.88F, 1.0F, 0.26F);
+            drawRibbonGround(vcw, mat, ax - d, ay + 0.04F, az + d, ax + d, ay + 0.04F, az - d, 1.05F, 0.55F, 0.88F, 1.0F, 0.26F);
+        }
         // 四端锚点折线落雷柱
         for (int s : new int[]{-10, 10}) {
             drawLightningLine(vcw, mat, ax + s, ay + 12.0F, az, ax + s, ay, az, 0.20F, 9, time + s, 0.80F, 0.96F, 1.0F, 0.82F);
@@ -701,7 +921,8 @@ public final class OmniforgeAttackVfx {
     // =========================================================================
 
     private static void renderWave(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
-                                   float ax, float ay, float az, float progress, float frame, float time, boolean flash) {
+                                   float ax, float ay, float az, float progress, float frame, float time,
+                                   boolean flash, boolean empowered) {
         float t = frame >= 0.0F ? Math.min(frame, 80.0F) : 0.0F;
         float wz = az + (frame >= 0.0F ? (t * 0.7F - 28.0F) : -28.0F);
         float waveH = frame >= 0.0F ? 6.2F : (1.8F + 3.4F * progress);
@@ -715,6 +936,13 @@ public final class OmniforgeAttackVfx {
         float gapMid = (gapLeft + gapRight) * 0.5F;
         drawRibbonGround(vcw, mat, gapMid, ay + 0.04F, wz - 6.0F, gapMid, ay + 0.04F, wz + 14.0F, 3.8F, 0.30F, 1.0F, 0.72F, 0.42F);
         drawGroundTile(vca, mat, gapMid, ay + 0.05F, wz + 2.0F, 2.2F, 0.0F, T_SAFE_DOME, 0.46F, 1.0F, 0.80F, 0.94F);
+        // 增效模式：海啸推进期间中心同步叠绘紧凑版黑紫虚空黑洞吸积盘与引力旋涡（不遮挡安全通道）
+        if (empowered) {
+            float bhY = ay + 2.4F;
+            drawGroundTile(vca, mat, ax, ay + 0.02F, az, 4.8F, -time * 0.085F, T_VOID_VORTEX, 0.68F, 0.28F, 1.0F, 0.66F);
+            drawBillboardCross(vca, mat, ax, bhY, az, 2.25F, time * 0.11F, T_VOID_VORTEX, 0.86F, 0.44F, 1.0F, 0.88F);
+            drawTiltedRingTile(vca, mat, ax, bhY, az, 3.6F, 0.40F, time * 0.16F, T_VOID_VORTEX, 0.68F, 0.26F, 1.0F, 0.76F);
+        }
     }
 
     private static void renderUndertow(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,

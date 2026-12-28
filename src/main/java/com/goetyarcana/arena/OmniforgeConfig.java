@@ -11,6 +11,37 @@ public final class OmniforgeConfig {
     public static final ForgeConfigSpec.BooleanValue REVIVE = BUILDER.comment("Allow lethal damage saves and totems during sub-25% erasure.")
             .define("allowErasureRevival", false);
 
+    public static final ForgeConfigSpec.DoubleValue EMPOWERED_MAX_HEALTH = BUILDER.comment("固定 3000 血（不受灵魂能量压血影响）")
+            .defineInRange("empoweredMaxHealth", 3000.0, 1.0, 1000000.0);
+    public static final ForgeConfigSpec.IntValue EMPOWERED_SOUL_COST = BUILDER.comment("手持绯红星律印开启增效模式的灵魂消耗（物品不消耗，创造免扣）")
+            .defineInRange("empoweredSoulCost", 5000, 0, 10000000);
+    public static final ForgeConfigSpec.BooleanValue EMPOWERED_REQUIRE_FIRST_CLEAR = BUILDER.comment("是否要求首杀普通万法后才可使用绯红星律印")
+            .define("empoweredRequireFirstClear", true);
+    public static final ForgeConfigSpec.BooleanValue EMPOWERED_CHECKPOINTS = BUILDER.comment("默认关闭 P4/P7 检查点（一命贯八律）")
+            .define("empoweredCheckpoints", false);
+    public static final ForgeConfigSpec.DoubleValue EMPOWERED_WINDUP_SCALE = BUILDER.comment("常规招前摇倍率（重招下限 0.85）")
+            .defineInRange("empoweredWindupScale", 0.78, 0.1, 1.0);
+    public static final ForgeConfigSpec.DoubleValue EMPOWERED_FINAL_PHASE_RESISTANCE = BUILDER.comment("P8 常驻 50% 全类型抗性（与 adaptiveDr 乘算！）")
+            .defineInRange("empoweredFinalPhaseResistance", 0.50, 0.0, 0.95);
+    public static final ForgeConfigSpec.DoubleValue EMPOWERED_ZOMBIE_LEADER_CHANCE = BUILDER.comment("15% 概率套用原版领头僵尸（增援）模板")
+            .defineInRange("empoweredZombieLeaderChance", 0.15, 0.0, 1.0);
+    public static final ForgeConfigSpec.IntValue EMPOWERED_ZOMBIE_LEADER_CAP = BUILDER.comment("同时最多存在 2 只僵尸队长")
+            .defineInRange("empoweredZombieLeaderCap", 2, 0, 64);
+    public static final ForgeConfigSpec.IntValue UNDEAD_TOTAL_CAP = BUILDER.comment("全场亡灵总上限（含增援，防卡服）")
+            .defineInRange("undeadTotalCap", 12, 1, 64);
+    public static final ForgeConfigSpec.DoubleValue EMPOWERED_VIZIER_CHANCE = BUILDER.comment("灾厄宰相 goety:vizier 概率（普通 8% -> 增效 35%）")
+            .defineInRange("empoweredVizierChance", 0.35, 0.0, 1.0);
+    public static final ForgeConfigSpec.DoubleValue EMPOWERED_LEADER_HEALTH = BUILDER.comment("非宰相队长血量（普通维持原状，增效提至 100 HP）")
+            .defineInRange("empoweredLeaderHealth", 100.0, 1.0, 1024.0);
+    public static final ForgeConfigSpec.DoubleValue EMPOWERED_RIMECASTER_CHANCE = BUILDER.comment("凛冬霜巫概率（独立判定）")
+            .defineInRange("empoweredRimecasterChance", 0.20, 0.0, 1.0);
+    public static final ForgeConfigSpec.DoubleValue EMPOWERED_APOSTLE_CHANCE = BUILDER.comment("全头衔下界使徒概率（按用户拍板由 15% 降至 10%，双王同屏率 2%）")
+            .defineInRange("empoweredApostleChance", 0.10, 0.0, 1.0);
+    public static final ForgeConfigSpec.BooleanValue APOSTLE_HELLFIRE_CONVERSION = BUILDER.comment("使徒存在时，斗场内所有火焰伤害转为 Goety 狱火伤害")
+            .define("apostleHellfireConversion", true);
+    public static final ForgeConfigSpec.DoubleValue RIMECASTER_FROST_DAMAGE_MULT = BUILDER.comment("霜巫存在时，斗场内所有冰系伤害倍率（可配置）")
+            .defineInRange("rimecasterFrostDamageMult", 1.35, 1.0, 10.0);
+
     public static void register() {
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, BUILDER.build(), "goetyarcana-omniforge.toml");
     }

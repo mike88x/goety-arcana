@@ -591,6 +591,7 @@ public class RimecasterLichEntity extends Monster {
                 for (EquipmentSlot slot : EquipmentSlot.values()) mob.setDropChance(slot, 0.0F);
                 mob.getPersistentData().putBoolean(SUMMON, true);
                 mob.getPersistentData().putUUID(SUMMONER, this.getUUID());
+                OmniforgeGuests.inherit(this, mob);
                 if (server.addFreshEntity(mob)) mob.setTarget(target);
                 break;
             }
@@ -723,7 +724,7 @@ public class RimecasterLichEntity extends Monster {
         }
         this.lastHitTime = this.level().getGameTime();
         // Shields resolve before super.hurt() dispatches LivingAttackEvent.
-        if (isFrostAlly(source.getEntity())) return false;
+        if (isFrostAlly(source.getEntity()) || OmniforgeGuests.allied(this, source.getEntity())) return false;
         if (this.actionId == ACTION_INTRO || this.actionId == ACTION_PHASE2_ASCEND || !(amount > 0.0F)) {
             return false;
         }
@@ -741,6 +742,7 @@ public class RimecasterLichEntity extends Monster {
                 return false;
             }
             float dmg = source.getDirectEntity() instanceof Snowball ? 12.0F : amount;
+            if (OmniforgeGuests.guest(this)) dmg *= OmniforgeGuests.shieldMultiplier(this);
             this.shieldHp -= dmg;
             if (this.level() instanceof ServerLevel server) {
                 if (this.shieldHp <= 0.0F) {
@@ -874,7 +876,7 @@ public class RimecasterLichEntity extends Monster {
                 1 + this.random.nextInt(2)));
     }
 
-    private void clearMinions(ServerLevel server) {
+    void clearMinions(ServerLevel server) {
         java.util.List<Mob> summons = new java.util.ArrayList<>();
         for (var entity : server.getAllEntities()) {
             if (entity instanceof Mob mob && this.ownsMinion(mob)) summons.add(mob);
@@ -959,6 +961,11 @@ public class RimecasterLichEntity extends Monster {
 
     private void finishDeath(ServerLevel server, DamageSource source) {
         super.setHealth(0.0F);
+        if (getPersistentData().hasUUID(OmniforgeEncounter.OWNER)) {
+            clearMinions(server);
+            discard();
+            return;
+        }
         super.die(source);
         BlizzardSavedData data = BlizzardSavedData.get(server);
         data.nextNaturalSpawnAt = server.getGameTime() + 24000L;

@@ -41,7 +41,7 @@ public class FrostOrbEntity extends ThrowableProjectile {
     protected boolean canHitEntity(Entity e) {
         Entity owner = this.getOwner();
         return super.canHitEntity(e) && e instanceof LivingEntity && e != owner
-                && !(e instanceof RimecasterLichEntity)
+                && !(e instanceof RimecasterLichEntity) && !OmniforgeGuests.allied(owner, e)
                 && (owner == null || (!owner.isAlliedTo(e) && !e.isAlliedTo(owner)))
                 && !e.getPersistentData().getBoolean("goetyarcana.rime_summon");
     }
@@ -52,7 +52,9 @@ public class FrostOrbEntity extends ThrowableProjectile {
         if (this.level().isClientSide()) {
             return;
         }
-        if (result.getEntity() instanceof LivingEntity p && p.hurt(this.damageSources().magic(), this.damage)) {
+        var source = OmniforgeGuests.guest(getOwner()) ? com.goetyarcana.registry.ModDamageTypes.source(
+                level(), com.goetyarcana.registry.ModDamageTypes.FROST_SPLASH, this, getOwner()) : damageSources().magic();
+        if (result.getEntity() instanceof LivingEntity p && p.hurt(source, this.damage)) {
             Entity owner = this.getOwner();
             if (owner != null && owner.distanceToSqr(p) < 49.0D) {
                 p.knockback(0.35D, owner.getX() - p.getX(), owner.getZ() - p.getZ());

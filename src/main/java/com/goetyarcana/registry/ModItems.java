@@ -82,6 +82,8 @@ public final class ModItems {
     public static final RegistryObject<Item> SOUL_RIFT_KEY = ITEMS.register("soul_rift_key", SoulRiftKeyItem::new);
     public static final RegistryObject<Item> SOUL_WAYFINDER = ITEMS.register("soul_wayfinder", SoulWayfinderItem::new);
     public static final RegistryObject<Item> OMNIFORGE_RITE_SIGIL = ITEMS.register("omniforge_rite_sigil", OmniforgeRiteSigilItem::new);
+    public static final RegistryObject<Item> EMPOWERED_OMNIFORGE_SIGIL = ITEMS.register("empowered_omniforge_sigil",
+            com.goetyarcana.item.EmpoweredOmniforgeSigilItem::new);
 
     /** 虚空合金：虚空套的合成材料。 */
     public static final RegistryObject<Item> VOID_ALLOY_INGOT =

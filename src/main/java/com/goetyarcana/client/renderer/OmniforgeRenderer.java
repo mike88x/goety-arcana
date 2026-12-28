@@ -243,6 +243,10 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
         float time = entity.tickCount + partialTick;
         int state = entity.state();
 
+        if (OmniforgeAttackVfx.isEmpowered(entity) && state != OmniforgeRevenantEntity.BANISHING) {
+            OmniforgeAttackVfx.renderEmpoweredAura(entity, time, ps, buf);
+        }
+
         if (state == OmniforgeRevenantEntity.INTRO) {
             renderIntroRitual(entity, partialTick, time, ps, buf);
         } else if (state == OmniforgeRevenantEntity.TRANSITION) {
@@ -250,6 +254,7 @@ public final class OmniforgeRenderer extends MobRenderer<OmniforgeRevenantEntity
         } else if (state == OmniforgeRevenantEntity.BANISHING) {
             renderBanishRitual(entity, partialTick, time, ps, buf);
         } else if (state == OmniforgeRevenantEntity.COMBAT) {
+            OmniforgeAttackVfx.renderGuardLinkAndBanner(entity, partialTick, time, ps, buf);
             OmniforgeAttack atk = entity.attack();
             if (atk != null) {
                 OmniforgeAttackVfx.renderActive(entity, atk, partialTick, time, ps, buf);

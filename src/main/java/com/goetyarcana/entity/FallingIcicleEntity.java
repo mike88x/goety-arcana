@@ -83,7 +83,8 @@ public class FallingIcicleEntity extends Entity {
 
             if (core && e.getBoundingBox().distanceToSqr(impact.position()) > radius * radius) continue;
             boolean shatter = playerCast && (e.getTicksFrozen() > 0 || e.hasEffect(MobEffects.MOVEMENT_SLOWDOWN));
-            var source = playerCast ? ModDamageTypes.source(server, ModDamageTypes.FROST_SPLASH, impact, owner)
+            if (OmniforgeGuests.allied(owner, e)) continue;
+            var source = playerCast || OmniforgeGuests.guest(owner) ? ModDamageTypes.source(server, ModDamageTypes.FROST_SPLASH, impact, owner)
                     : server.damageSources().magic();
             float shield = e instanceof RimecasterLichEntity lich ? lich.getShieldHp() : 0.0F;
             boolean hurt = e.hurt(source, damage + (shatter ? 3.0F : 0.0F));

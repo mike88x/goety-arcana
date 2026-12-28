@@ -289,7 +289,13 @@ public final class FrostBossBannerHud implements IGuiOverlay {
             shakeX += ((hudTicks % 2 == 0) ? amp : -amp);
             shakeY = (((hudTicks / 2) % 2 == 0) ? 1 : -1);
         }
-        int baseY = 111 + shakeY;
+        int defaultBaseY = 111;
+        if (OmniforgeBossBannerHud.isActive()) {
+            int subTop = OmniforgeBossBannerHud.getSubBossBarTopY();
+            int vanillaH = OmniforgeBossBannerHud.getLastVanillaBossBarHeight();
+            if (subTop > 0) defaultBaseY = Math.max(defaultBaseY, subTop + vanillaH + 30);
+        }
+        int baseY = defaultBaseY + shakeY;
         int frameY = baseY - 9; // 102 + shakeY
         int slotLeft = cx - slotW / 2 + shakeX;
         int slotRight = slotLeft + slotW;

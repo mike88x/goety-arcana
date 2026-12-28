@@ -39,6 +39,8 @@ public final class ArcanaCommands {
                                 .then(Commands.argument("mode", StringArgumentType.word())
                                         .executes(ctx -> level(ctx.getSource(),
                                                 StringArgumentType.getString(ctx, "mode")))))));
+        dispatcher.register(Commands.literal("omniforge").requires(src -> src.hasPermission(2))
+                .redirect(dispatcher.getRoot().getChild("goetyarcana").getChild("boss")));
     }
 
     private static int dump(CommandSourceStack source, int count) {

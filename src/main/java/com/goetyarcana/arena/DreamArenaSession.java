@@ -28,6 +28,10 @@ public final class DreamArenaSession extends SavedData {
         final Set<String> placedStages = new HashSet<>();
         long transitionUntil;
         final Set<UUID> bosses = new HashSet<>();
+        private int empoweredPhase, empoweredUses;
+        public int empoweredStart() {
+            return empoweredUses > 0 && (empoweredPhase == 4 || empoweredPhase == 7) ? empoweredPhase : 1;
+        }
         private int checkpointPhase, checkpointUsesLeft;
         public int checkpointPhase() { return checkpointPhase; }
         public int checkpointUsesLeft() { return checkpointUsesLeft; }
@@ -51,6 +55,30 @@ public final class DreamArenaSession extends SavedData {
 
     public int instanceOf(UUID player) { return players.getOrDefault(player, -1); }
     public Instance instance(int index) { return instances.get(index); }
+
+    private boolean empoweredUnlocked;
+    public boolean empoweredUnlocked() { return empoweredUnlocked; }
+    public boolean unlockEmpowered() {
+        if (empoweredUnlocked) return false;
+        empoweredUnlocked = true;
+        setDirty();
+        return true;
+    }
+
+    public void empoweredCheckpoint(int index, int phase) {
+        Instance slot = instance(index);
+        if (phase != 0 && (phase <= slot.empoweredPhase || phase != 4 && phase != 7)) return;
+        slot.empoweredPhase = phase;
+        slot.empoweredUses = phase == 0 ? 0 : 3;
+        setDirty();
+    }
+
+    public void consumeEmpowered(int index) {
+        Instance slot = instance(index);
+        if (slot.empoweredStart() == 1) throw new IllegalStateException("No empowered checkpoint");
+        slot.empoweredUses--;
+        setDirty();
+    }
 
     public void checkpoint(int index, int phase) {
         Instance slot = instance(index);
@@ -84,6 +112,7 @@ public final class DreamArenaSession extends SavedData {
     }
 
     @Override public CompoundTag save(CompoundTag root) {
+        root.putBoolean("EmpoweredUnlocked", empoweredUnlocked);
         if (devGod != null) root.putBoolean("DevGod", devGod);
         ListTag members = new ListTag();
         players.forEach((id, index) -> {
@@ -107,6 +136,8 @@ public final class DreamArenaSession extends SavedData {
             CompoundTag tag = new CompoundTag();
             tag.putInt("Instance", index);
             tag.putString("Stage", slot.activeStageId);
+            tag.putInt("EmpoweredPhase", slot.empoweredPhase);
+            tag.putInt("EmpoweredUses", slot.empoweredUses);
             tag.putInt("CheckpointPhase", slot.checkpointPhase);
             tag.putInt("CheckpointUsesLeft", slot.checkpointUsesLeft);
             tag.putLong("TransitionUntil", slot.transitionUntil);
@@ -124,6 +155,7 @@ public final class DreamArenaSession extends SavedData {
 
     public static DreamArenaSession load(CompoundTag root) {
         var data = new DreamArenaSession();
+        data.empoweredUnlocked = root.getBoolean("EmpoweredUnlocked");
         if (root.contains("DevGod")) data.devGod = root.getBoolean("DevGod");
         for (Tag entry : root.getList("Players", Tag.TAG_COMPOUND)) {
             CompoundTag tag = (CompoundTag) entry;
@@ -138,6 +170,8 @@ public final class DreamArenaSession extends SavedData {
             CompoundTag tag = (CompoundTag) entry;
             Instance slot = new Instance();
             slot.activeStageId = tag.getString("Stage");
+            slot.empoweredPhase = tag.getInt("EmpoweredPhase");
+            slot.empoweredUses = Math.min(3, Math.max(0, tag.getInt("EmpoweredUses")));
             slot.checkpointPhase = tag.getInt("CheckpointPhase");
             slot.checkpointUsesLeft = Math.min(3, Math.max(0, tag.getInt("CheckpointUsesLeft")));
             slot.transitionUntil = tag.getLong("TransitionUntil");

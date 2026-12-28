@@ -1,18 +1,23 @@
 package com.goetyarcana.client;
 
 import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.client.renderer.OmniforgeAttackVfx;
 import com.goetyarcana.entity.OmniforgeAttack;
 import com.goetyarcana.entity.OmniforgeRevenantEntity;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.CustomizeGuiOverlayEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
@@ -48,6 +53,13 @@ public final class OmniforgeBossBannerHud {
     };
 
     private static boolean active = false;
+    private static boolean empowered = false;
+    private static int guardKind = 0;
+    private static int effectiveWindup = 0;
+    private static int lastMainBarBottomY = 0;
+    private static int frameVanillaBossH = 0;
+    private static int lastVanillaBossH = 0;
+    private static boolean shiftedVanillaBossOverlay = false;
     private static int phase = 1;
     private static int state = 0;
     private static float realHp = 1500.0F;
@@ -85,6 +97,49 @@ public final class OmniforgeBossBannerHud {
     private OmniforgeBossBannerHud() {
     }
 
+    /** 供 FrostBossBannerHud 等联动血条读取当前是否激活与安全下置 Y 坐标。 */
+    public static boolean isActive() {
+        return active;
+    }
+
+    public static int getSubBossBarTopY() {
+        return active ? lastMainBarBottomY : 0;
+    }
+
+    public static int getLastVanillaBossBarHeight() {
+        return active ? lastVanillaBossH : 0;
+    }
+
+    @SubscribeEvent
+    public static void onRenderOverlayPre(RenderGuiOverlayEvent.Pre event) {
+        if (event.getOverlay() != VanillaGuiOverlay.BOSS_EVENT_PROGRESS.type()) return;
+        if (active && lastMainBarBottomY > 14 && !event.isCanceled()) {
+            frameVanillaBossH = 0;
+            shiftedVanillaBossOverlay = true;
+            event.getGuiGraphics().pose().pushPose();
+            event.getGuiGraphics().pose().translate(0.0F, lastMainBarBottomY - 10, 0.0F);
+        } else {
+            shiftedVanillaBossOverlay = false;
+            lastVanillaBossH = 0;
+        }
+    }
+
+    @SubscribeEvent
+    public static void onBossEventProgress(CustomizeGuiOverlayEvent.BossEventProgress event) {
+        if (active && shiftedVanillaBossOverlay && !event.isCanceled()) {
+            frameVanillaBossH += event.getIncrement();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRenderOverlayPost(RenderGuiOverlayEvent.Post event) {
+        if (event.getOverlay() == VanillaGuiOverlay.BOSS_EVENT_PROGRESS.type() && shiftedVanillaBossOverlay) {
+            event.getGuiGraphics().pose().popPose();
+            shiftedVanillaBossOverlay = false;
+            lastVanillaBossH = frameVanillaBossH;
+        }
+    }
+
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
@@ -99,6 +154,13 @@ public final class OmniforgeBossBannerHud {
 
     private static void clear() {
         active = false;
+        empowered = false;
+        guardKind = 0;
+        effectiveWindup = 0;
+        lastMainBarBottomY = 0;
+        frameVanillaBossH = 0;
+        lastVanillaBossH = 0;
+        shiftedVanillaBossOverlay = false;
         smoothTopOffset = -1.0F;
         lastBossId = -1;
         lastPhase = -1;
@@ -108,6 +170,17 @@ public final class OmniforgeBossBannerHud {
         endFlashAlpha = 0.0F;
         morphFlashTicks = 0;
         morphFlashAlpha = 0.0F;
+    }
+
+    private static Component empoweredPrefix() {
+        String key = "omniforge.goetyarcana.empowered_prefix";
+        return I18n.exists(key) ? Component.translatable(key) : Component.literal("增效");
+    }
+
+    private static Component guardText(int kind) {
+        String key = "omniforge.goetyarcana.guard." + kind;
+        if (I18n.exists(key)) return Component.translatable(key);
+        return kind == 2 ? Component.literal("宰相护持 · 无敌") : Component.literal("使徒承伤");
     }
 
     private static void triggerBanner(Component title, Component sub, int color, int duration) {
@@ -190,10 +263,13 @@ public final class OmniforgeBossBannerHud {
 
         if (bossId != lastBossId) {
             if (curState == OmniforgeRevenantEntity.INTRO) {
+                Component sub = OmniforgeAttackVfx.isEmpowered(boss)
+                        ? empoweredPrefix().copy().append(" · ").append(Component.translatable("omniforge.goetyarcana.phase.1"))
+                        : Component.translatable("omniforge.goetyarcana.phase.1");
                 triggerBanner(
                         Component.translatable("entity.goetyarcana.omniforge_revenant"),
-                        Component.translatable("omniforge.goetyarcana.phase.1"),
-                        0xB8F0FF,
+                        sub,
+                        OmniforgeAttackVfx.isEmpowered(boss) ? 0xFFC290 : 0xB8F0FF,
                         58
                 );
             }
@@ -207,9 +283,12 @@ public final class OmniforgeBossBannerHud {
             if (curPhase != lastPhase || enteredTransition) {
                 if (curState != OmniforgeRevenantEntity.BANISHING) {
                     int bCol = curPhase >= 8 ? 0xFF9EB0 : (curPhase == 5 ? 0xFFD28E : 0xCFA8FF);
+                    Component sub = OmniforgeAttackVfx.isEmpowered(boss)
+                            ? empoweredPrefix().copy().append(" · ").append(Component.translatable("entity.goetyarcana.omniforge_revenant"))
+                            : Component.translatable("entity.goetyarcana.omniforge_revenant");
                     triggerBanner(
                             Component.translatable("omniforge.goetyarcana.phase." + curPhase),
-                            Component.translatable("entity.goetyarcana.omniforge_revenant"),
+                            sub,
                             bCol,
                             54
                     );
@@ -242,6 +321,8 @@ public final class OmniforgeBossBannerHud {
         lastState = curState;
 
         active = true;
+        empowered = OmniforgeAttackVfx.isEmpowered(boss);
+        guardKind = OmniforgeAttackVfx.getGuardKind(boss);
         phase = curPhase;
         state = curState;
         maxHp = Math.max(1.0F, boss.getEntityData().get(OmniforgeRevenantEntity.DATA_MAX_HP));
@@ -252,6 +333,8 @@ public final class OmniforgeBossBannerHud {
         weaknessMask = boss.getEntityData().get(OmniforgeRevenantEntity.DATA_WEAKNESS_MASK);
         attackId = boss.getEntityData().get(OmniforgeRevenantEntity.DATA_ATTACK_ID);
         attackTick = curTick;
+        OmniforgeAttack curAtk = attackId > 0 ? OmniforgeAttack.byId(attackId) : null;
+        effectiveWindup = curAtk != null ? OmniforgeAttackVfx.getEffectiveWindup(boss, curAtk) : 0;
 
         float target = Mth.clamp(realHp / maxHp, 0.0F, 1.0F);
         if (curState == OmniforgeRevenantEntity.INTRO) {
@@ -327,21 +410,39 @@ public final class OmniforgeBossBannerHud {
         int slotX = barX + SLOT_X;
         int slotY = barY + slotYOff;
 
-        // 1. 渐变金属绶带底板 + 动态双段称号 + 标题栏右上无敌小锁
+        // 1. 渐变金属绶带底板 + 动态双段称号 + 标题栏右上无敌小锁（增效态带暗绯金脉动描边）
+        if (empowered && !isBanishing) {
+            int pulseA = Mth.clamp((int) (160.0F + 75.0F * Mth.sin(hudTicks * 0.14F)), 120, 240);
+            int rimCol = (pulseA << 24) | 0xFF5A6E;
+            gg.fill(plaqueX - 1, plaqueY - 1, plaqueX + 241, plaqueY, rimCol);
+            gg.fill(plaqueX - 1, plaqueY + 24, plaqueX + 241, plaqueY + 25, rimCol);
+            gg.fill(plaqueX - 1, plaqueY, plaqueX, plaqueY + 24, rimCol);
+            gg.fill(plaqueX + 240, plaqueY, plaqueX + 241, plaqueY + 24, rimCol);
+        }
         gg.blit(BAR_TEX, plaqueX, plaqueY, 0, isFinalFrame ? 216 : 188, 240, 24, ATLAS_W, ATLAS_H);
         int phaseKey = isBanishing ? 0 : phase;
-        Component title = Component.translatable("entity.goetyarcana.omniforge_revenant")
+        Component baseTitle = Component.translatable("entity.goetyarcana.omniforge_revenant")
                 .append(" · ")
                 .append(Component.translatable("omniforge.goetyarcana.phase." + phaseKey));
-        int textColor = isFinalFrame ? 0xFFE8A6 : 0xE4F4FF;
+        Component title = (empowered && !isBanishing)
+                ? empoweredPrefix().copy().append(" · ").append(baseTitle)
+                : baseTitle;
+        int textColor = isFinalFrame ? 0xFFE8A6 : (empowered ? 0xFFD9C2 : 0xE4F4FF);
         float fit = Math.min(1.0F, 186.0F / Math.max(1, mc.font.width(title)));
         gg.pose().pushPose();
         gg.pose().translate(cx, plaqueY + 12, 0);
         gg.pose().scale(fit, fit, 1.0F);
         gg.drawCenteredString(mc.font, title, 0, -4, textColor);
         gg.pose().popPose();
-        if (hardInvuln) {
+        if (hardInvuln || guardKind == 2 || guardKind == 3) {
             gg.blit(BAR_TEX, plaqueX + 216, plaqueY + 4, 346, 168, 16, 16, ATLAS_W, ATLAS_H);
+            if (guardKind == 2 || guardKind == 3) {
+                int alertCol = guardKind == 2 ? 0xFFE0B44A : 0xFFFF5252;
+                gg.fill(plaqueX + 215, plaqueY + 3, plaqueX + 233, plaqueY + 4, alertCol);
+                gg.fill(plaqueX + 215, plaqueY + 20, plaqueX + 233, plaqueY + 21, alertCol);
+                gg.fill(plaqueX + 215, plaqueY + 4, plaqueX + 216, plaqueY + 20, alertCol);
+                gg.fill(plaqueX + 232, plaqueY + 4, plaqueX + 233, plaqueY + 20, alertCol);
+            }
         }
 
         // 2. 深渊空槽 + 炽红延迟条 + 阶段立体 10px 血条
@@ -411,7 +512,8 @@ public final class OmniforgeBossBannerHud {
             gg.blit(BAR_TEX, barX, barY, 0, 140, 256, 44, ATLAS_W, ATLAS_H);
         }
 
-        // 5. 下排信息大一统：左真实血量 / 中 11 派系弱点徽章 / 右盾牌+50px高对比DR槽 / 下方招式倒计时
+        // 5. 下排信息大一统：左真实血量 / 中 11 派系弱点徽章 / 右盾牌+50px高对比DR槽 / 下方招式倒计时 & 护持提示
+        int bottomY = barY + frameH + 6;
         if (!isBanishing) {
             int rowY = barY + frameH + 2;
             // 左：真实血量（突破原版 1024 属性上限显示）
@@ -441,21 +543,31 @@ public final class OmniforgeBossBannerHud {
                     ix += 18;
                 }
             }
+            int nextY = badgeY + 19;
+
+            if (guardKind == 2 || guardKind == 3) {
+                int gc = guardKind == 2 ? 0xFFE296 : 0xFF7B72;
+                gg.drawCenteredString(mc.font, guardText(guardKind), cx, nextY, gc);
+                nextY += 12;
+            }
 
             if (state == OmniforgeRevenantEntity.COMBAT && attackId > 0) {
                 OmniforgeAttack atk = OmniforgeAttack.byId(attackId);
                 if (atk != null) {
-                    float rem = Math.max(0.0F, (atk.windup - attackTick) / 20.0F);
+                    int wu = effectiveWindup > 0 ? effectiveWindup : atk.windup;
+                    float rem = Math.max(0.0F, (wu - attackTick) / 20.0F);
                     String sec = String.format(Locale.ROOT, "%.1f", rem);
                     Component line = Component.translatable("omniforge.goetyarcana.attack." + atk.id, sec);
-                    int atkY = badgeY + 19;
                     int atkColor = atk.heavy
                             ? ((hudTicks % 6 < 3) ? 0xFFE8A0 : 0xFF9C46)
                             : 0xD8F2FF;
-                    gg.drawCenteredString(mc.font, line, cx, atkY, atkColor);
+                    gg.drawCenteredString(mc.font, line, cx, nextY, atkColor);
+                    nextY += 12;
                 }
             }
+            bottomY = nextY + 6;
         }
+        lastMainBarBottomY = bottomY;
     }
 
     private static void renderEndFlash(GuiGraphics gg, int sw, int sh, float alpha) {

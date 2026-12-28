@@ -1,5 +1,7 @@
 package com.goetyarcana.event;
 
+import com.goetyarcana.arena.OmniforgeConfig;
+
 import com.goetyarcana.GoetyArcanaMod;
 import com.goetyarcana.entity.OmniforgeRevenantEntity;
 import com.goetyarcana.combat.SoulArmor;
@@ -58,6 +60,25 @@ public final class DreamArenaGuard {
 
     private static void start(ServerPlayer player, int index, int phase) {
         var hand = player.getMainHandItem();
+        if (hand.is(com.goetyarcana.registry.ModItems.EMPOWERED_OMNIFORGE_SIGIL.get())) {
+            var data = DreamArenaSession.get(player.serverLevel());
+            if (OmniforgeConfig.EMPOWERED_REQUIRE_FIRST_CLEAR.get() && !data.empoweredUnlocked()) {
+                player.displayClientMessage(Component.translatable("omniforge.goetyarcana.empowered_locked"), true);
+                return;
+            }
+            boolean resume = OmniforgeConfig.EMPOWERED_CHECKPOINTS.get();
+            int from = resume ? data.instance(index).empoweredStart() : 1;
+            int price = player.isCreative() ? 0 : OmniforgeConfig.EMPOWERED_SOUL_COST.get();
+            int soul = SoulArmor.soulEnergy(player);
+            if (soul < price) player.displayClientMessage(Component.translatable("omniforge.goetyarcana.cost", price), true);
+            else if (OmniforgeRevenantEntity.summon(player, index, from, true, true)) {
+                if (price > 0) SoulArmor.setSoul(player, soul - price);
+                for (var p : player.serverLevel().players()) if (data.instanceOf(p.getUUID()) == index)
+                    p.sendSystemMessage(Component.translatable(resume ? "omniforge.goetyarcana.empowered_resume"
+                            : "omniforge.goetyarcana.empowered_start", from));
+            } else player.displayClientMessage(Component.translatable("message.goetyarcana.arena.failed"), true);
+            return;
+        }
         boolean sigil = new ResourceLocation("goetyarcana","omniforge_rite_sigil").equals(ForgeRegistries.ITEMS.getKey(hand.getItem()));
         int price = sigil || player.isCreative() ? 0 : phase == 1 ? 3000 : 1000;
         int soul = SoulArmor.soulEnergy(player);
@@ -146,16 +167,6 @@ public final class DreamArenaGuard {
             DreamArenaManager.rescue(p, stage, index, true);
     }
 
-    @SubscribeEvent public static void onCameoTracked(PlayerEvent.StartTracking event) {
-        Entity guest = event.getTarget();
-        if (!(event.getEntity() instanceof ServerPlayer player) || !arena(guest.level())
-                || !guest.getPersistentData().getBoolean(DreamArenaManager.TEMPORARY)) return;
-        var id = ForgeRegistries.ENTITY_TYPES.getKey(guest.getType());
-        if (id == null || !"goety".equals(id.getNamespace())) return;
-        // Goety 2.5.61.1 re-enables visibility in AI. Its callback only unsubscribes the
-        // viewer from bossInfo, including pending viewers, without untracking the entity.
-        if ("vizier".equals(id.getPath()) || "apostle".equals(id.getPath())) guest.stopSeenByPlayer(player);
-    }
 
     @SubscribeEvent public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer p && arena(p.level())) {

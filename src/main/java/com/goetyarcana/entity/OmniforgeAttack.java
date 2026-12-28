@@ -69,6 +69,21 @@ public enum OmniforgeAttack {
         return moves[step % moves.length];
     }
 
+    public static OmniforgeAttack chooseEmpowered(int phase, int previous, boolean harvest, net.minecraft.util.RandomSource rng) {
+        List<OmniforgeAttack> choices = new ArrayList<>();
+        if (phase == 8) {
+            for (var school : SCHOOLS) java.util.Collections.addAll(choices, school);
+            // Preserve the finale as a weighted accent among the eleven schools.
+            for (int i = 0; i < 7; i++) choices.add(JUDGMENT);
+        } else java.util.Collections.addAll(choices, ROTATIONS[phase]);
+        choices.removeIf(move -> move.id == previous || move == HARVEST && !harvest);
+        return choices.get(rng.nextInt(choices.size()));
+    }
+
+    public int scaledWindup(double scale) {
+        return Math.max(10, (int)Math.round(windup * (heavy ? Math.max(.85, scale) : scale)));
+    }
+
     public OmniforgeAttack animation() {
         return switch (this) {
             case DIAL, DECOY, GALE, GUST -> MOON_CUT;
@@ -117,6 +132,10 @@ public enum OmniforgeAttack {
     }
 
     public List<Zone> zones(Vec3 aim, int frame) {
+        return zones(aim, frame, false);
+    }
+
+    public List<Zone> zones(Vec3 aim, int frame, boolean empowered) {
         int t = Math.max(0, Math.min(frame, duration()));
         List<Zone> out = new ArrayList<>();
         switch (this) {
@@ -126,7 +145,7 @@ public enum OmniforgeAttack {
             }
             case DIAL -> {
                 for (int r=2;r<=20;r+=3) for (int i=0;i<4;i++) {
-                    double a = t*.029 + i*Math.PI/2;
+                    double a = t*.029 * (empowered ? 1.45 : 1) + i*Math.PI/2;
                     out.add(new Zone(aim.add(r*Math.cos(a),0,r*Math.sin(a)),0,1.65));
                 }
             }
@@ -134,10 +153,19 @@ public enum OmniforgeAttack {
             case HARVEST, CRYSTAL -> out.add(new Zone(aim,0,4));
             case BRIARS -> { petals(out,aim,7,5,2.5); out.add(new Zone(aim,0,3)); }
             case PRISON -> out.add(new Zone(aim,1.8,7));
-            case FIRESTORM, GALE -> out.add(new Zone(aim.add(Math.sin(t*.12)*4,0,t*.18-4),0,3.6));
+            case FIRESTORM, GALE -> {
+                Vec3 offset = new Vec3(Math.sin(t*.12)*4,0,t*.18-4);
+                out.add(new Zone(aim.add(offset),0,3.6));
+                if (empowered && this == GALE) out.add(new Zone(aim.subtract(offset),0,3.6));
+            }
             case GRID -> {
                 for (int i=-5;i<=5;i++) {
                     out.add(new Zone(aim.add(i*2,0,0),0,1.45));
+                    if (empowered && i != 0) {
+                        double d = i * 1.48;
+                        out.add(new Zone(aim.add(d,0,d),0,1.45));
+                        out.add(new Zone(aim.add(d,0,-d),0,1.45));
+                    }
                     if (i != 0) out.add(new Zone(aim.add(0,0,i*2),0,1.45));
                 }
             }
