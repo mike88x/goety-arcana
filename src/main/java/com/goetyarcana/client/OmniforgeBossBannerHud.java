@@ -227,6 +227,10 @@ public final class OmniforgeBossBannerHud {
             clear();
             return;
         }
+        if (mc.player.isDeadOrDying() && lastState != OmniforgeRevenantEntity.BANISHING) {
+            clear();
+            return;
+        }
         AABB box = mc.player.getBoundingBox().inflate(SCAN_RADIUS);
         List<OmniforgeRevenantEntity> list = mc.level.getEntitiesOfClass(
                 OmniforgeRevenantEntity.class, box, e -> !e.isRemoved());
@@ -243,6 +247,10 @@ public final class OmniforgeBossBannerHud {
                 );
             }
             active = false;
+            empowered = false;
+            guardKind = 0;
+            effectiveWindup = 0;
+            lastMainBarBottomY = 0;
             lastBossId = -1;
             lastPhase = -1;
             lastState = -1;
@@ -555,7 +563,13 @@ public final class OmniforgeBossBannerHud {
                 OmniforgeAttack atk = OmniforgeAttack.byId(attackId);
                 if (atk != null) {
                     int wu = effectiveWindup > 0 ? effectiveWindup : atk.windup;
-                    float rem = Math.max(0.0F, (wu - attackTick) / 20.0F);
+                    float rem;
+                    if (empowered && atk == OmniforgeAttack.MOON_CUT && attackTick >= wu) {
+                        int subFrame = attackTick - wu;
+                        rem = subFrame < 28 ? Math.max(0.0F, (14 - (subFrame % 14)) / 20.0F) : 0.0F;
+                    } else {
+                        rem = Math.max(0.0F, (wu - attackTick) / 20.0F);
+                    }
                     String sec = String.format(Locale.ROOT, "%.1f", rem);
                     Component line = Component.translatable("omniforge.goetyarcana.attack." + atk.id, sec);
                     int atkColor = atk.heavy

@@ -403,6 +403,8 @@ public final class OmniforgeRevenantEntity extends Monster {
 
     public void purge() {
         encounter.clear();
+        resetAction(0);
+        entityData.set(COLUMN, Optional.empty());
         devForcePurge = true;
         finish();
     }
@@ -526,6 +528,20 @@ public final class OmniforgeRevenantEntity extends Monster {
         }
     }
 
+    static Vec3 trackAim(OmniforgeAttack move, int windup, int tick, Vec3 aim, Vec3 center, Vec3 target) {
+        int frame = tick - windup;
+        if (move == OmniforgeAttack.MOON_CUT && (frame == 1 || frame == 15))
+            return aim.lerp(target, .65);
+        boolean ringSafe = move == OmniforgeAttack.ECLIPSE || move == OmniforgeAttack.PRISON
+                || move == OmniforgeAttack.POLAR_RING;
+        int minLock = move.heavy ? 22 : 14;
+        int trackUntil = Math.min((int)(windup * (ringSafe ? .25 : .35)), Math.max(0, windup - minLock));
+        if (tick > trackUntil || move == OmniforgeAttack.ERASURE) return aim;
+        Vec3 step = move.origin(center, target).subtract(aim).multiply(1, 0, 1).scale(ringSafe ? .05 : .08);
+        double length = step.length();
+        return aim.add(length > .14 ? step.scale(.14 / length) : step);
+    }
+
     private void combat(Vec3 center) {
         var contenders = players();
         if (contenders.isEmpty()) {
@@ -565,15 +581,12 @@ public final class OmniforgeRevenantEntity extends Monster {
         entityData.set(DATA_ATTACK_TICK, actionTick() + 1);
         int frame = actionTick() - effectiveWindup();
         if (empowered() && move != OmniforgeAttack.ERASURE) {
-            boolean slash = move == OmniforgeAttack.MOON_CUT;
-            if (slash && (frame == 1 || frame == 9)) trackingAim = target.position();
-            else if (actionTick() <= effectiveWindup() * .55 && (!slash || frame <= -6))
-                trackingAim = trackingAim.lerp(move.origin(center, target.position()), .18);
+            trackingAim = trackAim(move, effectiveWindup(), actionTick(), trackingAim, center, target.position());
             entityData.set(AIM, BlockPos.containing(trackingAim.x, center.y, trackingAim.z));
         }
         var zones = move.zones(aim(), frame, empowered());
         encounter.field(move, aim(), frame, zones, contenders);
-        if (!move.pulse(frame)) return;
+        if (!move.pulse(frame, empowered())) return;
         if (frame == 0) {
             if (!encounter.cast(move, aim(), target)) return;
             playSound(move.heavy ? ModSounds.OMNIFORGE_IMPACT_CATACLYSM.get() : ModSounds.OMNIFORGE_IMPACT_ARCANE.get(), 1, 1);
@@ -594,7 +607,9 @@ public final class OmniforgeRevenantEntity extends Monster {
                 if (buff != null && buff.until > arena().getGameTime()) continue;
             }
             if (encounter.covered(move, e)) continue;
-            if (!OmniforgeLaws.strike(this, e, move.damage, move.heavy, move == OmniforgeAttack.ERASURE)) continue;
+            boolean hit = OmniforgeLaws.strike(this, e, move.damage, move.heavy, move == OmniforgeAttack.ERASURE);
+            if (isRemoved()) return; // A lethal strike can synchronously purge this fight.
+            if (!hit) continue;
             if (move == OmniforgeAttack.RIME || move == OmniforgeAttack.POLAR_RING)
                 e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1));
             if (move == OmniforgeAttack.EMBERS || move == OmniforgeAttack.FIRESTORM) e.setSecondsOnFire(3);
@@ -617,7 +632,7 @@ public final class OmniforgeRevenantEntity extends Monster {
                 e.knockback(.65, getX()-e.getX(), getZ()-e.getZ());
         }
         if (move == OmniforgeAttack.ERASURE) entityData.set(COLUMN, Optional.empty());
-        if (frame >= move.duration()) resetAction(phase() == 8 ? 16 : 24);
+        if (frame >= move.duration(empowered())) resetAction(phase() == 8 ? 16 : 24);
     }
 
     private void resonance(Vec3 center, List<ServerPlayer> contenders) {

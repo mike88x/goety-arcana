@@ -264,7 +264,7 @@ public final class OmniforgeAttackVfx {
 
         switch (atk) {
             // ── 魔法 (P1) ───────────────────────────────────────────────────────
-            case MOON_CUT -> renderMoonCut(vca, vcw, mat, ax, ay, az, progress, frame, time, cr, cg, cb, flash);
+            case MOON_CUT -> renderMoonCut(vca, vcw, mat, ax, ay, az, progress, frame, time, cr, cg, cb, flash, empowered);
             case DIAL -> renderDial(vca, vcw, mat, ax, ay, az, progress, frame, time, cr, cg, cb, flash, empowered);
             case CONSTELLATION -> renderConstellation(vca, vcw, mat, zones, ex, ey, ez, progress, frame, time, cr, cg, cb);
             case ECLIPSE -> renderEclipse(vca, vcw, mat, ax, ay, az, progress, frame, time, cr, cg, cb, flash);
@@ -462,18 +462,26 @@ public final class OmniforgeAttackVfx {
 
     private static void renderMoonCut(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
                                       float ax, float ay, float az, float progress, float frame, float time,
-                                      float r, float g, float b, boolean flash) {
-        drawGroundTile(vca, mat, ax, ay, az, 6.8F, time * 0.015F, T_RUNE_RING, r, g, b, 0.68F + 0.25F * progress);
-        float sweepAngle = frame >= 0.0F ? (frame * (float) Math.PI / 24.0F) : (-0.35F * (1.0F - progress));
-        float bladeA = frame >= 0.0F ? 0.95F : (0.35F + 0.55F * progress);
+                                      float r, float g, float b, boolean flash, boolean empowered) {
+        float sweepDiv = empowered ? 42.0F : 24.0F;
+        float subProg = progress;
+        if (empowered && frame >= 0.0F) {
+            subProg = Mth.clamp((frame % 14.0F) / 14.0F, 0.0F, 1.0F);
+        }
+        drawGroundTile(vca, mat, ax, ay, az, 6.8F, time * 0.015F, T_RUNE_RING, r, g, b, 0.68F + 0.25F * subProg);
+        float sweepAngle = frame >= 0.0F ? (frame * (float) Math.PI / sweepDiv) : (-0.35F * (1.0F - progress));
+        float bladeA = frame >= 0.0F ? (empowered ? (0.52F + 0.46F * subProg) : 0.95F) : (0.35F + 0.55F * progress);
         // 倾斜 3D 新月巨刃弧面
         drawSlashArc(vca, mat, ax, ay + 1.4F, az, 6.6F, 2.2F, sweepAngle, 0.32F, T_MOON_SLASH,
                 flash ? 1.0F : 0.72F, 0.95F, 1.0F, bladeA);
         // 地面银青流动能量斩痕壁（贴 T_BEAM_WALL，告别纯色硬方板）
         float dx = Mth.cos(sweepAngle) * 6.0F;
         float dz = Mth.sin(sweepAngle) * 6.0F;
+        float wallH = frame >= 0.0F
+                ? (empowered ? (0.85F + 1.45F * subProg) : 2.2F)
+                : (0.65F + 0.95F * progress);
         drawTexturedWallStrip(vca, mat, ax - dx, ay, az - dz, ax + dx, ay, az + dz,
-                frame >= 0.0F ? 2.2F : (0.65F + 0.95F * progress), 3, T_BEAM_WALL,
+                wallH, 3, T_BEAM_WALL,
                 0.78F, 0.96F, 1.0F, 0.72F * bladeA);
     }
 
@@ -533,10 +541,10 @@ public final class OmniforgeAttackVfx {
                                       float r, float g, float b, boolean flash) {
         // 地面明确区分：内圈危险(0..3.6) / 中环翠青安全走廊(3.6..7.0) / 外环危险(7.0..10.0)
         drawGroundTile(vca, mat, ax, ay, az, 3.6F, time * 0.025F, T_ECLIPSE_CORONA, 1.0F, 1.0F, 0.96F, 0.90F);
-        drawRing(vcw, mat, ax, ay + 0.02F, az, 3.6F, 7.0F, 0.24F, 0.96F, 0.68F, 0.28F, 36);
-        drawRing(vcw, mat, ax, ay + 0.04F, az, 3.5F, 3.75F, 0.42F, 1.0F, 0.78F, 0.90F, 36);
-        drawRing(vcw, mat, ax, ay + 0.04F, az, 6.85F, 7.1F, 1.0F, 0.74F, 0.26F, 0.86F, 36);
-        drawRing(vcw, mat, ax, ay + 0.02F, az, 7.0F, 10.0F, 1.0F, 0.56F, 0.18F, 0.24F + 0.18F * progress, 36);
+        drawRing(vcw, mat, ax, ay + 0.02F, az, 3.6F, 7.0F, 0.16F, 0.96F, 0.64F, 0.34F, 36);
+        drawRing(vcw, mat, ax, ay + 0.04F, az, 3.55F, 3.85F, 0.32F, 1.0F, 0.76F, 0.94F, 36);
+        drawRing(vcw, mat, ax, ay + 0.04F, az, 6.72F, 7.02F, 0.32F, 1.0F, 0.76F, 0.94F, 36);
+        drawRing(vcw, mat, ax, ay + 0.02F, az, 7.0F, 10.0F, 1.0F, 0.34F, 0.14F, 0.30F + 0.22F * progress, 36);
         // 高空 3D 黑日环食日冕盘（朝向镜头近似双交叉盘）
         float sunY = ay + Mth.lerp(progress, 8.8F, 6.2F);
         drawBillboardCross(vca, mat, ax, sunY, az, 3.8F, time * 0.02F, T_ECLIPSE_CORONA, 1.0F, 1.0F, 0.96F, 0.96F);

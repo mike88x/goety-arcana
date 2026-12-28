@@ -28,6 +28,7 @@ import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID)
 public final class DreamArenaGuard {
@@ -181,24 +182,42 @@ public final class DreamArenaGuard {
         }
     }
 
-    @SubscribeEvent public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+    private static void purgeIfEmpty(ServerLevel level, int index, UUID excluding) {
+        if (index < 0 || !arena(level)) return;
+        var boss = OmniforgeRevenantEntity.find(level, index);
+        if (boss == null || boss.state() == OmniforgeRevenantEntity.BANISHING) return;
+        var data = DreamArenaSession.get(level);
+        // The departing player can still be in level.players() during death or logout.
+        boolean occupied = level.players().stream().anyMatch(p -> p.level() == level
+                && !p.getUUID().equals(excluding) && data.instanceOf(p.getUUID()) == index
+                && p.isAlive() && !p.isDeadOrDying());
+        if (!occupied) boss.purge();
+    }
+
+    private static void clearAndCheck(ServerPlayer p) {
         ServerLevel level = DreamArenaManager.arena(p);
         if (level == null) return;
         int index = DreamArenaSession.get(level).instanceOf(p.getUUID());
         if (index < 0) return;
         DreamArenaManager.clearPlayer(p, level);
-        var boss = OmniforgeRevenantEntity.find(level, index);
-        if (boss != null && boss.state() != OmniforgeRevenantEntity.BANISHING
-                && DreamArenaManager.participants(level, index).stream().noneMatch(ServerPlayer.class::isInstance))
-            boss.purge();
+        purgeIfEmpty(level, index, p.getUUID());
+    }
+
+    @SubscribeEvent public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p) clearAndCheck(p);
     }
 
     @SubscribeEvent public static void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getFrom() == ModDimensions.DREAM_ARENA && event.getEntity() instanceof ServerPlayer p) {
-            var level = DreamArenaManager.arena(p);
-            if (level != null) DreamArenaManager.clearPlayer(p, level);
-        }
+        if (event.getFrom() == ModDimensions.DREAM_ARENA && event.getEntity() instanceof ServerPlayer p)
+            clearAndCheck(p);
+    }
+
+    @SubscribeEvent public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        ServerLevel level = DreamArenaManager.arena(p);
+        if (level == null) return;
+        int index = DreamArenaSession.get(level).instanceOf(p.getUUID());
+        purgeIfEmpty(level, index, p.getUUID());
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -212,7 +231,11 @@ public final class DreamArenaGuard {
             if (event.getEntity() instanceof ServerPlayer player) DreamArenaManager.revived(player);
             return;
         }
-        if (event.getEntity().level() instanceof ServerLevel level && arena(level))
-            DreamArenaSession.get(level).removeBoss(event.getEntity().getUUID());
+        if (event.getEntity().level() instanceof ServerLevel level && arena(level)) {
+            var data = DreamArenaSession.get(level);
+            if (event.getEntity() instanceof ServerPlayer p)
+                purgeIfEmpty(level, data.instanceOf(p.getUUID()), p.getUUID());
+            else data.removeBoss(event.getEntity().getUUID());
+        }
     }
 }

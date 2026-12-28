@@ -107,6 +107,16 @@ public enum OmniforgeAttack {
         };
     }
 
+    public int duration(boolean empowered) {
+        return this == MOON_CUT && empowered ? 28 : duration();
+    }
+
+    public boolean pulse(int frame, boolean empowered) {
+        if (this == MOON_CUT && empowered)
+            return frame >= 0 && frame <= 28 && frame % 14 == 0;
+        return pulse(frame);
+    }
+
     public boolean pulse(int frame) {
         return frame >= 0 && frame <= duration() && frame % (this == WAVE ? 4 : this == EYE ? 16 : 8) == 0;
     }
@@ -136,11 +146,11 @@ public enum OmniforgeAttack {
     }
 
     public List<Zone> zones(Vec3 aim, int frame, boolean empowered) {
-        int t = Math.max(0, Math.min(frame, duration()));
+        int t = Math.max(0, Math.min(frame, duration(empowered)));
         List<Zone> out = new ArrayList<>();
         switch (this) {
             case MOON_CUT, DECOY -> {
-                double a = t * Math.PI / 24;
+                double a = t * Math.PI / (this == MOON_CUT && empowered ? 42.0 : 24.0);
                 for (int i=-3;i<=3;i++) out.add(new Zone(aim.add(2*i*Math.cos(a),0,2*i*Math.sin(a)),0,1.5));
             }
             case DIAL -> {
