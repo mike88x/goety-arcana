@@ -202,7 +202,9 @@ public final class DreamArenaManager {
             if (entity instanceof com.goetyarcana.entity.OmniforgeRevenantEntity boss) boss.onArenaSwitch(changedStage);
             if (entity instanceof ServerPlayer player) {
                 sync(player, slot);
-                player.displayClientMessage(Component.translatable("message.goetyarcana.arena.switch", stageName(id)), true);
+                if (!slot.fighting()) {
+                    player.displayClientMessage(Component.translatable("message.goetyarcana.arena.switch", stageName(id)), true);
+                }
             }
         }
         return true;

@@ -70,13 +70,18 @@ public enum OmniforgeAttack {
     }
 
     public static OmniforgeAttack chooseEmpowered(int phase, int previous, boolean harvest, net.minecraft.util.RandomSource rng) {
+        return chooseEmpowered(phase, previous, harvest, true, rng);
+    }
+
+    public static OmniforgeAttack chooseEmpowered(int phase, int previous, boolean harvest, boolean horn,
+                                                   net.minecraft.util.RandomSource rng) {
         List<OmniforgeAttack> choices = new ArrayList<>();
         if (phase == 8) {
             for (var school : SCHOOLS) java.util.Collections.addAll(choices, school);
             // Preserve the finale as a weighted accent among the eleven schools.
             for (int i = 0; i < 7; i++) choices.add(JUDGMENT);
         } else java.util.Collections.addAll(choices, ROTATIONS[phase]);
-        choices.removeIf(move -> move.id == previous || move == HARVEST && !harvest);
+        choices.removeIf(move -> move.id == previous || move == HARVEST && !harvest || move == HORN && !horn);
         return choices.get(rng.nextInt(choices.size()));
     }
 

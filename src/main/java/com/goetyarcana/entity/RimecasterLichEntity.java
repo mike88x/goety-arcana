@@ -871,6 +871,7 @@ public class RimecasterLichEntity extends Monster {
 
     @Override
     protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
+        if (this.getPersistentData().hasUUID(OmniforgeEncounter.OWNER)) return;
         super.dropCustomDeathLoot(source, looting, recentlyHit);
         this.spawnAtLocation(new ItemStack(ModItems.RIMECASTER_CORE.get(),
                 1 + this.random.nextInt(2)));

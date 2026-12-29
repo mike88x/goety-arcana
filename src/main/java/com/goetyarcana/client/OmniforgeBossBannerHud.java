@@ -282,13 +282,12 @@ public final class OmniforgeBossBannerHud {
                 );
             }
         } else {
-            boolean enteredTransition = (curState == OmniforgeRevenantEntity.TRANSITION && lastState != OmniforgeRevenantEntity.TRANSITION);
             if (curPhase != lastPhase && curState != OmniforgeRevenantEntity.BANISHING) {
                 morphFlashTicks = MORPH_FLASH_MAX;
                 morphFlashColor = curPhase >= 8 ? 0xFF7090 : (curPhase == 5 ? 0xFFD084 : 0xCBA0FF);
                 morphFlashAlpha = 0.42F;
             }
-            if (curPhase != lastPhase || enteredTransition) {
+            if (curPhase != lastPhase) {
                 if (curState != OmniforgeRevenantEntity.BANISHING) {
                     int bCol = curPhase >= 8 ? 0xFF9EB0 : (curPhase == 5 ? 0xFFD28E : 0xCFA8FF);
                     Component sub = OmniforgeAttackVfx.isEmpowered(boss)
@@ -579,7 +578,7 @@ public final class OmniforgeBossBannerHud {
                     nextY += 12;
                 }
             }
-            bottomY = nextY + 6;
+            bottomY = nextY + 14;
         }
         lastMainBarBottomY = bottomY;
     }

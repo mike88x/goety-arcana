@@ -8,6 +8,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.AABB;
+import net.minecraftforge.client.event.sound.PlaySoundEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 import java.util.List;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -743,6 +744,24 @@ public final class DreamArenaSkyFX {
             float rate = this.targetVolume > this.volume ? 0.24F : 0.06F;
             this.volume = Mth.lerp(rate, this.volume, this.targetVolume);
             if (this.targetVolume <= 0.001F && this.volume < 0.015F) this.stop();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlaySound(PlaySoundEvent event) {
+        if (!isInDreamArena()) return;
+        SoundInstance sound = event.getSound();
+        if (sound == null || sound instanceof ArenaBossMusicInstance) return;
+        ResourceLocation loc = sound.getLocation();
+        if (loc == null) return;
+        String ns = loc.getNamespace();
+        String path = loc.getPath();
+        if (GoetyArcanaMod.MOD_ID.equals(ns) && path.startsWith("omniforge_bgm")) return;
+        boolean isMusicChannel = sound.getSource() == SoundSource.MUSIC || sound.getSource() == SoundSource.RECORDS;
+        boolean isGoetyBossTheme = "goety".equals(ns) && (path.contains("theme") || path.contains("music") || path.contains("ost"));
+        boolean isOtherModBgm = GoetyArcanaMod.MOD_ID.equals(ns) && (path.contains("bgm") || path.contains("music") || path.contains("theme"));
+        if (isMusicChannel || isGoetyBossTheme || isOtherModBgm) {
+            event.setSound(null);
         }
     }
 

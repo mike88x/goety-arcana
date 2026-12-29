@@ -42,6 +42,19 @@ public final class OmniforgeConfig {
     public static final ForgeConfigSpec.DoubleValue RIMECASTER_FROST_DAMAGE_MULT = BUILDER.comment("霜巫存在时，斗场内所有冰系伤害倍率（可配置）")
             .defineInRange("rimecasterFrostDamageMult", 1.35, 1.0, 10.0);
 
+    public static final ForgeConfigSpec.IntValue EMPOWERED_VIZIER_PHASE_CAP = BUILDER
+            .comment("增效模式单阶段最多召唤灾厄宰相次数（0 禁用）")
+            .defineInRange("empoweredVizierPhaseCap", 1, 0, 10);
+    public static final ForgeConfigSpec.DoubleValue EMPOWERED_VIZIER_HEALTH = BUILDER
+            .comment("客串灾厄宰相最大血量")
+            .defineInRange("empoweredVizierHealth", 150.0, 20.0, 1024.0);
+    public static final ForgeConfigSpec.DoubleValue EMPOWERED_RIMECASTER_HEALTH = BUILDER
+            .comment("客串凛冬霜巫最大血量")
+            .defineInRange("empoweredRimecasterHealth", 120.0, 20.0, 1024.0);
+    public static final ForgeConfigSpec.DoubleValue EMPOWERED_APOSTLE_HEALTH = BUILDER
+            .comment("客串全头衔下界使徒最大血量")
+            .defineInRange("empoweredApostleHealth", 160.0, 20.0, 1024.0);
+
     public static void register() {
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, BUILDER.build(), "goetyarcana-omniforge.toml");
     }

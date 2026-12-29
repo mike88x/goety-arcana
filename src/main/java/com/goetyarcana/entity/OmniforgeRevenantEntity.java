@@ -556,8 +556,11 @@ public final class OmniforgeRevenantEntity extends Monster {
             setYRot((float) Math.toDegrees(Math.atan2(getX() - target.getX(), target.getZ() - getZ())));
             setYHeadRot(getYRot());
             if (cooldown > 0) { cooldown--; return; }
-            move = empowered() ? OmniforgeAttack.chooseEmpowered(phase(), lastMove, encounter.canHarvest(), random)
+            boolean horn = encounter.canHorn();
+            move = empowered() ? OmniforgeAttack.chooseEmpowered(phase(), lastMove, encounter.canHarvest(), horn, random)
                     : OmniforgeAttack.choose(phase(), sequence, elapsed);
+            if (!horn && move == OmniforgeAttack.HORN)
+                move = phase() == 3 ? OmniforgeAttack.MOON_CUT : OmniforgeAttack.DECOY;
             sequence++;
             lastMove = move.id;
             entityData.set(DATA_WINDUP, empowered() ? move.scaledWindup(OmniforgeConfig.EMPOWERED_WINDUP_SCALE.get()) : move.windup);
