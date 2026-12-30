@@ -274,7 +274,7 @@ public final class OmniforgeAttackVfx {
             case HARVEST -> renderHarvest(vca, vcw, mat, zones, ex, ey, ez, progress, frame, time, cr, cg, cb, flash);
 
             // ── 灾厄 (P3) ───────────────────────────────────────────────────────
-            case HORN -> renderHorn(vca, vcw, mat, zones, ex, ey, ez, progress, frame, time, cr, cg, cb);
+            case HORN -> renderHorn(vca, vcw, mat, zones, ex, ey, ez, (float) Math.toRadians(entity.getYRot()), progress, frame, time, cr, cg, cb);
             case DECOY -> renderDecoy(vca, vcw, mat, ax, ay, az, progress, frame, time, cr, cg, cb);
 
             // ── 占卜 & 荒野 (P4) ────────────────────────────────────────────────
@@ -601,7 +601,30 @@ public final class OmniforgeAttackVfx {
 
     private static void renderHorn(VertexConsumer vca, VertexConsumer vcw, Matrix4f mat,
                                    List<OmniforgeAttack.Zone> zones, double ex, double ey, double ez,
-                                   float progress, float frame, float time, float r, float g, float b) {
+                                   float bossYaw, float progress, float frame, float time, float r, float g, float b) {
+        // 面部正前方 3D 鎏金裂纹号角（口吹细管 -> 喇叭口 + 定向声波环，零额外 buffer）
+        float fx = -Mth.sin(bossYaw);
+        float fz = Mth.cos(bossYaw);
+        float hy = 2.45F + 0.14F * progress;
+        float mx = fx * 0.65F;
+        float mz = fz * 0.65F;
+        float bx = fx * 2.05F;
+        float by = hy + 0.36F;
+        float bz = fz * 2.05F;
+        drawCable(vcw, mat, mx, hy, mz, (mx + bx) * 0.5F, (hy + by) * 0.5F, (mz + bz) * 0.5F,
+                0.11F, 4, 0.86F, 0.64F, 0.28F, 0.96F);
+        drawCable(vcw, mat, (mx + bx) * 0.5F, (hy + by) * 0.5F, (mz + bz) * 0.5F, bx, by, bz,
+                0.24F, 4, 1.00F, 0.84F, 0.42F, 0.98F);
+        for (int w = 0; w < 3; w++) {
+            float rp = ((time * 0.08F) + w / 3.0F) % 1.0F;
+            float dist = 0.25F + rp * 4.2F;
+            float sx = bx + fx * dist;
+            float sy = by + 0.18F * dist;
+            float sz = bz + fz * dist;
+            float rad = 0.45F + rp * 1.9F;
+            drawTiltedRingTile(vca, mat, sx, sy, sz, rad, 1.15F, bossYaw, T_ILLAGER_BANNER,
+                    1.00F, 0.86F, 0.42F, (1.0F - rp) * 0.86F);
+        }
         // Boss 身周扩散 3 层暗金声波环
         for (int w = 0; w < 3; w++) {
             float rp = ((time * 0.045F) + w / 3.0F) % 1.0F;

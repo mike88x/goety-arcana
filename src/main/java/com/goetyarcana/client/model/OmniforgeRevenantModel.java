@@ -1225,14 +1225,16 @@ public class OmniforgeRevenantModel extends EntityModel<OmniforgeRevenantEntity>
                     tFLimbsZ = -0.24F * ease + snap * 0.42F;
                 }
                 case HORN -> {
-                    tJArmLX = -1.96F * ease;
-                    tJArmRX = -1.96F * ease;
-                    tJArmLZ = -0.34F * ease;
-                    tJArmRZ = 0.34F * ease;
-                    tJTorsoX = -0.28F * ease + snap * 0.24F;
-                    tJCrossZ = Mth.sin(ageInTicks * 0.85F) * 0.24F * ease;
+                    // 右手托举号角凑到假面嘴前昂首吹响，左手高举外挥令旗指挥灾厄军团
+                    tJArmRX = -1.72F * ease;
+                    tJArmRZ = -0.52F * ease;
+                    tJArmLX = -1.25F * ease - snap * 0.65F;
+                    tJArmLZ = -0.95F * ease;
+                    tJTorsoX = -0.34F * ease + snap * 0.16F;
+                    tJTorsoY = Mth.sin(ageInTicks * 0.32F) * 0.10F * ease;
+                    tJCrossZ = Mth.sin(ageInTicks * 0.65F) * 0.22F * ease;
                     jesterSpeed = 0.10F + ease * 0.26F;
-                    tFCoreX = -0.26F * ease;
+                    tFCoreX = -0.30F * ease;
                     crownSpeed = -0.06F - ease * 0.20F;
                 }
                 case DECOY -> {

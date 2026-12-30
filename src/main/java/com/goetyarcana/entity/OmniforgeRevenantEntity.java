@@ -228,6 +228,7 @@ public final class OmniforgeRevenantEntity extends Monster {
             return false;
         if (encounter.friendly(attacker)) return false;
         if (empowered() && phase() == 5 && encounter.absorb(source, amount)) return true;
+        amount = com.goetyarcana.event.OmniforgeLootEvents.amplify(source, amount);
         if (empowered() && phase() == 5 && OmniforgeGuests.ice(source)) amount *= encounter.frost();
         if (empowered() && phase() == 3 && encounter.vizierAlive()) return false;
         if (empowered() && phase() == 8) amount *= 1F - OmniforgeConfig.EMPOWERED_FINAL_PHASE_RESISTANCE.get().floatValue();
@@ -461,6 +462,16 @@ public final class OmniforgeRevenantEntity extends Monster {
                         if (empowered()) data.empoweredCheckpoint(instance, 0);
                         else {
                             data.checkpoint(instance, 0);
+                            for (var p : players()) {
+                                if (p.isSpectator()) continue;
+                                var reward = switch (data.rollNormalLoot(p.getUUID(), random)) {
+                                    case 0 -> ModItems.OMNIFORGE_EDICT_FOCUS.get();
+                                    case 1 -> ModItems.OMNIFORGE_ROBE.get();
+                                    default -> ModItems.OMNIFORGE_RESONANCE_CHARM.get();
+                                };
+                                var drop = p.spawnAtLocation(reward);
+                                if (drop != null) drop.setTarget(p.getUUID());
+                            }
                             if (data.unlockEmpowered()) {
                                 spawnAtLocation(ModItems.EMPOWERED_OMNIFORGE_SIGIL.get());
                                 for (var p : players()) p.sendSystemMessage(Component.translatable("omniforge.goetyarcana.empowered_unlock"));

@@ -81,6 +81,15 @@ public final class ModItems {
             () -> new BlockItem(ModBlocks.SOUL_RIFT_KEYSTONE.get(), new Item.Properties()));
     public static final RegistryObject<Item> SOUL_RIFT_KEY = ITEMS.register("soul_rift_key", SoulRiftKeyItem::new);
     public static final RegistryObject<Item> SOUL_WAYFINDER = ITEMS.register("soul_wayfinder", SoulWayfinderItem::new);
+    public static final RegistryObject<Item> OMNIFORGE_EDICT_FOCUS =
+            ITEMS.register("omniforge_edict_focus", com.goetyarcana.item.OmniforgeEdictFocus::new);
+    public static final RegistryObject<Item> OMNIFORGE_ROBE = ITEMS.register("omniforge_robe",
+            () -> net.minecraftforge.fml.ModList.get().isLoaded("curios") ? new com.goetyarcana.item.OmniforgeRobeItem()
+                    : new Item(new Item.Properties().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC)));
+    public static final RegistryObject<Item> OMNIFORGE_RESONANCE_CHARM = ITEMS.register("omniforge_resonance_charm",
+            () -> net.minecraftforge.fml.ModList.get().isLoaded("curios") ? new com.goetyarcana.item.OmniforgeResonanceCharmItem()
+                    : new Item(new Item.Properties().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC)));
+
     public static final RegistryObject<Item> OMNIFORGE_RITE_SIGIL = ITEMS.register("omniforge_rite_sigil", OmniforgeRiteSigilItem::new);
     public static final RegistryObject<Item> EMPOWERED_OMNIFORGE_SIGIL = ITEMS.register("empowered_omniforge_sigil",
             com.goetyarcana.item.EmpoweredOmniforgeSigilItem::new);

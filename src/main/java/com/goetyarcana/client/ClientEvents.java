@@ -324,6 +324,7 @@ public final class ClientEvents {
                 top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(
                         ModItems.EVERWINTER_PENDANT.get(),
                         com.goetyarcana.client.renderer.EverwinterPendantCurioRenderer::new);
+                OmniforgeLootClient.registerRenderers();
             }
             MinecraftForge.EVENT_BUS.addListener(ClientEvents::onClientTick);
         });

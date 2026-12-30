@@ -1,5 +1,8 @@
 package com.goetyarcana.entity;
 
+import com.goetyarcana.event.OmniforgeLootEvents;
+import com.goetyarcana.spell.OmniforgeEdictSpell;
+
 import com.Polarice3.Goety.api.items.magic.ISpellHolder;
 import com.Polarice3.Goety.api.items.magic.IWand;
 import com.Polarice3.Goety.api.magic.ISpell;
@@ -119,7 +122,8 @@ public final class OmniforgeLaws {
         if (!(caster.level() instanceof ServerLevel level) || level.dimension() != ModDimensions.DREAM_ARENA
                 || event.getSpell() == null) return;
         caster.getPersistentData().putLong(CAST_TICK, level.getGameTime());
-        caster.getPersistentData().putInt(CAST, bit(event.getSpell().getSpellType()));
+        caster.getPersistentData().putInt(CAST, event.getSpell() instanceof OmniforgeEdictSpell
+                ? 0x7ff : bit(event.getSpell().getSpellType()));
     }
 
     @SubscribeEvent
@@ -136,7 +140,11 @@ public final class OmniforgeLaws {
     }
 
     static boolean matches(DamageSource source, LivingEntity attacker, int mask) {
-        if (mask == 0x7ff) return true;
+        if (mask == 0x7ff || source instanceof OmniforgeEdictSpell.EdictDamage
+                || source.getDirectEntity() != null && source.getDirectEntity().getPersistentData().getBoolean(OmniforgeEdictSpell.MARK))
+            return true;
+        if (attacker instanceof ServerPlayer)
+            for (ItemStack item : attacker.getHandSlots()) if (OmniforgeEdictSpell.loaded(item)) return true;
         for (ItemStack item : attacker.getHandSlots()) if ((focus(item) & mask) != 0) return true;
         Entity direct = source.getDirectEntity();
         if (direct != null && direct != attacker) {
@@ -199,6 +207,11 @@ public final class OmniforgeLaws {
         boolean hellfire = (move == OmniforgeAttack.EMBERS || move == OmniforgeAttack.FIRESTORM) && boss.encounter().fire();
         DamageSource source = ModDamageTypes.source(level, hellfire ? com.Polarice3.Goety.utils.ModDamageSource.HELLFIRE
                 : ModDamageTypes.SOVEREIGN_TRUE, boss, boss);
+        if (target instanceof ServerPlayer p) {
+            if (OmniforgeLootEvents.guarded(p)) return false;
+            damage = OmniforgeLootEvents.reduce(p, damage);
+            if ((execute || damage >= p.getHealth()) && OmniforgeLootEvents.protect(p, source)) return false;
+        }
         float left = execute ? 0 : Math.max(0, target.getHealth() - damage);
         boolean lethal = left <= 0 && target instanceof ServerPlayer && (!execute || OmniforgeConfig.REVIVE.get());
         if (lethal) {

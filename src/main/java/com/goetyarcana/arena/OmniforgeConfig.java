@@ -55,6 +55,10 @@ public final class OmniforgeConfig {
             .comment("客串全头衔下界使徒最大血量")
             .defineInRange("empoweredApostleHealth", 160.0, 20.0, 1024.0);
 
+    public static final ForgeConfigSpec.IntValue ROBE_BOSS_LETHAL_COOLDOWN_TICKS = BUILDER
+            .comment("织律长袍抵挡 Boss 致命攻击的冷却 tick 数，0 表示无限次")
+            .defineInRange("robeBossLethalCooldownTicks", 0, 0, Integer.MAX_VALUE);
+
     public static void register() {
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, BUILDER.build(), "goetyarcana-omniforge.toml");
     }

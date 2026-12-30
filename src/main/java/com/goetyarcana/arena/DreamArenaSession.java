@@ -57,6 +57,20 @@ public final class DreamArenaSession extends SavedData {
     public Instance instance(int index) { return instances.get(index); }
 
     private boolean empoweredUnlocked;
+    private final Map<UUID, Integer> normalLootMask = new HashMap<>();
+
+    public int rollNormalLoot(UUID id, net.minecraft.util.RandomSource random) {
+        int mask = normalLootMask.getOrDefault(id, 0);
+        int pool = mask == 7 ? 7 : 7 & ~mask;
+        int skip = random.nextInt(Integer.bitCount(pool));
+        while (skip-- > 0) pool &= pool - 1;
+        int bit = Integer.lowestOneBit(pool);
+        if ((mask & bit) == 0) {
+            normalLootMask.put(id, mask | bit);
+            setDirty();
+        }
+        return Integer.numberOfTrailingZeros(bit);
+    }
     public boolean empoweredUnlocked() { return empoweredUnlocked; }
     public boolean unlockEmpowered() {
         if (empoweredUnlocked) return false;
@@ -113,6 +127,9 @@ public final class DreamArenaSession extends SavedData {
 
     @Override public CompoundTag save(CompoundTag root) {
         root.putBoolean("EmpoweredUnlocked", empoweredUnlocked);
+        CompoundTag masks = new CompoundTag();
+        normalLootMask.forEach((id, mask) -> masks.putInt(id.toString(), mask));
+        root.put("NormalLootMask", masks);
         if (devGod != null) root.putBoolean("DevGod", devGod);
         ListTag members = new ListTag();
         players.forEach((id, index) -> {
@@ -156,6 +173,11 @@ public final class DreamArenaSession extends SavedData {
     public static DreamArenaSession load(CompoundTag root) {
         var data = new DreamArenaSession();
         data.empoweredUnlocked = root.getBoolean("EmpoweredUnlocked");
+        CompoundTag masks = root.getCompound("NormalLootMask");
+        for (String id : masks.getAllKeys()) {
+            try { data.normalLootMask.put(UUID.fromString(id), masks.getInt(id) & 7); }
+            catch (IllegalArgumentException ignored) { /* Skip malformed player keys. */ }
+        }
         if (root.contains("DevGod")) data.devGod = root.getBoolean("DevGod");
         for (Tag entry : root.getList("Players", Tag.TAG_COMPOUND)) {
             CompoundTag tag = (CompoundTag) entry;

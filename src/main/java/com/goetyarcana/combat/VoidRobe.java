@@ -36,6 +36,7 @@ public final class VoidRobe {
 
     /** 通用版本：指定任意 Goety 长袍的物品 id。 */
     public static boolean isWearing(LivingEntity entity, ResourceLocation robeId) {
+        if (OmniforgeGear.robe(entity)) return true;
         Item robe = item(robeId);
         if (robe == null) {
             return false;

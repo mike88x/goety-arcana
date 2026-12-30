@@ -234,6 +234,9 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(DreamArenaStatePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(DreamArenaStatePacket::encode).decoder(DreamArenaStatePacket::decode)
                 .consumerMainThread(DreamArenaStatePacket::handle).add();
+        CHANNEL.messageBuilder(OmniforgeLootPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(OmniforgeLootPacket::encode).decoder(OmniforgeLootPacket::decode)
+                .consumerMainThread(OmniforgeLootPacket::handle).add();
     }
 
     /** 臂炮轰爆特效广播。 */
