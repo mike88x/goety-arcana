@@ -82,6 +82,9 @@ public final class OmniforgeConfig {
     public static final ForgeConfigSpec.IntValue USURPER_TIME_SLOW_COOLDOWN_TICKS = BUILDER
             .comment("僭神之印时间缓慢冷却 tick（600 = 30 秒）")
             .defineInRange("usurperTimeSlowCooldownTicks", 600, 20, 12000);
+    public static final ForgeConfigSpec.BooleanValue USURPER_RESIST_KILL_COMMAND = BUILDER
+            .comment("僭神之印是否抵御 /kill 指令杀与高阶抹杀（不拦截主动摘印罚死）")
+            .define("usurperResistKillCommand", true);
 
     public static final ForgeConfigSpec.DoubleValue CHARM_DAMAGE_REDUCTION = BUILDER
             .comment("织骸共鸣印常驻减伤比例")

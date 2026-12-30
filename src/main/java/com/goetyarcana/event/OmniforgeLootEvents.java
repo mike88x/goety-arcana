@@ -13,11 +13,13 @@ import com.goetyarcana.registry.*;
 import com.goetyarcana.spell.OmniforgeEdictSpell;
 import com.Polarice3.Goety.api.magic.ISpell;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.monster.AbstractIllager;
 import net.minecraft.world.entity.npc.Villager;
@@ -25,6 +27,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
@@ -50,6 +53,7 @@ public final class OmniforgeLootEvents {
     private static final String LAST = "goetyarcana.last_spell_type", UNTIL = "goetyarcana.last_spell_until";
     private static final String ENV_UNTIL = "goetyarcana.charm_env_until", BARRIER = "goetyarcana.robe_lethal_guard";
     private static final String READY = "goetyarcana.robe_ready";
+    private static final String DEFY = "goetyarcana.usurper_defy_cd";
     private static final ThreadLocal<Boolean> HALVING_GUARD = ThreadLocal.withInitial(() -> false);
     private static final Set<String> BOSSES = Set.of("apostle","vizier","minister","crone","redstone_monstrosity","ender_keeper");
     private static final Map<ServerPlayer, Pending> PENDING = new WeakHashMap<>();
@@ -92,11 +96,68 @@ public final class OmniforgeLootEvents {
         return true;
     }
 
+    static boolean isUnbindFatal(ServerPlayer p) {
+        return fatal(p);
+    }
+
+    private static boolean resistErase(ServerPlayer p) {
+        return OmniforgeGear.usurper(p) && !isUnbindFatal(p)
+                && OmniforgeConfig.USURPER_RESIST_KILL_COMMAND.get();
+    }
+
+    private static void defyKill(ServerPlayer p) {
+        var data = p.getPersistentData();
+        long now = p.level().getGameTime();
+        if (data.getLong(DEFY) > now) return;
+        data.putLong(DEFY, now + 20L);
+        send(p, SHIELD, 0, false);
+        p.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                "omniforge.goetyarcana.usurper.defy_kill"), true);
+    }
+
+    private static void holdTheLine(ServerPlayer p) {
+        p.getPersistentData().putLong(BARRIER, p.level().getGameTime() + 20L);
+        defyKill(p);
+    }
+
+    private static void rescueVoid(ServerPlayer p) {
+        ServerLevel level = p.serverLevel();
+        BlockPos target = p.getRespawnPosition();
+        if (target == null || !p.getRespawnDimension().equals(level.dimension())
+                || !level.getWorldBorder().isWithinBounds(target)) target = level.getSharedSpawnPos();
+        BlockPos safe = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, target);
+        if (!level.getWorldBorder().isWithinBounds(safe))
+            safe = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, level.getSharedSpawnPos());
+        p.teleportTo(level, safe.getX() + 0.5D, safe.getY(), safe.getZ() + 0.5D, p.getYRot(), p.getXRot());
+        p.setDeltaMovement(0.0D, 0.0D, 0.0D);
+    }
+
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void attack(LivingAttackEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p) || !resistErase(p)) return;
+        var source = e.getSource();
+        float amount = e.getAmount();
+        boolean voidFall = source.is(DamageTypes.FELL_OUT_OF_WORLD);
+        if (!(source.is(DamageTypes.GENERIC_KILL) || voidFall || Float.isNaN(amount)
+                || Float.isInfinite(amount) || amount >= 100000.0F)) return;
+        e.setCanceled(true);
+        if (voidFall) rescueVoid(p);
+        defyKill(p);
+    }
+
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void death(LivingDeathEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p && isBossAttacker(e.getSource()) && protect(p,e.getSource())) {
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        if (resistErase(p)) {
             e.setCanceled(true);
-            p.setHealth(Math.max(1,p.getHealth()));
+            p.deathTime = 0;
+            p.setHealth(Math.max(1.0F, p.getMaxHealth() * 0.35F));
+            holdTheLine(p);
+            return;
+        }
+        if (isBossAttacker(e.getSource()) && protect(p, e.getSource())) {
+            e.setCanceled(true);
+            p.setHealth(Math.max(1, p.getHealth()));
         }
     }
 
@@ -104,6 +165,7 @@ public final class OmniforgeLootEvents {
         if (fatal(p)) return amount;
         boolean seal = OmniforgeGear.usurper(p);
         if (!seal && !OmniforgeGear.charm(p)) return amount;
+        if (Float.isNaN(amount) || Float.isInfinite(amount)) amount = 0.0F;
         var reduction = seal ? OmniforgeConfig.USURPER_DAMAGE_REDUCTION : OmniforgeConfig.CHARM_DAMAGE_REDUCTION;
         float reduced = amount * (1 - reduction.get().floatValue());
         return Math.min(reduced, p.getMaxHealth() * OmniforgeConfig.CHARM_MAX_HIT_RATIO.get().floatValue());
@@ -112,15 +174,27 @@ public final class OmniforgeLootEvents {
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void hurt(LivingHurtEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        if (fatal(p)) return;
         var source = e.getSource();
-        if (fatal(p) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+        boolean erase = source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                || source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD);
+        if (erase && !resistErase(p)) return;
         if (guarded(p)) {
             e.setCanceled(true);
             return;
         }
-        float amount = reduce(p,e.getAmount());
-        if (amount >= p.getHealth()+p.getAbsorptionAmount() && protect(p,source)) e.setCanceled(true);
-        else e.setAmount(amount);
+        float amount = e.getAmount();
+        if (Float.isNaN(amount) || Float.isInfinite(amount)) amount = 0.0F;
+        float reduced = reduce(p, amount);
+        if (erase) {
+            if (reduced >= p.getHealth() + p.getAbsorptionAmount()) {
+                e.setCanceled(true);
+                defyKill(p);
+            } else e.setAmount(reduced);
+            return;
+        }
+        if (reduced >= p.getHealth() + p.getAbsorptionAmount() && protect(p, source)) e.setCanceled(true);
+        else e.setAmount(reduced);
     }
 
     private static final String FATAL = "goetyarcana.usurper_unbind_fatal";
@@ -452,6 +526,11 @@ public final class OmniforgeLootEvents {
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p)) return;
         boolean seal = OmniforgeGear.usurper(p);
+        if (resistErase(p) && (Float.isNaN(p.getHealth()) || p.getHealth() <= 0.0F || p.deathTime > 0)) {
+            p.deathTime = 0;
+            p.setHealth(Math.max(1.0F, p.getMaxHealth() * 0.35F));
+            holdTheLine(p);
+        }
         if (!p.getActiveEffects().isEmpty() && (seal || OmniforgeGear.charm(p))) {
             for (var inst : new ArrayList<>(p.getActiveEffects())) {
                 var category = inst.getEffect().getCategory();
