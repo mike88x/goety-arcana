@@ -110,12 +110,12 @@ public class OmniforgeCharmCurioRenderer implements ICurioRenderer {
         }
         float alpha = active ? 0.88F : 0.46F;
 
-        // 倾斜黄道星环
+        // 倾斜黄道星环（精确采样 128x128 HALO_TEX Tile (1,0): u=0.5..1.0, v=0.0..0.5）
         pose.pushPose();
         pose.mulPose(Axis.XP.rotationDegrees(58.0F));
         pose.mulPose(Axis.YP.rotationDegrees(ageInTicks * 2.2F));
-        emitQuad(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.0F, 1.0F, -1.0F, FULL_BRIGHT, r, g, b, alpha);
-        emitQuad(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.0F, 1.0F, 1.0F, FULL_BRIGHT, r, g, b, alpha);
+        emitQuadUv(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.5F, 1.0F, 0.0F, 0.5F, -1.0F, FULL_BRIGHT, r, g, b, alpha);
+        emitQuadUv(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.5F, 1.0F, 0.0F, 0.5F, 1.0F, FULL_BRIGHT, r, g, b, alpha);
         pose.popPose();
 
         // 反向赤道细环
@@ -123,25 +123,31 @@ public class OmniforgeCharmCurioRenderer implements ICurioRenderer {
         pose.mulPose(Axis.YP.rotationDegrees(-ageInTicks * 3.1F));
         pose.mulPose(Axis.ZP.rotationDegrees(32.0F));
         pose.scale(0.76F, 0.76F, 0.76F);
-        emitQuad(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.0F, 1.0F, -1.0F, FULL_BRIGHT, 0.94F, 0.96F, 1.0F, alpha * 0.9F);
-        emitQuad(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.0F, 1.0F, 1.0F, FULL_BRIGHT, 0.94F, 0.96F, 1.0F, alpha * 0.9F);
+        emitQuadUv(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.5F, 1.0F, 0.0F, 0.5F, -1.0F, FULL_BRIGHT, 0.94F, 0.96F, 1.0F, alpha * 0.9F);
+        emitQuadUv(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.5F, 1.0F, 0.0F, 0.5F, 1.0F, FULL_BRIGHT, 0.94F, 0.96F, 1.0F, alpha * 0.9F);
         pose.popPose();
     }
 
     private static void emitQuad(VertexConsumer vc, Matrix4f m, Matrix3f n,
                                  float z, float v0, float v1, float nz,
                                  int light, float r, float g, float b, float a) {
+        emitQuadUv(vc, m, n, z, 0.0F, 1.0F, v0, v1, nz, light, r, g, b, a);
+    }
+
+    private static void emitQuadUv(VertexConsumer vc, Matrix4f m, Matrix3f n,
+                                   float z, float u0, float u1, float v0, float v1, float nz,
+                                   int light, float r, float g, float b, float a) {
         float h = 0.5F;
         if (nz < 0.0F) {
-            vtx(vc, m, n, -h, -h, z, 0.0F, v1, nz, light, r, g, b, a);
-            vtx(vc, m, n, h, -h, z, 1.0F, v1, nz, light, r, g, b, a);
-            vtx(vc, m, n, h, h, z, 1.0F, v0, nz, light, r, g, b, a);
-            vtx(vc, m, n, -h, h, z, 0.0F, v0, nz, light, r, g, b, a);
+            vtx(vc, m, n, -h, -h, z, u0, v1, nz, light, r, g, b, a);
+            vtx(vc, m, n, h, -h, z, u1, v1, nz, light, r, g, b, a);
+            vtx(vc, m, n, h, h, z, u1, v0, nz, light, r, g, b, a);
+            vtx(vc, m, n, -h, h, z, u0, v0, nz, light, r, g, b, a);
         } else {
-            vtx(vc, m, n, h, -h, z, 0.0F, v1, nz, light, r, g, b, a);
-            vtx(vc, m, n, -h, -h, z, 1.0F, v1, nz, light, r, g, b, a);
-            vtx(vc, m, n, -h, h, z, 1.0F, v0, nz, light, r, g, b, a);
-            vtx(vc, m, n, h, h, z, 0.0F, v0, nz, light, r, g, b, a);
+            vtx(vc, m, n, h, -h, z, u0, v1, nz, light, r, g, b, a);
+            vtx(vc, m, n, -h, -h, z, u1, v1, nz, light, r, g, b, a);
+            vtx(vc, m, n, -h, h, z, u1, v0, nz, light, r, g, b, a);
+            vtx(vc, m, n, h, h, z, u0, v0, nz, light, r, g, b, a);
         }
     }
 

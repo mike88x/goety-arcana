@@ -55,6 +55,22 @@ public final class OmniforgeConfig {
             .comment("客串全头衔下界使徒最大血量")
             .defineInRange("empoweredApostleHealth", 160.0, 20.0, 1024.0);
 
+    public static final ForgeConfigSpec.DoubleValue CHARM_DAMAGE_REDUCTION = BUILDER
+            .comment("织骸共鸣印常驻减伤比例")
+            .defineInRange("charmDamageReduction", 0.50, 0.0, 0.99);
+    public static final ForgeConfigSpec.DoubleValue CHARM_MAX_HIT_RATIO = BUILDER
+            .comment("织骸共鸣印单次最大承伤占最大生命比例（无冷却）")
+            .defineInRange("charmMaxHitRatio", 0.35, 0.01, 1.0);
+    public static final ForgeConfigSpec.DoubleValue CHARM_HALVE_CHANCE = BUILDER
+            .comment("律法折半触发概率（对万法织骸无效）")
+            .defineInRange("charmHalveChance", 0.06, 0.0, 1.0);
+    public static final ForgeConfigSpec.DoubleValue CHARM_ENV_CAST_TIME_SCALE = BUILDER
+            .comment("环境共鸣吟唱和蓄力耗时倍率")
+            .defineInRange("charmEnvCastTimeScale", 0.70, 0.1, 1.0);
+    public static final ForgeConfigSpec.DoubleValue CHARM_ENV_DAMAGE_BONUS = BUILDER
+            .comment("环境共鸣法术伤害加成")
+            .defineInRange("charmEnvDamageBonus", 0.10, 0.0, 5.0);
+
     public static final ForgeConfigSpec.IntValue ROBE_BOSS_LETHAL_COOLDOWN_TICKS = BUILDER
             .comment("织律长袍抵挡 Boss 致命攻击的冷却 tick 数，0 表示无限次")
             .defineInRange("robeBossLethalCooldownTicks", 0, 0, Integer.MAX_VALUE);

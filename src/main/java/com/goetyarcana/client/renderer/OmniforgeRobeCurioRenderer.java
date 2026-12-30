@@ -166,19 +166,20 @@ public class OmniforgeRobeCurioRenderer implements ICurioRenderer {
                                              float side, float bodyPad, int light) {
         pose.pushPose();
         arm.translateAndRotate(pose);
-        pose.translate(side * (0.14F + bodyPad * 0.6F), -0.15F, 0.0F);
-        pose.mulPose(Axis.ZP.rotationDegrees(side * -14.0F));
+        // 略收贴双肩，配合 4x4 大块像素纹理，告别突兀厚重方块
+        pose.translate(side * (0.12F + bodyPad * 0.5F), -0.135F, 0.0F);
+        pose.mulPose(Axis.ZP.rotationDegrees(side * -12.0F));
         Matrix4f m = pose.last().pose();
         Matrix3f n = pose.last().normal();
-        float hw = 0.22F;
-        float hd = 0.21F + bodyPad * 0.5F;
-        // 顶面金甲翼
-        emitBoxTop(vc, m, n, -hw, 0.02F, -hd, hw, hd, 0.5F, 0.0F, 1.0F, 0.22F, light);
-        // 前后面叠压甲片
-        emitTexturedQuad(vc, m, n, -hw, 0.02F, -hd, hw, 0.34F, 0.5F, 0.0F, 1.0F, 0.5F, -1.0F, light, 1.0F, 1.0F, 1.0F, 1.0F);
-        emitTexturedQuad(vc, m, n, -hw, 0.02F, hd, hw, 0.34F, 0.5F, 0.0F, 1.0F, 0.5F, 1.0F, light, 0.92F, 0.92F, 0.96F, 1.0F);
+        float hw = 0.20F;
+        float hd = 0.195F + bodyPad * 0.45F;
+        // 顶面厚实古金肩刃
+        emitBoxTop(vc, m, n, -hw, 0.02F, -hd, hw, hd, 0.5F, 0.0F, 1.0F, 0.18F, light);
+        // 前后面叠压护甲
+        emitTexturedQuad(vc, m, n, -hw, 0.02F, -hd, hw, 0.31F, 0.5F, 0.0F, 1.0F, 0.5F, -1.0F, light, 1.0F, 1.0F, 1.0F, 1.0F);
+        emitTexturedQuad(vc, m, n, -hw, 0.02F, hd, hw, 0.31F, 0.5F, 0.0F, 1.0F, 0.5F, 1.0F, light, 0.92F, 0.92F, 0.96F, 1.0F);
         // 外侧面甲片
-        emitSideQuad(vc, m, n, side * hw, 0.02F, -hd, 0.34F, hd, 0.5F, 0.0F, 1.0F, 0.5F, side, light);
+        emitSideQuad(vc, m, n, side * hw, 0.02F, -hd, 0.31F, hd, 0.5F, 0.0F, 1.0F, 0.5F, side, light);
         pose.popPose();
     }
 
@@ -207,45 +208,56 @@ public class OmniforgeRobeCurioRenderer implements ICurioRenderer {
         pose.pushPose();
         humanoid.body.translateAndRotate(pose);
 
-        // 1. 胸口万法星核呼吸微芒（平时星白，施法微染当前派系色）
+        // 1. 胸口简化粗实星核自发光（采样 128x128 Tile (0,1): 0.0..0.5, 0.5..1.0，与虚空套像素尺度严丝合缝）
         float corePulse = 0.56F + 0.28F * Mth.sin(ageInTicks * 0.11F);
-        float cr = casting ? Mth.lerp(0.55F, 1.0F, schoolRgb[0]) : 0.95F;
+        float cr = casting ? Mth.lerp(0.55F, 1.0F, schoolRgb[0]) : 0.96F;
         float cg = casting ? Mth.lerp(0.55F, 1.0F, schoolRgb[1]) : 0.96F;
         float cb = casting ? Mth.lerp(0.55F, 1.0F, schoolRgb[2]) : 1.00F;
         Matrix4f cm = pose.last().pose();
         Matrix3f cn = pose.last().normal();
-        float zCore = -0.170F - bodyPad;
-        emitTexturedQuad(vc, cm, cn, -0.13F, 0.13F, zCore, 0.13F, 0.39F, 0.0F, 0.0F, 1.0F, 1.0F, -1.0F, FULL_BRIGHT, cr, cg, cb, corePulse);
+        float zCore = -0.172F - bodyPad;
+        emitTexturedQuad(vc, cm, cn, -0.12F, 0.14F, zCore, 0.12F, 0.38F, 0.0F, 0.5F, 0.5F, 1.0F, -1.0F, FULL_BRIGHT, cr, cg, cb, corePulse);
 
-        // 2. 背部万法同款双层悬浮反向旋转星环（连续积分角度，施法短暂加速无跳变）
-        float zHalo = 0.32F + bodyPad;
-        float haloAlpha = casting ? 0.92F : 0.74F;
+        // 2. 背部高阶神圣律法投影三层光轮（外哥特主环 + 内八芒星轨 + 外围漂浮星棱，单 buffer 合批）
+        float zHalo = 0.30F + bodyPad;
+        float haloAlpha = casting ? 0.94F : 0.78F;
 
-        // 外星环：缓慢顺时针旋转（平时古金，施法切换派系色）
+        // 层 A：外神圣律法主环（Tile (0,0)，缓慢顺时针旋转；平时古金，施法切换派系色）
         pose.pushPose();
-        pose.translate(0.0D, 0.14D, zHalo);
+        pose.translate(0.0D, 0.05D, zHalo);
         pose.mulPose(Axis.ZP.rotationDegrees(outerDeg));
         Matrix4f hm1 = pose.last().pose();
         Matrix3f hn1 = pose.last().normal();
-        float r1 = casting ? schoolRgb[0] : 0.92F;
-        float g1 = casting ? schoolRgb[1] : 0.74F;
-        float b1 = casting ? schoolRgb[2] : 0.38F;
-        emitTexturedQuad(vc, hm1, hn1, -0.58F, -0.58F, 0.0F, 0.58F, 0.58F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F, FULL_BRIGHT, r1, g1, b1, haloAlpha);
-        emitTexturedQuad(vc, hm1, hn1, -0.58F, -0.58F, 0.0F, 0.58F, 0.58F, 0.0F, 0.0F, 1.0F, 1.0F, -1.0F, FULL_BRIGHT, r1, g1, b1, haloAlpha);
+        float r1 = casting ? schoolRgb[0] : 0.96F;
+        float g1 = casting ? schoolRgb[1] : 0.78F;
+        float b1 = casting ? schoolRgb[2] : 0.42F;
+        emitTexturedQuad(vc, hm1, hn1, -0.64F, -0.64F, 0.0F, 0.64F, 0.64F, 0.0F, 0.0F, 0.5F, 0.5F, 1.0F, FULL_BRIGHT, r1, g1, b1, haloAlpha);
+        emitTexturedQuad(vc, hm1, hn1, -0.64F, -0.64F, 0.0F, 0.64F, 0.64F, 0.0F, 0.0F, 0.5F, 0.5F, -1.0F, FULL_BRIGHT, r1, g1, b1, haloAlpha);
         pose.popPose();
 
-        // 内星环：缓慢逆时针反向旋转（平时星白，施法亮派系高光）
+        // 层 B：内旋转八芒星轨几何法阵（Tile (1,0)，独立造型，缓慢逆时针反向旋转；平时清冷星白）
         pose.pushPose();
-        pose.translate(0.0D, 0.14D, zHalo + 0.045D);
+        pose.translate(0.0D, 0.05D, zHalo + 0.045D);
         pose.mulPose(Axis.ZP.rotationDegrees(innerDeg));
-        pose.mulPose(Axis.YP.rotationDegrees(16.0F));
         Matrix4f hm2 = pose.last().pose();
         Matrix3f hn2 = pose.last().normal();
-        float r2 = casting ? Mth.lerp(0.45F, 1.0F, schoolRgb[0]) : 0.92F;
-        float g2 = casting ? Mth.lerp(0.45F, 1.0F, schoolRgb[1]) : 0.95F;
+        float r2 = casting ? Mth.lerp(0.45F, 1.0F, schoolRgb[0]) : 0.90F;
+        float g2 = casting ? Mth.lerp(0.45F, 1.0F, schoolRgb[1]) : 0.94F;
         float b2 = casting ? Mth.lerp(0.45F, 1.0F, schoolRgb[2]) : 1.00F;
-        emitTexturedQuad(vc, hm2, hn2, -0.36F, -0.36F, 0.0F, 0.36F, 0.36F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F, FULL_BRIGHT, r2, g2, b2, haloAlpha * 0.92F);
-        emitTexturedQuad(vc, hm2, hn2, -0.36F, -0.36F, 0.0F, 0.36F, 0.36F, 0.0F, 0.0F, 1.0F, 1.0F, -1.0F, FULL_BRIGHT, r2, g2, b2, haloAlpha * 0.92F);
+        emitTexturedQuad(vc, hm2, hn2, -0.44F, -0.44F, 0.0F, 0.44F, 0.44F, 0.5F, 0.0F, 1.0F, 0.5F, 1.0F, FULL_BRIGHT, r2, g2, b2, haloAlpha * 0.92F);
+        emitTexturedQuad(vc, hm2, hn2, -0.44F, -0.44F, 0.0F, 0.44F, 0.44F, 0.5F, 0.0F, 1.0F, 0.5F, -1.0F, FULL_BRIGHT, r2, g2, b2, haloAlpha * 0.92F);
+        pose.popPose();
+
+        // 层 C：外围漂浮星棱光曜（Tile (1,1)，超慢漂浮微闪，施法略微外扩）
+        float shardS = casting ? 0.78F : 0.72F;
+        float shardAlpha = (casting ? 0.88F : 0.52F) * (0.78F + 0.22F * Mth.sin(ageInTicks * 0.09F));
+        pose.pushPose();
+        pose.translate(0.0D, 0.05D, zHalo - 0.025D);
+        pose.mulPose(Axis.ZP.rotationDegrees(outerDeg * 0.55F));
+        Matrix4f hm3 = pose.last().pose();
+        Matrix3f hn3 = pose.last().normal();
+        emitTexturedQuad(vc, hm3, hn3, -shardS, -shardS, 0.0F, shardS, shardS, 0.5F, 0.5F, 1.0F, 1.0F, 1.0F, FULL_BRIGHT, r2, g2, b2, shardAlpha);
+        emitTexturedQuad(vc, hm3, hn3, -shardS, -shardS, 0.0F, shardS, shardS, 0.5F, 0.5F, 1.0F, 1.0F, -1.0F, FULL_BRIGHT, r2, g2, b2, shardAlpha);
         pose.popPose();
 
         pose.popPose();

@@ -11,7 +11,9 @@ public final class OmniforgeResonanceCharmItem extends Item implements ICurioIte
     public OmniforgeResonanceCharmItem() { super(new Item.Properties().stacksTo(1).fireResistant().rarity(Rarity.EPIC)); }
 
     @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
-        lines.add(Component.translatable("tooltip.goetyarcana.charm.desc1").withStyle(ChatFormatting.AQUA));
-        lines.add(Component.translatable("tooltip.goetyarcana.charm.desc2").withStyle(ChatFormatting.GOLD));
+        lines.add(Component.translatable("tooltip.goetyarcana.charm.desc1").withStyle(ChatFormatting.GOLD));
+        lines.add(Component.translatable("tooltip.goetyarcana.charm.desc2").withStyle(ChatFormatting.LIGHT_PURPLE));
+        lines.add(Component.translatable("tooltip.goetyarcana.charm.desc3").withStyle(ChatFormatting.RED));
+        lines.add(Component.translatable("tooltip.goetyarcana.charm.desc4").withStyle(ChatFormatting.AQUA));
     }
 }

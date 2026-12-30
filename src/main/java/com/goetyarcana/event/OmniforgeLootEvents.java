@@ -11,6 +11,20 @@ import com.goetyarcana.entity.*;
 import com.goetyarcana.network.*;
 import com.goetyarcana.registry.*;
 import com.goetyarcana.spell.OmniforgeEdictSpell;
+import com.Polarice3.Goety.api.magic.ISpell;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.entity.monster.AbstractIllager;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
@@ -34,8 +48,9 @@ import static com.goetyarcana.network.OmniforgeLootPacket.*;
 public final class OmniforgeLootEvents {
     private static final String ACTIVE = "goetyarcana.robe_active", MASK = "goetyarcana.robe_echo_mask";
     private static final String LAST = "goetyarcana.last_spell_type", UNTIL = "goetyarcana.last_spell_until";
-    private static final String RESONANCE = "goetyarcana.charm_resonance", BARRIER = "goetyarcana.robe_lethal_guard";
-    private static final String READY = "goetyarcana.robe_ready", ABSORB = "goetyarcana.charm_ready";
+    private static final String ENV_UNTIL = "goetyarcana.charm_env_until", BARRIER = "goetyarcana.robe_lethal_guard";
+    private static final String READY = "goetyarcana.robe_ready";
+    private static final ThreadLocal<Boolean> HALVING_GUARD = ThreadLocal.withInitial(() -> false);
     private static final Set<String> BOSSES = Set.of("apostle","vizier","minister","crone","redstone_monstrosity","ender_keeper");
     private static final Map<ServerPlayer, Pending> PENDING = new WeakHashMap<>();
 
@@ -86,20 +101,16 @@ public final class OmniforgeLootEvents {
 
     public static float reduce(ServerPlayer p, float amount) {
         if (!OmniforgeGear.charm(p)) return amount;
-        float threshold = p.getMaxHealth()*.35F;
-        long now = p.level().getGameTime();
-        if (amount > threshold && p.getPersistentData().getLong(ABSORB) <= now) {
-            amount = threshold + (amount-threshold)*.5F;
-            p.getPersistentData().putLong(ABSORB,now+300);
-        }
-        return amount*.9F;
+        float reduced = amount * (1 - OmniforgeConfig.CHARM_DAMAGE_REDUCTION.get().floatValue());
+        return Math.min(reduced, p.getMaxHealth() * OmniforgeConfig.CHARM_MAX_HIT_RATIO.get().floatValue());
     }
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void hurt(LivingHurtEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         var source = e.getSource();
-        if (guarded(p) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+        if (guarded(p)) {
             e.setCanceled(true);
             return;
         }
@@ -108,9 +119,99 @@ public final class OmniforgeLootEvents {
         else e.setAmount(amount);
     }
 
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void applicable(MobEffectEvent.Applicable e) {
+        if (e.getEntity() instanceof ServerPlayer p
+                && e.getEffectInstance().getEffect().getCategory() != MobEffectCategory.NEUTRAL
+                && OmniforgeGear.charm(p)) e.setResult(Event.Result.DENY);
+    }
+
+    // Scope resistance bypass to this hit. Edict shares the same registry key.
+    private static final class HalvingDamage extends DamageSource {
+        HalvingDamage(ServerPlayer p) {
+            super(ModDamageTypes.source(p.serverLevel(), ModDamageTypes.SOVEREIGN_TRUE, p, p).typeHolder(), p, p);
+        }
+
+        @Override public boolean is(TagKey<DamageType> tag) {
+            return tag == DamageTypeTags.BYPASSES_ARMOR || tag == DamageTypeTags.BYPASSES_RESISTANCE
+                    || tag == DamageTypeTags.BYPASSES_ENCHANTMENTS || super.is(tag);
+        }
+    }
+
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void halve(LivingDamageEvent e) {
+        var target = e.getEntity();
+        if (HALVING_GUARD.get() || e.getAmount() <= 0 || !target.isAlive()
+                || target instanceof OmniforgeRevenantEntity) return;
+        var attacker = e.getSource().getEntity();
+        if (!(attacker instanceof ServerPlayer) && e.getSource().getDirectEntity() instanceof Projectile shot)
+            attacker = shot.getOwner();
+        if (!(attacker instanceof ServerPlayer p) || target == p || target.isAlliedTo(p) || p.isAlliedTo(target)
+                || target instanceof OwnableEntity own && p.getUUID().equals(own.getOwnerUUID())
+                || !OmniforgeGear.charm(p) || p.getRandom().nextDouble() >= OmniforgeConfig.CHARM_HALVE_CHANCE.get()) return;
+        float extra = target.getHealth() * .5F;
+        if (extra <= 0) return;
+        int previous = target.invulnerableTime;
+        HALVING_GUARD.set(true);
+        try {
+            target.invulnerableTime = 0;
+            if (!target.hurt(new HalvingDamage(p), extra)) return;
+        } finally {
+            target.invulnerableTime = previous;
+            HALVING_GUARD.remove();
+        }
+        var level = p.serverLevel();
+        var center = target.getBoundingBox().getCenter();
+        level.sendParticles(ParticleTypes.END_ROD, center.x, center.y, center.z, 8, .25, .35, .25, .06);
+        level.sendParticles(ParticleTypes.ENCHANTED_HIT, center.x, center.y, center.z, 12, .35, .4, .35, .1);
+        level.playSound(null, target.blockPosition(), ModSounds.OMNIFORGE_IMPACT_ARCANE.get(), p.getSoundSource(), .7F, 1.45F);
+    }
+
+    private static boolean matchesEnvironment(Player p, SpellType type) {
+        var level = p.level();
+        var pos = p.blockPosition();
+        var biome = level.getBiome(pos);
+        return switch (type) {
+            case NETHER -> level.dimension() == Level.NETHER || level.dimensionType().ultraWarm()
+                    || biome.value().getBaseTemperature() >= 1.5F || p.isOnFire();
+            case FROST -> biome.value().coldEnoughToSnow(pos) || biome.value().getBaseTemperature() <= .15F
+                    || p.isInPowderSnow || level.getBlockState(pos.below()).is(Blocks.POWDER_SNOW)
+                    || level.getBlockState(pos.below()).is(BlockTags.ICE);
+            case VOID -> level.dimension() == Level.END || level.dimension() == ModDimensions.DREAM_ARENA;
+            case ABYSS -> p.isInWaterOrRain() || p.isUnderWater() || biome.is(BiomeTags.IS_OCEAN)
+                    || biome.is(BiomeTags.IS_DEEP_OCEAN) || biome.is(BiomeTags.IS_RIVER);
+            case STORM -> level.isThundering() || level.isRainingAt(pos);
+            case WIND -> pos.getY() >= 120 || biome.is(BiomeTags.IS_MOUNTAIN) || biome.is(BiomeTags.IS_HILL) || p.isFallFlying();
+            case GEOMANCY -> pos.getY() <= 48 && !level.canSeeSky(pos) || biome.is(BiomeTags.IS_BADLANDS);
+            case WILD -> biome.is(BiomeTags.IS_FOREST) || biome.is(BiomeTags.IS_JUNGLE) || biome.is(BiomeTags.IS_TAIGA)
+                    || biome.is(Biomes.SWAMP) || biome.is(Biomes.MANGROVE_SWAMP);
+            case NECROMANCY -> level.isNight() || level.getMaxLocalRawBrightness(pos) <= 7 || biome.is(Biomes.SOUL_SAND_VALLEY);
+            case ILL -> level instanceof ServerLevel server && (server.isRaided(pos) || server.isVillage(pos))
+                    || !level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(24),
+                        mob -> (mob instanceof AbstractIllager || mob instanceof Villager) && mob.distanceToSqr(p) <= 576).isEmpty();
+            case NONE -> level.dimension() == ModDimensions.DREAM_ARENA || level.isNight() && level.canSeeSky(pos);
+            default -> false;
+        };
+    }
+
+    private static boolean anyEnvironment(Player p) {
+        // Leave the nearby entity query for last.
+        for (var type : SpellType.values())
+            if (type != SpellType.ILL && matchesEnvironment(p, type)) return true;
+        return matchesEnvironment(p, SpellType.ILL);
+    }
+
+    private static boolean matchesSpellEnvironment(Player p, ItemStack stack, ISpell spell) {
+        return spell instanceof OmniforgeEdictSpell || OmniforgeEdictSpell.loaded(stack)
+                ? anyEnvironment(p) : spell != null && matchesEnvironment(p, spell.getSpellType());
+    }
+
+    private static boolean matchesWand(Player p, ItemStack stack) {
+        return stack.getItem() instanceof IWand wand && matchesSpellEnvironment(p, stack, wand.getSpell(stack));
+    }
+
     public static float amplify(DamageSource source, float damage) {
-        if (!(source.getEntity() instanceof ServerPlayer p)
-                || p.getPersistentData().getLong(RESONANCE) <= p.level().getGameTime()) return damage;
+        if (!(source.getEntity() instanceof ServerPlayer p)) return damage;
         var key = source.typeHolder().unwrapKey();
         if (key.isEmpty()) return damage;
         var id = key.get().location();
@@ -120,7 +221,10 @@ public final class OmniforgeLootEvents {
                 || source.is(ModDamageTypes.FROST_SPLASH) || source.is(ModDamageTypes.VINE_POISON)
                 || source.is(ModDamageTypes.VOID_BLAST) || source.is(ModDamageTypes.VOID_WAVE)
                 || id.getNamespace().equals("goetyarcana") && id.getPath().equals("soul_burst");
-        return spell && OmniforgeGear.charm(p) ? damage*1.18F : damage;
+        if (!spell || !OmniforgeGear.charm(p)) return damage;
+        boolean matches = p.getPersistentData().getLong(ENV_UNTIL) > p.level().getGameTime()
+                || matchesWand(p, p.getMainHandItem()) || matchesWand(p, p.getOffhandItem());
+        return matches ? damage * (1 + OmniforgeConfig.CHARM_ENV_DAMAGE_BONUS.get().floatValue()) : damage;
     }
 
     @SubscribeEvent(priority=EventPriority.HIGH)
@@ -142,6 +246,11 @@ public final class OmniforgeLootEvents {
         if (edict) e.setDuration(60);
         if (e.getDuration() > 1 && e.getDuration() < 72000 && OmniforgeGear.robe(p))
             e.setDuration(Math.max(1, Math.round(e.getDuration()*.8F)));
+        if (OmniforgeGear.charm(p) && matchesSpellEnvironment(p, e.getItem(), wand.getSpell(e.getItem()))) {
+            if (e.getDuration() > 1 && e.getDuration() < 72000)
+                e.setDuration(Math.max(1, Math.round(e.getDuration() * OmniforgeConfig.CHARM_ENV_CAST_TIME_SCALE.get().floatValue())));
+            if (p instanceof ServerPlayer) p.getPersistentData().putLong(ENV_UNTIL, p.level().getGameTime() + 120L);
+        }
         if (edict && p instanceof ServerPlayer server) {
             OmniforgeEdictSpell.charge(server,0);
             p.getPersistentData().putInt(OmniforgeEdictSpell.CHARGE + "_duration",e.getDuration());
@@ -178,8 +287,9 @@ public final class OmniforgeLootEvents {
         long now = p.level().getGameTime();
         var data = p.getPersistentData();
         int index = Integer.numberOfTrailingZeros(bit);
-        if (charm && data.contains(LAST) && data.getInt(LAST) != index) data.putLong(RESONANCE,now+120);
-        pending.rate = charm && data.getLong(RESONANCE) > now ? .15F : 0;
+        if (charm && (edict ? anyEnvironment(p) : matchesEnvironment(p, school)))
+            data.putLong(ENV_UNTIL, now + 120L);
+        pending.rate = 0;
         pending.castTick = now;
         data.putInt(LAST,index);
         data.putLong(UNTIL,now+100);
@@ -242,6 +352,10 @@ public final class OmniforgeLootEvents {
 
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p)) return;
+        if (OmniforgeGear.charm(p) && !p.getActiveEffects().isEmpty()) {
+            for (var inst : new ArrayList<>(p.getActiveEffects()))
+                if (inst.getEffect().getCategory() != MobEffectCategory.NEUTRAL) p.removeEffect(inst.getEffect());
+        }
         var pending = PENDING.remove(p);
         if (pending != null) settle(p,pending);
         var data = p.getPersistentData();
