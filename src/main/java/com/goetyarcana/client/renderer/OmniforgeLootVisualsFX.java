@@ -358,13 +358,12 @@ public final class OmniforgeLootVisualsFX {
         int backdropA = (int) (132.0F * globalFade);
         gg.fillGradient(0, 0, sw, sh, (backdropA << 24) | 0x0A0614, ((int) (164.0F * globalFade) << 24) | 0x160A1E);
 
-        int iconSize = 64;
         PoseStack ps = gg.pose();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
 
         if (tTick < 66.0F) {
-            // 阶段 1 (0..32t): 织骸共鸣印龟裂微颤
+            // 阶段 1 (0..32t): 织骸共鸣印龟裂微颤（严格 1:1 源尺寸 32x32 采样 + PoseStack 缩放，避免 2x2 平铺）
             float crackT = Mth.clamp(tTick / 32.0F, 0.0F, 1.0F);
             float shake = crackT * (tTick < 32.0F ? 2.5F : 4.2F);
             float ox = Mth.sin(tTick * 2.1F) * shake;
@@ -374,74 +373,113 @@ public final class OmniforgeLootVisualsFX {
             ps.pushPose();
             ps.translate(cx + ox, cy + oy, 0.0F);
             float sc = 1.0F + crackT * 0.14F;
-            ps.scale(sc, sc, 1.0F);
-            gg.blit(CHARM_TEX, -iconSize / 2, -iconSize / 2, 0.0F, frame * 32.0F, iconSize, iconSize, 32, 256);
+            ps.scale(sc * 2.0F, sc * 2.0F, 1.0F);
+            gg.blit(CHARM_TEX, -16, -16, 0.0F, frame * 32.0F, 32, 32, 32, 256);
             ps.popPose();
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
-            // 绯红十字龟裂辉芒
-            int cAlpha = (int) (Mth.clamp(crackT * 1.15F, 0.0F, 1.0F) * 235.0F * globalFade);
-            int crackCol = (cAlpha << 24) | 0xFF3E5E;
-            int span = Math.round(6.0F + 28.0F * crackT);
-            gg.fill(cx - span, cy - 1, cx + span, cy + 1, crackCol);
-            gg.fill(cx - 1, cy - span, cx + 1, cy + span, crackCol);
-        }
-
-        // 阶段 2 (32..68t): 十一派系星芒依次螺旋汇入裂核
-        if (tTick >= 30.0F && tTick <= 72.0F) {
-            for (int i = 0; i < 11; i++) {
-                float local = (tTick - (30.0F + i * 2.6F)) / 18.0F;
-                if (local <= 0.0F || local >= 1.0F) continue;
-                float ang = i * (Mth.TWO_PI / 11.0F) + local * 1.8F;
-                float dist = Mth.lerp(local * local, 118.0F, 0.0F);
-                int sx = cx + Math.round(Mth.cos(ang) * dist);
-                int sy = cy + Math.round(Mth.sin(ang) * dist);
-                float[] rgb = SCHOOL_RGB[i];
-                int col = ((int) (240.0F * Mth.sin(local * Mth.PI)) << 24)
-                        | ((int) (rgb[0] * 255.0F) << 16)
-                        | ((int) (rgb[1] * 255.0F) << 8)
-                        | (int) (rgb[2] * 255.0F);
-                gg.fill(sx - 4, sy - 4, sx + 4, sy + 4, col);
+            // 6 道不规则锯齿斜向龟裂纹（绯红外晕 + 炽白裂芯，告别生硬横竖红十字）
+            float[] crackAngles = {0.38F, 1.36F, 2.41F, 3.58F, 4.57F, 5.55F};
+            for (int ci = 0; ci < crackAngles.length; ci++) {
+                float local = Mth.clamp((crackT - ci * 0.08F) / 0.60F, 0.0F, 1.0F);
+                if (local <= 0.0F) continue;
+                int oa = (int) (Mth.clamp(local * 1.15F, 0.0F, 1.0F) * 215.0F * globalFade);
+                int wa = (int) (Mth.clamp(local * 1.10F, 0.0F, 1.0F) * 245.0F * globalFade);
+                int outerCrimson = (oa << 24) | 0xFF3355;
+                int coreWhite = (wa << 24) | 0xFFF2E6;
+                float len = 10.0F + (34.0F + (ci % 2) * 12.0F) * local;
+                drawJaggedCrack(gg, cx + ox, cy + oy, crackAngles[ci], len, ci * 1.7F, outerCrimson, coreWhite);
             }
         }
 
-        // 阶段 3 (66..130t): 新神印定格旋转 + 柔和星白闪光 + 两拍台词
+        // 阶段 2 (30..72t): 十一派系 5 节螺旋彗星拖尾星流（炽白核心）
+        if (tTick >= 30.0F && tTick <= 72.0F) {
+            for (int i = 0; i < 11; i++) {
+                float baseLocal = (tTick - (30.0F + i * 2.6F)) / 18.0F;
+                float[] rgb = SCHOOL_RGB[i];
+                int br = (int) (rgb[0] * 255.0F);
+                int bg = (int) (rgb[1] * 255.0F);
+                int bb = (int) (rgb[2] * 255.0F);
+                for (int k = 4; k >= 0; k--) {
+                    float s = baseLocal - k * 0.045F;
+                    if (s <= 0.0F || s >= 1.0F) continue;
+                    float ang = i * (Mth.TWO_PI / 11.0F) + s * 1.85F;
+                    float dist = Mth.lerp(s * s, 124.0F, 0.0F);
+                    int sx = cx + Math.round(Mth.cos(ang) * dist);
+                    int sy = cy + Math.round(Mth.sin(ang) * dist);
+                    float tailFade = (1.0F - k * 0.19F) * Mth.sin(s * Mth.PI) * globalFade;
+                    int alpha = Mth.clamp((int) (240.0F * tailFade), 0, 255);
+                    if (alpha <= 4) continue;
+                    int rad = k == 0 ? 3 : (k <= 2 ? 2 : 1);
+                    int col = (alpha << 24) | (br << 16) | (bg << 8) | bb;
+                    gg.fill(sx - rad, sy - rad, sx + rad + 1, sy + rad + 1, col);
+                    if (k == 0) {
+                        int coreA = Mth.clamp((int) (255.0F * tailFade), 0, 255);
+                        gg.fill(sx - 1, sy - 1, sx + 2, sy + 2, (coreA << 24) | 0xFFFDF8);
+                    }
+                }
+            }
+        }
+
+        // 阶段 3 (66..130t): 双层异形神圣光环 + 新神印定格 + 柔和星白闪光 + 1.25x 电影感台词
         if (tTick >= 66.0F) {
             float revealT = Mth.clamp((tTick - 66.0F) / 22.0F, 0.0F, 1.0F);
-            float haloSc = 1.45F + 0.35F * Mth.sin(tTick * 0.08F);
+            float haloSc = 1.15F + 0.22F * Mth.sin(tTick * 0.08F);
+
+            // 外神圣主环 Tile (0,0)（严格 64x64 源采样 + PoseStack 缩放）
             RenderSystem.setShaderColor(1.0F, 0.84F, 0.56F, 0.72F * globalFade * revealT);
             ps.pushPose();
             ps.translate(cx, cy, 0.0F);
             ps.mulPose(Axis.ZP.rotationDegrees(tTick * 0.8F));
-            ps.scale(haloSc, haloSc, 1.0F);
-            gg.blit(HALO_TEX, -48, -48, 0.0F, 0.0F, 96, 96, 128, 128);
+            ps.scale(haloSc * 2.0F, haloSc * 2.0F, 1.0F);
+            gg.blit(HALO_TEX, -32, -32, 0.0F, 0.0F, 64, 64, 128, 128);
             ps.popPose();
 
+            // 内旋转八芒星轨 Tile (1,0)（反向旋转，星白苍金）
+            RenderSystem.setShaderColor(0.86F, 0.94F, 1.00F, 0.66F * globalFade * revealT);
+            ps.pushPose();
+            ps.translate(cx, cy, 0.0F);
+            ps.mulPose(Axis.ZP.rotationDegrees(-tTick * 1.25F));
+            ps.scale(haloSc * 1.65F, haloSc * 1.65F, 1.0F);
+            gg.blit(HALO_TEX, -32, -32, 64.0F, 0.0F, 64, 64, 128, 128);
+            ps.popPose();
+
+            // 崭新《僭神之印》（严格 32x32 源采样 + PoseStack 缩放）
             int frame = ((int) (tTick * 0.5F)) & 7;
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, globalFade * revealT);
             ps.pushPose();
             ps.translate(cx, cy, 0.0F);
             float sc = Mth.lerp(revealT, 0.65F, 1.15F);
-            ps.scale(sc, sc, 1.0F);
-            gg.blit(USURPER_TEX, -iconSize / 2, -iconSize / 2, 0.0F, frame * 32.0F, iconSize, iconSize, 32, 256);
+            ps.scale(sc * 2.0F, sc * 2.0F, 1.0F);
+            gg.blit(USURPER_TEX, -16, -16, 0.0F, frame * 32.0F, 32, 32, 32, 256);
             ps.popPose();
         }
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
-        // 柔和星白渐隐闪光（64..74t，严禁硬切色带）
+        // 柔和星白渐隐闪光（64..76t，严禁硬切色带）
         if (tTick >= 64.0F && tTick <= 76.0F) {
             float ft = 1.0F - Math.abs(tTick - 68.0F) / 8.0F;
             int fa = (int) (Mth.clamp(ft, 0.0F, 1.0F) * 190.0F);
             gg.fillGradient(0, 0, sw, sh, (fa << 24) | 0xFFF4DC, (fa << 24) | 0xFFE6EC);
         }
 
-        // 两拍铭文淡入
+        // 两拍电影感铭文淡入（暗金细分割线 + 1.25x 字号放大）
         if (tTick >= 72.0F) {
             float a1 = Mth.clamp((tTick - 72.0F) / 14.0F, 0.0F, 1.0F) * globalFade;
             if (a1 > 0.04F) {
+                int halfLine = Math.round(92.0F * a1);
+                int lineA = (int) (185.0F * a1);
+                gg.fillGradient(cx - halfLine, cy + 46, cx, cy + 47, 0x00D8B468, (lineA << 24) | 0xE8C87A);
+                gg.fillGradient(cx, cy + 46, cx + halfLine, cy + 47, (lineA << 24) | 0xE8C87A, 0x00D8B468);
+
                 Component line1 = Component.translatableWithFallback(
                         "omniforge.goetyarcana.ascension.line1", "「祂被放逐了。」");
                 int c1 = ((int) (255.0F * a1) << 24) | 0xF4E4B4;
-                gg.drawCenteredString(font, line1, cx, cy + 50, c1);
+                ps.pushPose();
+                ps.translate(cx, cy + 54, 0.0F);
+                ps.scale(1.25F, 1.25F, 1.0F);
+                gg.drawCenteredString(font, line1, 0, 0, c1);
+                ps.popPose();
             }
         }
         if (tTick >= 88.0F) {
@@ -450,10 +488,40 @@ public final class OmniforgeLootVisualsFX {
                 Component line2 = Component.translatableWithFallback(
                         "omniforge.goetyarcana.ascension.line2", "「而祂的律法，选择了你。」");
                 int c2 = ((int) (255.0F * a2) << 24) | 0xFF8C9E;
-                gg.drawCenteredString(font, line2, cx, cy + 66, c2);
+                ps.pushPose();
+                ps.translate(cx, cy + 72, 0.0F);
+                ps.scale(1.25F, 1.25F, 1.0F);
+                gg.drawCenteredString(font, line2, 0, 0, c2);
+                ps.popPose();
             }
         }
         gg.flush();
+    }
+
+    /** 锯齿折线龟裂纹（点绘绯红外晕 + 炽白裂芯）。 */
+    private static void drawJaggedCrack(GuiGraphics gg, float cx, float cy, float baseAngle,
+                                        float maxLen, float seed, int outerColor, int coreColor) {
+        int segs = 12;
+        float step = maxLen / segs;
+        float px = cx;
+        float py = cy;
+        for (int i = 1; i <= segs; i++) {
+            float jitter = Mth.sin(seed + i * 2.35F) * 0.24F;
+            float ang = baseAngle + jitter;
+            float nx = px + Mth.cos(ang) * step;
+            float ny = py + Mth.sin(ang) * step;
+            int samples = 4;
+            for (int k = 0; k < samples; k++) {
+                float u = k / (float) samples;
+                int rx = Math.round(Mth.lerp(u, px, nx));
+                int ry = Math.round(Mth.lerp(u, py, ny));
+                int glow = i <= 6 ? 2 : 1;
+                gg.fill(rx - glow, ry - glow, rx + glow + 1, ry + glow + 1, outerColor);
+                gg.fill(rx, ry, rx + 1, ry + 1, coreColor);
+            }
+            px = nx;
+            py = ny;
+        }
     }
 
     // ==================== 图集辅助绘制 ====================
