@@ -28,7 +28,7 @@ import java.util.function.Supplier;
  */
 public final class ModNetwork {
 
-    private static final String PROTOCOL = "1";
+    private static final String PROTOCOL = "2";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "main"),
@@ -237,6 +237,9 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(OmniforgeLootPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(OmniforgeLootPacket::encode).decoder(OmniforgeLootPacket::decode)
                 .consumerMainThread(OmniforgeLootPacket::handle).add();
+        CHANNEL.messageBuilder(UsurperTimeSlowPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((packet, buf) -> {}).decoder(buf -> new UsurperTimeSlowPacket())
+                .consumerMainThread(UsurperTimeSlowPacket::handle).add();
     }
 
     /** 臂炮轰爆特效广播。 */

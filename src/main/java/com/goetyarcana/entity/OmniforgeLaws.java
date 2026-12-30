@@ -140,6 +140,7 @@ public final class OmniforgeLaws {
     }
 
     static boolean matches(DamageSource source, LivingEntity attacker, int mask) {
+        if (attacker != null && com.goetyarcana.combat.OmniforgeGear.usurper(attacker)) return true;
         if (mask == 0x7ff || source instanceof OmniforgeEdictSpell.EdictDamage
                 || source.getDirectEntity() != null && source.getDirectEntity().getPersistentData().getBoolean(OmniforgeEdictSpell.MARK))
             return true;

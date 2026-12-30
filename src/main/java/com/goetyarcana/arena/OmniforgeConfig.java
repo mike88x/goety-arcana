@@ -55,6 +55,34 @@ public final class OmniforgeConfig {
             .comment("客串全头衔下界使徒最大血量")
             .defineInRange("empoweredApostleHealth", 160.0, 20.0, 1024.0);
 
+    public static final ForgeConfigSpec.DoubleValue USURPER_DAMAGE_REDUCTION = BUILDER
+            .comment("僭神之印常驻全类型减伤比例（0.99 = 99%）")
+            .defineInRange("usurperDamageReduction", 0.99, 0.0, 0.999);
+    public static final ForgeConfigSpec.DoubleValue USURPER_BANISH_CHANCE = BUILDER
+            .comment("僭神之印对普通敌人概率驱逐（保留正常死亡掉落，对万法无效）")
+            .defineInRange("usurperBanishChance", 0.10, 0.0, 1.0);
+    public static final ForgeConfigSpec.DoubleValue USURPER_BANISH_BOSS_CHANCE = BUILDER
+            .comment("僭神之印对非万法 Boss 概率驱逐（保留正常死亡掉落）")
+            .defineInRange("usurperBanishBossChance", 0.08, 0.0, 1.0);
+    public static final ForgeConfigSpec.DoubleValue USURPER_DEBUFF_REFLECT_RATIO = BUILDER
+            .comment("僭神之印免疫 Debuff 时反噬施加者的最大生命比例")
+            .defineInRange("usurperDebuffReflectRatio", 0.03, 0.0, 1.0);
+    public static final ForgeConfigSpec.DoubleValue USURPER_DEBUFF_REFLECT_CAP = BUILDER
+            .comment("僭神之印反噬伤害单次硬上限")
+            .defineInRange("usurperDebuffReflectCap", 80.0, 1.0, 100000.0);
+    public static final ForgeConfigSpec.DoubleValue USURPER_SILENCE_RADIUS = BUILDER
+            .comment("僭神之印禁魔领域半径（对增效万法无效）")
+            .defineInRange("usurperSilenceRadius", 6.0, 1.0, 32.0);
+    public static final ForgeConfigSpec.DoubleValue USURPER_TIME_SLOW_RADIUS = BUILDER
+            .comment("僭神之印真时间缓慢半径（对增效万法无效）")
+            .defineInRange("usurperTimeSlowRadius", 16.0, 2.0, 64.0);
+    public static final ForgeConfigSpec.IntValue USURPER_TIME_SLOW_DURATION_TICKS = BUILDER
+            .comment("僭神之印时间缓慢持续 tick（300 = 15 秒）")
+            .defineInRange("usurperTimeSlowDurationTicks", 300, 20, 2400);
+    public static final ForgeConfigSpec.IntValue USURPER_TIME_SLOW_COOLDOWN_TICKS = BUILDER
+            .comment("僭神之印时间缓慢冷却 tick（600 = 30 秒）")
+            .defineInRange("usurperTimeSlowCooldownTicks", 600, 20, 12000);
+
     public static final ForgeConfigSpec.DoubleValue CHARM_DAMAGE_REDUCTION = BUILDER
             .comment("织骸共鸣印常驻减伤比例")
             .defineInRange("charmDamageReduction", 0.50, 0.0, 0.99);

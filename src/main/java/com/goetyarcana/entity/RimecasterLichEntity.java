@@ -207,6 +207,7 @@ public class RimecasterLichEntity extends Monster {
         if (!(this.level() instanceof ServerLevel server)) {
             return;
         }
+        if (com.goetyarcana.event.UsurperField.skipTick(this)) return;
         if (this.icicleCooldown > 0) this.icicleCooldown--;
         if (this.dying) {
             this.tickFinale(server);
@@ -252,6 +253,11 @@ public class RimecasterLichEntity extends Monster {
             this.reforgeShield(server);
         }
         if (this.phase2) this.hover();
+        if (com.goetyarcana.event.UsurperField.silenced(this)) {
+            if (this.actionId != ACTION_IDLE) this.setAction(ACTION_IDLE, 0);
+            this.syncVisual(server);
+            return;
+        }
         if (this.shoveCooldown == 0 && this.actionId != ACTION_STAFF_SHOVE) {
             Player close = server.getNearestPlayer(this.getX(), this.getY(), this.getZ(), 3.400001D,
                     p -> p instanceof Player player && eligible(player) && this.distanceToSqr(player) <= 3.4D * 3.4D);

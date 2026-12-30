@@ -72,6 +72,7 @@ public final class ModCreativeTabs {
         output.accept(ModItems.OMNIFORGE_EDICT_FOCUS.get());
         output.accept(ModItems.OMNIFORGE_ROBE.get());
         output.accept(ModItems.OMNIFORGE_RESONANCE_CHARM.get());
+        output.accept(ModItems.USURPER_SEAL.get());
         output.accept(ModItems.EMPOWERED_OMNIFORGE_SIGIL.get());
         output.accept(ModItems.SHRIEK_ALTAR.get());
         output.accept(ModItems.SHRIEK_PILLAR.get());

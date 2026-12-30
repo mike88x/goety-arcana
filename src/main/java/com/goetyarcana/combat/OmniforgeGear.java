@@ -14,6 +14,14 @@ public final class OmniforgeGear {
         return ModList.get().isLoaded("curios") && Equipped.in(entity, "charm", ModItems.OMNIFORGE_RESONANCE_CHARM.get());
     }
 
+    public static boolean usurper(LivingEntity entity) {
+        return ModList.get().isLoaded("curios") && Equipped.in(entity, "charm", ModItems.USURPER_SEAL.get());
+    }
+
+    public static void ascend(net.minecraft.server.level.ServerPlayer player) {
+        if (charm(player)) com.goetyarcana.item.UsurperSealItem.ascend(player);
+    }
+
     private static final class Equipped {
         static boolean in(LivingEntity entity, String slot, Item item) {
             return top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(entity).resolve()

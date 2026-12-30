@@ -80,6 +80,7 @@ public final class OmniforgeLootEvents {
     }
 
     public static boolean protect(ServerPlayer p, DamageSource source) {
+        if (fatal(p)) return false;
         if (guarded(p)) return isBossAttacker(source);
         var data = p.getPersistentData();
         long now = p.level().getGameTime();
@@ -100,8 +101,11 @@ public final class OmniforgeLootEvents {
     }
 
     public static float reduce(ServerPlayer p, float amount) {
-        if (!OmniforgeGear.charm(p)) return amount;
-        float reduced = amount * (1 - OmniforgeConfig.CHARM_DAMAGE_REDUCTION.get().floatValue());
+        if (fatal(p)) return amount;
+        boolean seal = OmniforgeGear.usurper(p);
+        if (!seal && !OmniforgeGear.charm(p)) return amount;
+        var reduction = seal ? OmniforgeConfig.USURPER_DAMAGE_REDUCTION : OmniforgeConfig.CHARM_DAMAGE_REDUCTION;
+        float reduced = amount * (1 - reduction.get().floatValue());
         return Math.min(reduced, p.getMaxHealth() * OmniforgeConfig.CHARM_MAX_HIT_RATIO.get().floatValue());
     }
 
@@ -109,7 +113,7 @@ public final class OmniforgeLootEvents {
     public static void hurt(LivingHurtEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         var source = e.getSource();
-        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+        if (fatal(p) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
         if (guarded(p)) {
             e.setCanceled(true);
             return;
@@ -119,11 +123,110 @@ public final class OmniforgeLootEvents {
         else e.setAmount(amount);
     }
 
+    private static final String FATAL = "goetyarcana.usurper_unbind_fatal";
+    private static final String NEXT_REFLECT = "goetyarcana.usurper_reflect_ready";
+
+    static boolean fatal(LivingEntity p) {
+        return p.getPersistentData().getLong(FATAL) > p.level().getGameTime();
+    }
+
+    public static void unbind(ServerPlayer p) {
+        if (!p.isAlive() || p.isRemoved() || p.isCreative() || p.isSpectator() || p.isChangingDimension() || fatal(p)) return;
+        p.getPersistentData().putLong(FATAL, p.level().getGameTime() + 4);
+        try {
+            p.setAbsorptionAmount(0);
+            p.setHealth(0);
+            p.die(ModDamageTypes.source(p.serverLevel(), ModDamageTypes.SOVEREIGN_TRUE, p, p));
+            p.sendSystemMessage(net.minecraft.network.chat.Component.translatable("omniforge.goetyarcana.usurper.unbind_death")
+                    .withStyle(net.minecraft.ChatFormatting.DARK_RED));
+        } finally {
+            p.getPersistentData().remove(FATAL);
+        }
+    }
+
+    @SubscribeEvent(priority=EventPriority.LOWEST, receiveCanceled=true)
+    public static void enforcePrice(LivingDeathEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p && fatal(p)) {
+            p.setHealth(0);
+            e.setCanceled(false);
+        }
+    }
+
+    private static void backlash(ServerPlayer p, Entity source) {
+        if (HALVING_GUARD.get()) return;
+        if (source instanceof Projectile shot) source = shot.getOwner();
+        if (source == null && p.tickCount - p.getLastHurtByMobTimestamp() <= 20
+                && p.getLastHurtByMob() instanceof Mob mob) source = mob;
+        if (!(source instanceof LivingEntity attacker) || attacker == p || !attacker.isAlive()
+                || attacker.level() != p.level() || attacker.isAlliedTo(p) || p.isAlliedTo(attacker)) return;
+        long now = p.level().getGameTime();
+        if (attacker.getPersistentData().getLong(NEXT_REFLECT) > now) return;
+        float damage = Math.min(attacker.getMaxHealth() * OmniforgeConfig.USURPER_DEBUFF_REFLECT_RATIO.get().floatValue(),
+                OmniforgeConfig.USURPER_DEBUFF_REFLECT_CAP.get().floatValue());
+        if (damage <= 0) return;
+        attacker.getPersistentData().putLong(NEXT_REFLECT, now + 10);
+        trueHit(p, attacker, damage);
+    }
+
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void applicable(MobEffectEvent.Applicable e) {
-        if (e.getEntity() instanceof ServerPlayer p
-                && e.getEffectInstance().getEffect().getCategory() != MobEffectCategory.NEUTRAL
-                && OmniforgeGear.charm(p)) e.setResult(Event.Result.DENY);
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        var cat = e.getEffectInstance().getEffect().getCategory();
+        if (cat == MobEffectCategory.NEUTRAL) return;
+        if (OmniforgeGear.usurper(p)) {
+            if (cat == MobEffectCategory.HARMFUL) {
+                e.setResult(Event.Result.DENY);
+                // Applicable has no source and DENY prevents Added from firing.
+                backlash(p, null);
+            }
+        } else if (OmniforgeGear.charm(p)) e.setResult(Event.Result.DENY);
+    }
+
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void added(MobEffectEvent.Added e) {
+        if (e.getEntity() instanceof ServerPlayer p && e.getEffectInstance().getEffect().getCategory() == MobEffectCategory.HARMFUL
+                && OmniforgeGear.usurper(p)) {
+            p.removeEffect(e.getEffectInstance().getEffect());
+            backlash(p, e.getEffectSource());
+        }
+    }
+
+    private static boolean trueHit(ServerPlayer p, LivingEntity target, float extra) {
+        int previous = target.invulnerableTime;
+        HALVING_GUARD.set(true);
+        try {
+            target.invulnerableTime = 0;
+            return target.hurt(new HalvingDamage(p), extra);
+        } finally {
+            target.invulnerableTime = previous;
+            HALVING_GUARD.remove();
+        }
+    }
+
+    private static class BanishLoot {
+        // LivingEntity.dropAllDeathLoot includes Forge drop events, equipment and XP.
+        static final java.lang.reflect.Method DROP = net.minecraftforge.fml.util.ObfuscationReflectionHelper
+                .findMethod(LivingEntity.class, "m_6668_", DamageSource.class);
+    }
+
+    private static void banishTarget(ServerPlayer p, LivingEntity target, LivingDamageEvent e) {
+        double chance = (boss(target) ? OmniforgeConfig.USURPER_BANISH_BOSS_CHANCE : OmniforgeConfig.USURPER_BANISH_CHANCE).get();
+        if (p.getRandom().nextDouble() >= chance || !(target.level() instanceof ServerLevel level)) return;
+        HALVING_GUARD.set(true);
+        try {
+            var source = ModDamageTypes.source(level, ModDamageTypes.SOVEREIGN_TRUE, p, p);
+            target.setLastHurtByPlayer(p);
+            BanishLoot.DROP.invoke(target, source);
+            e.setAmount(0);
+            banish(p, target);
+            level.playSound(null, target.blockPosition(), ModSounds.OMNIFORGE_IMPACT_ARCANE.get(), p.getSoundSource(), .7F, .6F);
+            target.discard();
+        } catch (ReflectiveOperationException ex) {
+            target.captureDrops(null);
+            com.mojang.logging.LogUtils.getLogger().warn("Could not drop banishment loot for {}", target, ex);
+        } finally {
+            HALVING_GUARD.remove();
+        }
     }
 
     // Scope resistance bypass to this hit. Edict shares the same registry key.
@@ -147,19 +250,14 @@ public final class OmniforgeLootEvents {
         if (!(attacker instanceof ServerPlayer) && e.getSource().getDirectEntity() instanceof Projectile shot)
             attacker = shot.getOwner();
         if (!(attacker instanceof ServerPlayer p) || target == p || target.isAlliedTo(p) || p.isAlliedTo(target)
-                || target instanceof OwnableEntity own && p.getUUID().equals(own.getOwnerUUID())
-                || !OmniforgeGear.charm(p) || p.getRandom().nextDouble() >= OmniforgeConfig.CHARM_HALVE_CHANCE.get()) return;
-        float extra = target.getHealth() * .5F;
-        if (extra <= 0) return;
-        int previous = target.invulnerableTime;
-        HALVING_GUARD.set(true);
-        try {
-            target.invulnerableTime = 0;
-            if (!target.hurt(new HalvingDamage(p), extra)) return;
-        } finally {
-            target.invulnerableTime = previous;
-            HALVING_GUARD.remove();
+                || target instanceof OwnableEntity own && p.getUUID().equals(own.getOwnerUUID())) return;
+        if (OmniforgeGear.usurper(p)) {
+            if (!(target instanceof Player)) banishTarget(p, target, e);
+            return;
         }
+        if (!OmniforgeGear.charm(p) || p.getRandom().nextDouble() >= OmniforgeConfig.CHARM_HALVE_CHANCE.get()) return;
+        float extra = target.getHealth() * .5F;
+        if (extra <= 0 || !trueHit(p, target, extra)) return;
         var level = p.serverLevel();
         var center = target.getBoundingBox().getCenter();
         level.sendParticles(ParticleTypes.END_ROD, center.x, center.y, center.z, 8, .25, .35, .25, .06);
@@ -251,6 +349,7 @@ public final class OmniforgeLootEvents {
                 e.setDuration(Math.max(1, Math.round(e.getDuration() * OmniforgeConfig.CHARM_ENV_CAST_TIME_SCALE.get().floatValue())));
             if (p instanceof ServerPlayer) p.getPersistentData().putLong(ENV_UNTIL, p.level().getGameTime() + 120L);
         }
+        e.setDuration(UsurperField.duration(p, e.getDuration()));
         if (edict && p instanceof ServerPlayer server) {
             OmniforgeEdictSpell.charge(server,0);
             p.getPersistentData().putInt(OmniforgeEdictSpell.CHARGE + "_duration",e.getDuration());
@@ -352,9 +451,13 @@ public final class OmniforgeLootEvents {
 
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p)) return;
-        if (OmniforgeGear.charm(p) && !p.getActiveEffects().isEmpty()) {
-            for (var inst : new ArrayList<>(p.getActiveEffects()))
-                if (inst.getEffect().getCategory() != MobEffectCategory.NEUTRAL) p.removeEffect(inst.getEffect());
+        boolean seal = OmniforgeGear.usurper(p);
+        if (!p.getActiveEffects().isEmpty() && (seal || OmniforgeGear.charm(p))) {
+            for (var inst : new ArrayList<>(p.getActiveEffects())) {
+                var category = inst.getEffect().getCategory();
+                if (category == MobEffectCategory.HARMFUL || (!seal && category == MobEffectCategory.BENEFICIAL))
+                    p.removeEffect(inst.getEffect());
+            }
         }
         var pending = PENDING.remove(p);
         if (pending != null) settle(p,pending);
@@ -362,11 +465,18 @@ public final class OmniforgeLootEvents {
         if (data.getInt(OmniforgeEdictSpell.CHARGE)>0 && (!p.isUsingItem() || !OmniforgeEdictSpell.loaded(p.getUseItem())))
             OmniforgeEdictSpell.charge(p,0);
         boolean robe = OmniforgeGear.robe(p);
-        if (data.getBoolean(ACTIVE)!=robe || p.tickCount==1) {
+        boolean endSlow = data.getLong(SLOW) != 0 && (!seal || data.getLong(SLOW) <= p.level().getGameTime());
+        if (data.getBoolean(ACTIVE)!=robe || data.getBoolean(SEAL)!=seal || endSlow || p.tickCount==1) {
+            if (endSlow) data.remove(SLOW);
+            data.putBoolean(SEAL,seal);
             data.putBoolean(ACTIVE,robe);
             if (!robe) data.remove(MASK);
             send(p,STATE,0,false);
         }
+    }
+
+    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) send(p, STATE, 0, false);
     }
 
     @SubscribeEvent public static void tracking(PlayerEvent.StartTracking e) {

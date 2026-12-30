@@ -184,6 +184,7 @@ public final class VoidAmuletEvents {
     /** 优先级 LOW：先于灵魂套（LOWEST）判定，护符能救就不进灵魂形态。 */
     @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOW)
     public static void onFatalDamage(net.minecraftforge.event.entity.living.LivingDamageEvent event) {
+        if (OmniforgeLootEvents.fatal(event.getEntity())) return;
         if (event.getEntity().level().isClientSide()) {
             return;
         }

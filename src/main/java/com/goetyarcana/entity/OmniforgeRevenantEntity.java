@@ -424,7 +424,7 @@ public final class OmniforgeRevenantEntity extends Monster {
             setDeltaMovement(Vec3.ZERO);
         }
         super.tick();
-        if (level().isClientSide || isRemoved()) return;
+        if (level().isClientSide || isRemoved() || com.goetyarcana.event.UsurperField.skipTick(this)) return;
         setDeltaMovement(Vec3.ZERO);
         if (level().dimension() != ModDimensions.DREAM_ARENA || instance < 0 || slot() == null || slot().stage() == null) {
             devForcePurge = true;
@@ -449,6 +449,8 @@ public final class OmniforgeRevenantEntity extends Monster {
         if (state() == COMBAT) {
             if (phase() != 8 && realHealth <= OmniforgeLaws.floor(snapshotMaxHealth, phase())) {
                 if (elapsed % 20 == 0) transition(phase()+1, false);
+            } else if (com.goetyarcana.event.UsurperField.silenced(this)) {
+                resetAction(15);
             } else combat(center);
         } else {
             entityData.set(DATA_ATTACK_TICK, elapsed);
@@ -459,7 +461,10 @@ public final class OmniforgeRevenantEntity extends Monster {
                     playSound(ModSounds.OMNIFORGE_BANISH_FINALE.get(), 1, 1);
                     if (ritual) {
                         var data = DreamArenaSession.get(arena());
-                        if (empowered()) data.empoweredCheckpoint(instance, 0);
+                        if (empowered()) {
+                            data.empoweredCheckpoint(instance, 0);
+                            for (var p : players()) if (!p.isSpectator()) com.goetyarcana.combat.OmniforgeGear.ascend(p);
+                        }
                         else {
                             data.checkpoint(instance, 0);
                             for (var p : players()) {

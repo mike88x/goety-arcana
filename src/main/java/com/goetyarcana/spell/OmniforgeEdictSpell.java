@@ -70,7 +70,7 @@ public final class OmniforgeEdictSpell extends Spell {
 
     private void release(ServerPlayer p, ItemStack staff, int ticks) {
         charge(p, 0);
-        if (!p.isAlive() || p.isSpectator() || !loaded(staff)
+        if (!p.isAlive() || p.isSpectator() || !loaded(staff) || com.goetyarcana.event.UsurperField.silenced(p)
                 || SEHelper.getFocusCoolDown(p).isOnCooldown(ModItems.OMNIFORGE_EDICT_FOCUS.get())) return;
         float ratio = Mth.clamp(ticks / 60F, 0, 1);
         int cost = p.isCreative() ? 0 : Math.round(Mth.lerp(ratio,80F,240F) * (OmniforgeGear.robe(p) ? .7F : 1F));

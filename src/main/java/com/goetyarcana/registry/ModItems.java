@@ -86,6 +86,10 @@ public final class ModItems {
     public static final RegistryObject<Item> OMNIFORGE_ROBE = ITEMS.register("omniforge_robe",
             () -> net.minecraftforge.fml.ModList.get().isLoaded("curios") ? new com.goetyarcana.item.OmniforgeRobeItem()
                     : new Item(new Item.Properties().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC)));
+    public static final RegistryObject<Item> USURPER_SEAL = ITEMS.register("usurper_seal",
+            () -> net.minecraftforge.fml.ModList.get().isLoaded("curios") ? new com.goetyarcana.item.UsurperSealItem()
+                    : new Item(new Item.Properties().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC)));
+
     public static final RegistryObject<Item> OMNIFORGE_RESONANCE_CHARM = ITEMS.register("omniforge_resonance_charm",
             () -> net.minecraftforge.fml.ModList.get().isLoaded("curios") ? new com.goetyarcana.item.OmniforgeResonanceCharmItem()
                     : new Item(new Item.Properties().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC)));

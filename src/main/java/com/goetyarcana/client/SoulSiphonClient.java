@@ -29,6 +29,9 @@ import org.lwjgl.glfw.GLFW;
         bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class SoulSiphonClient {
 
+    private static final KeyMapping TIME_SLOW = new KeyMapping("key.goetyarcana.usurper_time_slow",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, "key.categories.goetyarcana");
+
     public static final KeyMapping KEY_ABYSSAL = new KeyMapping(
             "key.goetyarcana.abyssal_collapse",
             KeyConflictContext.IN_GAME,
@@ -49,6 +52,7 @@ public final class SoulSiphonClient {
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(KEY_SOUL_SIPHON);
         event.register(KEY_ABYSSAL);
+        event.register(TIME_SLOW);
     }
 
     /** 客户端每 tick：按键施法 + 魂流 + 引导姿态回调。 */
@@ -80,8 +84,13 @@ public final class SoulSiphonClient {
             if (player == null || mc.level == null) {
                 return;
             }
+            boolean seal = player.getPersistentData().getBoolean(com.goetyarcana.network.OmniforgeLootPacket.SEAL);
+            while (TIME_SLOW.consumeClick()) {
+                if (seal && mc.screen == null)
+                    ModNetwork.CHANNEL.sendToServer(new com.goetyarcana.network.UsurperTimeSlowPacket());
+            }
             while (KEY_ABYSSAL.consumeClick()) {
-                if (mc.screen == null) {
+                if (mc.screen == null && !(seal && TIME_SLOW.same(KEY_ABYSSAL))) {
                     ModNetwork.sendAbyssalCollapseCast();
                 }
             }
