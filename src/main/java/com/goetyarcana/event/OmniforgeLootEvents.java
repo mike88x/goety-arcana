@@ -154,18 +154,20 @@ public final class OmniforgeLootEvents {
                 || source.is(DamageTypes.FALLING_STALACTITE) || source.is(DamageTypes.STALAGMITE);
     }
 
-    private static void syncFlight(ServerPlayer p, boolean seal) {
+    private static void syncFlight(ServerPlayer p, boolean seal, boolean forceSync) {
         var data = p.getPersistentData();
         boolean owned = data.getBoolean(FLIGHT);
         var abilities = p.getAbilities();
         if (seal) {
-            if (!p.isCreative() && !p.isSpectator() && !abilities.mayfly) {
-                abilities.mayfly = true;
-                data.putBoolean(FLIGHT, true);
-                p.onUpdateAbilities();
-            } else if (!p.isCreative() && !p.isSpectator() && owned && !abilities.mayfly) {
-                abilities.mayfly = true;
-                p.onUpdateAbilities();
+            if (!p.isCreative() && !p.isSpectator()) {
+                boolean changed = !abilities.mayfly;
+                if (changed) {
+                    abilities.mayfly = true;
+                    data.putBoolean(FLIGHT, true);
+                }
+                if (changed || forceSync) {
+                    p.onUpdateAbilities();
+                }
             }
         } else if (owned) {
             data.remove(FLIGHT);
@@ -785,7 +787,7 @@ public final class OmniforgeLootEvents {
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p)) return;
         boolean seal = OmniforgeGear.usurper(p);
-        syncFlight(p, seal);
+        syncFlight(p, seal, false);
         if (resistErase(p) && (Float.isNaN(p.getHealth()) || p.getHealth() <= 0.0F || p.deathTime > 0)) {
             p.deathTime = 0;
             p.setHealth(Math.max(1.0F, p.getMaxHealth() * 0.35F));
@@ -847,21 +849,24 @@ public final class OmniforgeLootEvents {
 
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e) {
         if (e.getEntity() instanceof ServerPlayer p) {
-            syncFlight(p, OmniforgeGear.usurper(p));
+            syncFlight(p, OmniforgeGear.usurper(p), true);
             send(p, STATE, 0, false);
         }
     }
 
     @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent e) {
         if (e.getEntity() instanceof ServerPlayer p) {
-            syncFlight(p, OmniforgeGear.usurper(p));
+            syncFlight(p, OmniforgeGear.usurper(p), true);
             send(p, STATE, 0, false);
         }
     }
 
     @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e) {
         if (e.getEntity() instanceof ServerPlayer p) {
-            syncFlight(p, OmniforgeGear.usurper(p));
+            syncFlight(p, OmniforgeGear.usurper(p), true);
+            p.server.tell(new net.minecraft.server.TickTask(p.server.getTickCount() + 1, () -> {
+                if (!p.isRemoved()) syncFlight(p, OmniforgeGear.usurper(p), true);
+            }));
             send(p, STATE, 0, false);
         }
     }

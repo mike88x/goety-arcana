@@ -47,6 +47,10 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID)
 public final class DreamSanctumGuard {
+    private static boolean sealExempt(@Nullable Entity entity) {
+        return entity instanceof ServerPlayer p && com.goetyarcana.combat.OmniforgeGear.usurper(p);
+    }
+
     public static void onSanctumCrownActivate(ServerPlayer player) {
         ServerLevel arena = DreamArenaManager.arena(player);
         var slot = arena == null ? null : DreamArenaSession.get(arena).instance(0);
@@ -67,7 +71,7 @@ public final class DreamSanctumGuard {
         event.setCancellationResult(InteractionResult.SUCCESS);
         event.setCanceled(true);
         int unlocked = DreamSanctumSavedData.get(player.serverLevel()).getUnlockedTier(layout.key());
-        if (unlocked < 4 && !player.isCreative()) {
+        if (unlocked < 4 && !player.isCreative() && !sealExempt(player)) {
             player.displayClientMessage(Component.translatable("message.goetyarcana.sanctum.locked_tier", unlocked)
                     .withStyle(ChatFormatting.RED), true);
             return;
@@ -221,7 +225,7 @@ public final class DreamSanctumGuard {
             DreamAbyssTravel.enforceTempleBoundary(player, layout.boundary());
         }
         int unlocked = DreamSanctumSavedData.get(level).getUnlockedTier(layout.key());
-        if (layout.tierAt(player.blockPosition()) <= unlocked) {
+        if (layout.tierAt(player.blockPosition()) <= unlocked || sealExempt(player)) {
             DreamSanctumGarrison.tickWakeNearby(level, player, layout);
             if (player.onGround() && !player.isPassenger())
                 LAST_SAFE.put(player, new SafeSpot(layout.key(), player.position()));
@@ -342,7 +346,8 @@ public final class DreamSanctumGuard {
 
     @SubscribeEvent
     public static void onTeleport(EntityTeleportEvent event) {
-        if (!(event.getEntity().level() instanceof ServerLevel level) || isExempt(event.getEntity())) return;
+        if (!(event.getEntity().level() instanceof ServerLevel level) || isExempt(event.getEntity())
+                || sealExempt(event.getEntity())) return;
         BlockPos dest = BlockPos.containing(event.getTargetX(), event.getTargetY(), event.getTargetZ());
         var start = find(level, dest);
         if (start == null) return;
