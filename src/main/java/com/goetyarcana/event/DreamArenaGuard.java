@@ -61,8 +61,32 @@ public final class DreamArenaGuard {
 
     private static void start(ServerPlayer player, int index, int phase) {
         var hand = player.getMainHandItem();
-        if (hand.is(com.goetyarcana.registry.ModItems.EMPOWERED_OMNIFORGE_SIGIL.get())) {
-            var data = DreamArenaSession.get(player.serverLevel());
+        var data = DreamArenaSession.get(player.serverLevel());
+        boolean forced = false;
+        for (ServerPlayer p : player.serverLevel().players())
+            if (data.instanceOf(p.getUUID()) == index && !p.isSpectator()
+                    && com.goetyarcana.combat.OmniforgeGear.carriesEmpoweredRelic(p)) {
+                forced = true;
+                break;
+            }
+        boolean handEmpowered = hand.is(com.goetyarcana.registry.ModItems.EMPOWERED_OMNIFORGE_SIGIL.get());
+        boolean sigil = new ResourceLocation("goetyarcana", "omniforge_rite_sigil")
+                .equals(ForgeRegistries.ITEMS.getKey(hand.getItem()));
+        if (forced) {
+            int price = player.isCreative() || sigil ? 0 : handEmpowered
+                    ? OmniforgeConfig.EMPOWERED_SOUL_COST.get() : phase == 1 ? 3000 : 1000;
+            int soul = SoulArmor.soulEnergy(player);
+            if (soul < price) {
+                player.displayClientMessage(Component.translatable("omniforge.goetyarcana.cost", price), true);
+            } else if (OmniforgeRevenantEntity.summon(player, index, 1, true, true, true)) {
+                if (price > 0) SoulArmor.setSoul(player, soul - price);
+                if (sigil && !player.isCreative()) hand.shrink(1);
+                for (var p : player.serverLevel().players()) if (data.instanceOf(p.getUUID()) == index)
+                    p.sendSystemMessage(Component.translatable("omniforge.goetyarcana.empowered_start", 1));
+            } else player.displayClientMessage(Component.translatable("message.goetyarcana.arena.failed"), true);
+            return;
+        }
+        if (handEmpowered) {
             if (OmniforgeConfig.EMPOWERED_REQUIRE_FIRST_CLEAR.get() && !data.empoweredUnlocked()) {
                 player.displayClientMessage(Component.translatable("omniforge.goetyarcana.empowered_locked"), true);
                 return;
@@ -80,7 +104,6 @@ public final class DreamArenaGuard {
             } else player.displayClientMessage(Component.translatable("message.goetyarcana.arena.failed"), true);
             return;
         }
-        boolean sigil = new ResourceLocation("goetyarcana","omniforge_rite_sigil").equals(ForgeRegistries.ITEMS.getKey(hand.getItem()));
         int price = sigil || player.isCreative() ? 0 : phase == 1 ? 3000 : 1000;
         int soul = SoulArmor.soulEnergy(player);
         if (soul < price) {
@@ -88,7 +111,6 @@ public final class DreamArenaGuard {
         } else if (OmniforgeRevenantEntity.summon(player, index, phase, true)) {
             if (price > 0) SoulArmor.setSoul(player, soul - price);
             if (sigil && !player.isCreative()) hand.shrink(1);
-            var data = DreamArenaSession.get(player.serverLevel());
             for (var p : player.serverLevel().players()) if (data.instanceOf(p.getUUID()) == index)
                 p.sendSystemMessage(Component.translatable(sigil ? "omniforge.goetyarcana.sigil" : "omniforge.goetyarcana.start",
                         phase, data.instance(index).checkpointUsesLeft()));

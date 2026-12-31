@@ -1,9 +1,15 @@
 package com.goetyarcana.combat;
 
 import com.goetyarcana.registry.ModItems;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fml.ModList;
+import java.util.Set;
 
 public final class OmniforgeGear {
     public static boolean robe(LivingEntity entity) {
@@ -20,6 +26,61 @@ public final class OmniforgeGear {
 
     public static void ascend(net.minecraft.server.level.ServerPlayer player) {
         if (charm(player)) com.goetyarcana.item.UsurperSealItem.ascend(player);
+    }
+
+    private static final Set<String> RELIC_IDS = Set.of("goetyarcana:usurper_seal");
+
+    public static boolean isEmpoweredRelic(ItemStack stack) {
+        return !stack.isEmpty() && stack.is(ModItems.USURPER_SEAL.get());
+    }
+
+    public static boolean carriesEmpoweredRelic(ServerPlayer player) {
+        for (ItemStack stack : player.getInventory().items) if (scan(stack, 0)) return true;
+        for (ItemStack stack : player.getInventory().armor) if (scan(stack, 0)) return true;
+        for (ItemStack stack : player.getInventory().offhand) if (scan(stack, 0)) return true;
+        if (ModList.get().isLoaded("curios") && scanCurios(player)) return true;
+        return false;
+    }
+
+    private static boolean scanCurios(ServerPlayer player) {
+        var inventory = top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).resolve();
+        if (inventory.isEmpty()) return false;
+        for (var handler : inventory.get().getCurios().values()) {
+            var stacks = handler.getStacks();
+            for (int i = 0; i < stacks.getSlots(); i++)
+                if (scan(stacks.getStackInSlot(i), 0)) return true;
+            var cosmetic = handler.getCosmeticStacks();
+            for (int i = 0; i < cosmetic.getSlots(); i++)
+                if (scan(cosmetic.getStackInSlot(i), 0)) return true;
+        }
+        return false;
+    }
+
+    private static boolean scan(ItemStack stack, int depth) {
+        if (stack.isEmpty() || depth > 5) return false;
+        if (isEmpoweredRelic(stack)) return true;
+        var tag = stack.getTag();
+        if (tag != null && scanTag(tag, depth)) return true;
+        var handler = stack.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER).resolve();
+        if (handler.isPresent()) {
+            var inv = handler.get();
+            for (int i = 0; i < inv.getSlots(); i++)
+                if (scan(inv.getStackInSlot(i), depth + 1)) return true;
+        }
+        return false;
+    }
+
+    private static boolean scanTag(Tag tag, int depth) {
+        if (depth > 5) return false;
+        if (tag instanceof CompoundTag compound) {
+            if (compound.contains("id", Tag.TAG_STRING) && RELIC_IDS.contains(compound.getString("id"))) return true;
+            for (String key : compound.getAllKeys())
+                if (scanTag(compound.get(key), depth + 1)) return true;
+        } else if (tag instanceof ListTag list) {
+            for (Tag entry : list)
+                if (scanTag(entry, depth + 1)) return true;
+        }
+        return false;
     }
 
     private static final class Equipped {

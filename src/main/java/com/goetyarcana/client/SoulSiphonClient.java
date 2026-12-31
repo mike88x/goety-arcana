@@ -48,6 +48,10 @@ public final class SoulSiphonClient {
 
     public static final int DURATION = 60;
 
+    public static String timeSlowKeyName() {
+        return TIME_SLOW.getTranslatedKeyMessage().getString();
+    }
+
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(KEY_SOUL_SIPHON);

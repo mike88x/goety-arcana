@@ -54,6 +54,7 @@ public final class OmniforgeLootEvents {
     private static final String ENV_UNTIL = "goetyarcana.charm_env_until", BARRIER = "goetyarcana.robe_lethal_guard";
     private static final String READY = "goetyarcana.robe_ready";
     private static final String DEFY = "goetyarcana.usurper_defy_cd";
+    private static final String FLIGHT = "goetyarcana.usurper_flight";
     private static final ThreadLocal<Boolean> HALVING_GUARD = ThreadLocal.withInitial(() -> false);
     private static final Set<String> BOSSES = Set.of("apostle","vizier","minister","crone","redstone_monstrosity","ender_keeper");
     private static final Map<ServerPlayer, Pending> PENDING = new WeakHashMap<>();
@@ -132,16 +133,62 @@ public final class OmniforgeLootEvents {
         p.setDeltaMovement(0.0D, 0.0D, 0.0D);
     }
 
+    private static boolean environmental(DamageSource source) {
+        return source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_FREEZING)
+                || source.is(DamageTypeTags.IS_DROWNING) || source.is(DamageTypeTags.IS_FALL)
+                || source.is(DamageTypeTags.IS_LIGHTNING)
+                || source.is(DamageTypes.IN_FIRE) || source.is(DamageTypes.ON_FIRE)
+                || source.is(DamageTypes.LAVA) || source.is(DamageTypes.HOT_FLOOR)
+                || source.is(DamageTypes.FREEZE) || source.is(DamageTypes.DROWN)
+                || source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.CRAMMING)
+                || source.is(DamageTypes.STARVE) || source.is(DamageTypes.FALL)
+                || source.is(DamageTypes.FLY_INTO_WALL) || source.is(DamageTypes.CACTUS)
+                || source.is(DamageTypes.SWEET_BERRY_BUSH) || source.is(DamageTypes.LIGHTNING_BOLT)
+                || source.is(DamageTypes.FALLING_BLOCK) || source.is(DamageTypes.FALLING_ANVIL)
+                || source.is(DamageTypes.FALLING_STALACTITE) || source.is(DamageTypes.STALAGMITE);
+    }
+
+    private static void syncFlight(ServerPlayer p, boolean seal) {
+        var data = p.getPersistentData();
+        boolean owned = data.getBoolean(FLIGHT);
+        var abilities = p.getAbilities();
+        if (seal) {
+            if (!p.isCreative() && !p.isSpectator() && !abilities.mayfly) {
+                abilities.mayfly = true;
+                data.putBoolean(FLIGHT, true);
+                p.onUpdateAbilities();
+            } else if (!p.isCreative() && !p.isSpectator() && owned && !abilities.mayfly) {
+                abilities.mayfly = true;
+                p.onUpdateAbilities();
+            }
+        } else if (owned) {
+            data.remove(FLIGHT);
+            if (!p.isCreative() && !p.isSpectator()) {
+                abilities.mayfly = false;
+                abilities.flying = false;
+                p.onUpdateAbilities();
+            }
+        }
+    }
+
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void attack(LivingAttackEvent e) {
-        if (!(e.getEntity() instanceof ServerPlayer p) || !resistErase(p)) return;
+        if (!(e.getEntity() instanceof ServerPlayer p) || !OmniforgeGear.usurper(p) || isUnbindFatal(p)) return;
         var source = e.getSource();
+        if (source.is(DamageTypes.FELL_OUT_OF_WORLD)) {
+            e.setCanceled(true);
+            rescueVoid(p);
+            return;
+        }
+        if (environmental(source)) {
+            e.setCanceled(true);
+            return;
+        }
+        if (!OmniforgeConfig.USURPER_RESIST_KILL_COMMAND.get()) return;
         float amount = e.getAmount();
-        boolean voidFall = source.is(DamageTypes.FELL_OUT_OF_WORLD);
-        if (!(source.is(DamageTypes.GENERIC_KILL) || voidFall || Float.isNaN(amount)
+        if (!(source.is(DamageTypes.GENERIC_KILL) || Float.isNaN(amount)
                 || Float.isInfinite(amount) || amount >= 100000.0F)) return;
         e.setCanceled(true);
-        if (voidFall) rescueVoid(p);
         defyKill(p);
     }
 
@@ -168,7 +215,8 @@ public final class OmniforgeLootEvents {
         if (Float.isNaN(amount) || Float.isInfinite(amount)) amount = 0.0F;
         var reduction = seal ? OmniforgeConfig.USURPER_DAMAGE_REDUCTION : OmniforgeConfig.CHARM_DAMAGE_REDUCTION;
         float reduced = amount * (1 - reduction.get().floatValue());
-        return Math.min(reduced, p.getMaxHealth() * OmniforgeConfig.CHARM_MAX_HIT_RATIO.get().floatValue());
+        var maxHitRatio = seal ? OmniforgeConfig.USURPER_MAX_HIT_RATIO : OmniforgeConfig.CHARM_MAX_HIT_RATIO;
+        return Math.min(reduced, p.getMaxHealth() * maxHitRatio.get().floatValue());
     }
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
@@ -176,6 +224,10 @@ public final class OmniforgeLootEvents {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         if (fatal(p)) return;
         var source = e.getSource();
+        if (OmniforgeGear.usurper(p) && environmental(source)) {
+            e.setCanceled(true);
+            return;
+        }
         boolean erase = source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
                 || source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD);
         if (erase && !resistErase(p)) return;
@@ -235,8 +287,9 @@ public final class OmniforgeLootEvents {
                 || attacker.level() != p.level() || attacker.isAlliedTo(p) || p.isAlliedTo(attacker)) return;
         long now = p.level().getGameTime();
         if (attacker.getPersistentData().getLong(NEXT_REFLECT) > now) return;
-        float damage = Math.min(attacker.getMaxHealth() * OmniforgeConfig.USURPER_DEBUFF_REFLECT_RATIO.get().floatValue(),
-                OmniforgeConfig.USURPER_DEBUFF_REFLECT_CAP.get().floatValue());
+        float raw = attacker.getMaxHealth() * OmniforgeConfig.USURPER_DEBUFF_REFLECT_RATIO.get().floatValue();
+        float cap = OmniforgeConfig.USURPER_DEBUFF_REFLECT_CAP.get().floatValue();
+        float damage = cap > 0.0F ? Math.min(raw, cap) : raw;
         if (damage <= 0) return;
         attacker.getPersistentData().putLong(NEXT_REFLECT, now + 10);
         trueHit(p, attacker, damage);
@@ -526,10 +579,16 @@ public final class OmniforgeLootEvents {
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p)) return;
         boolean seal = OmniforgeGear.usurper(p);
+        syncFlight(p, seal);
         if (resistErase(p) && (Float.isNaN(p.getHealth()) || p.getHealth() <= 0.0F || p.deathTime > 0)) {
             p.deathTime = 0;
             p.setHealth(Math.max(1.0F, p.getMaxHealth() * 0.35F));
             holdTheLine(p);
+        }
+        if (seal && !fatal(p)) {
+            if (p.isOnFire()) p.clearFire();
+            if (p.getAirSupply() < p.getMaxAirSupply()) p.setAirSupply(p.getMaxAirSupply());
+            if (p.getTicksFrozen() > 0) p.setTicksFrozen(0);
         }
         if (!p.getActiveEffects().isEmpty() && (seal || OmniforgeGear.charm(p))) {
             for (var inst : new ArrayList<>(p.getActiveEffects())) {
@@ -554,8 +613,25 @@ public final class OmniforgeLootEvents {
         }
     }
 
+    @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) {
+            syncFlight(p, OmniforgeGear.usurper(p));
+            send(p, STATE, 0, false);
+        }
+    }
+
+    @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) {
+            syncFlight(p, OmniforgeGear.usurper(p));
+            send(p, STATE, 0, false);
+        }
+    }
+
     @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) send(p, STATE, 0, false);
+        if (e.getEntity() instanceof ServerPlayer p) {
+            syncFlight(p, OmniforgeGear.usurper(p));
+            send(p, STATE, 0, false);
+        }
     }
 
     @SubscribeEvent public static void tracking(PlayerEvent.StartTracking e) {

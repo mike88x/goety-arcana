@@ -23,13 +23,22 @@ public final class OmniforgeEdictFocus extends MagicFocus {
                             default -> false;
                         });
         lines.add(at, label());
-        lines.add(at+1, Component.translatable("tooltip.goetyarcana.edict.cost").withStyle(ChatFormatting.AQUA));
+        if (OmniforgeTooltip.expanded()) {
+            lines.add(at + 1, Component.translatable("tooltip.goetyarcana.edict.skill1").withStyle(ChatFormatting.GRAY));
+            lines.add(at + 2, Component.translatable("tooltip.goetyarcana.edict.skill2").withStyle(ChatFormatting.GRAY));
+            lines.add(at + 3, Component.translatable("tooltip.goetyarcana.edict.skill3").withStyle(ChatFormatting.GRAY));
+        } else {
+            lines.add(at + 1, Component.translatable("tooltip.goetyarcana.edict.lore1")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.ITALIC));
+            lines.add(at + 2, Component.translatable("tooltip.goetyarcana.edict.lore2")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.ITALIC));
+            lines.add(at + 3, Component.translatable("tooltip.goetyarcana.hold_shift").withStyle(ChatFormatting.DARK_GRAY));
+        }
     }
 
     @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
         int at = lines.size();
         super.appendHoverText(stack, level, lines, flag);
         describe(lines, at);
-        lines.add(at+2, Component.translatable("tooltip.goetyarcana.edict.desc").withStyle(ChatFormatting.AQUA));
     }
 }

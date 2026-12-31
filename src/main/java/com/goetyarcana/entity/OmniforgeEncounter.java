@@ -64,7 +64,10 @@ final class OmniforgeEncounter {
     private ServerLevel level() { return (ServerLevel)boss.level(); }
     boolean friendly(Entity entity) { return OmniforgeGuests.owns(boss, entity) || mobs.contains(entity.getUUID()) || dolls.contains(entity); }
     boolean guarded() { return leader != null && level().getEntity(leader) instanceof Mob m && m.isAlive(); }
-    boolean canHorn() { return !guarded() && level().getGameTime() >= nextHornTick; }
+    boolean canHorn() {
+        if (boss.unleashed()) return livingAdds() < 40;
+        return !guarded() && level().getGameTime() >= nextHornTick;
+    }
 
     private boolean place(BlockPos pos, Block type) {
         if (!level().isEmptyBlock(pos) || !level().getEntities(boss, new AABB(pos), e -> e instanceof LivingEntity).isEmpty()
@@ -203,6 +206,15 @@ final class OmniforgeEncounter {
         return mobs.stream().map(this::live).filter(m -> m != null && m.getPersistentData().getBoolean(tag)).count();
     }
 
+    private int livingAdds() {
+        int count = 0;
+        for (UUID id : mobs) {
+            Mob mob = live(id);
+            if (mob != null && !mob.getPersistentData().getBoolean(UNDEAD)) count++;
+        }
+        return count;
+    }
+
     boolean canHarvest() { return !tombs.isEmpty() || count(UNDEAD) > 0; }
 
     private void configureZombie(Zombie z) {
@@ -253,7 +265,8 @@ final class OmniforgeEncounter {
         if (mob == null) return null;
         try {
             if (id.equals("vizier")) {
-                setGuestHealth(mob, OmniforgeConfig.EMPOWERED_VIZIER_HEALTH.get());
+                if (boss.unleashed()) mob.setHealth(mob.getMaxHealth());
+                else setGuestHealth(mob, OmniforgeConfig.EMPOWERED_VIZIER_HEALTH.get());
             } else {
                 var cls = mob.getClass();
                 cls.getMethod("setSecondPhase",boolean.class).invoke(mob,true);
@@ -261,7 +274,8 @@ final class OmniforgeEncounter {
                 cls.getMethod("setMonolithPower",boolean.class).invoke(mob,true);
                 var effect = cls.getMethod("TitleEffect",Integer.class);
                 for (int i=0;i<12;i++) effect.invoke(mob,i);
-                setGuestHealth(mob, OmniforgeConfig.EMPOWERED_APOSTLE_HEALTH.get());
+                if (boss.unleashed()) mob.setHealth(mob.getMaxHealth());
+                else setGuestHealth(mob, OmniforgeConfig.EMPOWERED_APOSTLE_HEALTH.get());
             }
             return mob;
         } catch (ReflectiveOperationException | RuntimeException incompatible) {
@@ -274,20 +288,34 @@ final class OmniforgeEncounter {
     private void squad(Vec3 aim, ServerPlayer target) {
         if (!canHorn()) return;
         boss.playSound(ModSounds.OMNIFORGE_SIGIL_INVOKE.get(), 1, 1);
-        boolean ravager = false;
-        for (UUID id : List.copyOf(mobs)) {
-            Mob mob = live(id);
-            if (mob == null || mob.getPersistentData().getBoolean(UNDEAD)) continue;
-            mob.discard();
-            mobs.remove(id);
-        }
         int count = 4 + level().random.nextInt(2);
+        boolean ravager = false;
+        if (boss.unleashed()) {
+            count = Math.min(count, Math.max(0, 40 - livingAdds()));
+            if (count <= 0) return;
+            for (UUID id : mobs) {
+                Mob mob = live(id);
+                if (mob != null && !mob.getPersistentData().getBoolean(UNDEAD)
+                        && mob.getType() == EntityType.RAVAGER) {
+                    ravager = true;
+                    break;
+                }
+            }
+        } else {
+            for (UUID id : List.copyOf(mobs)) {
+                Mob mob = live(id);
+                if (mob == null || mob.getPersistentData().getBoolean(UNDEAD)) continue;
+                mob.discard();
+                mobs.remove(id);
+            }
+        }
         for (int i=0; i<count; i++) {
             Vec3 at = aim.add(12,0,i*2-4);
             Mob m = null;
             if (i == 0 && boss.phase() == 3) {
                 double chance = boss.empowered() ? OmniforgeConfig.EMPOWERED_VIZIER_CHANCE.get() : .08;
-                boolean belowCap = !boss.empowered() || vizierSpawns < OmniforgeConfig.EMPOWERED_VIZIER_PHASE_CAP.get();
+                boolean belowCap = boss.unleashed() || !boss.empowered()
+                        || vizierSpawns < OmniforgeConfig.EMPOWERED_VIZIER_PHASE_CAP.get();
                 if (belowCap && OmniforgeConfig.VIZIER.get() && level().random.nextDouble() < chance) {
                     m = cameo("vizier",at,target);
                     if (m != null) vizierSpawns++;
@@ -308,10 +336,11 @@ final class OmniforgeEncounter {
                 if (m == null) m = spawn(EntityType.VINDICATOR,at,target);
             }
             if (m == null) continue;
+            if (boss.unleashed()) m.setHealth(m.getMaxHealth());
             ravager |= m.getType() == EntityType.RAVAGER;
             if (i == 0) {
                 leader = m.getUUID();
-                if (boss.empowered() && boss.phase() == 3 && !vizierAlive()) {
+                if (boss.empowered() && boss.phase() == 3 && !vizierAlive() && !boss.unleashed()) {
                     m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(OmniforgeConfig.EMPOWERED_LEADER_HEALTH.get());
                     m.setHealth(m.getMaxHealth());
                 }
@@ -321,7 +350,14 @@ final class OmniforgeEncounter {
         syncGuard();
     }
 
-    boolean vizierAlive() { return guarded() && live(leader).getType() == type("goety:vizier"); }
+    boolean vizierAlive() {
+        if (guarded() && live(leader).getType() == type("goety:vizier")) return true;
+        for (UUID id : mobs) {
+            Mob mob = live(id);
+            if (mob != null && mob.getType() == type("goety:vizier")) return true;
+        }
+        return false;
+    }
     boolean fire() { return boss.empowered() && live(apostle) != null && OmniforgeConfig.APOSTLE_HELLFIRE_CONVERSION.get(); }
     float frost() { return boss.empowered() && live(rime) != null ? OmniforgeConfig.RIMECASTER_FROST_DAMAGE_MULT.get().floatValue() : 1F; }
 
@@ -399,7 +435,8 @@ final class OmniforgeEncounter {
             if (boss.empowered() && level().random.nextDouble() < OmniforgeConfig.EMPOWERED_RIMECASTER_CHANCE.get()) {
                 Mob lich = spawn(ModEntities.RIMECASTER_LICH.get(), boss.center().add(10,0,0), players.get(0));
                 if (lich != null) {
-                    setGuestHealth(lich, OmniforgeConfig.EMPOWERED_RIMECASTER_HEALTH.get());
+                    if (boss.unleashed()) lich.setHealth(lich.getMaxHealth());
+                    else setGuestHealth(lich, OmniforgeConfig.EMPOWERED_RIMECASTER_HEALTH.get());
                     rime = lich.getUUID();
                 }
             }

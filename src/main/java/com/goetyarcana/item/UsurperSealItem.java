@@ -1,5 +1,6 @@
 package com.goetyarcana.item;
 
+import com.goetyarcana.arena.OmniforgeConfig;
 import com.goetyarcana.registry.*;
 import com.goetyarcana.event.OmniforgeLootEvents;
 import net.minecraft.ChatFormatting;
@@ -100,9 +101,38 @@ public final class UsurperSealItem extends Item implements ICurioItem {
     }
 
     @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
-        var colors = new ChatFormatting[]{ChatFormatting.GOLD, ChatFormatting.LIGHT_PURPLE, ChatFormatting.RED, ChatFormatting.AQUA};
-        for (int i = 0; i < colors.length; i++)
-            lines.add(Component.translatable("tooltip.goetyarcana.usurper.desc" + (i+1)).withStyle(colors[i]));
+        boolean expanded = OmniforgeTooltip.expanded();
+        if (expanded) {
+            OmniforgeTooltip.skill(lines, "tooltip.goetyarcana.usurper.skill1",
+                    OmniforgeTooltip.pct(OmniforgeConfig.USURPER_DAMAGE_REDUCTION.get()),
+                    OmniforgeTooltip.pct(OmniforgeConfig.USURPER_MAX_HIT_RATIO.get()));
+            OmniforgeTooltip.skill(lines, "tooltip.goetyarcana.usurper.skill2");
+            OmniforgeTooltip.skill(lines, "tooltip.goetyarcana.usurper.skill3",
+                    OmniforgeTooltip.pct(OmniforgeConfig.USURPER_BANISH_CHANCE.get()),
+                    OmniforgeTooltip.pct(OmniforgeConfig.USURPER_BANISH_BOSS_CHANCE.get()));
+            OmniforgeTooltip.skill(lines, "tooltip.goetyarcana.usurper.skill4",
+                    OmniforgeTooltip.pct(OmniforgeConfig.USURPER_DEBUFF_REFLECT_RATIO.get()), reflectCap());
+            OmniforgeTooltip.skill(lines, "tooltip.goetyarcana.usurper.skill5",
+                    OmniforgeTooltip.num(OmniforgeConfig.USURPER_SILENCE_RADIUS.get()));
+            OmniforgeTooltip.skill(lines, "tooltip.goetyarcana.usurper.skill6",
+                    OmniforgeTooltip.timeSlowKey(),
+                    OmniforgeTooltip.seconds(OmniforgeConfig.USURPER_TIME_SLOW_DURATION_TICKS.get()),
+                    OmniforgeTooltip.num(OmniforgeConfig.USURPER_TIME_SLOW_RADIUS.get()),
+                    OmniforgeTooltip.seconds(OmniforgeConfig.USURPER_TIME_SLOW_COOLDOWN_TICKS.get()));
+            OmniforgeTooltip.skill(lines, "tooltip.goetyarcana.usurper.skill7");
+        } else {
+            for (int i = 1; i <= 4; i++)
+                lines.add(Component.translatable("tooltip.goetyarcana.usurper.lore" + i)
+                        .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.ITALIC));
+            OmniforgeTooltip.hint(lines);
+        }
         lines.add(Component.translatable("tooltip.goetyarcana.usurper.curse").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
+    }
+
+    private static Component reflectCap() {
+        float cap = OmniforgeConfig.USURPER_DEBUFF_REFLECT_CAP.get().floatValue();
+        return cap > 0.0F
+                ? Component.translatable("tooltip.goetyarcana.usurper.cap", OmniforgeTooltip.num(cap))
+                : Component.translatable("tooltip.goetyarcana.usurper.no_cap");
     }
 }

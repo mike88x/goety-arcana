@@ -56,7 +56,9 @@ public final class OmniforgeRevenantEntity extends Monster {
     public static final EntityDataAccessor<Integer> DATA_GUARD_TARGET_ID = key(EntityDataSerializers.INT);
     public static final EntityDataAccessor<Integer> DATA_GUARD_KIND = key(EntityDataSerializers.INT);
     public static final EntityDataAccessor<Integer> DATA_WINDUP = key(EntityDataSerializers.INT);
+    public static final EntityDataAccessor<Boolean> DATA_UNLEASHED = key(EntityDataSerializers.BOOLEAN);
     public boolean empowered() { return entityData.get(DATA_EMPOWERED); }
+    public boolean unleashed() { return entityData.get(DATA_UNLEASHED); }
     public int guardTargetId() { return entityData.get(DATA_GUARD_TARGET_ID); }
     public int guardKind() { return entityData.get(DATA_GUARD_KIND); }
     public int effectiveWindup() { return entityData.get(DATA_WINDUP); }
@@ -79,6 +81,7 @@ public final class OmniforgeRevenantEntity extends Monster {
     private long hardInvulnUntilTick;
     private long lastLawBreakTick = Long.MIN_VALUE;
     private boolean initialized, banishFinished, devForcePurge;
+    private boolean announcedUnleashed;
     private int columnMask, pendingPhase, absentTicks;
     private long retrackAt = -1;
     private boolean ritual, uninterrupted;
@@ -112,6 +115,7 @@ public final class OmniforgeRevenantEntity extends Monster {
         entityData.define(DATA_GUARD_TARGET_ID, -1);
         entityData.define(DATA_GUARD_KIND, 0);
         entityData.define(DATA_WINDUP, 0);
+        entityData.define(DATA_UNLEASHED, false);
         entityData.define(DATA_PHASE, 1);
         entityData.define(DATA_STATE, INTRO);
         entityData.define(DATA_REAL_HP, 1500F);
@@ -157,6 +161,11 @@ public final class OmniforgeRevenantEntity extends Monster {
     }
 
     public static boolean summon(ServerPlayer player, int index, int start, boolean ritual, boolean empowered) {
+        return summon(player, index, start, ritual, empowered, false);
+    }
+
+    public static boolean summon(ServerPlayer player, int index, int start, boolean ritual, boolean empowered, boolean unleashed) {
+        if (unleashed) empowered = true;
         ServerLevel level = player.serverLevel();
         if (level.dimension() != ModDimensions.DREAM_ARENA || index < 0) return false;
         var data = DreamArenaSession.get(level);
@@ -172,6 +181,7 @@ public final class OmniforgeRevenantEntity extends Monster {
         boss.instance = index;
         boss.ritual = ritual;
         boss.entityData.set(DATA_EMPOWERED, empowered);
+        boss.entityData.set(DATA_UNLEASHED, unleashed);
         if (empowered) boss.snapshotMaxHealth = OmniforgeConfig.EMPOWERED_MAX_HEALTH.get().floatValue();
         boss.uninterrupted = ritual && start == 1;
         boss.entityData.set(DATA_PHASE, start);
@@ -214,6 +224,36 @@ public final class OmniforgeRevenantEntity extends Monster {
         entityData.set(DATA_WEAKNESS_MASK, OmniforgeLaws.weakness(phase()));
         entityData.set(DATA_ADAPTIVE_DR, adaptiveDr);
         entityData.set(DATA_HARD_INVULN, locked() || guardKind() >= 2);
+    }
+
+    public void unleash() {
+        if (unleashed()) return;
+        boolean wasEmpowered = empowered();
+        entityData.set(DATA_UNLEASHED, true);
+        if (!wasEmpowered) {
+            DreamArenaSession.get(arena()).checkpoint(instance, 0);
+            entityData.set(DATA_EMPOWERED, true);
+            float ratio = Math.max(0.05F, Math.min(1F, realHealth / Math.max(1F, snapshotMaxHealth)));
+            snapshotMaxHealth = OmniforgeConfig.EMPOWERED_MAX_HEALTH.get().floatValue();
+            realHealth = Math.max(1F, Math.min(snapshotMaxHealth, snapshotMaxHealth * ratio));
+        }
+        announceUnleashed();
+        publish();
+    }
+
+    private void announceUnleashed() {
+        if (announcedUnleashed) return;
+        announcedUnleashed = true;
+        Component first = Component.translatable("omniforge.goetyarcana.unleashed.line1")
+                .withStyle(net.minecraft.ChatFormatting.DARK_RED);
+        Component second = Component.translatable("omniforge.goetyarcana.unleashed.line2")
+                .withStyle(net.minecraft.ChatFormatting.DARK_RED);
+        for (ServerPlayer p : players()) {
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(first));
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(second));
+            p.sendSystemMessage(first);
+            p.sendSystemMessage(second);
+        }
     }
 
     private boolean locked() {
@@ -332,12 +372,18 @@ public final class OmniforgeRevenantEntity extends Monster {
 
     void stagger(int duration) {
         adaptiveDr = 0;
-        resetAction(duration);
+        if (!empowered()) resetAction(duration);
         playLawBreak();
-        arena().sendParticles(ParticleTypes.END_ROD, getX(), getY()+2, getZ(), 45, 1, 1, 1, .2);
+        arena().sendParticles(ParticleTypes.END_ROD, getX(), getY()+2, getZ(), empowered() ? 20 : 45, 1, 1, 1, .2);
     }
 
     void backlash() {
+        if (empowered()) {
+            adaptiveDr = 0;
+            arena().sendParticles(ParticleTypes.SOUL_FIRE_FLAME, getX(),getY()+1,getZ(),40,1,1,1,.18);
+            playSound(ModSounds.OMNIFORGE_IMPACT_CATACLYSM.get(), .7F, 1);
+            return;
+        }
         arena().sendParticles(ParticleTypes.SOUL_FIRE_FLAME, getX(),getY()+1,getZ(),90,1,1,1,.18);
         playSound(ModSounds.OMNIFORGE_IMPACT_CATACLYSM.get(), 1, 1);
         stagger(80);
@@ -442,6 +488,9 @@ public final class OmniforgeRevenantEntity extends Monster {
         }
         absentTicks = 0;
         elapsed++;
+        if (!unleashed() && state() != BANISHING && tickCount % 20 == 0
+                && players().stream().anyMatch(com.goetyarcana.combat.OmniforgeGear::carriesEmpoweredRelic))
+            unleash();
         adaptiveDr = Math.max(0, adaptiveDr - .0028F);
         Vec3 center = slot().stage().spawn(instance);
         if (position().subtract(center).horizontalDistance() > slot().stage().safeRadius() || Math.abs(getY()-center.y) > 10)
@@ -522,7 +571,10 @@ public final class OmniforgeRevenantEntity extends Monster {
 
     private void ritualEffects() {
         if (state() == INTRO) {
-            if (elapsed == 1) playSound(ModSounds.OMNIFORGE_INTRO.get(), 1, 1);
+            if (elapsed == 1) {
+                playSound(ModSounds.OMNIFORGE_INTRO.get(), 1, 1);
+                if (unleashed()) announceUnleashed();
+            }
             if (elapsed == 118) {
                 particleRing(72, 1, .2, .8);
             }
@@ -544,8 +596,17 @@ public final class OmniforgeRevenantEntity extends Monster {
         }
     }
 
-    static Vec3 trackAim(OmniforgeAttack move, int windup, int tick, Vec3 aim, Vec3 center, Vec3 target) {
+    static Vec3 trackAim(OmniforgeAttack move, int windup, int tick, Vec3 aim, Vec3 center, Vec3 target, boolean unleashed) {
         int frame = tick - windup;
+        if (unleashed && move != OmniforgeAttack.ERASURE) {
+            if (move == OmniforgeAttack.MOON_CUT && (frame == 1 || frame == 15))
+                return aim.lerp(target, .65);
+            if (tick > windup) return aim;
+            Vec3 step = move.origin(center, target).subtract(aim).multiply(1, 0, 1).scale(.45);
+            double length = step.length();
+            if (length > 2.5) step = step.scale(2.5 / length);
+            return aim.add(step.x, 0, step.z);
+        }
         if (move == OmniforgeAttack.MOON_CUT && (frame == 1 || frame == 15))
             return aim.lerp(target, .65);
         boolean ringSafe = move == OmniforgeAttack.ECLIPSE || move == OmniforgeAttack.PRISON
@@ -600,7 +661,7 @@ public final class OmniforgeRevenantEntity extends Monster {
         entityData.set(DATA_ATTACK_TICK, actionTick() + 1);
         int frame = actionTick() - effectiveWindup();
         if (empowered() && move != OmniforgeAttack.ERASURE) {
-            trackingAim = trackAim(move, effectiveWindup(), actionTick(), trackingAim, center, target.position());
+            trackingAim = trackAim(move, effectiveWindup(), actionTick(), trackingAim, center, target.position(), unleashed());
             entityData.set(AIM, BlockPos.containing(trackingAim.x, center.y, trackingAim.z));
         }
         var zones = move.zones(aim(), frame, empowered());
@@ -695,6 +756,8 @@ public final class OmniforgeRevenantEntity extends Monster {
         super.addAdditionalSaveData(tag);
         encounter.save(tag);
         tag.putBoolean("Empowered", empowered());
+        tag.putBoolean("Unleashed", unleashed());
+        tag.putBoolean("UnleashedAnnounced", announcedUnleashed);
         tag.putInt("LastMove", lastMove);
         tag.putLong("WeakUntil", weakUntil);
         tag.putBoolean("Ritual", ritual);
@@ -718,7 +781,10 @@ public final class OmniforgeRevenantEntity extends Monster {
         entityData.set(DATA_PHASE, net.minecraft.util.Mth.clamp(tag.getInt("Phase"), 1, 8));
         entityData.set(DATA_STATE, net.minecraft.util.Mth.clamp(tag.getInt("RitualState"), 0, 3));
         elapsed = tag.getInt("Elapsed");
-        entityData.set(DATA_EMPOWERED, tag.getBoolean("Empowered"));
+        boolean savedUnleashed = tag.getBoolean("Unleashed");
+        entityData.set(DATA_EMPOWERED, tag.getBoolean("Empowered") || savedUnleashed);
+        entityData.set(DATA_UNLEASHED, savedUnleashed);
+        announcedUnleashed = tag.getBoolean("UnleashedAnnounced");
         lastMove = tag.getInt("LastMove");
         weakUntil = tag.getLong("WeakUntil");
         encounter.load(tag);

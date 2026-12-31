@@ -68,8 +68,11 @@ public final class OmniforgeConfig {
             .comment("僭神之印免疫 Debuff 时反噬施加者的最大生命比例")
             .defineInRange("usurperDebuffReflectRatio", 0.03, 0.0, 1.0);
     public static final ForgeConfigSpec.DoubleValue USURPER_DEBUFF_REFLECT_CAP = BUILDER
-            .comment("僭神之印反噬伤害单次硬上限")
-            .defineInRange("usurperDebuffReflectCap", 80.0, 1.0, 100000.0);
+            .comment("僭神之印反噬伤害单次硬上限（<= 0 表示无上限）")
+            .defineInRange("usurperDebuffReflectCap", 0.0, 0.0, 100000.0);
+    public static final ForgeConfigSpec.DoubleValue USURPER_MAX_HIT_RATIO = BUILDER
+            .comment("僭神之印单次最大承伤占最大生命比例（0.05 = 5%）")
+            .defineInRange("usurperMaxHitRatio", 0.05, 0.001, 1.0);
     public static final ForgeConfigSpec.DoubleValue USURPER_SILENCE_RADIUS = BUILDER
             .comment("僭神之印禁魔领域半径（对增效万法无效）")
             .defineInRange("usurperSilenceRadius", 6.0, 1.0, 32.0);

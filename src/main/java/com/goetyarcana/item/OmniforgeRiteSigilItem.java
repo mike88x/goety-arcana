@@ -23,8 +23,14 @@ public final class OmniforgeRiteSigilItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> lines, TooltipFlag flag) {
-        lines.add(Component.translatable("tooltip.goetyarcana.omniforge_rite_sigil.1").withStyle(ChatFormatting.LIGHT_PURPLE));
-        lines.add(Component.translatable("tooltip.goetyarcana.omniforge_rite_sigil.2").withStyle(ChatFormatting.AQUA));
-        lines.add(Component.translatable("tooltip.goetyarcana.omniforge_rite_sigil.3").withStyle(ChatFormatting.GRAY));
+        boolean expanded = OmniforgeTooltip.expanded();
+        if (expanded) {
+            OmniforgeTooltip.skill(lines, "tooltip.goetyarcana.omniforge_rite_sigil.skill1");
+            OmniforgeTooltip.skill(lines, "tooltip.goetyarcana.omniforge_rite_sigil.skill2");
+        } else {
+            OmniforgeTooltip.lore(lines, "omniforge_rite_sigil");
+        }
+        OmniforgeTooltip.always(lines, "tooltip.goetyarcana.omniforge_rite_sigil.use", ChatFormatting.AQUA);
+        if (!expanded) OmniforgeTooltip.hint(lines);
     }
 }
