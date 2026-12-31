@@ -42,6 +42,8 @@
   "tooltip.goetyarcana.usurper.desc4": "禁魔与时缓：6 格内禁用敌人技能；按 [V] 键开启 15 秒 16 格真时间缓慢（CD 30 秒，对增效万法无效）",
   "tooltip.goetyarcana.usurper.curse": "「凡人，你可以戴上神权，但你已无法活着归还它。」",
   "tooltip.goetyarcana.hold_shift": "按住 [Shift] 查看律法",
+  "tooltip.goetyarcana.relics.complete1": "「十一道律法，已尽数俯首。」",
+  "tooltip.goetyarcana.relics.complete2": "「而你，成为了第十二道。」",
   "omniforge.goetyarcana.unleashed.line1": "「僭越者，你终于来了。」",
   "omniforge.goetyarcana.unleashed.line2": "「把我的律法，还给我。」",
   "omniforge.goetyarcana.unleashed_prefix": "失控",

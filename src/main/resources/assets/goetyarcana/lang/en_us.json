@@ -42,6 +42,8 @@
   "tooltip.goetyarcana.usurper.desc4": "Silence & Time Slow: Silences foes within 6 blocks; press [V] for 15s 16-block time slow (30s CD; no effect on Empowered Omniforge)",
   "tooltip.goetyarcana.usurper.curse": "Mortal, you may wear the throne, yet you can never return it alive.",
   "tooltip.goetyarcana.hold_shift": "Hold [Shift] to inspect laws",
+  "tooltip.goetyarcana.relics.complete1": "All eleven laws have bowed.",
+  "tooltip.goetyarcana.relics.complete2": "And you became the twelfth.",
   "omniforge.goetyarcana.unleashed.line1": "Usurper, you have finally come.",
   "omniforge.goetyarcana.unleashed.line2": "Return my laws to me.",
   "omniforge.goetyarcana.unleashed_prefix": "Unleashed",
