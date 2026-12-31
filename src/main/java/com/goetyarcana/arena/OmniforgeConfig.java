@@ -6,6 +6,27 @@ import net.minecraftforge.fml.config.ModConfig;
 
 public final class OmniforgeConfig {
     private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
+
+    public static final ForgeConfigSpec.DoubleValue CORONATION_COST_SCALE = BUILDER
+            .defineInRange("coronationCostScale", 0.34, 0.01, 1.0);
+    public static final ForgeConfigSpec.DoubleValue CORONATION_CAST_TIME_SCALE = BUILDER
+            .defineInRange("coronationCastTimeScale", 0.34, 0.01, 1.0);
+    public static final ForgeConfigSpec.DoubleValue CORONATION_RETALIATE_RATIO = BUILDER
+            .defineInRange("coronationRetaliateRatio", 0.02, 0.0, 1.0);
+    public static final ForgeConfigSpec.DoubleValue CORONATION_BANISH_CHANCE = BUILDER
+            .defineInRange("coronationBanishChance", 0.15, 0.0, 1.0);
+    public static final ForgeConfigSpec.DoubleValue CORONATION_INTERCEPT_RADIUS = BUILDER
+            .defineInRange("coronationInterceptRadius", 6.0, 1.0, 32.0);
+    public static final ForgeConfigSpec.IntValue CORONATION_PHANTOM_INTERVAL_TICKS = BUILDER
+            .defineInRange("coronationPhantomIntervalTicks", 50, 1, 2400);
+    public static final ForgeConfigSpec.IntValue FINAL_EDICT_CHANNEL_TICKS = BUILDER
+            .defineInRange("finalEdictChannelTicks", 120, 40, 1200);
+    public static final ForgeConfigSpec.IntValue FINAL_EDICT_WAVE_INTERVAL_TICKS = BUILDER
+            .defineInRange("finalEdictWaveIntervalTicks", 6, 1, 120);
+    public static final ForgeConfigSpec.DoubleValue FINAL_EDICT_ERASE_CHANCE = BUILDER
+            .defineInRange("finalEdictEraseChance", 0.80, 0.0, 1.0);
+    public static final ForgeConfigSpec.DoubleValue FINAL_EDICT_ERASE_RANGE = BUILDER
+            .defineInRange("finalEdictEraseRange", 24.0, 1.0, 64.0);
     public static final ForgeConfigSpec.BooleanValue VIZIER = BUILDER.define("enableVizierCameo", true);
     public static final ForgeConfigSpec.BooleanValue APOSTLE = BUILDER.define("enableApostleCameo", true);
     public static final ForgeConfigSpec.BooleanValue REVIVE = BUILDER.comment("Allow lethal damage saves and totems during sub-25% erasure.")

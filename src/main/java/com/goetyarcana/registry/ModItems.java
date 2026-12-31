@@ -86,6 +86,12 @@ public final class ModItems {
     public static final RegistryObject<Item> OMNIFORGE_ROBE = ITEMS.register("omniforge_robe",
             () -> net.minecraftforge.fml.ModList.get().isLoaded("curios") ? new com.goetyarcana.item.OmniforgeRobeItem()
                     : new Item(new Item.Properties().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC)));
+    public static final RegistryObject<Item> CORONATION_ROBE = ITEMS.register("coronation_robe",
+            () -> net.minecraftforge.fml.ModList.get().isLoaded("curios") ? new com.goetyarcana.item.CoronationRobeItem()
+                    : new Item(new Item.Properties().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC)));
+    public static final RegistryObject<Item> FINAL_EDICT_FOCUS = ITEMS.register("final_edict_focus", com.goetyarcana.item.FinalEdictFocus::new);
+    public static final RegistryObject<Item> STAR_ABYSS_TROPHY = ITEMS.register("star_abyss_trophy", com.goetyarcana.item.StarAbyssTrophyItem::new);
+
     public static final RegistryObject<Item> USURPER_SEAL = ITEMS.register("usurper_seal",
             () -> net.minecraftforge.fml.ModList.get().isLoaded("curios") ? new com.goetyarcana.item.UsurperSealItem()
                     : new Item(new Item.Properties().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC)));

@@ -71,6 +71,9 @@ public final class ModCreativeTabs {
         output.accept(ModItems.OMNIFORGE_RITE_SIGIL.get());
         output.accept(ModItems.OMNIFORGE_EDICT_FOCUS.get());
         output.accept(ModItems.OMNIFORGE_ROBE.get());
+        output.accept(ModItems.CORONATION_ROBE.get());
+        output.accept(ModItems.FINAL_EDICT_FOCUS.get());
+        output.accept(ModItems.STAR_ABYSS_TROPHY.get());
         output.accept(ModItems.OMNIFORGE_RESONANCE_CHARM.get());
         output.accept(ModItems.USURPER_SEAL.get());
         output.accept(ModItems.EMPOWERED_OMNIFORGE_SIGIL.get());

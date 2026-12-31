@@ -74,6 +74,7 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        OmniforgeLootClient.registerTrophy(event);
         event.registerEntityRenderer(ModEntities.DREAM_MIMIC.get(), com.goetyarcana.client.renderer.DreamMimicRenderer::new);
         event.registerEntityRenderer(ModEntities.OMNIFORGE_REVENANT.get(), com.goetyarcana.client.renderer.OmniforgeRenderer::new);
         event.registerEntityRenderer(ModEntities.SANCTUM_WARDEN.get(), com.goetyarcana.client.renderer.SanctumWardenRenderer::new);

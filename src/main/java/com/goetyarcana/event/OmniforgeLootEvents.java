@@ -11,6 +11,8 @@ import com.goetyarcana.entity.*;
 import com.goetyarcana.network.*;
 import com.goetyarcana.registry.*;
 import com.goetyarcana.spell.OmniforgeEdictSpell;
+import com.goetyarcana.spell.FinalEdictSpell;
+import net.minecraft.world.entity.item.PrimedTnt;
 import com.Polarice3.Goety.api.magic.ISpell;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.BlockPos;
@@ -171,8 +173,66 @@ public final class OmniforgeLootEvents {
         }
     }
 
+    private static boolean channeling(ServerPlayer p) {
+        return p.isUsingItem() && p.getUseItem().getItem() instanceof IWand && !IWand.getFocus(p.getUseItem()).isEmpty();
+    }
+
+    private static boolean protectedCast(ServerPlayer p, DamageSource source) {
+        return !fatal(p) && !source.is(DamageTypes.GENERIC_KILL) && channeling(p) && OmniforgeGear.coronationRobe(p);
+    }
+
+    public static boolean wardAttack(ServerPlayer p, DamageSource source) {
+        if (!protectedCast(p,source)) return false;
+        if (HALVING_GUARD.get()) return true;
+        Entity attacker = source.getEntity();
+        if (source.getDirectEntity() instanceof Projectile shot && shot.getOwner() != null) attacker=shot.getOwner();
+        if (attacker instanceof LivingEntity mob && mob.isAlive() && !FinalEdictSpell.friendly(p,mob)) {
+            var away = mob.position().subtract(p.position()).multiply(1,0,1).normalize().scale(1.2);
+            mob.setDeltaMovement(away.x,Math.max(.35,mob.getDeltaMovement().y),away.z);
+            mob.hurtMarked=true;
+            send(p,PULSE,0,false);
+            if (!(mob instanceof Player || mob instanceof OmniforgeRevenantEntity)
+                    && p.getRandom().nextDouble()<OmniforgeConfig.CORONATION_BANISH_CHANCE.get()
+                    && exile(p,mob,false)) return true;
+            float amount = mob.getMaxHealth() * OmniforgeConfig.CORONATION_RETALIATE_RATIO.get().floatValue();
+            if (amount>0) trueHit(p,mob,amount);
+        }
+        return true;
+    }
+
+    private static void retainers(ServerPlayer p) {
+        var level = p.serverLevel();
+        if ((p.tickCount & 1)==0) {
+            double r = OmniforgeConfig.CORONATION_INTERCEPT_RADIUS.get();
+            for (var hazard : level.getEntities(p,p.getBoundingBox().inflate(r),
+                    e -> (e instanceof Projectile || e instanceof PrimedTnt) && e.distanceToSqr(p)<=r*r)) {
+                Entity owner = hazard instanceof Projectile shot ? shot.getOwner() : ((PrimedTnt)hazard).getOwner();
+                if (owner != null && FinalEdictSpell.friendly(p,owner)) continue;
+                hazard.discard();
+                String key = "goetyarcana.retainer_fx_at";
+                if (p.getPersistentData().getLong(key)>level.getGameTime()) continue;
+                p.getPersistentData().putLong(key,level.getGameTime()+6);
+                visual(p,RETAINER,p.getEyePosition().lerp(hazard.position(),.5),p.getRandom().nextInt(11),hazard.position(),true);
+                level.playSound(null,p.blockPosition(),net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,p.getSoundSource(),.32F,1.4F);
+            }
+        }
+        if (p.tickCount % OmniforgeConfig.CORONATION_PHANTOM_INTERVAL_TICKS.get()!=0) return;
+        enemies(p,14).stream().min(Comparator.comparingDouble(e -> p.distanceToSqr(e))).ifPresent(target -> {
+            int law = p.getRandom().nextInt(11);
+            double angle = Math.toRadians(p.getYRot());
+            double side = p.getRandom().nextBoolean() ? 1.8 : -1.8;
+            var pos = p.position().add(Math.cos(angle)*side,1.2,Math.sin(angle)*side);
+            visual(p,RETAINER,pos,law,target.getBoundingBox().getCenter(),false);
+            FinalEdictSpell.hit(p,target,law,false);
+        });
+    }
+
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void attack(LivingAttackEvent e) {
+        if (e.getEntity() instanceof ServerPlayer caster && wardAttack(caster,e.getSource())) {
+            e.setCanceled(true);
+            return;
+        }
         if (!(e.getEntity() instanceof ServerPlayer p) || !OmniforgeGear.usurper(p) || isUnbindFatal(p)) return;
         var source = e.getSource();
         if (source.is(DamageTypes.FELL_OUT_OF_WORLD)) {
@@ -194,7 +254,12 @@ public final class OmniforgeLootEvents {
 
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void death(LivingDeathEvent e) {
-        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        if (!(e.getEntity() instanceof ServerPlayer p) || fatal(p)) return;
+        if (protectedCast(p,e.getSource())) {
+            e.setCanceled(true);
+            p.setHealth(Math.max(1,p.getHealth()));
+            return;
+        }
         if (resistErase(p)) {
             e.setCanceled(true);
             p.deathTime = 0;
@@ -224,6 +289,10 @@ public final class OmniforgeLootEvents {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         if (fatal(p)) return;
         var source = e.getSource();
+        if (wardAttack(p,source)) {
+            e.setCanceled(true);
+            return;
+        }
         if (OmniforgeGear.usurper(p) && environmental(source)) {
             e.setCanceled(true);
             return;
@@ -338,19 +407,27 @@ public final class OmniforgeLootEvents {
 
     private static void banishTarget(ServerPlayer p, LivingEntity target, LivingDamageEvent e) {
         double chance = (boss(target) ? OmniforgeConfig.USURPER_BANISH_BOSS_CHANCE : OmniforgeConfig.USURPER_BANISH_CHANCE).get();
-        if (p.getRandom().nextDouble() >= chance || !(target.level() instanceof ServerLevel level)) return;
+        if (p.getRandom().nextDouble() < chance && exile(p,target,false)) e.setAmount(0);
+    }
+
+    public static boolean exile(ServerPlayer p, LivingEntity target, boolean erase) {
+        if (HALVING_GUARD.get() || !target.isAlive() || target instanceof Player || target instanceof OmniforgeRevenantEntity
+                || erase && boss(target) || FinalEdictSpell.friendly(p,target)
+                || !(target.level() instanceof ServerLevel level)) return false;
         HALVING_GUARD.set(true);
         try {
             var source = ModDamageTypes.source(level, ModDamageTypes.SOVEREIGN_TRUE, p, p);
             target.setLastHurtByPlayer(p);
             BanishLoot.DROP.invoke(target, source);
-            e.setAmount(0);
-            banish(p, target);
+            if (erase) visual(p,ERASE,target.position(),0,target.position(),false);
+            else banish(p,target);
             level.playSound(null, target.blockPosition(), ModSounds.OMNIFORGE_IMPACT_ARCANE.get(), p.getSoundSource(), .7F, .6F);
             target.discard();
+            return true;
         } catch (ReflectiveOperationException ex) {
             target.captureDrops(null);
             com.mojang.logging.LogUtils.getLogger().warn("Could not drop banishment loot for {}", target, ex);
+            return false;
         } finally {
             HALVING_GUARD.remove();
         }
@@ -468,15 +545,22 @@ public final class OmniforgeLootEvents {
         if (!(e.getEntity() instanceof Player p) || !(e.getItem().getItem() instanceof IWand wand)
                 || wand.getSpell(e.getItem()) == null) return;
         boolean edict = OmniforgeEdictSpell.loaded(e.getItem());
-        if (edict) e.setDuration(60);
+        boolean ultimate = FinalEdictSpell.loaded(e.getItem());
+        if (ultimate) e.setDuration(OmniforgeConfig.FINAL_EDICT_CHANNEL_TICKS.get());
+        else if (edict) e.setDuration(60);
         if (e.getDuration() > 1 && e.getDuration() < 72000 && OmniforgeGear.robe(p))
-            e.setDuration(Math.max(1, Math.round(e.getDuration()*.8F)));
+            e.setDuration(Math.max(1, Math.round(e.getDuration()*(OmniforgeGear.coronationRobe(p)
+                    ? OmniforgeConfig.CORONATION_CAST_TIME_SCALE.get().floatValue() : .8F))));
         if (OmniforgeGear.charm(p) && matchesSpellEnvironment(p, e.getItem(), wand.getSpell(e.getItem()))) {
             if (e.getDuration() > 1 && e.getDuration() < 72000)
                 e.setDuration(Math.max(1, Math.round(e.getDuration() * OmniforgeConfig.CHARM_ENV_CAST_TIME_SCALE.get().floatValue())));
             if (p instanceof ServerPlayer) p.getPersistentData().putLong(ENV_UNTIL, p.level().getGameTime() + 120L);
         }
         e.setDuration(UsurperField.duration(p, e.getDuration()));
+        if (ultimate) {
+            e.setDuration(Math.max(40,e.getDuration()));
+            if (p instanceof ServerPlayer server) FinalEdictSpell.start(server,e.getDuration());
+        }
         if (edict && p instanceof ServerPlayer server) {
             OmniforgeEdictSpell.charge(server,0);
             p.getPersistentData().putInt(OmniforgeEdictSpell.CHARGE + "_duration",e.getDuration());
@@ -536,7 +620,7 @@ public final class OmniforgeLootEvents {
         if (!(e.getEntity() instanceof ServerPlayer p) || e.getSoulChange() <= 0) return;
         var pending = PENDING.get(p);
         boolean casting = pending != null && pending.castTick == p.level().getGameTime();
-        if (OmniforgeEdictSpell.loaded(p.getUseItem())) return;
+        if (OmniforgeEdictSpell.loaded(p.getUseItem()) || FinalEdictSpell.loaded(p.getUseItem())) return;
         // Repeating wands pay per shot in MagicResults without firing CastMagicEvent.
         if (!casting) {
             if (!(p.getUseItem().getItem() instanceof IWand wand)
@@ -544,7 +628,7 @@ public final class OmniforgeLootEvents {
             pending = recordCast(p,spell.getSpellType(),false);
             if (pending == null) return;
         }
-        if (OmniforgeGear.robe(p)) e.setSoulChange(Math.max(1, Math.round(e.getSoulChange()*.7F)));
+        if (OmniforgeGear.robe(p)) e.setSoulChange(Math.max(1, Math.round(e.getSoulChange()*OmniforgeGear.costScale(p))));
         pending.refund += Math.round(e.getSoulChange()*pending.rate);
         pending.castTick = -1;
     }
@@ -603,8 +687,14 @@ public final class OmniforgeLootEvents {
         if (data.getInt(OmniforgeEdictSpell.CHARGE)>0 && (!p.isUsingItem() || !OmniforgeEdictSpell.loaded(p.getUseItem())))
             OmniforgeEdictSpell.charge(p,0);
         boolean robe = OmniforgeGear.robe(p);
+        if (!p.isUsingItem() || !FinalEdictSpell.loaded(p.getUseItem())) FinalEdictSpell.finish(p);
+        boolean crown = OmniforgeGear.coronationRobe(p), ward = crown && channeling(p);
+        if (crown && p.isAlive() && !p.isSpectator()) retainers(p);
         boolean endSlow = data.getLong(SLOW) != 0 && (!seal || data.getLong(SLOW) <= p.level().getGameTime());
-        if (data.getBoolean(ACTIVE)!=robe || data.getBoolean(SEAL)!=seal || endSlow || p.tickCount==1) {
+        if (data.getBoolean(ACTIVE)!=robe || data.getBoolean(SEAL)!=seal || endSlow || p.tickCount==1
+                || data.getBoolean(CROWN)!=crown || data.getBoolean(WARD)!=ward) {
+            data.putBoolean(CROWN,crown);
+            data.putBoolean(WARD,ward);
             if (endSlow) data.remove(SLOW);
             data.putBoolean(SEAL,seal);
             data.putBoolean(ACTIVE,robe);

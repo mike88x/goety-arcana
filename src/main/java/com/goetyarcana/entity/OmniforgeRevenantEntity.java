@@ -565,6 +565,15 @@ public final class OmniforgeRevenantEntity extends Monster {
     }
 
     void trophy(String name) {
+        if (ritual && name.equals("unbroken")) {
+            var winners = players().stream().filter(p -> !p.isSpectator()).limit(3)
+                    .map(p -> p.getGameProfile().getName()).collect(java.util.stream.Collectors.joining(", "));
+            var trophy = new net.minecraft.world.item.ItemStack(ModItems.STAR_ABYSS_TROPHY.get());
+            trophy.addTagElement("BlockEntityTag",com.goetyarcana.block.StarAbyssTrophyBlockEntity.inscription(
+                    unleashed() ? 2 : empowered() ? 1 : 0, winners, java.time.LocalDate.now().toString()));
+            spawnAtLocation(trophy);
+            return;
+        }
         if (ritual) spawnAtLocation(new net.minecraft.world.item.ItemStack(Items.ECHO_SHARD)
                 .setHoverName(Component.translatable("omniforge.goetyarcana." + name).withStyle(net.minecraft.ChatFormatting.GOLD)));
     }

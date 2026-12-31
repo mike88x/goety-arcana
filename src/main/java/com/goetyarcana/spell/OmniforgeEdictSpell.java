@@ -19,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import java.util.List;
 
-public final class OmniforgeEdictSpell extends Spell {
+public class OmniforgeEdictSpell extends Spell {
     public static final String CHARGE = "goetyarcana.edict_charge";
     public static final String MARK = "goetyarcana.omniforge_edict_focus";
     public static final class EdictDamage extends net.minecraft.world.damagesource.DamageSource {
@@ -73,7 +73,7 @@ public final class OmniforgeEdictSpell extends Spell {
         if (!p.isAlive() || p.isSpectator() || !loaded(staff) || com.goetyarcana.event.UsurperField.silenced(p)
                 || SEHelper.getFocusCoolDown(p).isOnCooldown(ModItems.OMNIFORGE_EDICT_FOCUS.get())) return;
         float ratio = Mth.clamp(ticks / 60F, 0, 1);
-        int cost = p.isCreative() ? 0 : Math.round(Mth.lerp(ratio,80F,240F) * (OmniforgeGear.robe(p) ? .7F : 1F));
+        int cost = p.isCreative() ? 0 : Math.round(Mth.lerp(ratio,80F,240F) * OmniforgeGear.costScale(p));
         if (cost > 0 && !SEHelper.getSoulsAmount(p,cost)) {
             p.displayClientMessage(Component.translatable("omniforge.goetyarcana.cost", cost), true);
             return;

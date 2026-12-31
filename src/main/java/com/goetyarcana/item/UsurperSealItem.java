@@ -33,17 +33,7 @@ public final class UsurperSealItem extends Item implements ICurioItem {
     }
 
     public static void ascend(ServerPlayer p) {
-        charms(p).ifPresent(slots -> {
-            for (int i = 0; i < slots.getSlots(); i++) {
-                if (!slots.getStackInSlot(i).is(ModItems.OMNIFORGE_RESONANCE_CHARM.get())) continue;
-                slots.setStackInSlot(i, new ItemStack(ModItems.USURPER_SEAL.get()));
-                p.getPersistentData().putBoolean(SEAL, true);
-                send(p, ASCENSION, 0, true);
-                p.level().playSound(null, p.blockPosition(), ModSounds.OMNIFORGE_RESONANCE_CLAIM.get(),
-                        p.getSoundSource(), 1.2F, .72F);
-                break;
-            }
-        });
+        com.goetyarcana.combat.OmniforgeGear.ascend(p);
     }
 
     // Follow the actual stack through shift-click/number-key swaps, which can bypass extractItem.

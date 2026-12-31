@@ -1,6 +1,13 @@
 package com.goetyarcana.combat;
 
 import com.goetyarcana.registry.ModItems;
+import com.goetyarcana.registry.ModSounds;
+import com.goetyarcana.network.OmniforgeLootPacket;
+import com.goetyarcana.arena.OmniforgeConfig;
+import com.Polarice3.Goety.api.items.magic.IWand;
+import com.Polarice3.Goety.common.items.handler.SoulUsingItemHandler;
+import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -13,7 +20,15 @@ import java.util.Set;
 
 public final class OmniforgeGear {
     public static boolean robe(LivingEntity entity) {
-        return ModList.get().isLoaded("curios") && Equipped.in(entity, "body", ModItems.OMNIFORGE_ROBE.get());
+        return coronationRobe(entity) || ModList.get().isLoaded("curios") && Equipped.in(entity, "body", ModItems.OMNIFORGE_ROBE.get());
+    }
+
+    public static boolean coronationRobe(LivingEntity entity) {
+        return ModList.get().isLoaded("curios") && Equipped.in(entity, "body", ModItems.CORONATION_ROBE.get());
+    }
+
+    public static float costScale(LivingEntity entity) {
+        return coronationRobe(entity) ? OmniforgeConfig.CORONATION_COST_SCALE.get().floatValue() : robe(entity) ? .7F : 1F;
     }
 
     public static boolean charm(LivingEntity entity) {
@@ -24,14 +39,73 @@ public final class OmniforgeGear {
         return ModList.get().isLoaded("curios") && Equipped.in(entity, "charm", ModItems.USURPER_SEAL.get());
     }
 
-    public static void ascend(net.minecraft.server.level.ServerPlayer player) {
-        if (charm(player)) com.goetyarcana.item.UsurperSealItem.ascend(player);
+    public static void ascend(ServerPlayer p) {
+        if (upgrade(p, "charm", ModItems.OMNIFORGE_RESONANCE_CHARM.get(), ModItems.USURPER_SEAL.get())) {
+            announce(p, 4, "ascension");
+        } else if (upgrade(p, "body", ModItems.OMNIFORGE_ROBE.get(), ModItems.CORONATION_ROBE.get())) {
+            announce(p, 6, "coronation");
+        } else if (upgrade(p, null, ModItems.OMNIFORGE_EDICT_FOCUS.get(), ModItems.FINAL_EDICT_FOCUS.get())) {
+            announce(p, 7, "final_edict");
+        }
     }
 
-    private static final Set<String> RELIC_IDS = Set.of("goetyarcana:usurper_seal");
+    private static void announce(ServerPlayer p, int fx, String name) {
+        p.getInventory().setChanged();
+        p.containerMenu.broadcastChanges();
+        p.getPersistentData().putBoolean(OmniforgeLootPacket.SEAL, usurper(p));
+        p.getPersistentData().putBoolean(OmniforgeLootPacket.CROWN, coronationRobe(p));
+        OmniforgeLootPacket.send(p, fx, 0, true);
+        p.level().playSound(null,p.blockPosition(),ModSounds.OMNIFORGE_RESONANCE_CLAIM.get(),p.getSoundSource(),1.2F,.72F);
+        String key = "omniforge.goetyarcana." + name;
+        p.sendSystemMessage(Component.translatable(key+".line1").withStyle(ChatFormatting.GOLD));
+        com.goetyarcana.event.FrostPhase2Handler.schedule(p.serverLevel(), 65, () -> {
+            if (!p.isRemoved()) p.sendSystemMessage(Component.translatable(key+".line2").withStyle(ChatFormatting.RED));
+        });
+    }
+
+    private static boolean upgrade(ServerPlayer p, String slot, Item from, Item to) {
+        if (slot != null && ModList.get().isLoaded("curios") && Equipped.replace(p,slot,from,to)) return true;
+        var inv = p.getInventory();
+        for (var hand : net.minecraft.world.InteractionHand.values()) {
+            var stack = p.getItemInHand(hand);
+            if (stack.is(from)) {
+                p.setItemInHand(hand, upgraded(stack,to));
+                return true;
+            }
+            if (slot == null && socket(stack,from,to)) return true;
+        }
+        if (slot == null) for (var stack : inv.items) if (socket(stack,from,to)) return true;
+        for (int i=0; i<inv.getContainerSize(); i++) {
+            var stack = inv.getItem(i);
+            if (stack.is(from)) {
+                inv.setItem(i, upgraded(stack,to));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean socket(ItemStack wand, Item from, Item to) {
+        if (!(wand.getItem() instanceof IWand)) return false;
+        // Resolved foci may be reservations in another inventory. Only replace physical sockets.
+        var handler = SoulUsingItemHandler.get(wand);
+        if (!handler.getSlot().is(from)) return false;
+        handler.setStackInSlot(0, upgraded(handler.getSlot(),to));
+        return true;
+    }
+
+    private static ItemStack upgraded(ItemStack old, Item to) {
+        var result = new ItemStack(to);
+        if (old.hasTag()) result.setTag(old.getTag().copy());
+        return result;
+    }
+
+    private static final Set<String> RELIC_IDS = Set.of("goetyarcana:usurper_seal",
+            "goetyarcana:coronation_robe", "goetyarcana:final_edict_focus");
 
     public static boolean isEmpoweredRelic(ItemStack stack) {
-        return !stack.isEmpty() && stack.is(ModItems.USURPER_SEAL.get());
+        return !stack.isEmpty() && (stack.is(ModItems.USURPER_SEAL.get()) || stack.is(ModItems.CORONATION_ROBE.get())
+                || stack.is(ModItems.FINAL_EDICT_FOCUS.get()));
     }
 
     public static boolean carriesEmpoweredRelic(ServerPlayer player) {
@@ -84,6 +158,19 @@ public final class OmniforgeGear {
     }
 
     private static final class Equipped {
+        static boolean replace(ServerPlayer p, String slot, Item from, Item to) {
+            return top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(p).resolve()
+                    .flatMap(inv -> inv.getStacksHandler(slot)).map(handler -> {
+                        var stacks = handler.getStacks();
+                        for (int i=0; i<stacks.getSlots(); i++) {
+                            var old = stacks.getStackInSlot(i);
+                            if (!old.is(from)) continue;
+                            stacks.setStackInSlot(i, upgraded(old,to));
+                            return true;
+                        }
+                        return false;
+                    }).orElse(false);
+        }
         static boolean in(LivingEntity entity, String slot, Item item) {
             return top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(entity).resolve()
                     .flatMap(inv -> inv.getStacksHandler(slot)).map(handler -> {

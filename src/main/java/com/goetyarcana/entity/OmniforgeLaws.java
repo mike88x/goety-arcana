@@ -139,13 +139,18 @@ public final class OmniforgeLaws {
         if (type != 0) shot.getPersistentData().putInt(CAST, type);
     }
 
+    public static SpellType school(int index) { return TYPES[index]; }
+
     static boolean matches(DamageSource source, LivingEntity attacker, int mask) {
+        if (source instanceof com.goetyarcana.spell.FinalEdictSpell.LawDamage hit
+                && (hit.ultimate || (mask & (1 << hit.law)) != 0)) return true;
         if (attacker != null && com.goetyarcana.combat.OmniforgeGear.usurper(attacker)) return true;
         if (mask == 0x7ff || source instanceof OmniforgeEdictSpell.EdictDamage
                 || source.getDirectEntity() != null && source.getDirectEntity().getPersistentData().getBoolean(OmniforgeEdictSpell.MARK))
             return true;
         if (attacker instanceof ServerPlayer)
-            for (ItemStack item : attacker.getHandSlots()) if (OmniforgeEdictSpell.loaded(item)) return true;
+            for (ItemStack item : attacker.getHandSlots())
+                if (OmniforgeEdictSpell.loaded(item) || com.goetyarcana.spell.FinalEdictSpell.loaded(item)) return true;
         for (ItemStack item : attacker.getHandSlots()) if ((focus(item) & mask) != 0) return true;
         Entity direct = source.getDirectEntity();
         if (direct != null && direct != attacker) {
@@ -209,7 +214,7 @@ public final class OmniforgeLaws {
         DamageSource source = ModDamageTypes.source(level, hellfire ? com.Polarice3.Goety.utils.ModDamageSource.HELLFIRE
                 : ModDamageTypes.SOVEREIGN_TRUE, boss, boss);
         if (target instanceof ServerPlayer p) {
-            if (OmniforgeLootEvents.guarded(p)) return false;
+            if (OmniforgeLootEvents.wardAttack(p,source) || OmniforgeLootEvents.guarded(p)) return false;
             damage = OmniforgeLootEvents.reduce(p, damage);
             if ((execute || damage >= p.getHealth()) && OmniforgeLootEvents.protect(p, source)) return false;
         }

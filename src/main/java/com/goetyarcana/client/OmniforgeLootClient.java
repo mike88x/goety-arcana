@@ -22,6 +22,8 @@ public final class OmniforgeLootClient {
         var stack = event.getItemStack();
         if (stack.getItem() instanceof IWand && IWand.getFocus(stack).is(ModItems.OMNIFORGE_EDICT_FOCUS.get()))
             OmniforgeEdictFocus.describe(event.getToolTip(), Math.min(1,event.getToolTip().size()));
+        else if (stack.getItem() instanceof IWand && IWand.getFocus(stack).is(ModItems.FINAL_EDICT_FOCUS.get()))
+            com.goetyarcana.item.FinalEdictFocus.describe(event.getToolTip(), Math.min(1,event.getToolTip().size()));
     }
 
     // The art delivery can be installed independently of the server update.
@@ -29,6 +31,7 @@ public final class OmniforgeLootClient {
         bind(ModItems.OMNIFORGE_ROBE.get(), "OmniforgeRobeCurioRenderer");
         bind(ModItems.OMNIFORGE_RESONANCE_CHARM.get(), "OmniforgeCharmCurioRenderer");
         bind(ModItems.USURPER_SEAL.get(), "UsurperSealCurioRenderer");
+        bind(ModItems.CORONATION_ROBE.get(), "CoronationRobeCurioRenderer");
     }
 
     private static void bind(net.minecraft.world.item.Item item, String name) {
@@ -42,7 +45,26 @@ public final class OmniforgeLootClient {
         } catch (ReflectiveOperationException ex) { LOG.warn("Missing Curios renderer {}", name); }
     }
 
-    private static final Method[] FX = new Method[6];
+    private static Method chime;
+    @SuppressWarnings("unchecked")
+    public static void registerTrophy(net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
+        try {
+            var type = Class.forName(RENDER+"StarAbyssTrophyRenderer");
+            var ctor = type.getConstructor(net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider.Context.class);
+            chime = type.getMethod("triggerTrophyChime", net.minecraft.core.BlockPos.class);
+            event.registerBlockEntityRenderer(com.goetyarcana.registry.ModBlockEntities.STAR_ABYSS_TROPHY.get(), ctx -> {
+                try { return (net.minecraft.client.renderer.blockentity.BlockEntityRenderer<com.goetyarcana.block.StarAbyssTrophyBlockEntity>)ctor.newInstance(ctx); }
+                catch (ReflectiveOperationException ex) { throw new IllegalStateException(ex); }
+            });
+        } catch (ReflectiveOperationException ex) { LOG.warn("Trophy renderer unavailable", ex); }
+    }
+
+    public static void chime(net.minecraft.core.BlockPos pos) {
+        if (chime != null) try { chime.invoke(null,pos); }
+        catch (ReflectiveOperationException ex) { LOG.warn("Trophy chime failed",ex); }
+    }
+
+    private static final Method[] FX = new Method[11];
     static {
         try {
             Class<?> fx = Class.forName(RENDER + "OmniforgeLootVisualsFX");
@@ -51,19 +73,31 @@ public final class OmniforgeLootClient {
             FX[3] = fx.getMethod("triggerRobeShield", int.class);
             FX[4] = fx.getMethod("triggerUsurperAscension");
             FX[5] = fx.getMethod("triggerUsurperBanish", double.class, double.class, double.class);
+            FX[6] = fx.getMethod("triggerCoronationAscension");
+            FX[7] = fx.getMethod("triggerFinalEdictAscension");
+            FX[8] = fx.getMethod("triggerLawRetainerPhantom",double.class,double.class,double.class,int.class,
+                    double.class,double.class,double.class,boolean.class);
+            FX[9] = fx.getMethod("triggerFinalEdictErase",double.class,double.class,double.class);
+            FX[10] = fx.getMethod("triggerCoronationCastPulse",double.class,double.class,double.class);
         } catch (ReflectiveOperationException ex) { LOG.warn("Omniforge loot visuals unavailable"); }
     }
 
     public static void apply(OmniforgeLootPacket p) {
         var level = Minecraft.getInstance().level;
         if (level == null) return;
-        if (p.effect() == OmniforgeLootPacket.BANISH) {
-            if (FX[5] != null) try { FX[5].invoke(null, p.x(), p.y(), p.z()); }
+        if (p.effect() == OmniforgeLootPacket.BANISH || p.effect() == 8 || p.effect() == 9) {
+            if (FX[p.effect()] != null) try {
+                if (p.effect()==8) FX[8].invoke(null,p.x(),p.y(),p.z(),p.law(),p.tx(),p.ty(),p.tz(),p.full());
+                else FX[p.effect()].invoke(null,p.x(),p.y(),p.z());
+            }
             catch (ReflectiveOperationException ex) { LOG.warn("Seal banishment FX failed", ex); }
             return;
         }
         if (level.getEntity(p.id()) == null) return;
         var tag = level.getEntity(p.id()).getPersistentData();
+        tag.putBoolean(OmniforgeLootPacket.CROWN,p.coronation());
+        tag.putBoolean(OmniforgeLootPacket.WARD,p.invulnerable());
+        tag.putInt(OmniforgeLootPacket.FINAL_CHARGE,p.finalCharge());
         tag.putBoolean(OmniforgeLootPacket.SEAL, p.usurper());
         tag.putLong(OmniforgeLootPacket.SLOW, p.timeSlowUntil());
         tag.putBoolean("goetyarcana.robe_active", p.robe());
@@ -77,7 +111,8 @@ public final class OmniforgeLootClient {
                 case 1 -> FX[1].invoke(null, p.x(),p.y(),p.z(),p.radius(),p.full());
                 case 2 -> FX[2].invoke(null, p.x(),p.y(),p.z());
                 case 3 -> FX[3].invoke(null, p.id());
-                case 4 -> { if (Minecraft.getInstance().player == level.getEntity(p.id())) FX[4].invoke(null); }
+                case 4,6,7 -> { if (Minecraft.getInstance().player == level.getEntity(p.id())) FX[p.effect()].invoke(null); }
+                case 10 -> FX[10].invoke(null,p.x(),p.y(),p.z());
             }
         } catch (ReflectiveOperationException ex) { LOG.error("Omniforge loot effect failed", ex); }
     }

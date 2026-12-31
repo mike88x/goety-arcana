@@ -28,7 +28,7 @@ import java.util.function.Supplier;
  */
 public final class ModNetwork {
 
-    private static final String PROTOCOL = "2";
+    private static final String PROTOCOL = "3";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "main"),

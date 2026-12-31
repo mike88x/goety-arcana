@@ -15,13 +15,17 @@ public final class OmniforgeEdictFocus extends MagicFocus {
         return Component.translatable("tooltip.goetyarcana.edict.all_types").withStyle(ChatFormatting.GOLD);
     }
 
-    public static void describe(List<Component> lines, int at) {
+    static void filter(List<Component> lines, int at) {
         lines.subList(at, lines.size()).removeIf(line ->
                 line.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text
                         && switch (text.getKey()) {
                             case "info.goety.focus.cost", "info.goety.wand.cost", "info.goety.focus.spellType" -> true;
                             default -> false;
                         });
+    }
+
+    public static void describe(List<Component> lines, int at) {
+        filter(lines,at);
         lines.add(at, label());
         if (OmniforgeTooltip.expanded()) {
             lines.add(at + 1, Component.translatable("tooltip.goetyarcana.edict.skill1").withStyle(ChatFormatting.GRAY));

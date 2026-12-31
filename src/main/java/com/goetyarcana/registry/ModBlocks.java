@@ -22,6 +22,8 @@ public final class ModBlocks {
 
     public static final DeferredRegister<Block> BLOCKS =
             DeferredRegister.create(ForgeRegistries.BLOCKS, GoetyArcanaMod.MOD_ID);
+    public static final RegistryObject<Block> STAR_ABYSS_TROPHY = BLOCKS.register("star_abyss_trophy",
+            com.goetyarcana.block.StarAbyssTrophyBlock::new);
 
     // Temporary arena obstacles, deliberately without item forms.
     public static final RegistryObject<Block> OMNIFORGE_GEO_WALL = BLOCKS.register("omniforge_geo_wall",
