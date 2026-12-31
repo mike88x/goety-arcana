@@ -19,6 +19,9 @@ public final class OmniforgeConfig {
             .defineInRange("coronationInterceptRadius", 6.0, 1.0, 32.0);
     public static final ForgeConfigSpec.IntValue CORONATION_PHANTOM_INTERVAL_TICKS = BUILDER
             .defineInRange("coronationPhantomIntervalTicks", 50, 1, 2400);
+    public static final ForgeConfigSpec.IntValue CORONATION_HURT_IFRAME_TICKS = BUILDER
+            .comment("万律加冕法袍受击后强行进入绝对无敌帧 tick 数（20 = 1.0 秒，0 关闭）")
+            .defineInRange("coronationHurtIframeTicks", 20, 0, 200);
     public static final ForgeConfigSpec.IntValue FINAL_EDICT_CHANNEL_TICKS = BUILDER
             .defineInRange("finalEdictChannelTicks", 120, 40, 1200);
     public static final ForgeConfigSpec.IntValue FINAL_EDICT_WAVE_INTERVAL_TICKS = BUILDER
@@ -109,6 +112,27 @@ public final class OmniforgeConfig {
     public static final ForgeConfigSpec.BooleanValue USURPER_RESIST_KILL_COMMAND = BUILDER
             .comment("僭神之印是否抵御 /kill 指令杀与高阶抹杀（不拦截主动摘印罚死）")
             .define("usurperResistKillCommand", true);
+    public static final ForgeConfigSpec.BooleanValue USURPER_ETERNAL_SATURATION = BUILDER
+            .comment("僭神之印是否常驻满饱食度与满饱和度（底层直写 FoodData，防清 Buff）")
+            .define("usurperEternalSaturation", true);
+    public static final ForgeConfigSpec.IntValue USURPER_REGEN_INTERVAL_TICKS = BUILDER
+            .comment("僭神之印自愈触发间隔 tick（20 = 1 秒，<= 0 关闭）")
+            .defineInRange("usurperRegenIntervalTicks", 20, 0, 1200);
+    public static final ForgeConfigSpec.DoubleValue USURPER_REGEN_FLAT = BUILDER
+            .comment("僭神之印每次自愈保底回复生命值（2.0 = 1 颗心）")
+            .defineInRange("usurperRegenFlat", 2.0, 0.0, 10000.0);
+    public static final ForgeConfigSpec.DoubleValue USURPER_REGEN_RATIO = BUILDER
+            .comment("僭神之印每次自愈按最大生命比例回复（0.05 = 5%，与保底取高者）")
+            .defineInRange("usurperRegenRatio", 0.05, 0.0, 1.0);
+    public static final ForgeConfigSpec.BooleanValue USURPER_IGNORE_TARGET_IFRAMES = BUILDER
+            .comment("僭神之印攻击时是否无视目标无敌帧")
+            .define("usurperIgnoreTargetIframes", true);
+    public static final ForgeConfigSpec.BooleanValue USURPER_IGNORE_DAMAGE_CAP = BUILDER
+            .comment("僭神之印攻击时是否无视目标限伤（事件层抬回 + 实扣差额补血）")
+            .define("usurperIgnoreDamageCap", true);
+    public static final ForgeConfigSpec.BooleanValue USURPER_BYPASS_OMNIFORGE_CAP = BUILDER
+            .comment("僭神之印破限破帧是否作用于万法织骸本体（开启后仍保留阶段下限 floor 防卡转场）")
+            .define("usurperBypassOmniforgeCap", false);
 
     public static final ForgeConfigSpec.DoubleValue CHARM_DAMAGE_REDUCTION = BUILDER
             .comment("织骸共鸣印常驻减伤比例")

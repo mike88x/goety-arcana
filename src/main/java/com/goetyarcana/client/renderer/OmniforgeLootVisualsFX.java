@@ -42,18 +42,8 @@ public final class OmniforgeLootVisualsFX {
 
     private static final ResourceLocation ATLAS_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/omniforge_vfx_atlas.png");
-    private static final ResourceLocation CHARM_TEX =
-            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/item/omniforge_resonance_charm.png");
-    private static final ResourceLocation USURPER_TEX =
-            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/item/usurper_seal.png");
-    private static final ResourceLocation ROBE_TEX =
-            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/item/omniforge_robe.png");
-    private static final ResourceLocation CORONATION_ROBE_TEX =
-            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/item/coronation_robe.png");
-    private static final ResourceLocation EDICT_FOCUS_TEX =
-            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/item/omniforge_edict_focus.png");
-    private static final ResourceLocation FINAL_EDICT_FOCUS_TEX =
-            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/item/final_edict_focus.png");
+    private static final ResourceLocation ASCENSION_ICONS_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/omniforge_ascension_icons.png");
     private static final ResourceLocation HALO_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/omniforge_robe_halo.png");
     private static final ResourceLocation CORONATION_HALO_TEX =
@@ -528,6 +518,11 @@ public final class OmniforgeLootVisualsFX {
         }
     }
 
+    /** V5.3b: 从无 .mcmeta 的 256x256 正方形图集采样升华中央图标，避免纵向 8x 切片。 */
+    private static void drawAscensionIcon(GuiGraphics gg, int row, int frame) {
+        gg.blit(ASCENSION_ICONS_TEX, -16, -16, (frame & 7) * 32.0F, row * 32.0F, 32, 32, 256, 256);
+    }
+
     /** V5.1b 修复版：《僭神之印》6.5s 升级蜕变演出。 */
     private static void renderUsurperCutscene(GuiGraphics gg, Font font, int sw, int sh, float tTick) {
         int cx = sw / 2, cy = sh / 2 - 14;
@@ -550,7 +545,7 @@ public final class OmniforgeLootVisualsFX {
             ps.translate(cx + ox, cy + oy, 0.0F);
             float sc = (1.0F + crackT * 0.14F) * 2.0F;
             ps.scale(sc, sc, 1.0F);
-            gg.blit(CHARM_TEX, -16, -16, 0.0F, frame * 32.0F, 32, 32, 32, 256);
+            drawAscensionIcon(gg, 0, frame);
             ps.popPose();
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
@@ -580,7 +575,7 @@ public final class OmniforgeLootVisualsFX {
             ps.pushPose(); ps.translate(cx, cy, 0.0F);
             float sc = Mth.lerp(revealT, 0.65F, 1.15F) * 2.0F;
             ps.scale(sc, sc, 1.0F);
-            gg.blit(USURPER_TEX, -16, -16, 0.0F, frame * 32.0F, 32, 32, 32, 256); ps.popPose();
+            drawAscensionIcon(gg, 1, frame); ps.popPose();
         }
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         if (tTick >= 64.0F && tTick <= 76.0F) {
@@ -643,7 +638,7 @@ public final class OmniforgeLootVisualsFX {
         ps.pushPose(); ps.translate(cx, cy, 0.0F);
         float robeSc = tTick < 66.0F ? 2.0F : Mth.lerp(Mth.clamp((tTick - 66.0F) / 18.0F, 0.0F, 1.0F), 1.6F, 2.3F);
         ps.scale(robeSc, robeSc, 1.0F);
-        gg.blit(tTick < 66.0F ? ROBE_TEX : CORONATION_ROBE_TEX, -16, -16, 0.0F, frame * 32.0F, 32, 32, 32, 256);
+        drawAscensionIcon(gg, tTick < 66.0F ? 2 : 3, frame);
         ps.popPose();
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
@@ -701,7 +696,7 @@ public final class OmniforgeLootVisualsFX {
         ps.translate(cx + ox, cy + oy, 0.0F);
         float sc = burst ? Mth.lerp(Mth.clamp((tTick - 88.0F) / 14.0F, 0.0F, 1.0F), 2.8F, 2.3F) : (1.9F + 0.22F * (tTick / 88.0F));
         ps.scale(sc, sc, 1.0F);
-        gg.blit(burst ? FINAL_EDICT_FOCUS_TEX : EDICT_FOCUS_TEX, -16, -16, 0.0F, frame * 32.0F, 32, 32, 32, 256);
+        drawAscensionIcon(gg, burst ? 5 : 4, frame);
         ps.popPose();
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 

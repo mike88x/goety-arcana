@@ -75,6 +75,9 @@ public final class OmniforgeRevenantEntity extends Monster {
         weakUntil = level().getGameTime() + 100;
         publish();
     }
+    public void clearHardInvulnerability() {
+        hardInvulnUntilTick = 0;
+    }
 
     private int instance = -1, elapsed, sequence, cooldown, nextColumn;
     private float snapshotMaxHealth = 1500, realHealth = 1500, adaptiveDr;

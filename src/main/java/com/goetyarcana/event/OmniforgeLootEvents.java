@@ -57,9 +57,13 @@ public final class OmniforgeLootEvents {
     private static final String READY = "goetyarcana.robe_ready";
     private static final String DEFY = "goetyarcana.usurper_defy_cd";
     private static final String FLIGHT = "goetyarcana.usurper_flight";
+    private static final String CORONATION_IFRAME = "goetyarcana.coronation_iframe_until";
     private static final ThreadLocal<Boolean> HALVING_GUARD = ThreadLocal.withInitial(() -> false);
     private static final Set<String> BOSSES = Set.of("apostle","vizier","minister","crone","redstone_monstrosity","ender_keeper");
     private static final Map<ServerPlayer, Pending> PENDING = new WeakHashMap<>();
+    private record PendingStrike(float rawAmount, float beforeHp, long gameTime) {}
+    private static final Map<LivingEntity, PendingStrike> PENDING_STRIKES = new WeakHashMap<>();
+    private static final Map<LivingEntity, Long> LAST_CAP_FIX = new WeakHashMap<>();
 
     public static boolean boss(Entity e) {
         if (e == null) return false;
@@ -181,6 +185,27 @@ public final class OmniforgeLootEvents {
         return !fatal(p) && !source.is(DamageTypes.GENERIC_KILL) && channeling(p) && OmniforgeGear.coronationRobe(p);
     }
 
+    private static boolean coronationIframe(ServerPlayer p, DamageSource source) {
+        return !fatal(p) && !source.is(DamageTypes.GENERIC_KILL)
+                && OmniforgeGear.coronationRobe(p)
+                && p.getPersistentData().getLong(CORONATION_IFRAME) > p.level().getGameTime();
+    }
+
+    private static ServerPlayer resolveUsurperAttacker(DamageSource source, LivingEntity target) {
+        if (HALVING_GUARD.get() || target == null || !target.isAlive()) return null;
+        Entity atk = source.getEntity();
+        if (!(atk instanceof ServerPlayer) && source.getDirectEntity() instanceof Projectile shot) {
+            atk = shot.getOwner();
+        }
+        if (!(atk instanceof ServerPlayer p) || p == target || !OmniforgeGear.usurper(p)) return null;
+        if (target.isAlliedTo(p) || p.isAlliedTo(target)
+                || target instanceof OwnableEntity own && p.getUUID().equals(own.getOwnerUUID())) return null;
+        if (target instanceof OmniforgeRevenantEntity && !OmniforgeConfig.USURPER_BYPASS_OMNIFORGE_CAP.get()) {
+            return null;
+        }
+        return p;
+    }
+
     public static boolean wardAttack(ServerPlayer p, DamageSource source) {
         if (!protectedCast(p,source)) return false;
         if (HALVING_GUARD.get()) return true;
@@ -229,11 +254,24 @@ public final class OmniforgeLootEvents {
 
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void attack(LivingAttackEvent e) {
-        if (e.getEntity() instanceof ServerPlayer caster && wardAttack(caster,e.getSource())) {
-            e.setCanceled(true);
-            return;
+        LivingEntity target = e.getEntity();
+        if (target instanceof ServerPlayer caster) {
+            if (coronationIframe(caster, e.getSource())) {
+                e.setCanceled(true);
+                return;
+            }
+            if (wardAttack(caster, e.getSource())) {
+                e.setCanceled(true);
+                return;
+            }
         }
-        if (!(e.getEntity() instanceof ServerPlayer p) || !OmniforgeGear.usurper(p) || isUnbindFatal(p)) return;
+        ServerPlayer offense = resolveUsurperAttacker(e.getSource(), target);
+        if (offense != null) {
+            if (OmniforgeConfig.USURPER_IGNORE_TARGET_IFRAMES.get()) target.invulnerableTime = 0;
+            if (target instanceof OmniforgeRevenantEntity boss
+                    && OmniforgeConfig.USURPER_BYPASS_OMNIFORGE_CAP.get()) boss.clearHardInvulnerability();
+        }
+        if (!(target instanceof ServerPlayer p) || !OmniforgeGear.usurper(p) || isUnbindFatal(p)) return;
         var source = e.getSource();
         if (source.is(DamageTypes.FELL_OUT_OF_WORLD)) {
             e.setCanceled(true);
@@ -289,6 +327,10 @@ public final class OmniforgeLootEvents {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         if (fatal(p)) return;
         var source = e.getSource();
+        if (coronationIframe(p, source)) {
+            e.setCanceled(true);
+            return;
+        }
         if (wardAttack(p,source)) {
             e.setCanceled(true);
             return;
@@ -316,6 +358,86 @@ public final class OmniforgeLootEvents {
         }
         if (reduced >= p.getHealth() + p.getAbsorptionAmount() && protect(p, source)) e.setCanceled(true);
         else e.setAmount(reduced);
+    }
+
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void recordCapStrike(LivingHurtEvent e) {
+        if (!OmniforgeConfig.USURPER_IGNORE_DAMAGE_CAP.get()) return;
+        LivingEntity target = e.getEntity();
+        ServerPlayer p = resolveUsurperAttacker(e.getSource(), target);
+        if (p == null) {
+            PENDING_STRIKES.remove(target);
+            return;
+        }
+        float amount = e.getAmount();
+        if (amount > 0.0F && !Float.isNaN(amount) && !Float.isInfinite(amount)) {
+            PENDING_STRIKES.put(target,
+                    new PendingStrike(amount, target.getHealth(), target.level().getGameTime()));
+        }
+    }
+
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void raiseHurtCap(LivingHurtEvent e) {
+        if (!OmniforgeConfig.USURPER_IGNORE_DAMAGE_CAP.get()) return;
+        LivingEntity target = e.getEntity();
+        if (target instanceof ServerPlayer) return;
+        PendingStrike strike = PENDING_STRIKES.get(target);
+        if (strike == null || strike.gameTime() != target.level().getGameTime()) return;
+        if (e.getAmount() < strike.rawAmount()) e.setAmount(strike.rawAmount());
+    }
+
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void settleCapStrike(LivingDamageEvent e) {
+        LivingEntity target = e.getEntity();
+        PendingStrike strike = PENDING_STRIKES.remove(target);
+        if (!OmniforgeConfig.USURPER_IGNORE_TARGET_IFRAMES.get()
+                && !OmniforgeConfig.USURPER_IGNORE_DAMAGE_CAP.get()) return;
+        ServerPlayer p = resolveUsurperAttacker(e.getSource(), target);
+        if (p == null || e.isCanceled()) return;
+        float planned = 0.0F;
+        if (OmniforgeConfig.USURPER_IGNORE_DAMAGE_CAP.get() && strike != null
+                && strike.gameTime() == target.level().getGameTime()
+                && !(target instanceof ServerPlayer) && !(target instanceof OmniforgeRevenantEntity)
+                && e.getAmount() > 0.0F) {
+            if (e.getAmount() < strike.rawAmount()) e.setAmount(strike.rawAmount());
+            planned = e.getAmount();
+        }
+        final float intended = planned;
+        final float beforeHp = target.getHealth();
+        final DamageSource source = e.getSource();
+        p.server.tell(new net.minecraft.server.TickTask(p.server.getTickCount(), () -> {
+            if (OmniforgeConfig.USURPER_IGNORE_TARGET_IFRAMES.get() && target.isAlive()) {
+                target.invulnerableTime = 0;
+            }
+            if (intended <= 0.0F || !target.isAlive() || target.isRemoved()
+                    || target instanceof OmniforgeRevenantEntity) return;
+            long now = p.server.getTickCount();
+            if (LAST_CAP_FIX.getOrDefault(target, Long.MIN_VALUE) == now) return;
+            LAST_CAP_FIX.put(target, now);
+            float actualLoss = beforeHp - target.getHealth();
+            if (actualLoss + 0.01F >= intended) return;
+            HALVING_GUARD.set(true);
+            try {
+                float deficit = intended - Math.max(0.0F, actualLoss);
+                float nextHp = Math.max(0.0F, target.getHealth() - deficit);
+                target.setLastHurtByPlayer(p);
+                target.setHealth(nextHp);
+                if (nextHp <= 0.0F && target.isAlive()) target.die(source);
+            } finally {
+                HALVING_GUARD.remove();
+            }
+        }));
+    }
+
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void coronationHurtFrame(LivingDamageEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p) || e.isCanceled() || e.getAmount() <= 0.0F
+                || fatal(p) || !OmniforgeGear.coronationRobe(p)) return;
+        int ticks = OmniforgeConfig.CORONATION_HURT_IFRAME_TICKS.get();
+        if (ticks > 0) {
+            p.invulnerableTime = Math.max(p.invulnerableTime, ticks);
+            p.getPersistentData().putLong(CORONATION_IFRAME, p.level().getGameTime() + ticks);
+        }
     }
 
     private static final String FATAL = "goetyarcana.usurper_unbind_fatal";
@@ -673,6 +795,21 @@ public final class OmniforgeLootEvents {
             if (p.isOnFire()) p.clearFire();
             if (p.getAirSupply() < p.getMaxAirSupply()) p.setAirSupply(p.getMaxAirSupply());
             if (p.getTicksFrozen() > 0) p.setTicksFrozen(0);
+            if (OmniforgeConfig.USURPER_ETERNAL_SATURATION.get()) {
+                var food = p.getFoodData();
+                if (food.getFoodLevel() < 20) food.setFoodLevel(20);
+                if (food.getSaturationLevel() < 20.0F) food.setSaturation(20.0F);
+                food.setExhaustion(0.0F);
+            }
+        }
+        if (seal && !fatal(p) && p.isAlive()) {
+            int interval = OmniforgeConfig.USURPER_REGEN_INTERVAL_TICKS.get();
+            if (interval > 0 && p.tickCount % interval == 0 && p.getHealth() < p.getMaxHealth()) {
+                float heal = Math.max(
+                        OmniforgeConfig.USURPER_REGEN_FLAT.get().floatValue(),
+                        p.getMaxHealth() * OmniforgeConfig.USURPER_REGEN_RATIO.get().floatValue());
+                if (heal > 0.0F) p.heal(heal);
+            }
         }
         if (!p.getActiveEffects().isEmpty() && (seal || OmniforgeGear.charm(p))) {
             for (var inst : new ArrayList<>(p.getActiveEffects())) {
@@ -689,6 +826,11 @@ public final class OmniforgeLootEvents {
         boolean robe = OmniforgeGear.robe(p);
         if (!p.isUsingItem() || !FinalEdictSpell.loaded(p.getUseItem())) FinalEdictSpell.finish(p);
         boolean crown = OmniforgeGear.coronationRobe(p), ward = crown && channeling(p);
+        long now = p.level().getGameTime();
+        long iframeUntil = data.getLong(CORONATION_IFRAME);
+        if (crown && !fatal(p) && iframeUntil > now) {
+            p.invulnerableTime = Math.max(p.invulnerableTime, (int) (iframeUntil - now));
+        }
         if (crown && p.isAlive() && !p.isSpectator()) retainers(p);
         boolean endSlow = data.getLong(SLOW) != 0 && (!seal || data.getLong(SLOW) <= p.level().getGameTime());
         if (data.getBoolean(ACTIVE)!=robe || data.getBoolean(SEAL)!=seal || endSlow || p.tickCount==1

@@ -109,6 +109,9 @@ public final class UsurperSealItem extends Item implements ICurioItem {
                     OmniforgeTooltip.seconds(OmniforgeConfig.USURPER_TIME_SLOW_DURATION_TICKS.get()),
                     OmniforgeTooltip.num(OmniforgeConfig.USURPER_TIME_SLOW_RADIUS.get()),
                     OmniforgeTooltip.seconds(OmniforgeConfig.USURPER_TIME_SLOW_COOLDOWN_TICKS.get()));
+            OmniforgeTooltip.skill(lines, "tooltip.goetyarcana.usurper.skill8",
+                    OmniforgeTooltip.pct(OmniforgeConfig.USURPER_REGEN_RATIO.get()),
+                    OmniforgeTooltip.num(OmniforgeConfig.USURPER_REGEN_FLAT.get()));
             OmniforgeTooltip.skill(lines, "tooltip.goetyarcana.usurper.skill7");
         } else {
             for (int i = 1; i <= 4; i++)

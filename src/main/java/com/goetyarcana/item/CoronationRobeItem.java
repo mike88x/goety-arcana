@@ -69,7 +69,7 @@ public final class CoronationRobeItem extends Item implements ICurioItem {
         String key = "tooltip.goetyarcana.coronation.";
         if (expanded()) {
             skill(lines,key+"skill1",pct(1-CORONATION_COST_SCALE.get()),pct(1-CORONATION_CAST_TIME_SCALE.get()));
-            skill(lines,key+"skill2");
+            skill(lines,key+"skill2",seconds(CORONATION_HURT_IFRAME_TICKS.get()));
             skill(lines,key+"skill3");
             skill(lines,key+"skill4",pct(CORONATION_RETALIATE_RATIO.get()),pct(CORONATION_BANISH_CHANCE.get()));
             skill(lines,key+"skill5");
