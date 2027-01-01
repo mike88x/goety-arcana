@@ -91,8 +91,9 @@ public final class OmniforgeAdventFX {
         st.volleyCount = Math.max(1, firedCount);
         st.schoolMask = schoolMask != 0 ? schoolMask : st.schoolMask;
         var local = Minecraft.getInstance().player;
-        if (local != null && local.getId() == entityId && st.usurper) {
-            UsurperStaffItemRenderer.triggerCastPulse(1.0F);
+        if (local != null && local.getId() == entityId) {
+            if (st.usurper) UsurperStaffItemRenderer.triggerCastPulse(1.0F);
+            else OmniforgeStaffItemRenderer.triggerCastPulse(1.0F);
         }
     }
 

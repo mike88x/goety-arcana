@@ -758,7 +758,7 @@ public final class DreamArenaSkyFX {
         String path = loc.getPath();
         if (GoetyArcanaMod.MOD_ID.equals(ns) && path.startsWith("omniforge_bgm")) return;
         boolean isMusicChannel = sound.getSource() == SoundSource.MUSIC || sound.getSource() == SoundSource.RECORDS;
-        boolean isGoetyBossTheme = "goety".equals(ns) && (path.contains("theme") || path.contains("music") || path.contains("ost"));
+        boolean isGoetyBossTheme = "goety".equals(ns) && (path.contains("theme") || path.contains("music") || path.contains("ost") || path.contains("boss_post") || path.contains("music_disc"));
         boolean isOtherModBgm = GoetyArcanaMod.MOD_ID.equals(ns) && (path.contains("bgm") || path.contains("music") || path.contains("theme"));
         if (isMusicChannel || isGoetyBossTheme || isOtherModBgm) {
             event.setSound(null);

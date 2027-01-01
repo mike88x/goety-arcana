@@ -1,5 +1,6 @@
 {
   "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
   "textures": {
     "body": "goetyarcana:block/omniforge_star_brazier",
     "flame": "goetyarcana:block/omniforge_star_brazier_flame",

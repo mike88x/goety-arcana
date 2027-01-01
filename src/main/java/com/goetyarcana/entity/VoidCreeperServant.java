@@ -486,6 +486,7 @@ public class VoidCreeperServant extends com.Polarice3.Goety.common.entities.ally
 
     /** 活下来的目标：普通怪压到 1 血上限，精英 / BOSS 记一层「下次爆炸加成」。 */
     private void applyCurse(LivingEntity victim, int now) {
+        if (victim instanceof com.goetyarcana.entity.OmniforgeRevenantEntity) return;
         this.debug("curse " + victim.getType() + " elite=" + VoidBlastTags.isEliteOrBoss(victim));
         MobEffectInstance existing = victim.getEffect(ModEffects.VOID_BLAST_CURSE.get());
         if (existing != null) {

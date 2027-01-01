@@ -30,6 +30,7 @@ public final class VoidBlastEvents {
 
     /** 记账表里还挂着诅咒的 BOSS：效果被清掉就补回来，图标/倒计时始终在。 */
     private static void reapplyCurse(LivingEntity entity, int now) {
+        if (entity instanceof com.goetyarcana.entity.OmniforgeRevenantEntity) return;
         if (!(entity.level() instanceof net.minecraft.server.level.ServerLevel)) {
             return;
         }

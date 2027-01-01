@@ -176,6 +176,15 @@ public final class OmniforgeLootVisualsFX {
         });
     }
 
+    /** V5.5e: 触发 6.5s《万法权杖 · 僭天》专属升华演出（归一裂解，绯环重铸）。 */
+    public static void triggerStaffAscension() {
+        Minecraft mc = Minecraft.getInstance();
+        mc.execute(() -> {
+            ascensionMode = 3;
+            ascensionAge = 0;
+        });
+    }
+
     /** V5.3: 触发 28t「十一御侍」实景半透明法相闪现（攻击光束或拦截星盾）。 */
     public static void triggerLawRetainerPhantom(double x, double y, double z, int school,
                                                  double tx, double ty, double tz, boolean intercept) {
@@ -463,6 +472,7 @@ public final class OmniforgeLootVisualsFX {
             switch (ascensionMode) {
                 case 1 -> renderCoronationCutscene(gg, mc.font, sw, sh, tTick);
                 case 2 -> renderFinalEdictCutscene(gg, mc.font, sw, sh, tTick);
+                case 3 -> renderStaffCutscene(gg, mc.font, sw, sh, tTick);
                 default -> renderUsurperCutscene(gg, mc.font, sw, sh, tTick);
             }
         }
@@ -709,6 +719,71 @@ public final class OmniforgeLootVisualsFX {
         drawCutsceneLines(gg, font, cx, cy, tTick, globalFade,
                 "omniforge.goetyarcana.final_edict.line1", "「祂赐你宣读律法的权柄。」", 0xF4E2A8,
                 "omniforge.goetyarcana.final_edict.line2", "「谁准你改写它了？」", 0xFF3E56, 0xFF4258);
+        gg.flush();
+    }
+
+    /** V5.5e:《万法权杖 · 僭天》6.5s 专属升华演出（归一权杖裂解，双层绯红神环重铸为僭天）。 */
+    private static void renderStaffCutscene(GuiGraphics gg, Font font, int sw, int sh, float tTick) {
+        int cx = sw / 2, cy = sh / 2 - 14;
+        float globalFade = tTick < 10.0F ? tTick / 10.0F
+                : (tTick > 114.0F ? Mth.clamp((ASCENSION_DURATION - tTick) / 16.0F, 0.0F, 1.0F) : 1.0F);
+        gg.fillGradient(0, 0, sw, sh, ((int) (136.0F * globalFade) << 24) | 0x0C0616, ((int) (172.0F * globalFade) << 24) | 0x1E0816);
+
+        PoseStack ps = gg.pose();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+
+        if (tTick < 66.0F) {
+            float crackT = Mth.clamp(tTick / 32.0F, 0.0F, 1.0F);
+            float shake = crackT * (tTick < 32.0F ? 2.4F : 4.2F);
+            float ox = Mth.sin(tTick * 2.2F) * shake;
+            float oy = Mth.cos(tTick * 2.8F) * shake * 0.7F;
+            int frame = ((int) (tTick * 0.5F)) & 7;
+            RenderSystem.setShaderColor(1.0F, 1.0F - crackT * 0.20F, 1.0F - crackT * 0.30F, globalFade);
+            ps.pushPose();
+            ps.translate(cx + ox, cy + oy, 0.0F);
+            float sc = (1.0F + crackT * 0.14F) * 2.0F;
+            ps.scale(sc, sc, 1.0F);
+            drawAscensionIcon(gg, 6, frame);
+            ps.popPose();
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+
+            float[] crackAngles = {0.32F, 1.28F, 2.35F, 3.45F, 4.48F, 5.52F};
+            for (int ci = 0; ci < crackAngles.length; ci++) {
+                float local = Mth.clamp((crackT - ci * 0.08F) / 0.60F, 0.0F, 1.0F);
+                if (local <= 0.0F) continue;
+                int oa = (int) (Mth.clamp(local * 1.15F, 0.0F, 1.0F) * 215.0F * globalFade);
+                int wa = (int) (Mth.clamp(local * 1.10F, 0.0F, 1.0F) * 245.0F * globalFade);
+                drawJaggedCrack(gg, cx + ox, cy + oy, crackAngles[ci], 10.0F + (34.0F + (ci % 2) * 12.0F) * local,
+                        ci * 1.9F, (oa << 24) | 0xFF3355, (wa << 24) | 0xFFEBC8);
+            }
+        }
+        drawSpiralStreams(gg, cx, cy, tTick, globalFade);
+        if (tTick >= 66.0F) {
+            float revealT = Mth.clamp((tTick - 66.0F) / 22.0F, 0.0F, 1.0F);
+            float haloSc = 1.15F + 0.22F * Mth.sin(tTick * 0.08F);
+            RenderSystem.setShaderColor(1.0F, 0.34F, 0.48F, 0.80F * globalFade * revealT);
+            ps.pushPose(); ps.translate(cx, cy, 0.0F); ps.mulPose(Axis.ZP.rotationDegrees(tTick * 0.9F)); ps.scale(haloSc * 2.1F, haloSc * 2.1F, 1.0F);
+            gg.blit(CORONATION_HALO_TEX, -32, -32, 64.0F, 0.0F, 64, 64, 128, 128); ps.popPose();
+            RenderSystem.setShaderColor(1.0F, 0.84F, 0.50F, 0.72F * globalFade * revealT);
+            ps.pushPose(); ps.translate(cx, cy, 0.0F); ps.mulPose(Axis.ZP.rotationDegrees(-tTick * 1.35F)); ps.scale(haloSc * 1.68F, haloSc * 1.68F, 1.0F);
+            gg.blit(CORONATION_HALO_TEX, -32, -32, 0.0F, 0.0F, 64, 64, 128, 128); ps.popPose();
+
+            int frame = ((int) (tTick * 0.5F)) & 7;
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, globalFade * revealT);
+            ps.pushPose(); ps.translate(cx, cy, 0.0F);
+            float sc = Mth.lerp(revealT, 0.65F, 1.18F) * 2.0F;
+            ps.scale(sc, sc, 1.0F);
+            drawAscensionIcon(gg, 7, frame); ps.popPose();
+        }
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        if (tTick >= 64.0F && tTick <= 76.0F) {
+            int fa = (int) (Mth.clamp(1.0F - Math.abs(tTick - 68.0F) / 8.0F, 0.0F, 1.0F) * 195.0F);
+            gg.fillGradient(0, 0, sw, sh, (fa << 24) | 0xFFE8EC, (fa << 24) | 0xFFE6C8);
+        }
+        drawCutsceneLines(gg, font, cx, cy, tTick, globalFade,
+                "omniforge.goetyarcana.staff_ascend.line1", "「祂曾执掌万法。」", 0xF4E4B4,
+                "omniforge.goetyarcana.staff_ascend.line2", "「而今，祂执杖侍立于你身后。」", 0xFF7A94, 0xE8C87A);
         gg.flush();
     }
 

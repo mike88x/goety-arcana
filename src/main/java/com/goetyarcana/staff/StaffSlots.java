@@ -24,20 +24,16 @@ public final class StaffSlots {
 
     static int category(ItemStack focus) {
         ISpell spell = spell(focus);
-        if (spell == null || spell instanceof ITouchSpell) return SOLO;
+        if (spell == null) return SOLO;
         String name = spell.getClass().getSimpleName();
-        String pkg = spell.getClass().getPackageName();
-        if (pkg.equals("com.goetyarcana.spell")) {
-            if (spell instanceof OmniforgeEdictSpell || spell instanceof com.goetyarcana.spell.ResonantShriekSpell) return CHANNEL;
-            if (name.equals("VoidRuptureSpell")) return SUMMON;
-            return INSTANT;
-        }
-        String root = "com.Polarice3.Goety.common.magic.spells";
-        if (!(pkg.equals(root) || pkg.startsWith(root + ".")) || SOLO_ONLY.contains(name)) return SOLO;
-        if (spell instanceof IBlockSpell) return SOLO;
+        if (spell instanceof ITouchSpell || spell instanceof IBlockSpell || SOLO_ONLY.contains(name)) return SOLO;
         if (spell instanceof IChargingSpell) return CHANNEL;
+        if (spell instanceof OmniforgeEdictSpell
+                || spell instanceof com.goetyarcana.spell.FinalEdictSpell
+                || spell instanceof com.goetyarcana.spell.ResonantShriekSpell) return CHANNEL;
         if (MOVEMENT.contains(name)) return MOVE;
-        return spell instanceof ISummonSpell ? SUMMON : INSTANT;
+        if (spell instanceof ISummonSpell || name.equals("VoidRuptureSpell")) return SUMMON;
+        return INSTANT;
     }
 
     static int primary(ItemStack staff) {
@@ -67,14 +63,21 @@ public final class StaffSlots {
     static void save(ItemStack staff, ItemStack[] slots, int primary) {
         var list = new ListTag();
         int[] cats = new int[COUNT];
+        if (primary < 0 || primary >= COUNT) primary = 0;
+        if (slots[primary].isEmpty()) {
+            for (int i = 0; i < COUNT; i++) if (!slots[i].isEmpty()) {
+                primary = i;
+                break;
+            }
+        }
         for (int i = 0; i < COUNT; i++) {
-            if (slots[i].isEmpty()) continue;
+            if (i == primary || slots[i].isEmpty()) continue;
             var entry = slots[i].save(new CompoundTag());
             entry.putByte("Slot", (byte)i);
             list.add(entry);
             cats[i] = category(slots[i]);
-            if (slots[primary].isEmpty()) primary = i;
         }
+        cats[primary] = category(slots[primary]);
         CompoundTag tag = staff.getOrCreateTag();
         tag.put("OmniforgeSlots", list);
         tag.putInt("PrimarySlot", primary);
@@ -92,18 +95,22 @@ public final class StaffSlots {
         SoulUsingItemHandler.get(staff).setStackInSlot(0, slots[primary].copy());
     }
 
-    public static void ascend(net.minecraft.server.level.ServerPlayer p) {
+    public static boolean ascend(net.minecraft.server.level.ServerPlayer p) {
         for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
             var old = p.getInventory().getItem(i);
             if (!old.is(com.goetyarcana.registry.ModItems.OMNIFORGE_STAFF.get())) continue;
             var nbt = old.save(new CompoundTag());
             nbt.putString("id", "goetyarcana:usurper_staff");
             var upgraded = ItemStack.of(nbt);
-            save(upgraded, read(old), primary(old));
+            int primary = primary(old);
+            var slots = read(old);
+            var preserved = StaffCast.originalFocus(p, old);
+            if (!preserved.isEmpty()) slots[primary] = preserved;
+            save(upgraded, slots, primary);
             p.getInventory().setItem(i, upgraded);
             p.getInventory().setChanged();
-            p.sendSystemMessage(net.minecraft.network.chat.Component.translatable("message.goetyarcana.staff.ascend"));
-            break;
+            return true;
         }
+        return false;
     }
 }

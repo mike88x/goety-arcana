@@ -41,7 +41,7 @@ public final class UsurperStaffItemRenderer extends BlockEntityWithoutLevelRende
     // 像素单位 (1/16 block) 杖首中心
     private static final float U = 1.0F / 16.0F;
     private static final float CX = 8.0F * U;
-    private static final float CY = 25.0F * U;
+    private static final float CY = 25.4F * U;
     private static final float CZ = 8.0F * U;
     private static final float K45 = 0.70710678F;
 
@@ -131,151 +131,203 @@ public final class UsurperStaffItemRenderer extends BlockEntityWithoutLevelRende
 
         VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(STAFF_TEX));
 
-        // 1. 静态骨架（暗曜杖身 / 双金箍 / 花萼托台 / 菱形尾配重 / 双承托爪）
-        box(ps, vc, 7.45F, 0.5F, 7.45F, 8.55F, 20.0F, 8.55F, 0, 0, 4, 8, packedLight, 1, 1, 1, 1);
-        box(ps, vc, 7.15F, 5.4F, 7.15F, 8.85F, 6.4F, 8.85F, 4, 0, 8, 4, packedLight, 1, 1, 1, 1);
-        box(ps, vc, 7.15F, 14.8F, 7.15F, 8.85F, 15.8F, 8.85F, 4, 0, 8, 4, packedLight, 1, 1, 1, 1);
-        box(ps, vc, 7.0F, 19.6F, 7.0F, 9.0F, 20.5F, 9.0F, 4, 0, 8, 4, packedLight, 1, 1, 1, 1);
-        box(ps, vc, 6.6F, 20.5F, 6.6F, 9.4F, 21.3F, 9.4F, 4, 0, 8, 4, packedLight, 1, 1, 1, 1);
-        boxRot(ps, vc, 7.35F, -0.9F, 7.35F, 8.65F, 0.4F, 8.65F, 8.0F, -0.25F, 8.0F, 'z', 45.0F,
+        // 1. V5.5e 厚实 3D 底座（粗杖身 / 双凸缘金箍 / 棱台托座 / 双交错尾锤 / 四向厚实古金托爪）
+        box(ps, vc, 7.32F, 0.5F, 7.32F, 8.68F, 19.8F, 8.68F, 0, 0, 4, 8, packedLight, 1, 1, 1, 1);
+        box(ps, vc, 6.95F, 5.2F, 6.95F, 9.05F, 6.4F, 9.05F, 4, 0, 8, 4, packedLight, 1, 1, 1, 1);
+        box(ps, vc, 7.12F, 6.4F, 7.12F, 8.88F, 6.85F, 8.88F, 4, 4, 8, 8, packedLight, 1, 1, 1, 1);
+        box(ps, vc, 6.95F, 14.5F, 6.95F, 9.05F, 15.7F, 9.05F, 4, 0, 8, 4, packedLight, 1, 1, 1, 1);
+        box(ps, vc, 7.12F, 14.05F, 7.12F, 8.88F, 14.5F, 8.88F, 4, 4, 8, 8, packedLight, 1, 1, 1, 1);
+        box(ps, vc, 6.8F, 19.4F, 6.8F, 9.2F, 20.4F, 9.2F, 4, 0, 8, 4, packedLight, 1, 1, 1, 1);
+        box(ps, vc, 6.2F, 20.4F, 6.2F, 9.8F, 21.4F, 9.8F, 4, 0, 8, 4, packedLight, 1, 1, 1, 1);
+        boxRot(ps, vc, 7.22F, -1.05F, 7.22F, 8.78F, 0.45F, 8.78F, 8.0F, -0.3F, 8.0F, 'z', 45.0F,
                 4, 4, 8, 8, packedLight, 1, 1, 1, 1);
-        boxRot(ps, vc, 6.0F, 20.7F, 7.6F, 6.7F, 22.8F, 8.4F, 6.35F, 21.2F, 8.0F, 'z', 22.5F,
+        boxRot(ps, vc, 7.3F, -0.97F, 7.3F, 8.7F, 0.37F, 8.7F, 8.0F, -0.3F, 8.0F, 'x', 45.0F,
                 4, 0, 8, 4, packedLight, 1, 1, 1, 1);
-        boxRot(ps, vc, 9.3F, 20.7F, 7.6F, 10.0F, 22.8F, 8.4F, 9.65F, 21.2F, 8.0F, 'z', -22.5F,
+        boxRot(ps, vc, 5.45F, 20.8F, 7.35F, 6.45F, 23.4F, 8.65F, 6.0F, 21.3F, 8.0F, 'z', 22.5F,
+                4, 0, 8, 4, packedLight, 1, 1, 1, 1);
+        boxRot(ps, vc, 9.55F, 20.8F, 7.35F, 10.55F, 23.4F, 8.65F, 10.0F, 21.3F, 8.0F, 'z', -22.5F,
+                4, 0, 8, 4, packedLight, 1, 1, 1, 1);
+        boxRot(ps, vc, 7.35F, 20.8F, 9.55F, 8.65F, 23.4F, 10.55F, 8.0F, 21.3F, 10.0F, 'x', 22.5F,
+                4, 0, 8, 4, packedLight, 1, 1, 1, 1);
+        boxRot(ps, vc, 7.35F, 20.8F, 5.45F, 8.65F, 23.4F, 6.45F, 8.0F, 21.3F, 6.0F, 'x', -22.5F,
                 4, 0, 8, 4, packedLight, 1, 1, 1, 1);
 
-        // 杖身 2 道绯红晶棱（自发光微脉动）
-        box(ps, vc, 7.32F, 9.2F, 7.82F, 7.52F, 12.6F, 8.18F, 8, 4, 12, 8, FULL_BRIGHT,
-                Math.min(1.0F, veinGlow), 0.78F + 0.22F * exp, 0.80F + 0.20F * exp, 1.0F);
-        box(ps, vc, 8.48F, 11.4F, 7.82F, 8.68F, 14.2F, 8.18F, 8, 4, 12, 8, FULL_BRIGHT,
-                Math.min(1.0F, veinGlow), 0.78F + 0.22F * exp, 0.80F + 0.20F * exp, 1.0F);
+        // 杖身 4 面立体绯红晶棱（自发光微脉动）
+        float vg = 0.78F + 0.22F * exp;
+        float vb = 0.80F + 0.20F * exp;
+        float vr = Math.min(1.0F, veinGlow);
+        box(ps, vc, 7.14F, 9.0F, 7.80F, 7.34F, 12.6F, 8.20F, 8, 4, 12, 8, FULL_BRIGHT, vr, vg, vb, 1.0F);
+        box(ps, vc, 8.66F, 11.2F, 7.80F, 8.86F, 14.2F, 8.20F, 8, 4, 12, 8, FULL_BRIGHT, vr, vg, vb, 1.0F);
+        box(ps, vc, 7.80F, 8.6F, 8.66F, 8.20F, 11.8F, 8.86F, 8, 4, 12, 8, FULL_BRIGHT, vr, vg, vb, 1.0F);
+        box(ps, vc, 7.80F, 10.6F, 7.14F, 8.20F, 13.8F, 7.34F, 8, 4, 12, 8, FULL_BRIGHT, vr, vg, vb, 1.0F);
 
-        // 2. 尾端 3 节破碎律法锁链（轻摆，展开时振幅加大）
+        // 2. 尾端 3 节加厚破碎律法锁链（轻摆，展开时振幅加大）
         float sway = (float) Math.sin(timeSec * 2.4F) * (4.0F + 8.0F * exp);
         ps.pushPose();
         ps.translate(8.0F * U, -0.8F * U, 8.0F * U);
         ps.mulPose(Axis.ZP.rotationDegrees(sway));
         ps.translate(-8.0F * U, 0.8F * U, -8.0F * U);
-        box(ps, vc, 7.55F, -2.5F, 7.7F, 8.45F, -1.0F, 8.3F, 12, 4, 16, 8, packedLight, 1, 1, 1, 1);
-        boxRot(ps, vc, 7.68F, -4.2F, 7.52F, 8.32F, -2.6F, 8.48F, 8.0F, -3.4F, 8.0F, 'z', 22.5F,
+        box(ps, vc, 7.42F, -2.7F, 7.62F, 8.58F, -1.0F, 8.38F, 12, 4, 16, 8, packedLight, 1, 1, 1, 1);
+        boxRot(ps, vc, 7.62F, -4.5F, 7.42F, 8.38F, -2.8F, 8.58F, 8.0F, -3.65F, 8.0F, 'z', 22.5F,
                 12, 4, 16, 8, packedLight, 1, 1, 1, 1);
-        boxRot(ps, vc, 7.55F, -5.8F, 7.7F, 8.45F, -4.3F, 8.3F, 8.0F, -5.05F, 8.0F, 'z', -22.5F,
+        boxRot(ps, vc, 7.42F, -6.2F, 7.62F, 8.58F, -4.5F, 8.38F, 8.0F, -5.35F, 8.0F, 'z', -22.5F,
                 12, 4, 16, 8, packedLight, 1, 1, 1, 1);
         ps.popPose();
 
         // 3. 杖冠至核心固定下轴导能丝
-        box(ps, vc, 7.88F, 21.3F, 7.88F, 8.12F, 24.15F, 8.12F, 8, 4, 12, 8, FULL_BRIGHT,
+        box(ps, vc, 7.86F, 21.4F, 7.86F, 8.14F, 24.3F, 8.14F, 8, 4, 12, 8, FULL_BRIGHT,
                 1.0F, 0.88F + 0.12F * exp, 0.88F + 0.12F * exp, 1.0F);
 
         // 4. 展开态杖首背后双层反向旋转微型绯红神环投影（平时完全隐藏保持克制）
         if (exp > 0.05F) {
             VertexConsumer vcHalo = buf.getBuffer(RenderType.entityTranslucent(HALO_TEX));
-            float hHalf = (0.18F + 0.24F * exp);
+            float hHalf = (0.20F + 0.25F * exp);
             ps.pushPose();
-            ps.translate(CX, CY, CZ - 0.045F);
+            ps.translate(CX, CY, CZ - 0.05F);
             ps.mulPose(Axis.ZP.rotationDegrees(-orb * 2.1F));
             drawQuad(ps, vcHalo, hHalf, 1.0F, 0.36F, 0.50F, exp * 0.78F);
             ps.popPose();
             ps.pushPose();
-            ps.translate(CX, CY, CZ - 0.065F);
+            ps.translate(CX, CY, CZ - 0.07F);
             ps.mulPose(Axis.ZP.rotationDegrees(orb * 2.8F));
             drawQuad(ps, vcHalo, hHalf * 0.72F, 1.0F, 0.80F, 0.48F, exp * 0.65F);
             vc = buf.getBuffer(RenderType.entityTranslucent(STAFF_TEX));
             ps.popPose();
         }
 
-        // 5. 三组破碎外环 + 同步拘束光丝（绕杖首中心 Y 轴立体缓慢公转，展开时径向外扩 + 倾角张开）
+        // 5. 三组 X/Y/Z 三维错层加厚破碎外环 + 同步拘束光丝（绕三维斜轴立体公转）
         float floatY = (float) Math.sin(timeSec * 1.9F) * (0.18F + 0.16F * exp);
         ps.pushPose();
         ps.translate(CX, CY + floatY * U, CZ);
         ps.mulPose(Axis.YP.rotationDegrees(orb));
-        ps.mulPose(Axis.ZP.rotationDegrees((float) Math.sin(timeSec * 1.1F) * 5.0F));
+        ps.mulPose(Axis.XP.rotationDegrees(10.0F + (float) Math.sin(timeSec * 1.1F) * 6.0F));
+        ps.mulPose(Axis.ZP.rotationDegrees((float) Math.cos(timeSec * 0.9F) * 6.0F));
         ps.translate(-CX, -CY, -CZ);
 
-        // 组1：SW+W
-        drawArcGroup(ps, vc, -0.42F - 1.28F * exp, -0.18F - 0.68F * exp, -14.0F * exp,
+        drawArcGroup(ps, vc, -0.46F - 1.26F * exp, 0.04F + 0.16F * exp, 0.45F + 0.55F * exp, -10.0F * exp,
                 new String[]{"SW", "W"}, exp, packedLight);
-        // 组2：N+NE
-        drawArcGroup(ps, vc, 0.22F + 0.68F * exp, 0.42F + 1.28F * exp, 12.0F * exp,
+        drawArcGroup(ps, vc, 0.24F + 0.68F * exp, 0.46F + 1.24F * exp, -0.45F - 0.55F * exp, 10.0F * exp,
                 new String[]{"N", "NE"}, exp, packedLight);
-        // 组3：SE+E
-        drawArcGroup(ps, vc, 0.42F + 1.28F * exp, -0.22F - 0.68F * exp, -12.0F * exp,
+        drawArcGroup(ps, vc, 0.46F + 1.26F * exp, -0.10F - 0.28F * exp, 0.38F + 0.50F * exp, -10.0F * exp,
                 new String[]{"SE", "E"}, exp, packedLight);
 
-        // 随外环同步旋转与拉伸的三道拘束能量光丝
-        float linkLen1 = 2.95F + 1.25F * exp;
-        box(ps, vc, 7.30F - linkLen1, 24.78F, 7.90F, 7.30F, 24.98F, 8.10F, 8, 4, 12, 8, FULL_BRIGHT,
-                1.0F, 0.72F + 0.28F * exp, 0.76F + 0.24F * exp, 0.92F);
-        boxRot(ps, vc, 8.02F, 26.50F, 7.90F, 10.98F + 1.25F * exp, 26.70F, 8.10F, 9.5F, 26.6F, 8.0F, 'z', 45.0F,
+        // 三道拘束光丝精准咬合各自三维错层残弧（同源 dx/dy/dz）
+        float lk1 = 2.95F + 1.26F * exp;
+        box(ps, vc, 7.05F - lk1, 25.32F + 0.16F * exp, 8.32F + 0.55F * exp, 7.05F, 25.56F + 0.16F * exp, 8.56F + 0.55F * exp,
                 8, 4, 12, 8, FULL_BRIGHT, 1.0F, 0.72F + 0.28F * exp, 0.76F + 0.24F * exp, 0.92F);
-        boxRot(ps, vc, 8.10F, 23.40F, 7.90F, 11.10F + 1.25F * exp, 23.60F, 8.10F, 9.6F, 23.5F, 8.0F, 'z', -45.0F,
+        boxRot(ps, vc, 8.35F, 27.32F + 0.55F * exp, 7.43F - 0.55F * exp, 11.45F + 1.18F * exp, 27.56F + 0.55F * exp, 7.67F - 0.55F * exp,
+                9.9F, 27.44F + 0.55F * exp, 7.55F - 0.55F * exp, 'z', 45.0F,
+                8, 4, 12, 8, FULL_BRIGHT, 1.0F, 0.72F + 0.28F * exp, 0.76F + 0.24F * exp, 0.92F);
+        boxRot(ps, vc, 8.25F, 23.80F - 0.18F * exp, 8.26F + 0.50F * exp, 11.45F + 1.18F * exp, 24.04F - 0.18F * exp, 8.50F + 0.50F * exp,
+                9.85F, 23.92F - 0.18F * exp, 8.38F + 0.50F * exp, 'z', -45.0F,
                 8, 4, 12, 8, FULL_BRIGHT, 1.0F, 0.72F + 0.28F * exp, 0.76F + 0.24F * exp, 0.92F);
         ps.popPose();
 
-        // 6. 两枚断口微晶碎屑（反向公转 + 随展开外扩）
+        // 6. 2 组正交跨 Z 轴破碎猩红内残弧（YZ 平面，反向立体公转并随展开外扩）
+        ps.pushPose();
+        ps.translate(CX, CY + floatY * U, CZ);
+        ps.mulPose(Axis.YP.rotationDegrees(-orb * 1.45F));
+        ps.mulPose(Axis.XP.rotationDegrees(-12.0F - 10.0F * exp));
+        ps.translate(-CX, -CY, -CZ);
+        drawArcGroupYZ(ps, vc, 0.26F + 0.65F * exp, 0.36F + 0.78F * exp, new String[]{"F", "NF"}, exp);
+        drawArcGroupYZ(ps, vc, -0.24F - 0.65F * exp, -0.36F - 0.78F * exp, new String[]{"B", "SB"}, exp);
+        ps.popPose();
+
+        // 7. 两枚前后错位断口微晶碎屑（反向公转 + 随展开外扩）
         ps.pushPose();
         ps.translate(CX, CY, CZ);
         ps.mulPose(Axis.YP.rotationDegrees(-orb * 1.35F));
         ps.translate(-CX, -CY, -CZ);
         float sh = 0.85F * exp;
-        boxRot(ps, vc, 4.55F - sh, 28.05F + sh, 7.75F, 5.15F - sh, 28.65F + sh, 8.25F,
-                4.85F - sh, 28.35F + sh, 8.0F, 'z', 45.0F, 12, 0, 16, 4, FULL_BRIGHT, 1, 1, 1, 1);
-        boxRot(ps, vc, 11.45F + sh, 26.85F + sh * 0.5F, 7.75F, 12.0F + sh, 27.4F + sh * 0.5F, 8.25F,
-                11.72F + sh, 27.12F + sh * 0.5F, 8.0F, 'z', 45.0F, 12, 0, 16, 4, FULL_BRIGHT, 1, 1, 1, 1);
+        boxRot(ps, vc, 4.35F - sh, 28.45F + sh, 9.15F, 5.05F - sh, 29.15F + sh, 9.85F,
+                4.7F - sh, 28.8F + sh, 9.5F, 'z', 45.0F, 12, 0, 16, 4, FULL_BRIGHT, 1, 1, 1, 1);
+        boxRot(ps, vc, 11.55F + sh, 27.25F + sh * 0.5F, 6.25F, 12.2F + sh, 27.9F + sh * 0.5F, 6.9F,
+                11.88F + sh, 27.58F + sh * 0.5F, 6.58F, 'z', 45.0F, 12, 0, 16, 4, FULL_BRIGHT, 1, 1, 1, 1);
         ps.popPose();
 
-        // 7. 中央双层交错八面体猩红核心（周期脉动 + 展开炽亮膨胀至 1.38×）
+        // 8. 中央放大三层交错八面体猩红核心（周期脉动 + 展开炽亮膨胀至 1.38×）
         ps.pushPose();
-        ps.translate(CX, CY, CZ);
+        ps.translate(CX, CY + floatY * U, CZ);
         ps.scale(coreScale, coreScale, coreScale);
         ps.mulPose(Axis.YP.rotationDegrees(timeSec * (36.0F + 130.0F * exp)));
         ps.mulPose(Axis.ZP.rotationDegrees(timeSec * (22.0F + 90.0F * exp)));
         ps.translate(-CX, -CY, -CZ);
         float crG = 0.84F + 0.16F * exp;
         float crB = 0.84F + 0.16F * exp;
-        boxRot(ps, vc, 7.32F, 24.32F, 7.32F, 8.68F, 25.68F, 8.68F, 8.0F, 25.0F, 8.0F, 'y', 45.0F,
+        float ch = 1.05F;
+        boxRot(ps, vc, 8.0F - ch, 25.4F - ch, 8.0F - ch, 8.0F + ch, 25.4F + ch, 8.0F + ch, 8.0F, 25.4F, 8.0F, 'y', 45.0F,
                 12, 0, 16, 4, FULL_BRIGHT, 1.0F, crG, crB, 1.0F);
-        boxRot(ps, vc, 7.37F, 24.37F, 7.37F, 8.63F, 25.63F, 8.63F, 8.0F, 25.0F, 8.0F, 'z', 45.0F,
+        float ch2 = ch * 0.93F;
+        boxRot(ps, vc, 8.0F - ch2, 25.4F - ch2, 8.0F - ch2, 8.0F + ch2, 25.4F + ch2, 8.0F + ch2, 8.0F, 25.4F, 8.0F, 'z', 45.0F,
+                12, 0, 16, 4, FULL_BRIGHT, 1.0F, crG, crB, 1.0F);
+        float ch3 = ch * 0.86F;
+        boxRot(ps, vc, 8.0F - ch3, 25.4F - ch3, 8.0F - ch3, 8.0F + ch3, 25.4F + ch3, 8.0F + ch3, 8.0F, 25.4F, 8.0F, 'x', 45.0F,
                 12, 0, 16, 4, FULL_BRIGHT, 1.0F, crG, crB, 1.0F);
         ps.popPose();
     }
 
-    private static void drawArcGroup(PoseStack ps, VertexConsumer vc, float dx, float dy,
+    private static void drawArcGroup(PoseStack ps, VertexConsumer vc, float dx, float dy, float dz,
                                      float tiltX, String[] sectors, float exp, int light) {
         ps.pushPose();
         ps.translate(CX, CY, CZ);
         ps.mulPose(Axis.XP.rotationDegrees(tiltX));
         ps.translate(-CX, -CY, -CZ);
-        float segLen = 2.95F, w = 0.52F, d = 0.58F, r = 3.5F;
-        float cx0 = 8.0F + dx, cy0 = 25.0F + dy;
+        float segLen = 3.20F, w = 0.66F, d = 0.98F, r = 3.85F;
+        float cx0 = 8.0F + dx, cy0 = 25.4F + dy, cz0 = 8.0F + dz;
         float hl = segLen * 0.5F, hw = w * 0.5F, hd = d * 0.5F;
         float tintR = 1.0F, tintG = 0.96F + 0.04F * exp, tintB = 0.96F + 0.04F * exp;
         for (String sec : sectors) {
             switch (sec) {
-                case "N" -> box(ps, vc, cx0 - hl, cy0 + r - hw, 8 - hd, cx0 + hl, cy0 + r + hw, 8 + hd,
+                case "N" -> box(ps, vc, cx0 - hl, cy0 + r - hw, cz0 - hd, cx0 + hl, cy0 + r + hw, cz0 + hd,
                         8, 0, 12, 4, light, tintR, tintG, tintB, 1.0F);
-                case "W" -> box(ps, vc, cx0 - r - hw, cy0 - hl, 8 - hd, cx0 - r + hw, cy0 + hl, 8 + hd,
+                case "W" -> box(ps, vc, cx0 - r - hw, cy0 - hl, cz0 - hd, cx0 - r + hw, cy0 + hl, cz0 + hd,
                         8, 0, 12, 4, light, tintR, tintG, tintB, 1.0F);
-                case "E" -> box(ps, vc, cx0 + r - hw, cy0 - hl, 8 - hd, cx0 + r + hw, cy0 + hl, 8 + hd,
+                case "E" -> box(ps, vc, cx0 + r - hw, cy0 - hl, cz0 - hd, cx0 + r + hw, cy0 + hl, cz0 + hd,
                         8, 0, 12, 4, light, tintR, tintG, tintB, 1.0F);
                 case "SW" -> {
                     float px = cx0 - r * K45, py = cy0 - r * K45;
-                    boxRot(ps, vc, px - hl, py - hw, 8 - hd, px + hl, py + hw, 8 + hd, px, py, 8, 'z', -45.0F,
+                    boxRot(ps, vc, px - hl, py - hw, cz0 - hd, px + hl, py + hw, cz0 + hd, px, py, cz0, 'z', -45.0F,
                             8, 0, 12, 4, light, tintR, tintG, tintB, 1.0F);
                 }
                 case "NE" -> {
                     float px = cx0 + r * K45, py = cy0 + r * K45;
-                    boxRot(ps, vc, px - hl, py - hw, 8 - hd, px + hl, py + hw, 8 + hd, px, py, 8, 'z', -45.0F,
+                    boxRot(ps, vc, px - hl, py - hw, cz0 - hd, px + hl, py + hw, cz0 + hd, px, py, cz0, 'z', -45.0F,
                             8, 0, 12, 4, light, tintR, tintG, tintB, 1.0F);
                 }
                 case "SE" -> {
                     float px = cx0 + r * K45, py = cy0 - r * K45;
-                    boxRot(ps, vc, px - hl, py - hw, 8 - hd, px + hl, py + hw, 8 + hd, px, py, 8, 'z', 45.0F,
+                    boxRot(ps, vc, px - hl, py - hw, cz0 - hd, px + hl, py + hw, cz0 + hd, px, py, cz0, 'z', 45.0F,
                             8, 0, 12, 4, light, tintR, tintG, tintB, 1.0F);
                 }
             }
         }
         ps.popPose();
+    }
+
+    private static void drawArcGroupYZ(PoseStack ps, VertexConsumer vc, float dy, float dz,
+                                       String[] sectors, float exp) {
+        float segLen = 2.45F, w = 0.50F, d = 0.68F, r = 2.85F;
+        float cy0 = 25.4F + dy, cz0 = 8.0F + dz;
+        float hl = segLen * 0.5F, hw = w * 0.5F, hd = d * 0.5F;
+        float cg = 0.86F + 0.14F * exp, cb = 0.88F + 0.12F * exp;
+        for (String sec : sectors) {
+            switch (sec) {
+                case "F" -> box(ps, vc, 8 - hd, cy0 - hl, cz0 + r - hw, 8 + hd, cy0 + hl, cz0 + r + hw,
+                        12, 4, 16, 8, FULL_BRIGHT, 1.0F, cg, cb, 1.0F);
+                case "B" -> box(ps, vc, 8 - hd, cy0 - hl, cz0 - r - hw, 8 + hd, cy0 + hl, cz0 - r + hw,
+                        12, 4, 16, 8, FULL_BRIGHT, 1.0F, cg, cb, 1.0F);
+                case "NF" -> {
+                    float py = cy0 + r * K45, pz = cz0 + r * K45;
+                    boxRot(ps, vc, 8 - hd, py - hw, pz - hl, 8 + hd, py + hw, pz + hl, 8, py, pz, 'x', -45.0F,
+                            12, 4, 16, 8, FULL_BRIGHT, 1.0F, cg, cb, 1.0F);
+                }
+                case "SB" -> {
+                    float py = cy0 - r * K45, pz = cz0 - r * K45;
+                    boxRot(ps, vc, 8 - hd, py - hw, pz - hl, 8 + hd, py + hw, pz + hl, 8, py, pz, 'x', -45.0F,
+                            12, 4, 16, 8, FULL_BRIGHT, 1.0F, cg, cb, 1.0F);
+                }
+            }
+        }
     }
 
     private static void boxRot(PoseStack ps, VertexConsumer vc,

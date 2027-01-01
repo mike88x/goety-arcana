@@ -23,6 +23,8 @@ public final class VoidBlastCurseTracker {
     }
 
     public static void mark(LivingEntity entity, int currentTick, int durationTicks, float bonus) {
+        // The Omniforge Revenant is immune to mob effects and must never enter the curse ledger either.
+        if (entity instanceof com.goetyarcana.entity.OmniforgeRevenantEntity) return;
         EXPIRY.put(entity.getUUID(), new int[]{currentTick + durationTicks});
         BONUS.put(entity.getUUID(), bonus);
     }

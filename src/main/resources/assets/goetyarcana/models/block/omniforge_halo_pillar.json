@@ -1,5 +1,6 @@
 {
   "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
   "textures": {
     "side": "goetyarcana:block/omniforge_halo_pillar_side",
     "top": "goetyarcana:block/omniforge_halo_pillar_top",

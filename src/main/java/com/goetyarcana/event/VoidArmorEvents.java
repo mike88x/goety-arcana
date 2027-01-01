@@ -177,7 +177,7 @@ public final class VoidArmorEvents {
 
     // ---------------------------------------------------------------- 受伤：灵魂护盾（技能 3）+ 动态减伤（技能 4）
 
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    @SubscribeEvent(priority = EventPriority.LOW)
     public static void onHurt(LivingHurtEvent event) {
         if (!(event.getEntity() instanceof Player player) || player.level().isClientSide()) {
             return;

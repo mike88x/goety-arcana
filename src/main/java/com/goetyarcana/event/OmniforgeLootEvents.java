@@ -180,6 +180,7 @@ public final class OmniforgeLootEvents {
     }
 
     private static boolean channeling(ServerPlayer p) {
+        if (com.goetyarcana.staff.StaffCast.channeling(p)) return true;
         return p.isUsingItem() && p.getUseItem().getItem() instanceof IWand && !IWand.getFocus(p.getUseItem()).isEmpty();
     }
 
@@ -324,8 +325,9 @@ public final class OmniforgeLootEvents {
         return Math.min(reduced, p.getMaxHealth() * maxHitRatio.get().floatValue());
     }
 
-    @SubscribeEvent(priority=EventPriority.LOWEST)
-    public static void hurt(LivingHurtEvent e) {
+    // Must resolve before armor absorbs soul shields or void-set reductions burn the raw hit.
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void hurtSeal(LivingHurtEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         if (fatal(p)) return;
         var source = e.getSource();
@@ -350,16 +352,26 @@ public final class OmniforgeLootEvents {
         }
         float amount = e.getAmount();
         if (Float.isNaN(amount) || Float.isInfinite(amount)) amount = 0.0F;
-        float reduced = reduce(p, amount);
+        e.setAmount(reduce(p, amount));
+    }
+
+    // Lethal-hit fallback stays last, after armor and enchantment mitigation have settled.
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void hurtFallback(LivingHurtEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p) || e.isCanceled() || fatal(p)) return;
+        var source = e.getSource();
+        boolean erase = source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                || source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD);
+        if (erase && !resistErase(p)) return;
+        float amount = e.getAmount();
+        if (Float.isNaN(amount) || Float.isInfinite(amount) || amount <= 0.0F) return;
+        if (amount < p.getHealth() + p.getAbsorptionAmount()) return;
         if (erase) {
-            if (reduced >= p.getHealth() + p.getAbsorptionAmount()) {
-                e.setCanceled(true);
-                defyKill(p);
-            } else e.setAmount(reduced);
-            return;
+            e.setCanceled(true);
+            defyKill(p);
+        } else if (protect(p, source)) {
+            e.setCanceled(true);
         }
-        if (reduced >= p.getHealth() + p.getAbsorptionAmount() && protect(p, source)) e.setCanceled(true);
-        else e.setAmount(reduced);
     }
 
     @SubscribeEvent(priority=EventPriority.HIGHEST)
@@ -666,6 +678,8 @@ public final class OmniforgeLootEvents {
 
     @SubscribeEvent
     public static void duration(LivingEntityUseItemEvent.Start e) {
+        // The chained staff's holding state is only a release detector; its channel start is posted separately.
+        if (com.goetyarcana.staff.StaffCast.holdingUseStart()) return;
         if (!(e.getEntity() instanceof Player p) || !(e.getItem().getItem() instanceof IWand wand)
                 || wand.getSpell(e.getItem()) == null) return;
         boolean edict = OmniforgeEdictSpell.loaded(e.getItem());
@@ -823,10 +837,11 @@ public final class OmniforgeLootEvents {
         var pending = PENDING.remove(p);
         if (pending != null) settle(p,pending);
         var data = p.getPersistentData();
-        if (data.getInt(OmniforgeEdictSpell.CHARGE)>0 && (!p.isUsingItem() || !OmniforgeEdictSpell.loaded(p.getUseItem())))
+        ItemStack activeWand = p.isUsingItem() ? p.getUseItem() : com.goetyarcana.staff.StaffCast.channelWand(p);
+        if (data.getInt(OmniforgeEdictSpell.CHARGE)>0 && !OmniforgeEdictSpell.loaded(activeWand))
             OmniforgeEdictSpell.charge(p,0);
         boolean robe = OmniforgeGear.robe(p);
-        if (!p.isUsingItem() || !FinalEdictSpell.loaded(p.getUseItem())) FinalEdictSpell.finish(p);
+        if (!FinalEdictSpell.loaded(activeWand)) FinalEdictSpell.finish(p);
         boolean crown = OmniforgeGear.coronationRobe(p), ward = crown && channeling(p);
         long now = p.level().getGameTime();
         long iframeUntil = data.getLong(CORONATION_IFRAME);

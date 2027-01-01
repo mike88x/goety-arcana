@@ -2,8 +2,10 @@ package com.goetyarcana.staff;
 
 import com.Polarice3.Goety.api.magic.SpellType;
 import com.Polarice3.Goety.common.items.magic.DarkStaff;
+import com.goetyarcana.client.renderer.OmniforgeStaffItemRenderer;
 import com.goetyarcana.network.StaffPacket.Op;
 import net.minecraft.ChatFormatting;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.*;
@@ -12,10 +14,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 import net.minecraftforge.network.NetworkHooks;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 public class OmniforgeStaff extends DarkStaff {
@@ -28,6 +32,18 @@ public class OmniforgeStaff extends DarkStaff {
 
     @Override public List<SpellType> getSpellTypes() {
         return tier == 0 ? super.getSpellTypes() : List.of(SpellType.values());
+    }
+
+    @Override
+    public net.minecraftforge.common.capabilities.ICapabilityProvider initCapabilities(
+            ItemStack stack, @javax.annotation.Nullable CompoundTag nbt) {
+        if (tier > 0) return new ProtectedStaffCapability(stack);
+        return new com.Polarice3.Goety.common.items.capability.SoulUsingItemCapability(stack);
+    }
+
+    @Override
+    public void initializeClient(Consumer<IClientItemExtensions> consumer) {
+        if (tier == 1) consumer.accept(OmniforgeStaffItemRenderer.clientExtensions());
     }
 
     @Override public void appendHoverText(ItemStack stack, Level level, List<Component> text, TooltipFlag flags) {
@@ -105,17 +121,42 @@ public class OmniforgeStaff extends DarkStaff {
         var wand = p.getItemInHand(hand);
         if (p instanceof ServerPlayer server && StaffCast.busy(server)) return InteractionResultHolder.consume(wand);
         if (tier == 0 || StaffSlots.links(wand).length == 0) return super.use(level, p, hand);
-        if (p instanceof ServerPlayer server) StaffCast.start(server, hand, false);
+        if (p instanceof ServerPlayer server) {
+            StaffCast.start(server, hand, false);
+            if (StaffCast.busy(server)) StaffCast.holdUse(p, hand);
+        } else {
+            // The client mirrors the holding state only so its release packet can stop a channel early.
+            StaffCast.holdUse(p, hand);
+        }
         return InteractionResultHolder.consume(wand);
     }
 
+    @Override public int getUseDuration(ItemStack stack) {
+        // The chained driver owns cast timing; a long hold state only exists to observe release.
+        if (tier > 0 && StaffSlots.links(stack).length > 0) return 72000;
+        return super.getUseDuration(stack);
+    }
+
+    @Override public void onUseTick(Level level, LivingEntity living, ItemStack stack, int remaining) {
+        if (tier > 0 && StaffSlots.links(stack).length > 0) return;
+        super.onUseTick(level, living, stack, remaining);
+    }
+
     @Override public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity user) {
+        if (tier > 0 && StaffSlots.links(stack).length > 0) {
+            if (user instanceof ServerPlayer p) StaffCast.interrupted(p, stack);
+            return stack;
+        }
         var result = super.finishUsingItem(stack, level, user);
         if (user instanceof ServerPlayer p) StaffCast.completed(p, stack);
         return result;
     }
 
     @Override public void releaseUsing(ItemStack stack, Level level, LivingEntity user, int remaining) {
+        if (tier > 0 && StaffSlots.links(stack).length > 0) {
+            if (user instanceof ServerPlayer p) StaffCast.interrupted(p, stack);
+            return;
+        }
         super.releaseUsing(stack, level, user, remaining);
         if (user instanceof ServerPlayer p) StaffCast.interrupted(p, stack);
     }

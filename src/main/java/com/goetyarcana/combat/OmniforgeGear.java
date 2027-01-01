@@ -40,8 +40,9 @@ public final class OmniforgeGear {
     }
 
     public static void ascend(ServerPlayer p) {
-        com.goetyarcana.staff.StaffSlots.ascend(p);
-        if (upgrade(p, "charm", ModItems.OMNIFORGE_RESONANCE_CHARM.get(), ModItems.USURPER_SEAL.get())) {
+        if (com.goetyarcana.staff.StaffSlots.ascend(p)) {
+            announce(p, 11, "staff_ascend");
+        } else if (upgrade(p, "charm", ModItems.OMNIFORGE_RESONANCE_CHARM.get(), ModItems.USURPER_SEAL.get())) {
             announce(p, 4, "ascension");
         } else if (upgrade(p, "body", ModItems.OMNIFORGE_ROBE.get(), ModItems.CORONATION_ROBE.get())) {
             announce(p, 6, "coronation");

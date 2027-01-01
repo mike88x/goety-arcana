@@ -91,7 +91,7 @@ public final class SoulArmorEvents {
     // ---------------------------------------------------------------- 攻击
 
     /** 灵魂护盾先吃伤害（类似伤害吸收）。 */
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    @SubscribeEvent(priority = EventPriority.LOW)
     public static void onShield(LivingHurtEvent event) {
         if (!(event.getEntity() instanceof Player player) || player.level().isClientSide()) {
             return;

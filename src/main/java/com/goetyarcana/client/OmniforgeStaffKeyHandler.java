@@ -93,6 +93,15 @@ public final class OmniforgeStaffKeyHandler {
         return com.Polarice3.Goety.init.ModKeybindings.focusBag();
     }
 
+    /** Newer Goety builds expose a dedicated single-slot wand key; consume it for linked staffs when present. */
+    public static KeyMapping goetyNativeWandSlotKey() {
+        try {
+            return (KeyMapping) com.Polarice3.Goety.init.ModKeybindings.class.getMethod("wandSlot").invoke(null);
+        } catch (ReflectiveOperationException | RuntimeException absent) {
+            return null;
+        }
+    }
+
     @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT,
             bus = Mod.EventBusSubscriber.Bus.MOD)
     public static final class ModBus {
@@ -105,6 +114,15 @@ public final class OmniforgeStaffKeyHandler {
     @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT,
             bus = Mod.EventBusSubscriber.Bus.FORGE)
     public static final class ForgeBus {
+
+        /** Goety reads focusBag through raw InputEvent.Key, so consumeClick alone cannot stop its bag packet. */
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public static void onRawKey(net.minecraftforge.client.event.InputEvent.Key event) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null || heldOmniforgeStaff(mc.player).isEmpty()) return;
+            KeyMapping bag = goetyWandSlotKey();
+            if (bag != null && bag.matches(event.getKey(), event.getScanCode())) event.setCanceled(true);
+        }
 
         @SubscribeEvent(priority = EventPriority.HIGH)
         public static void onScreenOpening(ScreenEvent.Opening event) {
@@ -141,6 +159,10 @@ public final class OmniforgeStaffKeyHandler {
                 if (xKey != null && xKey.consumeClick()) {
                     bridge.onOpenVault();
                     return;
+                }
+                KeyMapping nativeSlotKey = goetyNativeWandSlotKey();
+                if (nativeSlotKey != null) while (nativeSlotKey.consumeClick()) {
+                    // Linked staffs own their eleven slots; never let Goety open its single-slot UI.
                 }
                 while (KEY_ADVENT.consumeClick()) {
                     bridge.onTriggerAdvent();

@@ -64,7 +64,7 @@ public final class OmniforgeLootClient {
         catch (ReflectiveOperationException ex) { LOG.warn("Trophy chime failed",ex); }
     }
 
-    private static final Method[] FX = new Method[11];
+    private static final Method[] FX = new Method[12];
     static {
         try {
             Class<?> fx = Class.forName(RENDER + "OmniforgeLootVisualsFX");
@@ -79,6 +79,7 @@ public final class OmniforgeLootClient {
                     double.class,double.class,double.class,boolean.class);
             FX[9] = fx.getMethod("triggerFinalEdictErase",double.class,double.class,double.class);
             FX[10] = fx.getMethod("triggerCoronationCastPulse",double.class,double.class,double.class);
+            FX[11] = fx.getMethod("triggerStaffAscension");
         } catch (ReflectiveOperationException ex) { LOG.warn("Omniforge loot visuals unavailable"); }
     }
 
@@ -111,7 +112,7 @@ public final class OmniforgeLootClient {
                 case 1 -> FX[1].invoke(null, p.x(),p.y(),p.z(),p.radius(),p.full());
                 case 2 -> FX[2].invoke(null, p.x(),p.y(),p.z());
                 case 3 -> FX[3].invoke(null, p.id());
-                case 4,6,7 -> { if (Minecraft.getInstance().player == level.getEntity(p.id())) FX[p.effect()].invoke(null); }
+                case 4,6,7,11 -> { if (Minecraft.getInstance().player == level.getEntity(p.id())) FX[p.effect()].invoke(null); }
                 case 10 -> FX[10].invoke(null,p.x(),p.y(),p.z());
             }
         } catch (ReflectiveOperationException ex) { LOG.error("Omniforge loot effect failed", ex); }

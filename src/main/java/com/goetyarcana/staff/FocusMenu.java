@@ -15,17 +15,19 @@ public final class FocusMenu extends AbstractContainerMenu {
     public static final RegistryObject<MenuType<FocusMenu>> TYPE = TYPES.register("omniforge_vault",
             () -> IForgeMenuType.create((id, inv, buf) -> new FocusMenu(id, inv, buf.readByte())));
     private final int held;
-    private final ItemStack staff;
+    private final net.minecraft.world.item.Item staffItem;
 
     public FocusMenu(int id, Inventory inv, int held) {
         super(TYPE.get(), id);
         this.held = held;
-        this.staff = inv.getItem(held);
+        this.staffItem = inv.getItem(held).getItem();
         var vault = new SimpleContainer(11);
         if (!inv.player.level().isClientSide) {
-            var contents = StaffSlots.read(staff);
+            var contents = StaffSlots.read(inv.getItem(held));
             for (int i = 0; i < 11; i++) vault.setItem(i, contents[i]);
             vault.addListener(box -> {
+                var staff = inv.getItem(held);
+                if (staff.isEmpty()) return;
                 var updated = new ItemStack[11];
                 for (int i = 0; i < 11; i++) updated[i] = box.getItem(i);
                 StaffSlots.save(staff, updated, StaffSlots.primary(staff));
@@ -48,7 +50,8 @@ public final class FocusMenu extends AbstractContainerMenu {
     }
 
     @Override public boolean stillValid(Player p) {
-        return p.isAlive() && p.getInventory().getItem(held) == staff && !staff.isEmpty();
+        var current = p.getInventory().getItem(held);
+        return p.isAlive() && !current.isEmpty() && current.getItem() == staffItem;
     }
 
     @Override public void clicked(int index, int button, ClickType type, Player p) {

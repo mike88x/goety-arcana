@@ -55,7 +55,8 @@ public class OmniforgeEdictSpell extends Spell {
     @Override public void useSpell(ServerLevel level, LivingEntity caster, ItemStack staff, int elapsed, SpellStat stats) {
         if (caster instanceof ServerPlayer p) {
             int duration = Math.max(1, p.getPersistentData().getInt(CHARGE + "_duration"));
-            charge(p, Mth.clamp(60 - (p.getUseItemRemainingTicks()-1)*60/duration, 1, 60));
+            // elapsed is useTime (duration - remaining); this matches both the native channel and the staff driver.
+            charge(p, Mth.clamp((elapsed + 1) * 60 / duration, 1, 60));
         }
     }
 
