@@ -22,11 +22,13 @@ import java.util.List;
 public class OmniforgeEdictSpell extends Spell {
     public static final String CHARGE = "goetyarcana.edict_charge";
     public static final String MARK = "goetyarcana.omniforge_edict_focus";
-    public static final class EdictDamage extends net.minecraft.world.damagesource.DamageSource {
+    public static final class EdictDamage extends OmniforgeLootEvents.FocusDamage {
         public final float raw;
-        EdictDamage(ServerPlayer p, float amount) {
+        public final boolean execution;
+        EdictDamage(ServerPlayer p, float amount, boolean execution) {
             super(p.level().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE)
-                    .getHolderOrThrow(ModDamageTypes.SOVEREIGN_TRUE), p, p);
+                    .getHolderOrThrow(ModDamageTypes.SOVEREIGN_TRUE), p);
+            this.execution = execution;
             raw = OmniforgeLootEvents.amplify(this, amount);
         }
     }
@@ -96,14 +98,13 @@ public class OmniforgeEdictSpell extends Spell {
         level.playSound(null,p.blockPosition(),ModSounds.OMNIFORGE_IMPACT_ARCANE.get(),p.getSoundSource(),1,1);
         for (var e : OmniforgeLootEvents.enemies(p, radius)) {
             boolean boss = OmniforgeLootEvents.boss(e);
-            var source = new EdictDamage(p,amount);
             if (full && !boss && e.getHealth() < e.getMaxHealth() * .25F) {
                 level.sendParticles(ParticleTypes.END_ROD,e.getX(),e.getY()+1,e.getZ(),20,.35,.6,.35,.1);
-                e.hurt(new EdictDamage(p,2*(e.getMaxHealth()+e.getAbsorptionAmount())),amount);
+                new EdictDamage(p,2*(e.getMaxHealth()+e.getAbsorptionAmount()), true).hit(e, amount);
                 continue;
             }
             // One hit for shields and per-hit caps. Restore the true half after armor mitigation.
-            e.hurt(source,amount);
+            new EdictDamage(p, amount, false).hit(e, amount);
             if (!e.isAlive()) continue;
             if (full || school == SpellType.WIND) e.knockback(full ? 1.6 : .65,p.getX()-e.getX(),p.getZ()-e.getZ());
             switch (school) {

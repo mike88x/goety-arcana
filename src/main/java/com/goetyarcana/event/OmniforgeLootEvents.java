@@ -61,9 +61,29 @@ public final class OmniforgeLootEvents {
     private static final ThreadLocal<Boolean> HALVING_GUARD = ThreadLocal.withInitial(() -> false);
     private static final Set<String> BOSSES = Set.of("apostle","vizier","minister","crone","redstone_monstrosity","ender_keeper");
     private static final Map<ServerPlayer, Pending> PENDING = new WeakHashMap<>();
-    private record PendingStrike(float rawAmount, float beforeHp, long gameTime) {}
+    private record StrikeSpec(ServerPlayer player, float ratio, boolean ignoreIframes, boolean focus) {}
+    private record PendingStrike(StrikeSpec spec, DamageSource source, float rawAmount, long gameTime) {}
     private static final Map<LivingEntity, PendingStrike> PENDING_STRIKES = new WeakHashMap<>();
     private static final Map<LivingEntity, Long> LAST_CAP_FIX = new WeakHashMap<>();
+
+    // A fresh source per focus hit isolates simultaneous law bolts on the same target.
+    public abstract static class FocusDamage extends DamageSource {
+        private float castAmount;
+        private float afterHurt = Float.POSITIVE_INFINITY;
+        private float beforeHp;
+        private float loss;
+
+        protected FocusDamage(net.minecraft.core.Holder<net.minecraft.world.damagesource.DamageType> type, ServerPlayer p) {
+            super(type, p, p);
+        }
+
+        public final boolean hit(LivingEntity target, float amount) {
+            castAmount = amount;
+            boolean accepted = target.hurt(this, amount);
+            if (accepted) loss = Math.max(0F, beforeHp - target.getHealth());
+            return accepted;
+        }
+    }
 
     public static boolean boss(Entity e) {
         if (e == null) return false;
@@ -268,11 +288,11 @@ public final class OmniforgeLootEvents {
                 return;
             }
         }
-        ServerPlayer offense = resolveUsurperAttacker(e.getSource(), target);
-        if (offense != null) {
-            if (OmniforgeConfig.USURPER_IGNORE_TARGET_IFRAMES.get()) target.invulnerableTime = 0;
-            if (target instanceof OmniforgeRevenantEntity boss
-                    && OmniforgeConfig.USURPER_BYPASS_OMNIFORGE_CAP.get()) boss.clearHardInvulnerability();
+        var offense = resolveStrikeSpec(e.getSource(), target);
+        if (offense != null && !target.isInvulnerable()) {
+            if (offense.ignoreIframes()) target.invulnerableTime = 0;
+            if (target instanceof OmniforgeRevenantEntity boss && OmniforgeGear.usurper(offense.player()))
+                boss.clearHardInvulnerability();
         }
         if (!(target instanceof ServerPlayer p) || !OmniforgeGear.usurper(p) || isUnbindFatal(p)) return;
         var source = e.getSource();
@@ -374,69 +394,92 @@ public final class OmniforgeLootEvents {
         }
     }
 
+    static float capDeficit(float raw, float actual, float ratio) {
+        return actual > 0F && raw > actual ? (raw - actual) * ratio : 0F;
+    }
+
+    private static StrikeSpec resolveStrikeSpec(DamageSource source, LivingEntity target) {
+        if (HALVING_GUARD.get() || target instanceof Player || !target.isAlive() || target.level().isClientSide
+                || target instanceof OmniforgeRevenantEntity && !OmniforgeConfig.USURPER_BYPASS_OMNIFORGE_CAP.get())
+            return null;
+        if (source.getEntity() instanceof ServerPlayer p && !FinalEdictSpell.friendly(p, target)) {
+            if (source instanceof FinalEdictSpell.LawDamage law && law.ultimate)
+                return new StrikeSpec(p, OmniforgeConfig.FINAL_EDICT_CAP_BYPASS_RATIO.get().floatValue(), true, true);
+            if (source instanceof OmniforgeEdictSpell.EdictDamage)
+                return new StrikeSpec(p, OmniforgeConfig.EDICT_CAP_BYPASS_RATIO.get().floatValue(), false, true);
+        }
+        var p = resolveUsurperAttacker(source, target);
+        return p == null ? null : new StrikeSpec(p, OmniforgeConfig.USURPER_IGNORE_DAMAGE_CAP.get() ? 1F : 0F,
+                OmniforgeConfig.USURPER_IGNORE_TARGET_IFRAMES.get(), false);
+    }
+
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void recordCapStrike(LivingHurtEvent e) {
-        if (!OmniforgeConfig.USURPER_IGNORE_DAMAGE_CAP.get()) return;
-        LivingEntity target = e.getEntity();
-        ServerPlayer p = resolveUsurperAttacker(e.getSource(), target);
-        if (p == null) {
-            PENDING_STRIKES.remove(target);
-            return;
-        }
-        float amount = e.getAmount();
-        if (amount > 0.0F && !Float.isNaN(amount) && !Float.isInfinite(amount)) {
-            PENDING_STRIKES.put(target,
-                    new PendingStrike(amount, target.getHealth(), target.level().getGameTime()));
-        }
+        var target = e.getEntity();
+        if (target.level().isClientSide || HALVING_GUARD.get()) return;
+        PENDING_STRIKES.remove(target);
+        var spec = resolveStrikeSpec(e.getSource(), target);
+        if (spec == null) return;
+        // Keep the actual cast amount separate from the low-health execution's synthetic mixed value.
+        float raw = e.getSource() instanceof FocusDamage focus ? focus.castAmount : e.getAmount();
+        if (raw > 0F && Float.isFinite(raw))
+            PENDING_STRIKES.put(target, new PendingStrike(spec, e.getSource(), raw, target.level().getGameTime()));
     }
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void raiseHurtCap(LivingHurtEvent e) {
-        if (!OmniforgeConfig.USURPER_IGNORE_DAMAGE_CAP.get()) return;
-        LivingEntity target = e.getEntity();
-        if (target instanceof ServerPlayer) return;
-        PendingStrike strike = PENDING_STRIKES.get(target);
-        if (strike == null || strike.gameTime() != target.level().getGameTime()) return;
-        if (e.getAmount() < strike.rawAmount()) e.setAmount(strike.rawAmount());
+        if (e.getEntity().level().isClientSide) return;
+        var strike = PENDING_STRIKES.get(e.getEntity());
+        if (strike == null || strike.source() != e.getSource()
+                || strike.gameTime() != e.getEntity().level().getGameTime()) return;
+        if (strike.spec().focus()) {
+            ((FocusDamage) strike.source()).afterHurt = e.getAmount();
+            return;
+        }
+        if (strike.spec().ratio() == 0) return;
+        if (e.getAmount() > 0F && e.getAmount() < strike.rawAmount()) e.setAmount(strike.rawAmount());
     }
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void settleCapStrike(LivingDamageEvent e) {
-        LivingEntity target = e.getEntity();
-        PendingStrike strike = PENDING_STRIKES.remove(target);
-        if (!OmniforgeConfig.USURPER_IGNORE_TARGET_IFRAMES.get()
-                && !OmniforgeConfig.USURPER_IGNORE_DAMAGE_CAP.get()) return;
-        ServerPlayer p = resolveUsurperAttacker(e.getSource(), target);
-        if (p == null || e.isCanceled()) return;
-        float planned = 0.0F;
-        if (OmniforgeConfig.USURPER_IGNORE_DAMAGE_CAP.get() && strike != null
-                && strike.gameTime() == target.level().getGameTime()
-                && !(target instanceof ServerPlayer) && !(target instanceof OmniforgeRevenantEntity)
-                && e.getAmount() > 0.0F) {
-            if (e.getAmount() < strike.rawAmount()) e.setAmount(strike.rawAmount());
-            planned = e.getAmount();
+        var target = e.getEntity();
+        if (target.level().isClientSide || HALVING_GUARD.get()) return;
+        var strike = PENDING_STRIKES.get(target);
+        var source = e.getSource();
+        if (strike == null || strike.source() != source) return;
+        PENDING_STRIKES.remove(target);
+        if (strike.gameTime() != target.level().getGameTime() || e.isCanceled()
+                || !(e.getAmount() > 0F) || target.isInvulnerable()) return;
+        var spec = strike.spec();
+        var p = spec.player();
+        float intended = strike.rawAmount();
+        if (!spec.focus() && spec.ratio() > 0 && !(target instanceof OmniforgeRevenantEntity)) {
+            intended = Math.max(intended, e.getAmount());
+            e.setAmount(intended);
         }
-        final float intended = planned;
-        final float beforeHp = target.getHealth();
-        final DamageSource source = e.getSource();
+        final float raw = intended;
+        float before = target.getHealth();
+        if (source instanceof FocusDamage focus) focus.beforeHp = before;
         p.server.tell(new net.minecraft.server.TickTask(p.server.getTickCount(), () -> {
-            if (OmniforgeConfig.USURPER_IGNORE_TARGET_IFRAMES.get() && target.isAlive()) {
-                target.invulnerableTime = 0;
+            if (e.isCanceled() || !(e.getAmount() > 0F) || !target.isAlive() || target.isRemoved()
+                    || target.isInvulnerable() || target.isInvulnerableTo(source)) return;
+            float actual = source instanceof FocusDamage focus ? focus.loss : before - target.getHealth();
+            if (!(actual > 0F)) return;
+            if (spec.ignoreIframes()) target.invulnerableTime = 0;
+            // Never write through the Revenant's phase floor, even with its event bypass enabled.
+            if (target instanceof OmniforgeRevenantEntity) return;
+            float deficit = capDeficit(raw, actual, spec.ratio());
+            if (!(deficit > 0.01F) || !Float.isFinite(deficit)) return;
+            if (!spec.focus()) {
+                long now = p.server.getTickCount();
+                if (LAST_CAP_FIX.getOrDefault(target, Long.MIN_VALUE) == now) return;
+                LAST_CAP_FIX.put(target, now);
             }
-            if (intended <= 0.0F || !target.isAlive() || target.isRemoved()
-                    || target instanceof OmniforgeRevenantEntity) return;
-            long now = p.server.getTickCount();
-            if (LAST_CAP_FIX.getOrDefault(target, Long.MIN_VALUE) == now) return;
-            LAST_CAP_FIX.put(target, now);
-            float actualLoss = beforeHp - target.getHealth();
-            if (actualLoss + 0.01F >= intended) return;
             HALVING_GUARD.set(true);
             try {
-                float deficit = intended - Math.max(0.0F, actualLoss);
-                float nextHp = Math.max(0.0F, target.getHealth() - deficit);
                 target.setLastHurtByPlayer(p);
-                target.setHealth(nextHp);
-                if (nextHp <= 0.0F && target.isAlive()) target.die(source);
+                target.setHealth(Math.max(0F, target.getHealth() - deficit));
+                if (target.getHealth() <= 0F && !target.isRemoved()) target.die(source);
             } finally {
                 HALVING_GUARD.remove();
             }
@@ -672,8 +715,11 @@ public final class OmniforgeLootEvents {
 
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void mixed(LivingDamageEvent e) {
-        if (e.getSource() instanceof OmniforgeEdictSpell.EdictDamage edict)
-            e.setAmount((e.getAmount()+edict.raw)*.5F);
+        if (e.getSource() instanceof OmniforgeEdictSpell.EdictDamage edict && e.getAmount() > 0F) {
+            // Mix against the post-Hurt amount so early caps are not bypassed a second time.
+            float base = edict.execution ? edict.raw : Math.min(edict.raw, ((FocusDamage) edict).afterHurt);
+            e.setAmount((e.getAmount() + base) * .5F);
+        }
     }
 
     @SubscribeEvent

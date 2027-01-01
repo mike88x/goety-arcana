@@ -12,7 +12,6 @@ import com.goetyarcana.registry.ModItems;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.*;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
@@ -119,11 +118,11 @@ public final class FinalEdictSpell extends OmniforgeEdictSpell {
         if (caster instanceof ServerPlayer p) finish(p);
     }
 
-    public static final class LawDamage extends DamageSource {
+    public static final class LawDamage extends OmniforgeLootEvents.FocusDamage {
         public final int law;
         public final boolean ultimate;
         LawDamage(ServerPlayer p,int law,boolean ultimate) {
-            super(p.damageSources().indirectMagic(p,p).typeHolder(),p,p);
+            super(p.damageSources().indirectMagic(p,p).typeHolder(),p);
             this.law=law;
             this.ultimate=ultimate;
         }
@@ -131,7 +130,7 @@ public final class FinalEdictSpell extends OmniforgeEdictSpell {
 
     public static void hit(ServerPlayer p, LivingEntity e, int law, boolean ultimate) {
         if (!e.isAlive() || friendly(p,e)) return;
-        if (!e.hurt(new LawDamage(p,law,ultimate),8+p.getRandom().nextInt(7)) || !e.isAlive()) return;
+        if (!new LawDamage(p,law,ultimate).hit(e,8+p.getRandom().nextInt(7)) || !e.isAlive()) return;
         switch (OmniforgeLaws.school(law)) {
             case NECROMANCY -> SEHelper.increaseSouls(p,1);
             case NETHER -> e.setSecondsOnFire(2);

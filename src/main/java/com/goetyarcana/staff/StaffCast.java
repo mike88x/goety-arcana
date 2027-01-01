@@ -43,7 +43,7 @@ public final class StaffCast {
     private final boolean advent;
     private final int original;
     private final int slotIndex;
-    private final ItemStack originalFocus;
+    private ItemStack originalFocus;
     private final LivingEntity target;
     private final List<Integer> order = new ArrayList<>();
     private int mask, cursor, wait, projectiles, summons, category;
@@ -60,7 +60,9 @@ public final class StaffCast {
         this.staff = (OmniforgeStaff)wand.getItem();
         this.original = primary(wand);
         this.slotIndex = hand == InteractionHand.MAIN_HAND ? p.getInventory().selected : 40;
-        this.originalFocus = SoulUsingItemHandler.get(wand).getSlot().copy();
+        var slots = read(wand);
+        this.originalFocus = slots[original].copy();
+        if (!originalFocus.isEmpty() && !StaffSlots.hasStoredPrimary(wand)) save(wand, slots, original);
         this.advent = advent;
         Vec3 eye = p.getEyePosition();
         Vec3 hit = p.pick(48, 1F, false).getLocation();
@@ -68,7 +70,6 @@ public final class StaffCast {
                 .expandTowards(hit.subtract(eye)).inflate(1), e -> e instanceof LivingEntity
                 && e.isAlive() && e.isPickable() && !e.isSpectator());
         target = aimed == null ? null : (LivingEntity) aimed.getEntity();
-        var slots = read(wand);
         int[] links = links(wand);
         if (links.length == 0) links = new int[]{ original };
         for (int cat = INSTANT; cat <= MOVE; cat++) {
@@ -105,7 +106,12 @@ public final class StaffCast {
     /** The authoritative primary focus captured before a cast temporarily mirrors other slots. */
     public static ItemStack originalFocus(ServerPlayer p, ItemStack wand) {
         var cast = ACTIVE.get(p);
-        return cast != null && ItemStack.isSameItem(cast.wand, wand) ? cast.originalFocus.copy() : ItemStack.EMPTY;
+        return cast != null && cast.wand == wand ? cast.originalFocus.copy() : ItemStack.EMPTY;
+    }
+
+    public static void replaceOriginalFocus(ServerPlayer p, ItemStack wand, ItemStack next) {
+        var cast = ACTIVE.get(p);
+        if (cast != null && cast.wand == wand) cast.originalFocus = next.copy();
     }
 
     static void start(ServerPlayer p, InteractionHand hand, boolean advent) {
@@ -183,8 +189,18 @@ public final class StaffCast {
         }
         channelSpell = active;
         var stats = WandUtil.getStats(player, active);
-        if (elapsed == 1) active.startSpell(level, player, wand, stats);
+        if (elapsed == 1) {
+            var sound = staff.CastingSound(wand, player);
+            if (sound != null) {
+                active.startSpell(level, player, wand, stats);
+                level.playSound(null, player.getX(), player.getY(), player.getZ(), sound,
+                        net.minecraft.sounds.SoundSource.PLAYERS, staff.castingVolume(wand), staff.castingPitch(wand));
+            }
+        }
         active.useSpell(level, player, wand, elapsed, stats);
+        boolean beam = !(active instanceof com.Polarice3.Goety.api.magic.IChargingSpell upSpell)
+                || upSpell.castUp(player, wand) > 0;
+        if (beam) staff.useParticles(level, player, wand, active);
         if (channelTicks >= channelDuration) {
             completeChannel();
             return;

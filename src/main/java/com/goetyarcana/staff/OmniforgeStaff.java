@@ -103,7 +103,7 @@ public class OmniforgeStaff extends DarkStaff {
         p.inventoryMenu.broadcastChanges();
     }
 
-    private static boolean linked(ItemStack stack) {
+    static boolean linked(ItemStack stack) {
         return stack.getItem() instanceof OmniforgeStaff staff && staff.tier > 0;
     }
 
@@ -135,6 +135,12 @@ public class OmniforgeStaff extends DarkStaff {
         // The chained driver owns cast timing; a long hold state only exists to observe release.
         if (tier > 0 && StaffSlots.links(stack).length > 0) return 72000;
         return super.getUseDuration(stack);
+    }
+
+    /** True for the queued cast, where the hold state is not the native channel timer. */
+    public static boolean chained(ItemStack stack) {
+        return stack.getItem() instanceof OmniforgeStaff staff && staff.tier > 0
+                && StaffSlots.links(stack).length > 0;
     }
 
     @Override public void onUseTick(Level level, LivingEntity living, ItemStack stack, int remaining) {

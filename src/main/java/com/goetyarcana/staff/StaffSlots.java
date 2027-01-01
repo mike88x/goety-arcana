@@ -5,6 +5,8 @@ import com.Polarice3.Goety.api.magic.*;
 import com.Polarice3.Goety.common.items.handler.SoulUsingItemHandler;
 import com.goetyarcana.spell.OmniforgeEdictSpell;
 import net.minecraft.nbt.*;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
@@ -44,7 +46,15 @@ public final class StaffSlots {
         return staff.hasTag() ? staff.getTag().getIntArray("LinkedSlots") : new int[0];
     }
 
-    // The native physical socket owns the primary. A focus reserved in an external bag is never copied.
+    static boolean hasStoredPrimary(ItemStack staff) {
+        if (!staff.hasTag()) return false;
+        int main = primary(staff);
+        for (Tag entry : staff.getTag().getList("OmniforgeSlots", Tag.TAG_COMPOUND))
+            if (((CompoundTag) entry).getByte("Slot") == main) return true;
+        return false;
+    }
+
+    // Protected staves store all eleven slots. Legacy saves kept the primary only in Goety.
     static ItemStack[] read(ItemStack staff) {
         var result = new ItemStack[COUNT];
         Arrays.fill(result, ItemStack.EMPTY);
@@ -53,10 +63,11 @@ public final class StaffSlots {
             for (Tag entry : staff.getTag().getList("OmniforgeSlots", Tag.TAG_COMPOUND)) {
                 var tag = (CompoundTag) entry;
                 int i = tag.getByte("Slot");
-                if (i >= 0 && i < COUNT && i != primary) result[i] = ItemStack.of(tag);
+                if (i >= 0 && i < COUNT) result[i] = ItemStack.of(tag);
             }
         }
-        result[primary] = SoulUsingItemHandler.get(staff).getSlot().copy();
+        if (result[primary].isEmpty() || !OmniforgeStaff.linked(staff))
+            result[primary] = SoulUsingItemHandler.get(staff).getSlot().copy();
         return result;
     }
 
@@ -71,13 +82,13 @@ public final class StaffSlots {
             }
         }
         for (int i = 0; i < COUNT; i++) {
-            if (i == primary || slots[i].isEmpty()) continue;
+            if (slots[i].isEmpty()) continue;
             var entry = slots[i].save(new CompoundTag());
             entry.putByte("Slot", (byte)i);
             list.add(entry);
             cats[i] = category(slots[i]);
         }
-        cats[primary] = category(slots[primary]);
+        if (slots[primary].isEmpty()) cats[primary] = SOLO;
         CompoundTag tag = staff.getOrCreateTag();
         tag.put("OmniforgeSlots", list);
         tag.putInt("PrimarySlot", primary);
@@ -95,7 +106,44 @@ public final class StaffSlots {
         SoulUsingItemHandler.get(staff).setStackInSlot(0, slots[primary].copy());
     }
 
-    public static boolean ascend(net.minecraft.server.level.ServerPlayer p) {
+    public static boolean upgradeFocus(ServerPlayer p, Item from, Item to) {
+        var inv = p.getInventory();
+        if (upgradeSocket(p, p.getMainHandItem(), from, to)
+                || upgradeSocket(p, p.getOffhandItem(), from, to)) return true;
+        for (var stack : inv.items) {
+            if (stack != p.getMainHandItem() && upgradeSocket(p, stack, from, to)) return true;
+        }
+        return false;
+    }
+
+    private static boolean upgradeSocket(ServerPlayer p, ItemStack wand, Item from, Item to) {
+        if (!(wand.getItem() instanceof OmniforgeStaff)) return false;
+        var slots = read(wand);
+        int main = primary(wand);
+        var original = StaffCast.originalFocus(p, wand);
+        if (!original.isEmpty()) slots[main] = original;
+        for (int i = 0; i < COUNT; i++) {
+            if (!slots[i].is(from) || (i != main && !OmniforgeStaff.linked(wand))) continue;
+            var next = new ItemStack(to);
+            if (slots[i].hasTag()) next.setTag(slots[i].getTag().copy());
+            if (!OmniforgeStaff.linked(wand)) {
+                // Tier one still has a writable native socket.
+                SoulUsingItemHandler.get(wand).setStackInSlot(0, next);
+            } else {
+                slots[i] = next;
+                if (i == main) StaffCast.replaceOriginalFocus(p, wand, next);
+                var mirror = SoulUsingItemHandler.get(wand).getSlot().copy();
+                save(wand, slots, main);
+                if (!original.isEmpty() && !ItemStack.matches(mirror, original))
+                    SoulUsingItemHandler.get(wand).setStackInSlot(0, mirror);
+            }
+            p.getInventory().setChanged();
+            return true;
+        }
+        return false;
+    }
+
+    public static boolean ascend(ServerPlayer p) {
         for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
             var old = p.getInventory().getItem(i);
             if (!old.is(com.goetyarcana.registry.ModItems.OMNIFORGE_STAFF.get())) continue;

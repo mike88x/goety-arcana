@@ -22,6 +22,12 @@ public final class OmniforgeConfig {
     public static final ForgeConfigSpec.IntValue CORONATION_HURT_IFRAME_TICKS = BUILDER
             .comment("万律加冕法袍受击后强行进入绝对无敌帧 tick 数（20 = 1.0 秒，0 关闭）")
             .defineInRange("coronationHurtIframeTicks", 20, 0, 200);
+    public static final ForgeConfigSpec.DoubleValue EDICT_CAP_BYPASS_RATIO = BUILDER
+            .comment("普通敕令聚晶补回实际掉血与原伤之间差额的比例")
+            .defineInRange("edictCapBypassRatio", 0.5, 0.0, 1.0);
+    public static final ForgeConfigSpec.DoubleValue FINAL_EDICT_CAP_BYPASS_RATIO = BUILDER
+            .comment("增效敕令聚晶补回实际掉血与原伤之间差额的比例")
+            .defineInRange("finalEdictCapBypassRatio", 1.0, 0.0, 1.0);
     public static final ForgeConfigSpec.IntValue FINAL_EDICT_CHANNEL_TICKS = BUILDER
             .defineInRange("finalEdictChannelTicks", 120, 40, 1200);
     public static final ForgeConfigSpec.IntValue FINAL_EDICT_WAVE_INTERVAL_TICKS = BUILDER

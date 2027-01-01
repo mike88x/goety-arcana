@@ -40,13 +40,16 @@ public final class OmniforgeGear {
     }
 
     public static void ascend(ServerPlayer p) {
+        // Close the cached vault before replacing a staff or its contents.
+        if (p.containerMenu instanceof com.goetyarcana.staff.FocusMenu) p.closeContainer();
         if (com.goetyarcana.staff.StaffSlots.ascend(p)) {
             announce(p, 11, "staff_ascend");
         } else if (upgrade(p, "charm", ModItems.OMNIFORGE_RESONANCE_CHARM.get(), ModItems.USURPER_SEAL.get())) {
             announce(p, 4, "ascension");
         } else if (upgrade(p, "body", ModItems.OMNIFORGE_ROBE.get(), ModItems.CORONATION_ROBE.get())) {
             announce(p, 6, "coronation");
-        } else if (upgrade(p, null, ModItems.OMNIFORGE_EDICT_FOCUS.get(), ModItems.FINAL_EDICT_FOCUS.get())) {
+        } else if (com.goetyarcana.staff.StaffSlots.upgradeFocus(p, ModItems.OMNIFORGE_EDICT_FOCUS.get(), ModItems.FINAL_EDICT_FOCUS.get())
+                || upgrade(p, null, ModItems.OMNIFORGE_EDICT_FOCUS.get(), ModItems.FINAL_EDICT_FOCUS.get())) {
             announce(p, 7, "final_edict");
         }
     }
@@ -88,7 +91,7 @@ public final class OmniforgeGear {
     }
 
     private static boolean socket(ItemStack wand, Item from, Item to) {
-        if (!(wand.getItem() instanceof IWand)) return false;
+        if (wand.getItem() instanceof com.goetyarcana.staff.OmniforgeStaff || !(wand.getItem() instanceof IWand)) return false;
         // Resolved foci may be reservations in another inventory. Only replace physical sockets.
         var handler = SoulUsingItemHandler.get(wand);
         if (!handler.getSlot().is(from)) return false;

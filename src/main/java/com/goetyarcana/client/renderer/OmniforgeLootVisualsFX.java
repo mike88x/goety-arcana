@@ -304,7 +304,8 @@ public final class OmniforgeLootVisualsFX {
 
             // 普通《万法裁律聚晶》蓄力
             int syncedCharge = p.getPersistentData().getInt("goetyarcana.edict_charge");
-            int localUse = (p.isUsingItem() && hasFocusTag(p.getUseItem(), FOCUS_ID, "omniforge_edict_focus")) ? p.getTicksUsingItem() : 0;
+            int localUse = (p.isUsingItem() && !com.goetyarcana.staff.OmniforgeStaff.chained(p.getUseItem())
+                    && hasFocusTag(p.getUseItem(), FOCUS_ID, "omniforge_edict_focus")) ? p.getTicksUsingItem() : 0;
             int charge = Math.max(syncedCharge, localUse);
             if (charge > 0) {
                 float ratio = Mth.clamp(charge / 60.0F, 0.0F, 1.0F);
@@ -321,7 +322,8 @@ public final class OmniforgeLootVisualsFX {
 
             // V5.3《万法终敕聚晶》长时引导（双层绯红终敕星盘 + 四向派系光柱）
             int finalSync = p.getPersistentData().getInt("goetyarcana.final_edict_charge");
-            int finalLocal = (p.isUsingItem() && hasFocusTag(p.getUseItem(), FINAL_FOCUS_ID, "final_edict_focus")) ? p.getTicksUsingItem() : 0;
+            int finalLocal = (p.isUsingItem() && !com.goetyarcana.staff.OmniforgeStaff.chained(p.getUseItem())
+                    && hasFocusTag(p.getUseItem(), FINAL_FOCUS_ID, "final_edict_focus")) ? p.getTicksUsingItem() : 0;
             int fCharge = Math.max(finalSync, finalLocal);
             if (fCharge > 0) {
                 float ratio = Mth.clamp(fCharge / 120.0F, 0.0F, 1.0F);
