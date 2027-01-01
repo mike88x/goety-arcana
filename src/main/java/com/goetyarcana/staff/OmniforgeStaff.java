@@ -18,7 +18,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
 
-public final class OmniforgeStaff extends DarkStaff {
+public class OmniforgeStaff extends DarkStaff {
     final int tier;
 
     public OmniforgeStaff(int tier) {

@@ -86,7 +86,7 @@ public final class ModItems {
     public static final RegistryObject<Item> OMNIFORGE_STAFF = ITEMS.register("omniforge_staff",
             () -> new com.goetyarcana.staff.OmniforgeStaff(1));
     public static final RegistryObject<Item> USURPER_STAFF = ITEMS.register("usurper_staff",
-            () -> new com.goetyarcana.staff.OmniforgeStaff(2));
+            com.goetyarcana.staff.UsurperStaffItem::new);
     public static final RegistryObject<Item> OMNIFORGE_LAW_BLOCK = ITEMS.register("omniforge_law_block",
             () -> new BlockItem(ModBlocks.OMNIFORGE_LAW_BLOCK.get(), new Item.Properties()));
     public static final RegistryObject<Item> OMNIFORGE_HALO_PILLAR = ITEMS.register("omniforge_halo_pillar",
