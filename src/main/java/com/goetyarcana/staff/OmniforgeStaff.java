@@ -57,10 +57,7 @@ public class OmniforgeStaff extends DarkStaff {
         InteractionHand hand = linked(p.getMainHandItem()) ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
         ItemStack stack = p.getItemInHand(hand);
         if (!linked(stack)) return;
-        if (StaffCast.busy(p)) {
-            if (op == Op.ADVENT) StaffCast.cancel(p);
-            return;
-        }
+        if (StaffCast.busy(p)) return;
         if (p.isUsingItem()) return;
         if (op == Op.OPEN) {
             int index = hand == InteractionHand.MAIN_HAND ? p.getInventory().selected : 40;
@@ -87,11 +84,6 @@ public class OmniforgeStaff extends DarkStaff {
                     int cat = StaffSlots.category(slots[slot]);
                     if (cat == StaffSlots.SOLO) {
                         p.displayClientMessage(Component.translatable("message.goetyarcana.staff.solo"), true);
-                        return;
-                    }
-                    if (cat == StaffSlots.CHANNEL && Arrays.stream(order).anyMatch(i -> i >= 0 && i < slots.length
-                            && StaffSlots.category(slots[i]) == StaffSlots.CHANNEL)) {
-                        p.displayClientMessage(Component.translatable("message.goetyarcana.staff.channel"), true);
                         return;
                     }
                     tag.putIntArray("LinkedSlots", IntStream.concat(Arrays.stream(order), IntStream.of(slot)).toArray());

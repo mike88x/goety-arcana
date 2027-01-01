@@ -95,15 +95,8 @@ public final class StaffSlots {
         tag.putIntArray("SlotCats", cats);
         int[] order = Arrays.stream(links(staff)).filter(i -> i >= 0 && i < COUNT && !slots[i].isEmpty()
                 && cats[i] != SOLO).distinct().toArray();
-        boolean channel = false;
-        int n = 0;
-        for (int i : order) {
-            if (cats[i] == CHANNEL && channel) continue;
-            channel |= cats[i] == CHANNEL;
-            order[n++] = i;
-        }
-        tag.putIntArray("LinkedSlots", Arrays.copyOf(order, n));
-        SoulUsingItemHandler.get(staff).setStackInSlot(0, slots[primary].copy());
+        tag.putIntArray("LinkedSlots", order);
+        ProtectedStaffCapability.mirror(staff, slots[primary]);
     }
 
     public static boolean upgradeFocus(ServerPlayer p, Item from, Item to) {
@@ -135,7 +128,7 @@ public final class StaffSlots {
                 var mirror = SoulUsingItemHandler.get(wand).getSlot().copy();
                 save(wand, slots, main);
                 if (!original.isEmpty() && !ItemStack.matches(mirror, original))
-                    SoulUsingItemHandler.get(wand).setStackInSlot(0, mirror);
+                    ProtectedStaffCapability.mirror(wand, mirror);
             }
             p.getInventory().setChanged();
             return true;

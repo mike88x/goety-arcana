@@ -1,5 +1,7 @@
 package com.goetyarcana.spell;
 
+import com.goetyarcana.registry.ModSounds;
+import net.minecraft.util.Mth;
 import com.Polarice3.Goety.api.items.magic.IWand;
 import com.Polarice3.Goety.api.magic.SpellType;
 import com.Polarice3.Goety.common.magic.SpellStat;
@@ -44,7 +46,7 @@ public final class FinalEdictSpell extends OmniforgeEdictSpell {
     static final class Cast {
         final int duration, interval;
         final Set<UUID> wounded = new HashSet<>(), rolled = new HashSet<>();
-        int used, fired;
+        int used, fired, lastVolleySoundTick = -100, volleySoundCount;
         Cast(int duration, int interval) { this.duration=duration; this.interval=interval; }
         boolean firstWound(UUID id) { return wounded.contains(id) && rolled.add(id); }
         int due() {
@@ -82,6 +84,7 @@ public final class FinalEdictSpell extends OmniforgeEdictSpell {
                 return;
             }
             if (cost>0) SEHelper.decreaseSoulsNoDiscount(p,cost);
+            level.playSound(null, p.blockPosition(), ModSounds.OMNIFORGE_EDICT_CHARGE.get(), p.getSoundSource(), .74F, .96F);
             OmniforgeLootEvents.edict(p,((IWand)staff.getItem()).getSpellType(),cost);
         }
         if (cast.used % cast.interval == 0) {
@@ -90,10 +93,16 @@ public final class FinalEdictSpell extends OmniforgeEdictSpell {
             // Empty waves do not bank damage for the next enemy to enter range.
             if (enemies.isEmpty()) cast.fired = due;
             else {
+                int before = cast.fired;
                 while (cast.fired < due) {
                     int index = cast.fired++;
                     FLIGHTS.computeIfAbsent(level,k -> new ArrayList<>()).add(
                             new Bolt(p,enemies.get(index % enemies.size()),cast,index%11));
+                }
+                if (cast.fired > before && cast.used - cast.lastVolleySoundTick >= 4) {
+                    cast.lastVolleySoundTick = cast.used;
+                    float pitch = Mth.clamp(.88F + cast.volleySoundCount++ * .035F, .88F, 1.18F);
+                    level.playSound(null, p.blockPosition(), ModSounds.OMNIFORGE_EDICT_VOLLEY.get(), p.getSoundSource(), .56F, pitch);
                 }
             }
         }
@@ -103,8 +112,10 @@ public final class FinalEdictSpell extends OmniforgeEdictSpell {
 
     public static void finish(ServerPlayer p) {
         Cast cast = ACTIVE.remove(p);
-        if (cast != null && cast.used > 0)
+        if (cast != null && cast.used > 0) {
             SEHelper.addCooldown(p,ModItems.FINAL_EDICT_FOCUS.get(),220);
+            p.level().playSound(null, p.blockPosition(), ModSounds.OMNIFORGE_EDICT_FINALE.get(), p.getSoundSource(), .88F, 1F);
+        }
         if (p.getPersistentData().getInt(FINAL_CHARGE)>0) {
             p.getPersistentData().remove(FINAL_CHARGE);
             send(p,STATE,0,false);

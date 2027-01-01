@@ -187,6 +187,9 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> OMNIFORGE_LAW_BREAK = register("omniforge_law_break");
     public static final RegistryObject<SoundEvent> OMNIFORGE_CAST_LIGHT = register("omniforge_cast_light");
     public static final RegistryObject<SoundEvent> OMNIFORGE_CAST_HEAVY = register("omniforge_cast_heavy");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_EDICT_CHARGE = register("omniforge_edict_charge");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_EDICT_VOLLEY = register("omniforge_edict_volley");
+    public static final RegistryObject<SoundEvent> OMNIFORGE_EDICT_FINALE = register("omniforge_edict_finale");
     public static final RegistryObject<SoundEvent> OMNIFORGE_IMPACT_ARCANE = register("omniforge_impact_arcane");
     public static final RegistryObject<SoundEvent> OMNIFORGE_IMPACT_CATACLYSM = register("omniforge_impact_cataclysm");
     public static final RegistryObject<SoundEvent> OMNIFORGE_RESONANCE_CLAIM = register("omniforge_resonance_claim");

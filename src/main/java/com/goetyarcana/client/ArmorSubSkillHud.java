@@ -189,7 +189,7 @@ public final class ArmorSubSkillHud implements IGuiOverlay {
             if (mc.player == null || mc.level == null || mc.screen != null) {
                 return;
             }
-            if (KEY_ARMOR_SUBSKILL.matches(event.getKey(), event.getScanCode())) {
+            if (KEY_ARMOR_SUBSKILL.isDown() && KEY_ARMOR_SUBSKILL.matches(event.getKey(), event.getScanCode())) {
                 tryFireSubSkill(mc);
             }
         }

@@ -2,7 +2,6 @@ package com.goetyarcana.staff;
 
 import com.Polarice3.Goety.api.magic.ISpell;
 import com.Polarice3.Goety.api.items.magic.IWand;
-import com.Polarice3.Goety.common.items.handler.SoulUsingItemHandler;
 import com.Polarice3.Goety.common.events.spell.GoetyEventFactory;
 import com.goetyarcana.spell.OmniforgeEdictSpell;
 import com.goetyarcana.combat.OmniforgeGear;
@@ -46,7 +45,7 @@ public final class StaffCast {
     private ItemStack originalFocus;
     private final LivingEntity target;
     private final List<Integer> order = new ArrayList<>();
-    private int mask, cursor, wait, projectiles, summons, category;
+    private int mask, cursor, castedThisRound, wait, projectiles, summons, category;
     private boolean channel, cancelled, casting;
     private ISpell channelSpell;
     private int channelTicks, channelDuration;
@@ -77,7 +76,6 @@ public final class StaffCast {
                 if (i < 0 || i >= COUNT || order.contains(i) || category(slots[i]) != cat) continue;
                 order.add(i);
                 mask |= 1 << spell(slots[i]).getSpellType().ordinal();
-                if (cat == CHANNEL) break;
             }
         }
     }
@@ -121,9 +119,6 @@ public final class StaffCast {
         ACTIVE.put(p, cast);
         if (advent) {
             cast.wait = 30;
-            var slots = read(cast.wand);
-            if (cast.order.stream().anyMatch(i -> category(slots[i]) == CHANNEL))
-                p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.goetyarcana.staff.hold"), true);
             cast.level.playSound(null, p.blockPosition(), com.goetyarcana.registry.ModSounds.OMNIFORGE_BANISH_CHAIN.get(),
                     net.minecraft.sounds.SoundSource.PLAYERS, .7F, .85F);
             StaffPacket.advent(p, StaffPacket.START, cast.staff.tier == 2 ? 1 : 0, cast.mask, 76);
@@ -134,17 +129,9 @@ public final class StaffCast {
         interrupted(p, stack);
     }
 
-    /** Releasing early ends only the current channel; the remaining queued focuses still resolve. */
     static void interrupted(ServerPlayer p, ItemStack stack) {
         var cast = ACTIVE.get(p);
-        if (cast == null || !ItemStack.isSameItem(cast.wand, stack) || cast.cancelled) return;
-        if (cast.channel) {
-            cast.stopChannel();
-            cast.restore();
-            cast.wait = 4;
-        } else if (!cast.casting) {
-            cancel(p);
-        }
+        if (cast != null && !cast.advent && cast.wand == stack) cancel(p);
     }
 
     static void cancel(ServerPlayer p) {
@@ -155,19 +142,17 @@ public final class StaffCast {
     }
 
     private void restore() {
-        if (!wand.isEmpty()) SoulUsingItemHandler.get(wand).setStackInSlot(0, originalFocus.copy());
+        if (!wand.isEmpty()) ProtectedStaffCapability.mirror(wand, originalFocus);
     }
 
     private boolean holdingStaff() {
         var bySlot = player.getInventory().getItem(slotIndex);
-        return !bySlot.isEmpty() && ItemStack.isSameItem(bySlot, wand)
-                && ItemStack.isSameItem(player.getItemInHand(hand), wand);
+        return !wand.isEmpty() && bySlot == wand && player.getItemInHand(hand) == wand;
     }
 
     private void close() {
         if (!ACTIVE.remove(player, this)) return;
-        stopChannel();
-        restore();
+        try { stopChannel(); } finally { restore(); }
         if (player.isUsingItem() && ItemStack.isSameItem(player.getUseItem(), wand)) player.stopUsingItem();
         if (advent && cancelled) StaffPacket.advent(player, StaffPacket.END, 0, mask, 0);
     }
@@ -184,7 +169,7 @@ public final class StaffCast {
         int elapsed = channelTicks++;
         ISpell active = GoetyEventFactory.onCastingSpell(player, wand, channelSpell, elapsed);
         if (active == null) {
-            cancel(player);
+            skipChannel();
             return;
         }
         channelSpell = active;
@@ -217,6 +202,7 @@ public final class StaffCast {
                     SPAWNING.set(this);
                     try {
                         staff.MagicResults(wand, level, player, charging);
+                        castedThisRound++;
                     } finally {
                         SPAWNING.remove();
                     }
@@ -224,8 +210,14 @@ public final class StaffCast {
             }
         }
         if (!player.isCreative() && !SEHelper.getSoulsAmount(player, active.soulCost(player, wand))) {
-            cancel(player);
+            skipChannel();
         }
+    }
+
+    private void skipChannel() {
+        stopChannel();
+        restore();
+        wait = 4;
     }
 
     private void completeChannel() {
@@ -233,16 +225,18 @@ public final class StaffCast {
         channel = false;
         ISpell finished = channelSpell;
         channelSpell = null;
-        ISpell result = GoetyEventFactory.onCastSpell(player, finished);
-        if (result != null) {
-            SPAWNING.set(this);
-            try {
+        try {
+            ISpell result = GoetyEventFactory.onCastSpell(player, finished);
+            if (result != null) {
+                SPAWNING.set(this);
                 staff.MagicResults(wand, level, player, result);
-            } finally {
-                SPAWNING.remove();
+                castedThisRound++;
             }
+        } finally {
+            SPAWNING.remove();
+            clearCharge();
+            restore();
         }
-        restore();
         wait = 4;
     }
 
@@ -251,13 +245,22 @@ public final class StaffCast {
         channel = false;
         ISpell spell = channelSpell;
         channelSpell = null;
-        if (spell == null) return;
-        int elapsed = channelTicks;
-        int remaining = Math.max(0, channelDuration - elapsed);
-        ISpell stop = GoetyEventFactory.onStopSpell(player, wand, spell, elapsed, remaining);
-        if (stop != null) {
-            stop.stopSpell(level, player, wand, IWand.getFocus(wand), elapsed, WandUtil.getStats(player, stop));
+        try {
+            if (spell == null || channelTicks == 0) return;
+            int remaining = Math.max(0, channelDuration - channelTicks);
+            ISpell stop = GoetyEventFactory.onStopSpell(player, wand, spell, channelTicks, remaining);
+            if (stop != null) {
+                stop.stopSpell(level, player, wand, IWand.getFocus(wand), channelTicks, WandUtil.getStats(player, stop));
+            }
+        } finally {
+            clearCharge();
         }
+    }
+
+    private void clearCharge() {
+        com.goetyarcana.spell.FinalEdictSpell.finish(player);
+        OmniforgeEdictSpell.charge(player, 0);
+        player.getPersistentData().remove(OmniforgeEdictSpell.CHARGE + "_duration");
     }
 
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e) {
@@ -279,13 +282,16 @@ public final class StaffCast {
     }
 
     private void step() {
-        if (cancelled || com.goetyarcana.event.UsurperField.silenced(player) || !player.isAlive() || player.isSpectator() || player.serverLevel() != level
+        if (!advent && (!player.isUsingItem() || player.getUsedItemHand() != hand)
+                || cancelled || com.goetyarcana.event.UsurperField.silenced(player) || !player.isAlive() || player.isSpectator() || player.serverLevel() != level
                 || !holdingStaff() || wand.isEmpty() || player.containerMenu != player.inventoryMenu) {
             cancel(player);
             return;
         }
         if (channel) {
-            tickChannel();
+            casting = true;
+            try { tickChannel(); } finally { casting = false; }
+            if (cancelled) close();
             return;
         }
         if (player.isUsingItem() && !ItemStack.isSameItem(player.getUseItem(), wand)) { cancel(player); return; }
@@ -300,13 +306,19 @@ public final class StaffCast {
             if (fired > 0 && (!advent || category != INSTANT)) break;
             cursor++;
             if (category == SOLO) continue;
-            SoulUsingItemHandler.get(wand).setStackInSlot(0, slots[index].copy());
+            ProtectedStaffCapability.mirror(wand, slots[index]);
             casting = true;
             try {
-                if (castCurrent()) fired++;
+                if (castCurrent()) {
+                    fired++;
+                    if (!channel) castedThisRound++;
+                }
             } finally {
                 casting = false;
-                if (!channel) restore();
+                if (!channel) {
+                    if (category == CHANNEL) clearCharge();
+                    restore();
+                }
             }
             if (channel || category != INSTANT && fired > 0) break;
         }
@@ -314,8 +326,28 @@ public final class StaffCast {
             StaffPacket.advent(player, StaffPacket.VOLLEY, fired, mask, 0);
             player.swing(hand, true);
         }
-        if (cancelled || !channel && cursor == order.size()) close();
+        if (cancelled) close();
+        else if (!channel && cursor == order.size()) finishRound(fired > 0);
         else wait = staff.tier == 2 ? 3 : 4;
+    }
+
+    private void finishRound(boolean firedNow) {
+        if (castedThisRound == 0) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.goetyarcana.staff.empty"), true);
+            // Drop all work but keep the native hold until release to suppress vanilla auto-use.
+            if (!advent) {
+                ACTIVE.remove(player, this);
+                return;
+            }
+        }
+        if (advent || !holdingStaff() || !player.isUsingItem() || !OmniforgeStaff.chained(wand)) {
+            close();
+            return;
+        }
+        // Refresh aim and slot order only at the round boundary. A final channel already waited.
+        var next = new StaffCast(player, hand, false);
+        next.wait = firedNow ? (staff.tier == 2 ? 3 : 4) : 0;
+        ACTIVE.replace(player, this, next);
     }
 
     private boolean castCurrent() {
@@ -325,6 +357,7 @@ public final class StaffCast {
             wand.getTag().remove("Cast Time");
             wand.getTag().remove("Cool");
         }
+        if (SEHelper.getFocusCoolDown(player).isOnCooldown(IWand.getFocus(wand).getItem())) return false;
         ISpell current = staff.getSpell(wand);
         if (current == null || staff.cannotCast(player, wand, current)) return false;
         staff.setSpellConditions(current, wand, player);

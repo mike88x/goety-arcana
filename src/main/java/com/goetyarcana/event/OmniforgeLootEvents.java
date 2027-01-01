@@ -201,7 +201,8 @@ public final class OmniforgeLootEvents {
 
     private static boolean channeling(ServerPlayer p) {
         if (com.goetyarcana.staff.StaffCast.channeling(p)) return true;
-        return p.isUsingItem() && p.getUseItem().getItem() instanceof IWand && !IWand.getFocus(p.getUseItem()).isEmpty();
+        return p.isUsingItem() && !com.goetyarcana.staff.OmniforgeStaff.chained(p.getUseItem())
+                && p.getUseItem().getItem() instanceof IWand && !IWand.getFocus(p.getUseItem()).isEmpty();
     }
 
     private static boolean protectedCast(ServerPlayer p, DamageSource source) {

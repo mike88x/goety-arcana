@@ -1,10 +1,11 @@
 package com.goetyarcana.event;
 
+import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.api.items.magic.IWand;
+import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.common.events.spell.CastMagicEvent;
 import com.goetyarcana.combat.OmniforgeGear;
 import com.goetyarcana.entity.OmniforgeRevenantEntity;
-import com.goetyarcana.registry.ModSounds;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.*;
 import net.minecraft.world.entity.*;
@@ -50,7 +51,6 @@ public final class UsurperField {
         data.putLong(CD, now + USURPER_TIME_SLOW_COOLDOWN_TICKS.get());
         data.putBoolean(SEAL, true);
         send(p, STATE, 0, false);
-        p.level().playSound(null, p.blockPosition(), ModSounds.OMNIFORGE_RESONANCE_CLAIM.get(), p.getSoundSource(), 1, .55F);
     }
 
     private static boolean immune(Entity e) {
@@ -61,12 +61,36 @@ public final class UsurperField {
         return p.isAlive() && !p.isSpectator() && p.getPersistentData().getBoolean(SEAL);
     }
 
+    // Resolve per caster: an allied field must not cancel an overlapping hostile field.
+    private static boolean fieldAlly(ServerPlayer caster, Entity entity) {
+        // Bound ownership traversal for nested summons and malformed owner cycles.
+        for (int depth = 0; entity != null && depth < 8; depth++) {
+            if (entity == caster || caster.isAlliedTo(entity) || entity.isAlliedTo(caster)
+                    || MobUtil.areAllies(caster, entity)) return true;
+            if (entity instanceof IOwned servant) {
+                if (caster.getUUID().equals(servant.getOwnerId())) return true;
+                entity = servant.getTrueOwner();
+            } else if (entity instanceof OwnableEntity pet) {
+                if (caster.getUUID().equals(pet.getOwnerUUID())) return true;
+                entity = pet.getOwner();
+            } else if (entity instanceof Projectile shot) {
+                entity = shot.getOwner();
+            } else if (entity instanceof PrimedTnt tnt) {
+                entity = tnt.getOwner();
+            } else {
+                break;
+            }
+        }
+        return false;
+    }
+
     private static boolean within(Entity e, boolean slow) {
         if (!(e.level() instanceof ServerLevel level) || immune(e)) return false;
         double radius = slow ? USURPER_TIME_SLOW_RADIUS.get() : USURPER_SILENCE_RADIUS.get();
         for (var p : level.players()) {
             if (p != e && holder(p) && e.distanceToSqr(p) <= radius * radius
-                    && (!slow || p.getPersistentData().getLong(SLOW) > level.getGameTime())) return true;
+                    && (!slow || p.getPersistentData().getLong(SLOW) > level.getGameTime())
+                    && !fieldAlly(p, e)) return true;
         }
         return false;
     }
@@ -172,6 +196,7 @@ public final class UsurperField {
             double range = active ? Math.max(silence, radius) : silence;
             for (var creeper : level.getEntitiesOfClass(Creeper.class, p.getBoundingBox().inflate(range))) {
                 double distance = creeper.distanceToSqr(p);
+                if (fieldAlly(p, creeper)) continue;
                 if (distance <= silence * silence) {
                     creeper.setSwellDir(-1);
                     if (creeper.isIgnited()) Fuse.hold(creeper, now);
@@ -183,8 +208,8 @@ public final class UsurperField {
                     v -> v instanceof Projectile || v instanceof PrimedTnt)) {
                 if (entity.distanceToSqr(p) > radius * radius || ((now + entity.getId()) & 3) == 0
                         || paused.containsKey(entity)) continue;
-                if (entity instanceof Projectile shot && (immune(shot.getOwner())
-                        || shot.getOwner() == p && shot.tickCount > 2)) continue;
+                if (entity instanceof Projectile shot && immune(shot.getOwner())) continue;
+                if (fieldAlly(p, entity)) continue;
                 paused.put(entity, new Motion(entity.position(), entity.getDeltaMovement()));
                 entity.setDeltaMovement(Vec3.ZERO);
                 if (entity instanceof PrimedTnt tnt) tnt.setFuse(tnt.getFuse()+1);

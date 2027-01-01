@@ -8,6 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.event.TickEvent;
@@ -177,19 +178,42 @@ public final class OmniforgeStaffKeyHandler {
         }
 
         @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public static void onKey(InputEvent.Key event) {
+            if (event.getAction() == GLFW.GLFW_PRESS || event.getAction() == GLFW.GLFW_REPEAT)
+                claimStaffKey(InputConstants.getKey(event.getKey(), event.getScanCode()));
+        }
+
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public static void onMouse(InputEvent.MouseButton.Post event) {
+            if (event.getAction() == GLFW.GLFW_PRESS)
+                claimStaffKey(InputConstants.Type.MOUSE.getOrCreate(event.getButton()));
+        }
+
+        private static void claimStaffKey(InputConstants.Key pressed) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen != null || heldOmniforgeStaff(mc.player).isEmpty()) return;
+            for (var key : new KeyMapping[]{KEY_ADVENT, goetyWandCircleKey(), goetyFocusBagKey(), goetyWandSlotKey()}) {
+                if (key != null && pressed.equals(key.getKey()) && HeldItemKeyPriority.claimPressed(mc, key)) return;
+            }
+        }
+
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
         public static void onClientTick(TickEvent.ClientTickEvent event) {
             if (event.phase != TickEvent.Phase.START) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.level == null) return;
             ItemStack staff = heldOmniforgeStaff(mc.player);
-            if (staff.isEmpty()) {
-                KEY_ADVENT.consumeClick();
+            if (staff.isEmpty() || mc.screen != null) {
+                while (KEY_ADVENT.consumeClick()) { }
                 return;
             }
 
+            while (HeldItemKeyPriority.consumeClick(mc, KEY_ADVENT)) {
+                bridge.onTriggerAdvent();
+            }
             if (mc.screen == null) {
                 KeyMapping zKey = goetyWandCircleKey();
-                if (zKey != null && zKey.consumeClick()) {
+                if (HeldItemKeyPriority.consumeClick(mc, zKey)) {
                     zKey.setDown(false);
                     mc.setScreen(new OmniforgeStaffRadialScreen(staff));
                     return;
@@ -197,20 +221,17 @@ public final class OmniforgeStaffKeyHandler {
                 KeyMapping bagKey = goetyFocusBagKey();
                 KeyMapping slotKey = goetyWandSlotKey();
                 boolean openVault = false;
-                if (bagKey != null && bagKey.consumeClick()) {
+                if (HeldItemKeyPriority.consumeClick(mc, bagKey)) {
                     bagKey.setDown(false);
                     openVault = true;
                 }
-                if (slotKey != null && slotKey.consumeClick()) {
+                if (HeldItemKeyPriority.consumeClick(mc, slotKey)) {
                     slotKey.setDown(false);
                     openVault = true;
                 }
                 if (openVault) {
                     bridge.onOpenVault();
                     return;
-                }
-                while (KEY_ADVENT.consumeClick()) {
-                    bridge.onTriggerAdvent();
                 }
             }
         }

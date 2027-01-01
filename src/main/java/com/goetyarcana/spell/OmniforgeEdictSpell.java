@@ -56,6 +56,8 @@ public class OmniforgeEdictSpell extends Spell {
 
     @Override public void useSpell(ServerLevel level, LivingEntity caster, ItemStack staff, int elapsed, SpellStat stats) {
         if (caster instanceof ServerPlayer p) {
+            if (elapsed == 0) level.playSound(null, p.blockPosition(), ModSounds.OMNIFORGE_EDICT_CHARGE.get(),
+                    p.getSoundSource(), .72F, 1F);
             int duration = Math.max(1, p.getPersistentData().getInt(CHARGE + "_duration"));
             // elapsed is useTime (duration - remaining); this matches both the native channel and the staff driver.
             charge(p, Mth.clamp((elapsed + 1) * 60 / duration, 1, 60));
@@ -95,7 +97,8 @@ public class OmniforgeEdictSpell extends Spell {
         float amount = Mth.lerp(ratio,18F,48F) * (typeStaff(staff,school) ? 1.25F : 1F) * (full ? 1.5F : 1F);
         ServerLevel level = p.serverLevel();
         OmniforgeLootPacket.send(p, OmniforgeLootPacket.BURST, radius, full);
-        level.playSound(null,p.blockPosition(),ModSounds.OMNIFORGE_IMPACT_ARCANE.get(),p.getSoundSource(),1,1);
+        level.playSound(null,p.blockPosition(),ModSounds.OMNIFORGE_EDICT_FINALE.get(),
+                p.getSoundSource(), full ? .92F : .76F, full ? 1F : .88F);
         for (var e : OmniforgeLootEvents.enemies(p, radius)) {
             boolean boss = OmniforgeLootEvents.boss(e);
             if (full && !boss && e.getHealth() < e.getMaxHealth() * .25F) {
