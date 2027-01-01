@@ -1,0 +1,48 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "craftType": "omniforge",
+  "activation_item": {
+    "item": "goetyarcana:unwoven_staff"
+  },
+  "soulCost": 500,
+  "duration": 100,
+  "ingredients": [
+    {
+      "item": "goety:dark_wand"
+    },
+    {
+      "item": "goety:necro_staff"
+    },
+    {
+      "item": "goety:nether_staff"
+    },
+    {
+      "item": "goety:ominous_staff"
+    },
+    {
+      "item": "goety:frost_staff"
+    },
+    {
+      "item": "goety:geo_staff"
+    },
+    {
+      "item": "goety:wind_staff"
+    },
+    {
+      "item": "goety:storm_staff"
+    },
+    {
+      "item": "goety:abyss_staff"
+    },
+    {
+      "item": "goety:wild_staff"
+    },
+    {
+      "item": "goety:void_staff"
+    }
+  ],
+  "result": {
+    "item": "goetyarcana:omniforge_staff"
+  }
+}

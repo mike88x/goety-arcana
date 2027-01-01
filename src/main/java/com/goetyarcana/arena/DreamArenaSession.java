@@ -59,9 +59,11 @@ public final class DreamArenaSession extends SavedData {
     private boolean empoweredUnlocked;
     private final Map<UUID, Integer> normalLootMask = new HashMap<>();
 
+    public boolean hasBanished(UUID player) { return normalLootMask.containsKey(player); }
+
     public int rollNormalLoot(UUID id, net.minecraft.util.RandomSource random) {
         int mask = normalLootMask.getOrDefault(id, 0);
-        int pool = mask == 7 ? 7 : 7 & ~mask;
+        int pool = mask == 15 ? 15 : 15 & ~mask;
         int skip = random.nextInt(Integer.bitCount(pool));
         while (skip-- > 0) pool &= pool - 1;
         int bit = Integer.lowestOneBit(pool);
@@ -175,7 +177,7 @@ public final class DreamArenaSession extends SavedData {
         data.empoweredUnlocked = root.getBoolean("EmpoweredUnlocked");
         CompoundTag masks = root.getCompound("NormalLootMask");
         for (String id : masks.getAllKeys()) {
-            try { data.normalLootMask.put(UUID.fromString(id), masks.getInt(id) & 7); }
+            try { data.normalLootMask.put(UUID.fromString(id), masks.getInt(id) & 15); }
             catch (IllegalArgumentException ignored) { /* Skip malformed player keys. */ }
         }
         if (root.contains("DevGod")) data.devGod = root.getBoolean("DevGod");

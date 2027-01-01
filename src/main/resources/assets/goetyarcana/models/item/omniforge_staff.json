@@ -1,0 +1,11 @@
+{
+  "loader": "forge:separate_transforms",
+  "base": {
+    "parent": "goetyarcana:item/omniforge_staff_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "goetyarcana:item/omniforge_staff_gui"
+    }
+  }
+}

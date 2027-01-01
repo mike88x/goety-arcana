@@ -81,6 +81,19 @@ public final class ModItems {
             () -> new BlockItem(ModBlocks.SOUL_RIFT_KEYSTONE.get(), new Item.Properties()));
     public static final RegistryObject<Item> SOUL_RIFT_KEY = ITEMS.register("soul_rift_key", SoulRiftKeyItem::new);
     public static final RegistryObject<Item> SOUL_WAYFINDER = ITEMS.register("soul_wayfinder", SoulWayfinderItem::new);
+    public static final RegistryObject<Item> UNWOVEN_STAFF = ITEMS.register("unwoven_staff",
+            () -> new com.goetyarcana.staff.OmniforgeStaff(0));
+    public static final RegistryObject<Item> OMNIFORGE_STAFF = ITEMS.register("omniforge_staff",
+            () -> new com.goetyarcana.staff.OmniforgeStaff(1));
+    public static final RegistryObject<Item> USURPER_STAFF = ITEMS.register("usurper_staff",
+            () -> new com.goetyarcana.staff.OmniforgeStaff(2));
+    public static final RegistryObject<Item> OMNIFORGE_LAW_BLOCK = ITEMS.register("omniforge_law_block",
+            () -> new BlockItem(ModBlocks.OMNIFORGE_LAW_BLOCK.get(), new Item.Properties()));
+    public static final RegistryObject<Item> OMNIFORGE_HALO_PILLAR = ITEMS.register("omniforge_halo_pillar",
+            () -> new BlockItem(ModBlocks.OMNIFORGE_HALO_PILLAR.get(), new Item.Properties()));
+    public static final RegistryObject<Item> OMNIFORGE_STAR_BRAZIER = ITEMS.register("omniforge_star_brazier",
+            () -> new BlockItem(ModBlocks.OMNIFORGE_STAR_BRAZIER.get(), new Item.Properties()));
+
     public static final RegistryObject<Item> OMNIFORGE_EDICT_FOCUS =
             ITEMS.register("omniforge_edict_focus", com.goetyarcana.item.OmniforgeEdictFocus::new);
     public static final RegistryObject<Item> OMNIFORGE_ROBE = ITEMS.register("omniforge_robe",

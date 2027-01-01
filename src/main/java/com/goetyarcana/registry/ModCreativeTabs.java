@@ -69,6 +69,12 @@ public final class ModCreativeTabs {
         output.accept(ModItems.SOUL_RIFT_KEY.get());
         output.accept(ModItems.SOUL_WAYFINDER.get());
         output.accept(ModItems.OMNIFORGE_RITE_SIGIL.get());
+        output.accept(ModItems.UNWOVEN_STAFF.get());
+        output.accept(ModItems.OMNIFORGE_STAFF.get());
+        output.accept(ModItems.USURPER_STAFF.get());
+        output.accept(ModItems.OMNIFORGE_LAW_BLOCK.get());
+        output.accept(ModItems.OMNIFORGE_HALO_PILLAR.get());
+        output.accept(ModItems.OMNIFORGE_STAR_BRAZIER.get());
         output.accept(ModItems.OMNIFORGE_EDICT_FOCUS.get());
         output.accept(ModItems.OMNIFORGE_ROBE.get());
         output.accept(ModItems.CORONATION_ROBE.get());

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "OLO",
+    " O "
+  ],
+  "key": {
+    "O": {
+      "item": "minecraft:obsidian"
+    },
+    "B": {
+      "item": "minecraft:blaze_rod"
+    },
+    "L": {
+      "item": "goetyarcana:omniforge_law_block"
+    }
+  },
+  "result": {
+    "item": "goetyarcana:omniforge_star_brazier",
+    "count": 1
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "goetyarcana:block/omniforge_law_block_top",
+    "bottom": "goetyarcana:block/omniforge_law_block_top",
+    "side": "goetyarcana:block/omniforge_law_block_side"
+  }
+}

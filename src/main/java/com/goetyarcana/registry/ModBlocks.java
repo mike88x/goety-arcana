@@ -25,6 +25,30 @@ public final class ModBlocks {
     public static final RegistryObject<Block> STAR_ABYSS_TROPHY = BLOCKS.register("star_abyss_trophy",
             com.goetyarcana.block.StarAbyssTrophyBlock::new);
 
+    // Permanent ritual components. The suspended halo and flames have no collision.
+    public static final RegistryObject<Block> OMNIFORGE_LAW_BLOCK = BLOCKS.register("omniforge_law_block",
+            () -> new Block(BlockBehaviour.Properties.copy(net.minecraft.world.level.block.Blocks.OBSIDIAN).strength(4F, 12F)));
+    public static final RegistryObject<Block> OMNIFORGE_HALO_PILLAR = BLOCKS.register("omniforge_halo_pillar",
+            () -> new RitualDecoration(BlockBehaviour.Properties.copy(net.minecraft.world.level.block.Blocks.OBSIDIAN).strength(4F, 12F).noOcclusion(),
+                    net.minecraft.world.phys.shapes.Shapes.or(Block.box(2, 0, 2, 14, 3, 14), Block.box(5, 3, 5, 11, 16, 11))));
+    public static final RegistryObject<Block> OMNIFORGE_STAR_BRAZIER = BLOCKS.register("omniforge_star_brazier",
+            () -> new RitualDecoration(BlockBehaviour.Properties.copy(net.minecraft.world.level.block.Blocks.OBSIDIAN).strength(4F, 12F).noOcclusion().lightLevel(state -> 10),
+                    Block.box(2, 0, 2, 14, 11, 14)));
+
+    private static final class RitualDecoration extends Block {
+        private final net.minecraft.world.phys.shapes.VoxelShape shape;
+
+        RitualDecoration(BlockBehaviour.Properties properties, net.minecraft.world.phys.shapes.VoxelShape shape) {
+            super(properties);
+            this.shape = shape;
+        }
+
+        @Override public net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state, BlockGetter level,
+                BlockPos pos, net.minecraft.world.phys.shapes.CollisionContext context) {
+            return shape;
+        }
+    }
+
     // Temporary arena obstacles, deliberately without item forms.
     public static final RegistryObject<Block> OMNIFORGE_GEO_WALL = BLOCKS.register("omniforge_geo_wall",
             () -> new Block(BlockBehaviour.Properties.of()

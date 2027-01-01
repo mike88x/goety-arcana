@@ -1,0 +1,11 @@
+{
+  "loader": "forge:separate_transforms",
+  "base": {
+    "parent": "goetyarcana:item/usurper_staff_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "goetyarcana:item/usurper_staff_gui"
+    }
+  }
+}

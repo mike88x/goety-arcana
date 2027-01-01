@@ -7,6 +7,9 @@
     "goetyarcana:shriek_pillar",
     "goetyarcana:shriek_brazier",
     "goetyarcana:dream_stone",
-    "goetyarcana:dream_tile"
+    "goetyarcana:dream_tile",
+    "goetyarcana:omniforge_law_block",
+    "goetyarcana:omniforge_halo_pillar",
+    "goetyarcana:omniforge_star_brazier"
   ]
 }

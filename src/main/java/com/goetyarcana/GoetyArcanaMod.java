@@ -51,7 +51,11 @@ public class GoetyArcanaMod {
         ModParticles.register(modBus);
         com.goetyarcana.registry.ModSounds.register(modBus);
         ModCreativeTabs.register(modBus);
+        com.goetyarcana.staff.FocusMenu.TYPES.register(modBus);
         ModNetwork.register();
+        modBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) ->
+                event.enqueueWork(() -> com.Polarice3.Goety.api.ritual.RitualType.addRitualType(
+                        "omniforge", new com.goetyarcana.staff.OmniforgeRitualType())));
         // 注意：SpawnPlacements 必须在 FMLCommonSetup（实体已注册）里登记，
         // 在构造函数里直接 get() 会抛 "Registry Object not present"。
         modBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) ->

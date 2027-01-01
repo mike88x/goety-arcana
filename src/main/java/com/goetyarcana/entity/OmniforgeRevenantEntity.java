@@ -524,7 +524,8 @@ public final class OmniforgeRevenantEntity extends Monster {
                                 var reward = switch (data.rollNormalLoot(p.getUUID(), random)) {
                                     case 0 -> ModItems.OMNIFORGE_EDICT_FOCUS.get();
                                     case 1 -> ModItems.OMNIFORGE_ROBE.get();
-                                    default -> ModItems.OMNIFORGE_RESONANCE_CHARM.get();
+                                    case 2 -> ModItems.OMNIFORGE_RESONANCE_CHARM.get();
+                                    default -> ModItems.UNWOVEN_STAFF.get();
                                 };
                                 var drop = p.spawnAtLocation(reward);
                                 if (drop != null) drop.setTarget(p.getUUID());

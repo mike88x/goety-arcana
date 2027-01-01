@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " E ",
+    "GLG",
+    " L "
+  ],
+  "key": {
+    "E": {
+      "item": "minecraft:end_rod"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "L": {
+      "item": "goetyarcana:omniforge_law_block"
+    }
+  },
+  "result": {
+    "item": "goetyarcana:omniforge_halo_pillar",
+    "count": 1
+  }
+}
