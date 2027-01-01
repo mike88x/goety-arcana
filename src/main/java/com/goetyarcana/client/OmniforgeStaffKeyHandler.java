@@ -17,9 +17,17 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.lwjgl.glfw.GLFW;
 
+import java.lang.reflect.Method;
 
-
-/** Use the configured Goety wheel and bag bindings only while a linked staff is held. */
+/**
+ * V5.5 万法权杖键位接管器（纯原生 Forge 1.20.1 · 零 Mixin · 零硬依赖 Goety 内部类）。
+ *
+ * <p>手持「万法权杖·归一」或「万法权杖·僭天」时：
+ * - 自动暂代 Goety 的 wandCircle（默认 Z）呼出 11 格星环连携轮盘；
+ * - 自动暂代 Goety 的 wandSlot（默认 X）通知后端打开内置 11 格聚晶库；
+ * - 独立键 KEY_ADVENT（默认 G，可改键）发动主动技能「万法降临」；
+ * - 手持普通 Goety 法杖时 100% 放行，不干预原版行为。</p>
+ */
 public final class OmniforgeStaffKeyHandler {
 
     public static final String ID_UNWOVEN = "goetyarcana:unwoven_staff";
@@ -50,7 +58,10 @@ public final class OmniforgeStaffKeyHandler {
         @Override public void onTriggerAdvent() {}
     };
 
-
+    private static boolean goetyKeysInit = false;
+    private static Method mWandCircle = null;
+    private static Method mFocusBag = null;
+    private static Method mWandSlot = null;
 
     private OmniforgeStaffKeyHandler() {}
 
@@ -85,21 +96,52 @@ public final class OmniforgeStaffKeyHandler {
         return key != null && ID_USURPER.equals(key.toString());
     }
 
+    private static void ensureGoetyKeys() {
+        if (goetyKeysInit) return;
+        goetyKeysInit = true;
+        try {
+            Class<?> cls = Class.forName("com.Polarice3.Goety.init.ModKeybindings");
+            mWandCircle = findMethod(cls, "wandCircle");
+            mFocusBag = findMethod(cls, "focusBag");
+            mWandSlot = findMethod(cls, "wandSlot");
+        } catch (Throwable ignored) {
+            mWandCircle = null;
+            mFocusBag = null;
+            mWandSlot = null;
+        }
+    }
+
+    private static Method findMethod(Class<?> cls, String name) {
+        try {
+            return cls.getMethod(name);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static KeyMapping invokeKey(Method m) {
+        if (m == null) return null;
+        try {
+            Object v = m.invoke(null);
+            return (v instanceof KeyMapping km) ? km : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     public static KeyMapping goetyWandCircleKey() {
-        return com.Polarice3.Goety.init.ModKeybindings.wandCircle();
+        ensureGoetyKeys();
+        return invokeKey(mWandCircle);
+    }
+
+    public static KeyMapping goetyFocusBagKey() {
+        ensureGoetyKeys();
+        return invokeKey(mFocusBag);
     }
 
     public static KeyMapping goetyWandSlotKey() {
-        return com.Polarice3.Goety.init.ModKeybindings.focusBag();
-    }
-
-    /** Newer Goety builds expose a dedicated single-slot wand key; consume it for linked staffs when present. */
-    public static KeyMapping goetyNativeWandSlotKey() {
-        try {
-            return (KeyMapping) com.Polarice3.Goety.init.ModKeybindings.class.getMethod("wandSlot").invoke(null);
-        } catch (ReflectiveOperationException | RuntimeException absent) {
-            return null;
-        }
+        ensureGoetyKeys();
+        return invokeKey(mWandSlot);
     }
 
     @Mod.EventBusSubscriber(modid = GoetyArcanaMod.MOD_ID, value = Dist.CLIENT,
@@ -115,30 +157,26 @@ public final class OmniforgeStaffKeyHandler {
             bus = Mod.EventBusSubscriber.Bus.FORGE)
     public static final class ForgeBus {
 
-        /** Goety reads focusBag through raw InputEvent.Key, so consumeClick alone cannot stop its bag packet. */
+        /**
+         * V5.6 正确拦截方式（Forge 1.20.1 中 InputEvent.Key 不可取消，严禁调用 setCanceled）：
+         * 通过 ScreenEvent.Opening 拦截 Goety 原版轮盘与单槽界面，并在 ClientTick 中消费按键后置 setDown(false)。
+         */
         @SubscribeEvent(priority = EventPriority.HIGHEST)
-        public static void onRawKey(net.minecraftforge.client.event.InputEvent.Key event) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null || heldOmniforgeStaff(mc.player).isEmpty()) return;
-            KeyMapping bag = goetyWandSlotKey();
-            if (bag != null && bag.matches(event.getKey(), event.getScanCode())) event.setCanceled(true);
-        }
-
-        @SubscribeEvent(priority = EventPriority.HIGH)
         public static void onScreenOpening(ScreenEvent.Opening event) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || event.getNewScreen() == null) return;
-            String screenName = event.getNewScreen().getClass().getName();
-            if (!"com.Polarice3.Goety.client.gui.screen.inventory.FocusRadialMenuScreen".equals(screenName)) {
-                return;
-            }
             ItemStack staff = heldOmniforgeStaff(mc.player);
-            if (!staff.isEmpty()) {
+            if (staff.isEmpty()) return;
+            String screenName = event.getNewScreen().getClass().getName();
+            if ("com.Polarice3.Goety.client.gui.screen.inventory.FocusRadialMenuScreen".equals(screenName)) {
                 event.setNewScreen(new OmniforgeStaffRadialScreen(staff));
+            } else if ("com.Polarice3.Goety.client.gui.screen.inventory.SoulItemScreen".equals(screenName)) {
+                event.setCanceled(true);
+                bridge.onOpenVault();
             }
         }
 
-        @SubscribeEvent(priority = EventPriority.HIGH)
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
         public static void onClientTick(TickEvent.ClientTickEvent event) {
             if (event.phase != TickEvent.Phase.START) return;
             Minecraft mc = Minecraft.getInstance();
@@ -152,17 +190,24 @@ public final class OmniforgeStaffKeyHandler {
             if (mc.screen == null) {
                 KeyMapping zKey = goetyWandCircleKey();
                 if (zKey != null && zKey.consumeClick()) {
+                    zKey.setDown(false);
                     mc.setScreen(new OmniforgeStaffRadialScreen(staff));
                     return;
                 }
-                KeyMapping xKey = goetyWandSlotKey();
-                if (xKey != null && xKey.consumeClick()) {
+                KeyMapping bagKey = goetyFocusBagKey();
+                KeyMapping slotKey = goetyWandSlotKey();
+                boolean openVault = false;
+                if (bagKey != null && bagKey.consumeClick()) {
+                    bagKey.setDown(false);
+                    openVault = true;
+                }
+                if (slotKey != null && slotKey.consumeClick()) {
+                    slotKey.setDown(false);
+                    openVault = true;
+                }
+                if (openVault) {
                     bridge.onOpenVault();
                     return;
-                }
-                KeyMapping nativeSlotKey = goetyNativeWandSlotKey();
-                if (nativeSlotKey != null) while (nativeSlotKey.consumeClick()) {
-                    // Linked staffs own their eleven slots; never let Goety open its single-slot UI.
                 }
                 while (KEY_ADVENT.consumeClick()) {
                     bridge.onTriggerAdvent();

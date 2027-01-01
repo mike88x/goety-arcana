@@ -1,7 +1,48 @@
 {
   "variants": {
-    "": {
-      "model": "goetyarcana:block/omniforge_law_block"
-    }
+    "": [
+      {
+        "model": "goetyarcana:block/omniforge_law_block",
+        "weight": 5
+      },
+      {
+        "model": "goetyarcana:block/omniforge_law_block",
+        "y": 90,
+        "weight": 3
+      },
+      {
+        "model": "goetyarcana:block/omniforge_law_block",
+        "y": 180,
+        "weight": 3
+      },
+      {
+        "model": "goetyarcana:block/omniforge_law_block",
+        "y": 270,
+        "weight": 3
+      },
+      {
+        "model": "goetyarcana:block/omniforge_law_block_v1",
+        "weight": 3
+      },
+      {
+        "model": "goetyarcana:block/omniforge_law_block_v1",
+        "y": 90,
+        "weight": 2
+      },
+      {
+        "model": "goetyarcana:block/omniforge_law_block_v1",
+        "y": 180,
+        "weight": 2
+      },
+      {
+        "model": "goetyarcana:block/omniforge_law_block_v2",
+        "weight": 2
+      },
+      {
+        "model": "goetyarcana:block/omniforge_law_block_v2",
+        "y": 270,
+        "weight": 2
+      }
+    ]
   }
 }

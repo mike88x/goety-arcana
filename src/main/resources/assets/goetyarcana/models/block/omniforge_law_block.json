@@ -2,7 +2,7 @@
   "parent": "minecraft:block/cube_bottom_top",
   "textures": {
     "top": "goetyarcana:block/omniforge_law_block_top",
-    "bottom": "goetyarcana:block/omniforge_law_block_top",
+    "bottom": "goetyarcana:block/omniforge_law_block_bottom",
     "side": "goetyarcana:block/omniforge_law_block_side"
   }
 }

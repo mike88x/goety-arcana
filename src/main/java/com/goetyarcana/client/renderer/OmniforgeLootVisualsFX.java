@@ -69,10 +69,9 @@ public final class OmniforgeLootVisualsFX {
 
     private static final List<EdictBurst> BURSTS = new ArrayList<>();
     private static final List<ShieldFlash> SHIELDS = new ArrayList<>();
-    private static final List<PhantomCast> PHANTOMS = new ArrayList<>();
 
     private static final int ASCENSION_DURATION = 130; // 6.5s @ 20tps
-    private static int ascensionMode = 0; // 0 = usurper, 1 = coronation robe, 2 = final edict focus
+    private static int ascensionMode = 0; // 0 = usurper, 1 = coronation robe, 2 = final edict focus, 3 = staff
     private static int ascensionAge = -1;
     private static int fxTick = 0;
 
@@ -100,26 +99,6 @@ public final class OmniforgeLootVisualsFX {
 
         ShieldFlash(int entityId) {
             this.entityId = entityId;
-        }
-    }
-
-    private static final class PhantomCast {
-        final double x, y, z, tx, ty, tz;
-        final int school;
-        final boolean intercept;
-        int age;
-        final int maxAge = 28;
-
-        PhantomCast(double x, double y, double z, int school,
-                    double tx, double ty, double tz, boolean intercept) {
-            this.x = x;
-            this.y = y;
-            this.z = z;
-            this.school = Mth.clamp(school, 0, 10);
-            this.tx = tx;
-            this.ty = ty;
-            this.tz = tz;
-            this.intercept = intercept;
         }
     }
 
@@ -185,11 +164,11 @@ public final class OmniforgeLootVisualsFX {
         });
     }
 
-    /** V5.3: 触发 28t「十一御侍」实景半透明法相闪现（攻击光束或拦截星盾）。 */
+    /** 保留原公开签名：改用干净克制的星环波脉冲（V5.6 Q 版神卫暂缓，且不回退旧倒挂纸片）。 */
     public static void triggerLawRetainerPhantom(double x, double y, double z, int school,
                                                  double tx, double ty, double tz, boolean intercept) {
         Minecraft mc = Minecraft.getInstance();
-        mc.execute(() -> PHANTOMS.add(new PhantomCast(x, y, z, school, tx, ty, tz, intercept)));
+        mc.execute(() -> BURSTS.add(new EdictBurst(x, y, z, intercept ? 2.0F : 2.6F, intercept ? 4 : 0, 14)));
     }
 
     /** V5.3: 触发 22t「以血落款」80% 抹杀绯红竖向斩光。 */
@@ -207,7 +186,6 @@ public final class OmniforgeLootVisualsFX {
     public static void clear() {
         BURSTS.clear();
         SHIELDS.clear();
-        PHANTOMS.clear();
         ascensionAge = -1;
     }
 
@@ -242,7 +220,6 @@ public final class OmniforgeLootVisualsFX {
         }
         BURSTS.removeIf(b -> ++b.age >= b.maxAge);
         SHIELDS.removeIf(s -> ++s.age >= s.maxAge);
-        PHANTOMS.removeIf(p -> ++p.age >= p.maxAge);
     }
 
     @SubscribeEvent
@@ -267,7 +244,7 @@ public final class OmniforgeLootVisualsFX {
                 break;
             }
         }
-        if (BURSTS.isEmpty() && SHIELDS.isEmpty() && PHANTOMS.isEmpty() && !anyPlayerEffect) return;
+        if (BURSTS.isEmpty() && SHIELDS.isEmpty() && !anyPlayerEffect) return;
 
         Camera camera = event.getCamera();
         Vec3 cam = camera.getPosition();
@@ -282,12 +259,6 @@ public final class OmniforgeLootVisualsFX {
             renderAtlasEffects(ps, buffers, mc, cam, pt, time, now);
             ps.popPose();
             buffers.endBatch(RenderType.entityTranslucentEmissive(ATLAS_TEX));
-        }
-        if (!PHANTOMS.isEmpty()) {
-            ps.pushPose();
-            renderPhantoms(ps, buffers, cam, pt, time);
-            ps.popPose();
-            buffers.endBatch(RenderType.entityTranslucentEmissive(CORONATION_HALO_TEX));
         }
     }
 
@@ -320,7 +291,7 @@ public final class OmniforgeLootVisualsFX {
                         full ? T_ERASURE_CURTAIN : T_RUNE_BEAM, cr, cg, cb, 0.45F + 0.35F * ratio);
             }
 
-            // V5.3《万法终敕聚晶》长时引导（双层绯红终敕星盘 + 四向派系光柱）
+            // 《万法终敕聚晶》保留地面双层绯红终敕星盘（V5.6 Q 版神卫暂缓）
             int finalSync = p.getPersistentData().getInt("goetyarcana.final_edict_charge");
             int finalLocal = (p.isUsingItem() && !com.goetyarcana.staff.OmniforgeStaff.chained(p.getUseItem())
                     && hasFocusTag(p.getUseItem(), FINAL_FOCUS_ID, "final_edict_focus")) ? p.getTicksUsingItem() : 0;
@@ -330,13 +301,6 @@ public final class OmniforgeLootVisualsFX {
                 float rad = Mth.lerp(ratio, 7.0F, 20.0F);
                 drawGroundTile(vc, mat, px, py + 0.09F, pz, rad, time * 0.045F, T_RUNE_RING, 1.0F, 0.32F, 0.44F, 0.46F + 0.36F * ratio);
                 drawGroundTile(vc, mat, px, py + 0.16F, pz, rad * 0.62F, -time * 0.075F, T_RUNE_RING, 1.0F, 0.84F, 0.46F, 0.44F + 0.32F * ratio);
-                for (int k = 0; k < 4; k++) {
-                    float a = time * 0.09F + k * Mth.HALF_PI;
-                    int scIdx = (fxTick / 6 + k * 3) % 11;
-                    float[] rgb = SCHOOL_RGB[scIdx];
-                    drawBeamColumn(vc, mat, px + Mth.cos(a) * 3.8F, py, pz + Mth.sin(a) * 3.8F,
-                            0.35F, 8.0F + 8.0F * ratio, a, T_RUNE_BEAM, rgb[0], rgb[1], rgb[2], 0.56F);
-                }
             }
 
             // V5.3《万律加冕法袍》施法无敌绯红古金护罩
@@ -419,45 +383,7 @@ public final class OmniforgeLootVisualsFX {
         }
     }
 
-    /** V5.3: 单 batch 绘制「十一御侍」实景半透明法相闪现与攻击光束/截击星盾。 */
-    private static void renderPhantoms(PoseStack ps, MultiBufferSource buffers,
-                                       Vec3 cam, float pt, float time) {
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucentEmissive(CORONATION_HALO_TEX));
-        for (PhantomCast ph : PHANTOMS) {
-            float t = Mth.clamp((ph.age + pt) / (float) ph.maxAge, 0.0F, 1.0F);
-            float fade = Mth.sin(t * Mth.PI);
-            float[] rgb = SCHOOL_RGB[ph.school];
-            float fx = (float) (ph.x - cam.x);
-            float fy = (float) (ph.y - cam.y);
-            float fz = (float) (ph.z - cam.z);
-            float tx = (float) (ph.tx - cam.x);
-            float ty = (float) (ph.ty - cam.y);
-            float tz = (float) (ph.tz - cam.z);
-            float yaw = (float) Math.atan2(fx - tx, tz - fz);
-
-            ps.pushPose();
-            ps.translate(fx, fy + 1.0F + Mth.sin(t * Mth.PI) * 0.18F, fz);
-            ps.mulPose(Axis.YP.rotation(-yaw));
-            Matrix4f pm = ps.last().pose();
-            // 法相剪影 Tile (1,1): u 0.5..1.0, v 0.5..1.0
-            emitPhantomQuad(vc, pm, -0.75F, -0.95F, 0.0F, 0.75F, 0.95F, 0.5F, 0.5F, 1.0F, 1.0F, rgb[0], rgb[1], rgb[2], 0.85F * fade);
-            emitPhantomQuad(vc, pm, 0.75F, -0.95F, 0.0F, -0.75F, 0.95F, 0.5F, 0.5F, 1.0F, 1.0F, rgb[0], rgb[1], rgb[2], 0.85F * fade);
-            if (ph.intercept) {
-                // 拦截弹射物：面前展开星盾 Tile (1,0)
-                ps.mulPose(Axis.ZP.rotationDegrees(time * 4.5F));
-                Matrix4f sm = ps.last().pose();
-                emitPhantomQuad(vc, sm, -0.68F, -0.68F, -0.45F, 0.68F, 0.68F, 0.5F, 0.0F, 1.0F, 0.5F, 1.0F, 0.86F, 0.52F, 0.82F * fade);
-            }
-            ps.popPose();
-
-            // 连接法相到目标的细派系射线
-            Matrix4f wm = ps.last().pose();
-            emitRibbon(vc, wm, fx, fy + 1.05F, fz, tx, ty + 0.5F, tz, ph.intercept ? 0.08F : 0.14F,
-                    rgb[0], rgb[1], rgb[2], 0.78F * fade);
-        }
-    }
-
-    // ==================== 原生 HUD：三套独立 6.5s 升华蜕变演出 + 时缓条 ====================
+    // ==================== 原生 HUD：四套独立 6.5s 升华蜕变演出 + 时缓条 ====================
 
     @SubscribeEvent
     public static void onRenderGui(RenderGuiEvent.Post event) {
@@ -912,24 +838,5 @@ public final class OmniforgeLootVisualsFX {
         vc.vertex(mat, cx, cy, cz + s).color(r, g, b, a).uv(u1, v0).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, 1).endVertex();
         vc.vertex(mat, cx, cy - s, cz).color(r, g, b, a).uv(u1, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, 1).endVertex();
         vc.vertex(mat, cx, cy, cz - s).color(r, g, b, a).uv(u0, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, 1).endVertex();
-    }
-
-    private static void emitPhantomQuad(VertexConsumer vc, Matrix4f mat,
-                                        float x0, float y0, float z, float x1, float y1,
-                                        float u0, float v0, float u1, float v1,
-                                        float r, float g, float b, float a) {
-        vc.vertex(mat, x0, y1, z).color(r, g, b, a).uv(u0, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, 1).endVertex();
-        vc.vertex(mat, x1, y1, z).color(r, g, b, a).uv(u1, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, 1).endVertex();
-        vc.vertex(mat, x1, y0, z).color(r, g, b, a).uv(u1, v0).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, 1).endVertex();
-        vc.vertex(mat, x0, y0, z).color(r, g, b, a).uv(u0, v0).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, 1).endVertex();
-    }
-
-    private static void emitRibbon(VertexConsumer vc, Matrix4f mat,
-                                   float x0, float y0, float z0, float x1, float y1, float z1,
-                                   float w, float r, float g, float b, float a) {
-        vc.vertex(mat, x0, y0 - w, z0).color(r, g, b, a).uv(0.55F, 0.55F).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 1, 0).endVertex();
-        vc.vertex(mat, x1, y1 - w * 0.5F, z1).color(r, g, b, a * 0.65F).uv(0.95F, 0.55F).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 1, 0).endVertex();
-        vc.vertex(mat, x1, y1 + w * 0.5F, z1).color(r, g, b, a * 0.65F).uv(0.95F, 0.65F).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 1, 0).endVertex();
-        vc.vertex(mat, x0, y0 + w, z0).color(r, g, b, a).uv(0.55F, 0.65F).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 1, 0).endVertex();
     }
 }

@@ -43,7 +43,7 @@ public final class OmniforgeStaffRadialScreen extends Screen {
             0xFF98EAFF, 0xFF66E8A2, 0xFFFF7636, 0xFFB87AE0, 0xFF7AD4FF,
             0xFFD698FF, 0xFFCCF6EE, 0xFF76DEFF, 0xFF3E9EDA, 0xFF78E060, 0xFFB052F2
     };
-    private final boolean[] solo = new boolean[SLOT_COUNT];
+    private static final String[] CAT_LABEL = {"瞬发", "召唤", "引导", "位移"};
     private static final int[] CAT_COLOR = {0xFF7AD4FF, 0xFF66E8A2, 0xFFFFD878, 0xFFFF7A90};
 
     private final ItemStack staff;
@@ -63,7 +63,6 @@ public final class OmniforgeStaffRadialScreen extends Screen {
             this.slotCats[i] = 0;
         }
         readFromStaffNbt();
-        linkedOrder.sort(java.util.Comparator.comparingInt(i -> slotCats[i]));
     }
 
     private void readFromStaffNbt() {
@@ -80,7 +79,18 @@ public final class OmniforgeStaffRadialScreen extends Screen {
                 }
             }
         }
-        slots[primarySlot] = com.Polarice3.Goety.common.items.handler.SoulUsingItemHandler.get(staff).getSlot();
+        // V5.6 向下兼容：优先保留 OmniforgeSlots 中的主槽，仅当主槽为空时回退 Goety 单槽镜像
+        if (this.slots[this.primarySlot].isEmpty()) {
+            try {
+                Class<?> hCls = Class.forName("com.Polarice3.Goety.common.items.handler.SoulUsingItemHandler");
+                Object handler = hCls.getMethod("get", ItemStack.class).invoke(null, staff);
+                Object mirror = hCls.getMethod("getSlot").invoke(handler);
+                if (mirror instanceof ItemStack ms && !ms.isEmpty()) {
+                    this.slots[this.primarySlot] = ms.copy();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
         linkedOrder.clear();
         if (tag.contains("LinkedSlots", Tag.TAG_INT_ARRAY)) {
             for (int s : tag.getIntArray("LinkedSlots")) {
@@ -92,7 +102,6 @@ public final class OmniforgeStaffRadialScreen extends Screen {
         if (tag.contains("SlotCats", Tag.TAG_INT_ARRAY)) {
             int[] cats = tag.getIntArray("SlotCats");
             for (int i = 0; i < Math.min(cats.length, SLOT_COUNT); i++) {
-                solo[i] = cats[i] < 0;
                 slotCats[i] = Mth.clamp(cats[i], 0, 3);
             }
         }
@@ -148,9 +157,9 @@ public final class OmniforgeStaffRadialScreen extends Screen {
         g.setColor(1.0F, 1.0F, 1.0F, 1.0F);
 
         // 标题
-        String title = "✦ " + staff.getHoverName().getString() + " ✦";
+        String title = usurper ? "✦ 万法权杖 · 僭天 — 星环连携 ✦" : "✦ 万法权杖 · 归一 — 星环连携 ✦";
         g.drawCenteredString(this.font, title, cx, Math.max(10, cy - rad - 44), usurper ? 0xFFFF889A : 0xFFF8E094);
-        String sub = Component.translatable("gui.goetyarcana.staff.help", OmniforgeStaffKeyHandler.goetyWandCircleKey().getTranslatedKeyMessage()).getString();
+        String sub = "左键/松开 Z 切主聚晶 · 右键勾选任意 N 格连携 · 固定序：瞬发→召唤→引导→位移";
         g.drawCenteredString(this.font, sub, cx, Math.max(22, cy - rad - 30), 0xFFB6A6CF);
 
         // 外圈 11 槽
@@ -171,8 +180,8 @@ public final class OmniforgeStaffRadialScreen extends Screen {
             ItemStack st = slots[i];
             if (!st.isEmpty()) {
                 g.renderItem(st, sx - 8, sy - 8);
-                if (mc.player != null && com.Polarice3.Goety.utils.SEHelper.isOnCooldown(mc.player, st)) {
-                    float pct = com.Polarice3.Goety.utils.SEHelper.getCooldownPercent(mc.player, st);
+                if (mc.player != null && mc.player.getCooldowns().isOnCooldown(st.getItem())) {
+                    float pct = mc.player.getCooldowns().getCooldownPercent(st.getItem(), partialTick);
                     int ch = Math.max(1, (int) (22 * pct));
                     g.fill(sx - 11, sy + 11 - ch, sx + 11, sy + 11, 0xAA0C1A30);
                 }
@@ -202,24 +211,24 @@ public final class OmniforgeStaffRadialScreen extends Screen {
             int iconX = usurper ? 64 : 32;
             g.blit(STAFF_ICONS_TEX, cx - 16, cy - 16, 32, 32, (float) iconX, 0.0F, 32, 32, 96, 32);
         }
-        g.drawCenteredString(this.font, Component.translatable("gui.goetyarcana.staff.primary", primarySlot + 1), cx, cy + 25, 0xFFF4D684);
+        g.drawCenteredString(this.font, "主槽 #" + (primarySlot + 1), cx, cy + 25, 0xFFF4D684);
 
         // 悬停说明条
         if (hoveredSlot >= 0 && !slots[hoveredSlot].isEmpty()) {
             ItemStack hs = slots[hoveredSlot];
-            String cat = Component.translatable("gui.goetyarcana.staff.cat." + (solo[hoveredSlot] ? 4 : slotCats[hoveredSlot])).getString();
+            String cat = CAT_LABEL[slotCats[hoveredSlot]];
             String info = hs.getHoverName().getString() + "  [" + cat + "]";
             g.drawCenteredString(this.font, info, cx, cy + rad + 20, CAT_COLOR[slotCats[hoveredSlot]]);
         } else if (!linkedOrder.isEmpty()) {
-            g.drawCenteredString(this.font, Component.translatable("gui.goetyarcana.staff.linked", linkedOrder.size()),
+            g.drawCenteredString(this.font, "已勾选连携：" + linkedOrder.size() + " 枚（日常按序 · 降临同步齐射）",
                     cx, cy + rad + 20, 0xFFC4BCD6);
         }
 
         // 底部三个快捷操作按钮
         int by = Math.min(this.height - 26, cy + rad + 36);
-        drawBtn(g, cx - 134, by, 84, 18, Component.translatable("gui.goetyarcana.staff.vault", OmniforgeStaffKeyHandler.goetyWandSlotKey().getTranslatedKeyMessage()).getString(), mouseX, mouseY, 0xFF7AD4FF);
-        drawBtn(g, cx - 42, by, 84, 18, Component.translatable("gui.goetyarcana.staff.clear").getString(), mouseX, mouseY, 0xFFE8C066);
-        drawBtn(g, cx + 50, by, 84, 18, Component.translatable("gui.goetyarcana.staff.advent", OmniforgeStaffKeyHandler.KEY_ADVENT.getTranslatedKeyMessage()).getString(), mouseX, mouseY, 0xFFFF607E);
+        drawBtn(g, cx - 134, by, 84, 18, "[X] 聚晶库", mouseX, mouseY, 0xFF7AD4FF);
+        drawBtn(g, cx - 42, by, 84, 18, "清空连携", mouseX, mouseY, 0xFFE8C066);
+        drawBtn(g, cx + 50, by, 84, 18, "[G] 万法降临", mouseX, mouseY, 0xFFFF607E);
 
         super.render(g, mouseX, mouseY, partialTick);
     }
@@ -257,7 +266,7 @@ public final class OmniforgeStaffRadialScreen extends Screen {
         }
 
         int slot = findHovered(mouseX, mouseY);
-        if (slot >= 0 && !slots[slot].isEmpty()) {
+        if (slot >= 0) {
             if (button == 0) {
                 primarySlot = slot;
                 OmniforgeStaffKeyHandler.bridge().onSelectPrimary(slot);
@@ -268,12 +277,7 @@ public final class OmniforgeStaffRadialScreen extends Screen {
                 if (linkedOrder.contains(slot)) {
                     linkedOrder.remove(Integer.valueOf(slot));
                 } else {
-                    if (solo[slot] || slotCats[slot] == 2 && linkedOrder.stream().anyMatch(i -> slotCats[i] == 2)) {
-                        OmniforgeStaffKeyHandler.bridge().onToggleLinked(slot);
-                        return true;
-                    }
                     linkedOrder.add(slot);
-                    linkedOrder.sort(java.util.Comparator.comparingInt(i -> slotCats[i]));
                 }
                 OmniforgeStaffKeyHandler.bridge().onToggleLinked(slot);
                 return true;
@@ -309,7 +313,7 @@ public final class OmniforgeStaffRadialScreen extends Screen {
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
         var zKey = OmniforgeStaffKeyHandler.goetyWandCircleKey();
         if (zKey != null && zKey.matches(keyCode, scanCode)) {
-            if (hoveredSlot >= 0 && !slots[hoveredSlot].isEmpty() && hoveredSlot != primarySlot) {
+            if (hoveredSlot >= 0 && hoveredSlot != primarySlot) {
                 primarySlot = hoveredSlot;
                 OmniforgeStaffKeyHandler.bridge().onSelectPrimary(hoveredSlot);
             }
