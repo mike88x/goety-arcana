@@ -1053,5 +1053,71 @@
         "volume": 0.9
       }
     ]
+  },
+  "usurper_chrono_start": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "goetyarcana:omniforge/usurper_chrono_start",
+        "stream": false,
+        "volume": 0.78
+      }
+    ],
+    "subtitle": "subtitles.goetyarcana.usurper_chrono_start"
+  },
+  "usurper_chrono_tick": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "goetyarcana:omniforge/usurper_chrono_tick",
+        "stream": false,
+        "volume": 0.42
+      }
+    ],
+    "subtitle": "subtitles.goetyarcana.usurper_chrono_tick"
+  },
+  "usurper_chrono_end": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "goetyarcana:omniforge/usurper_chrono_end",
+        "stream": false,
+        "volume": 0.76
+      }
+    ],
+    "subtitle": "subtitles.goetyarcana.usurper_chrono_end"
+  },
+  "omniforge_edict_charge": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "goetyarcana:omniforge/omniforge_edict_charge",
+        "stream": false,
+        "volume": 0.72
+      }
+    ],
+    "subtitle": "subtitles.goetyarcana.omniforge_edict_charge"
+  },
+  "omniforge_edict_volley": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "goetyarcana:omniforge/omniforge_edict_volley",
+        "stream": false,
+        "volume": 0.56
+      }
+    ],
+    "subtitle": "subtitles.goetyarcana.omniforge_edict_volley"
+  },
+  "omniforge_edict_finale": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "goetyarcana:omniforge/omniforge_edict_finale",
+        "stream": false,
+        "volume": 0.88
+      }
+    ],
+    "subtitle": "subtitles.goetyarcana.omniforge_edict_finale"
   }
 }

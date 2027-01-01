@@ -13,10 +13,16 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
@@ -28,8 +34,10 @@ import net.minecraftforge.registries.ForgeRegistries;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 /**
  * V5.3 万法掉落物全系纯原生 3D 特效与三套独立 6.5s 升华演出中心（零 Mixin、零硬编译依赖）。
@@ -48,6 +56,14 @@ public final class OmniforgeLootVisualsFX {
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/omniforge_robe_halo.png");
     private static final ResourceLocation CORONATION_HALO_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/coronation_robe_halo.png");
+    private static final ResourceLocation CHRONO_TEX =
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/omniforge_chrono_fx.png");
+    private static final SoundEvent CHRONO_START_SFX =
+            SoundEvent.createVariableRangeEvent(new ResourceLocation(GoetyArcanaMod.MOD_ID, "usurper_chrono_start"));
+    private static final SoundEvent CHRONO_TICK_SFX =
+            SoundEvent.createVariableRangeEvent(new ResourceLocation(GoetyArcanaMod.MOD_ID, "usurper_chrono_tick"));
+    private static final SoundEvent CHRONO_END_SFX =
+            SoundEvent.createVariableRangeEvent(new ResourceLocation(GoetyArcanaMod.MOD_ID, "usurper_chrono_end"));
 
     private static final ResourceLocation FOCUS_ID =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "omniforge_edict_focus");
@@ -71,6 +87,21 @@ public final class OmniforgeLootVisualsFX {
 
     private static final List<EdictBurst> BURSTS = new ArrayList<>();
     private static final List<ShieldFlash> SHIELDS = new ArrayList<>();
+    private static final Map<Integer, ChronoState> CHRONO_STATES = new HashMap<>();
+    private static final float CHRONO_RADIUS = 16.0F;
+    private static final int CHRONO_OPEN_TICKS = 10;   // 0.5s 开启球罩淡出
+    private static final int CHRONO_END_TICKS = 24;    // 1.2s 正向回拨与金色碎片消散
+
+    private static final class ChronoState {
+        long lastSlowUntil = 0L;
+        int startTick = -1000;
+        int endTick = -1000;
+        int nextTickSfx = 0;
+        boolean tickParity = false;
+        boolean endPlayed = true;
+        float shatterAngle = 0.0F;
+        double lastX, lastY, lastZ;
+    }
 
     private static final int ASCENSION_DURATION = 130; // 6.5s @ 20tps
     private static int ascensionMode = 0; // 0 = usurper, 1 = coronation robe, 2 = final edict focus, 3 = staff
@@ -188,6 +219,7 @@ public final class OmniforgeLootVisualsFX {
     public static void clear() {
         BURSTS.clear();
         SHIELDS.clear();
+        CHRONO_STATES.clear();
         ascensionAge = -1;
     }
 
@@ -222,6 +254,76 @@ public final class OmniforgeLootVisualsFX {
         }
         BURSTS.removeIf(b -> ++b.age >= b.maxAge);
         SHIELDS.removeIf(s -> ++s.age >= s.maxAge);
+        tickChronoStates(mc);
+    }
+
+    /** V5.8: 每玩家「时序边界」状态机 + 老式机械怀表三段式擒纵音效。 */
+    private static void tickChronoStates(Minecraft mc) {
+        if (mc.player == null || mc.level == null) return;
+        long now = mc.level.getGameTime();
+        for (Player p : mc.level.players()) {
+            double distSq = p.distanceToSqr(mc.player);
+            if (distSq > 64.0D * 64.0D) continue;
+            long cur = p.getPersistentData().getLong("goetyarcana.time_slow_until");
+            ChronoState st = CHRONO_STATES.get(p.getId());
+            if (cur <= now && st == null) continue;
+            if (st == null) {
+                st = new ChronoState();
+                CHRONO_STATES.put(p.getId(), st);
+            }
+            st.lastX = p.getX();
+            st.lastY = p.getY();
+            st.lastZ = p.getZ();
+
+            if (cur > now) {
+                if (st.lastSlowUntil <= now || cur > st.lastSlowUntil + 20L) {
+                    st.startTick = fxTick;
+                    st.endTick = -1000;
+                    st.endPlayed = false;
+                    st.nextTickSfx = fxTick + 20;
+                    st.tickParity = false;
+                    if (distSq <= 28.0D * 28.0D) {
+                        mc.level.playLocalSound(p.getX(), p.getY(), p.getZ(),
+                                CHRONO_START_SFX, SoundSource.PLAYERS, 0.72F, 1.0F, false);
+                    }
+                } else if (fxTick >= st.nextTickSfx && distSq <= 20.0D * 20.0D) {
+                    long rem = cur - now;
+                    if (rem > 60L) {
+                        mc.level.playLocalSound(p.getX(), p.getY(), p.getZ(),
+                                CHRONO_TICK_SFX, SoundSource.PLAYERS, 0.34F,
+                                st.tickParity ? 1.00F : 0.94F, false);
+                        st.nextTickSfx = fxTick + 20;
+                    } else {
+                        float accel = 1.0F - Mth.clamp(rem / 60.0F, 0.0F, 1.0F);
+                        int gap = Math.max(5, Math.round(Mth.lerp(accel, 16.0F, 5.0F)));
+                        mc.level.playLocalSound(p.getX(), p.getY(), p.getZ(),
+                                CHRONO_TICK_SFX, SoundSource.PLAYERS, 0.34F + accel * 0.14F,
+                                (st.tickParity ? 1.02F : 0.97F) + accel * 0.14F, false);
+                        st.nextTickSfx = fxTick + gap;
+                    }
+                    st.tickParity = !st.tickParity;
+                }
+                st.lastSlowUntil = cur;
+            } else {
+                if (st.lastSlowUntil > 0L && !st.endPlayed) {
+                    st.endTick = fxTick;
+                    st.endPlayed = true;
+                    st.shatterAngle = fxTick * 0.37F;
+                    if (distSq <= 28.0D * 28.0D) {
+                        mc.level.playLocalSound(p.getX(), p.getY(), p.getZ(),
+                                CHRONO_END_SFX, SoundSource.PLAYERS, 0.70F, 1.0F, false);
+                    }
+                }
+                st.lastSlowUntil = 0L;
+            }
+        }
+        Iterator<Map.Entry<Integer, ChronoState>> it = CHRONO_STATES.entrySet().iterator();
+        while (it.hasNext()) {
+            ChronoState st = it.next().getValue();
+            if (st.lastSlowUntil == 0L && st.endPlayed && fxTick > st.endTick + CHRONO_END_TICKS + 4) {
+                it.remove();
+            }
+        }
     }
 
     @SubscribeEvent
@@ -232,21 +334,24 @@ public final class OmniforgeLootVisualsFX {
 
         long now = mc.level.getGameTime();
         boolean anyPlayerEffect = false;
+        boolean anyChrono = !CHRONO_STATES.isEmpty();
         for (Player p : mc.level.players()) {
             if (p.distanceToSqr(mc.player) > 64.0D * 64.0D) continue;
+            if (p.getPersistentData().getLong("goetyarcana.time_slow_until") > now) {
+                anyChrono = true;
+            }
             if (p.getPersistentData().getInt("goetyarcana.edict_charge") > 0
                     || p.getPersistentData().getInt("goetyarcana.final_edict_charge") > 0
                     || wearingRobe(p)
                     || wearingCoronation(p)
                     || wearingUsurper(p)
-                    || p.getPersistentData().getLong("goetyarcana.time_slow_until") > now
                     || (p.isUsingItem() && (hasFocusTag(p.getUseItem(), FOCUS_ID, "omniforge_edict_focus")
                         || hasFocusTag(p.getUseItem(), FINAL_FOCUS_ID, "final_edict_focus")))) {
                 anyPlayerEffect = true;
                 break;
             }
         }
-        if (BURSTS.isEmpty() && SHIELDS.isEmpty() && !anyPlayerEffect) return;
+        if (BURSTS.isEmpty() && SHIELDS.isEmpty() && !anyPlayerEffect && !anyChrono) return;
 
         Camera camera = event.getCamera();
         Vec3 cam = camera.getPosition();
@@ -261,6 +366,12 @@ public final class OmniforgeLootVisualsFX {
             renderAtlasEffects(ps, buffers, mc, cam, pt, time, now);
             ps.popPose();
             buffers.endBatch(RenderType.entityTranslucentEmissive(ATLAS_TEX));
+        }
+        if (anyChrono) {
+            ps.pushPose();
+            renderChronoEffects(ps, buffers, mc, camera, cam, pt, time, now);
+            ps.popPose();
+            buffers.endBatch(RenderType.entityTranslucent(CHRONO_TEX));
         }
     }
 
@@ -333,18 +444,6 @@ public final class OmniforgeLootVisualsFX {
                 drawGroundTile(vc, mat, px, py + 0.06F, pz, 6.0F, -time * 0.015F,
                         T_RUNE_RING, 0.92F, 0.72F, 0.34F, pulse);
             }
-
-            long slowUntil = p.getPersistentData().getLong("goetyarcana.time_slow_until");
-            if (slowUntil > now) {
-                float remain = (slowUntil - now) - pt;
-                float fade = Mth.clamp(remain / 20.0F, 0.0F, 1.0F);
-                drawGroundTile(vc, mat, px, py + 0.09F, pz, 16.0F, time * 0.008F,
-                        T_RUNE_RING, 0.76F, 0.90F, 1.00F, 0.34F * fade);
-                drawGroundTile(vc, mat, px, py + 0.15F, pz, 9.92F, -time * 0.014F,
-                        T_RUNE_RING, 1.00F, 0.86F, 0.52F, 0.30F * fade);
-                drawDomeShell(vc, mat, px, py, pz, 16.0F, time * 0.006F,
-                        T_DOME_LATTICE, 0.74F, 0.86F, 1.00F, 0.18F * fade);
-            }
         }
 
         for (EdictBurst b : BURSTS) {
@@ -414,16 +513,19 @@ public final class OmniforgeLootVisualsFX {
         if (slowUntil <= now) return;
         float remain = Math.max(0.0F, (slowUntil - now) - pt);
         float fade = Mth.clamp(remain / 16.0F, 0.0F, 1.0F);
-        int edgeA = (int) (72.0F * fade);
-        gg.fillGradient(0, 0, sw, sh / 5, (edgeA << 24) | 0x201840, 0x00182038);
-        gg.fillGradient(0, sh - sh / 5, sw, sh, 0x00182038, (edgeA << 24) | 0x162448);
-        int barW = 128, bx = (sw - barW) / 2, by = 18;
+        // V5.8: 彻底取消全屏压暗渐变，保证夜间视野通透，仅保留顶部纤细克制的古金倒计时条
+        int barW = 124, bx = (sw - barW) / 2, by = 16;
         float ratio = Mth.clamp(remain / 300.0F, 0.0F, 1.0F);
-        int bgA = (int) (150.0F * fade);
-        gg.fill(bx - 1, by - 1, bx + barW + 1, by + 5, (bgA << 24) | 0x0E0B1A);
-        gg.fillGradient(bx, by, bx + Math.round(barW * ratio), by + 4,
-                ((int) (220.0F * fade) << 24) | 0xBFE8FF,
-                ((int) (220.0F * fade) << 24) | 0xE8C872);
+        int bgA = (int) (132.0F * fade);
+        int bdA = (int) (165.0F * fade);
+        gg.fill(bx - 1, by - 1, bx + barW + 1, by + 4, (bdA << 24) | 0x8F6D2E);
+        gg.fill(bx, by, bx + barW, by + 3, (bgA << 24) | 0x0C0A14);
+        int fillW = Math.round(barW * ratio);
+        if (fillW > 0) {
+            gg.fillGradient(bx, by, bx + fillW, by + 3,
+                    ((int) (228.0F * fade) << 24) | 0xFFF2BC,
+                    ((int) (228.0F * fade) << 24) | 0xD9AE54);
+        }
     }
 
     private static void drawCutsceneLines(GuiGraphics gg, Font font, int cx, int cy, float tTick,
@@ -841,5 +943,295 @@ public final class OmniforgeLootVisualsFX {
         vc.vertex(mat, cx, cy, cz + s).color(r, g, b, a).uv(u1, v0).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, 1).endVertex();
         vc.vertex(mat, cx, cy - s, cz).color(r, g, b, a).uv(u1, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, 1).endVertex();
         vc.vertex(mat, cx, cy, cz - s).color(r, g, b, a).uv(u0, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, 1).endVertex();
+    }
+
+    // ==================== V5.8「时序边界」古金怀表渲染（零蜂窝、零全屏压暗） ====================
+
+    private static final float C_PAD = 2.0F / 256.0F;
+
+    private static void renderChronoEffects(PoseStack ps, MultiBufferSource buffers, Minecraft mc,
+                                            Camera camera, Vec3 cam, float pt, float time, long now) {
+        VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(CHRONO_TEX));
+        boolean firstPerson = mc.options.getCameraType().isFirstPerson();
+
+        for (Player p : mc.level.players()) {
+            if (p.distanceToSqr(mc.player) > 64.0D * 64.0D) continue;
+            long slowUntil = p.getPersistentData().getLong("goetyarcana.time_slow_until");
+            ChronoState st = CHRONO_STATES.get(p.getId());
+            if (slowUntil <= now && st == null) continue;
+
+            float wx = (float) Mth.lerp(pt, p.xo, p.getX());
+            float wy = (float) Mth.lerp(pt, p.yo, p.getY());
+            float wz = (float) Mth.lerp(pt, p.zo, p.getZ());
+            float px = (float) (wx - cam.x);
+            float py = (float) (wy - cam.y);
+            float pz = (float) (wz - cam.z);
+            boolean isSelf = (p == mc.player);
+
+            if (slowUntil > now) {
+                float remain = (slowUntil - now) - pt;
+                float fade = Mth.clamp(remain / 18.0F, 0.0F, 1.0F);
+                float openAge = (st != null) ? Math.max(0.0F, (fxTick - st.startTick) + pt) : 99.0F;
+                boolean last3s = remain <= 60.0F;
+                float handSpeed = last3s ? 1.85F : 1.0F;
+
+                // 1) 地面古金大时钟刻度盘 + 内细金盘 + 表心齿轮 + 逆行双指针
+                Matrix4f mat = ps.last().pose();
+                drawChronoGroundDial(vc, mat, px, py + 0.08F, pz, CHRONO_RADIUS, -time * 0.004F, 0.96F, 0.84F, 0.56F, 0.78F * fade);
+                drawChronoGroundDial(vc, mat, px, py + 0.13F, pz, 9.8F, time * 0.006F, 0.92F, 0.78F, 0.46F, 0.46F * fade);
+                drawChronoGearGround(vc, mat, px, py + 0.15F, pz, 1.85F, -time * 0.025F, 0.74F * fade);
+                // 逆时针旋转长分针 & 短时针（last 3s 略微抖动加速）
+                float minAngle = -time * 0.032F * handSpeed;
+                float hrAngle = -time * 0.008F * handSpeed;
+                drawChronoGroundHand(vc, mat, px, py + 0.17F, pz, 13.8F, 1.45F, minAngle, false, 0.92F * fade);
+                drawChronoGroundHand(vc, mat, px, py + 0.19F, pz, 8.6F, 1.55F, hrAngle, true, 0.88F * fade);
+
+                // 2) 空中稀疏 12 枚悬浮古金罗马数字 I~XII（半径 13.6F，高度 2.4~4.2F，完全不挡中央视野）
+                for (int i = 0; i < 12; i++) {
+                    float ang = i * (Mth.TWO_PI / 12.0F) - time * 0.003F;
+                    float rx = px + Mth.cos(ang) * 13.6F;
+                    float rz = pz + Mth.sin(ang) * 13.6F;
+                    float ry = py + 3.0F + Mth.sin(time * 0.045F + i * 0.9F) * 0.55F;
+                    float u0 = (i % 4) * 0.125F + C_PAD;
+                    float v0 = 0.5F + (i / 4) * 0.125F + C_PAD;
+                    float u1 = u0 + 0.125F - C_PAD * 2.0F;
+                    float v1 = v0 + 0.125F - C_PAD * 2.0F;
+                    float numA = (0.64F + 0.18F * Mth.sin(time * 0.06F + i)) * fade;
+                    drawChronoBillboard(ps, vc, camera, rx, ry, rz, 0.52F, 0.0F, u0, v0, u1, v1, 1.0F, 0.93F, 0.72F, numA);
+                }
+
+                // 3) 4 组外缘微缩逆行副指针圆章
+                for (int i = 0; i < 4; i++) {
+                    float ang = i * Mth.HALF_PI + 0.42F + time * 0.004F;
+                    float rx = px + Mth.cos(ang) * 11.8F;
+                    float rz = pz + Mth.sin(ang) * 11.8F;
+                    float ry = py + 3.25F + Mth.cos(time * 0.055F + i * 1.5F) * 0.35F;
+                    drawChronoBillboard(ps, vc, camera, rx, ry, rz, 0.46F, -time * 0.04F * handSpeed,
+                            0.875F + C_PAD, 0.75F + C_PAD, 1.0F - C_PAD, 0.875F - C_PAD,
+                            1.0F, 0.88F, 0.62F, 0.56F * fade);
+                }
+
+                // 4) 开启瞬间 0~0.5s (10t)：完整古金经纬时序球罩迅速淡出
+                if (openAge < CHRONO_OPEN_TICKS) {
+                    float ot = Mth.clamp(openAge / (float) CHRONO_OPEN_TICKS, 0.0F, 1.0F);
+                    float openA = 0.34F * (float) Math.pow(1.0F - ot, 1.5F);
+                    float openR = CHRONO_RADIUS * (0.90F + 0.10F * ot);
+                    drawChronoDome(vc, ps.last().pose(), px, py, pz, openR, time * 0.010F, openA);
+                }
+
+                // 5) 第三人称 & 领域外观察者：保留完整清透古金经纬时序穹顶
+                double camHoriz = Math.hypot(cam.x - wx, cam.z - wz);
+                if (!firstPerson || (!isSelf && camHoriz >= CHRONO_RADIUS)) {
+                    drawChronoDome(vc, ps.last().pose(), px, py, pz, CHRONO_RADIUS, time * 0.003F, 0.20F * fade);
+                } else if (!isSelf && camHoriz > CHRONO_RADIUS - 3.0D && camHoriz < CHRONO_RADIUS + 3.0D) {
+                    // 其他玩家贴近边界 <3 格：在其方位显现局部弧形结界
+                    float proximity = 1.0F - (float) Math.abs(camHoriz - CHRONO_RADIUS) / 3.0F;
+                    float theta = (float) Math.atan2(cam.z - wz, cam.x - wx);
+                    drawChronoArcPatch(vc, ps.last().pose(), px, py, pz, CHRONO_RADIUS, theta, 0.42F * fade * proximity);
+                } else if (isSelf && firstPerson) {
+                    // 施法者本人第一人称：若周边敌人/弹射物处于 12.8~16.5 格边界带，局部亮起对应方位弧膜提醒范围
+                    AABB box = new AABB(wx - 17.5D, wy - 6.0D, wz - 17.5D, wx + 17.5D, wy + 8.0D, wz + 17.5D);
+                    int shown = 0;
+                    for (Entity ent : mc.level.getEntities(p, box, e -> (e instanceof LivingEntity && !(e instanceof Player)) || e instanceof Projectile)) {
+                        double hd = Math.hypot(ent.getX() - wx, ent.getZ() - wz);
+                        if (hd >= 12.8D && hd <= 16.5D) {
+                            float prox = 1.0F - (float) Math.abs(hd - CHRONO_RADIUS) / 3.4F;
+                            prox = Mth.clamp(prox, 0.25F, 1.0F);
+                            float theta = (float) Math.atan2(ent.getZ() - wz, ent.getX() - wx);
+                            drawChronoArcPatch(vc, ps.last().pose(), px, py, pz, CHRONO_RADIUS, theta, 0.34F * fade * prox);
+                            if (++shown >= 6) break;
+                        }
+                    }
+                }
+            } else if (st != null && st.endPlayed) {
+                // 6) 结束瞬间 0~24t (1.2s)：指针骤然正向高速回拨 + 36 枚金色时序碎片向外飘散消散
+                float eAge = (fxTick - st.endTick) + pt;
+                if (eAge >= 0.0F && eAge < CHRONO_END_TICKS) {
+                    float t = Mth.clamp(eAge / (float) CHRONO_END_TICKS, 0.0F, 1.0F);
+                    float fade = 1.0F - t * t;
+                    float ex = (float) (st.lastX - cam.x);
+                    float ey = (float) (st.lastY - cam.y);
+                    float ez = (float) (st.lastZ - cam.z);
+                    Matrix4f mat = ps.last().pose();
+                    drawChronoGroundDial(vc, mat, ex, ey + 0.08F, ez, CHRONO_RADIUS * (1.0F + t * 0.04F),
+                            t * 0.16F, 1.0F, 0.90F, 0.62F, 0.52F * fade);
+                    drawChronoGroundHand(vc, mat, ex, ey + 0.17F, ez, 13.8F, 1.45F, t * 2.4F, false, 0.78F * fade);
+                    drawChronoGroundHand(vc, mat, ex, ey + 0.19F, ez, 8.6F, 1.55F, t * 1.1F, true, 0.72F * fade);
+                    for (int i = 0; i < 36; i++) {
+                        float seed = st.shatterAngle + i * 2.39996F;
+                        float baseR = 4.2F + (i % 6) * 2.0F;
+                        float rad = baseR + t * (2.6F + (i % 3) * 1.1F);
+                        float sx = ex + Mth.cos(seed) * rad;
+                        float sz = ez + Mth.sin(seed) * rad;
+                        float sy = ey + 0.45F + (i % 4) * 0.55F + t * (1.5F + (i % 5) * 0.35F);
+                        int fi = i & 3;
+                        float u0 = fi * 0.125F + C_PAD;
+                        float v0 = 0.875F + C_PAD;
+                        float u1 = u0 + 0.125F - C_PAD * 2.0F;
+                        float v1 = 1.0F - C_PAD;
+                        drawChronoBillboard(ps, vc, camera, sx, sy, sz, 0.30F + (i % 3) * 0.09F,
+                                seed + t * 3.8F, u0, v0, u1, v1, 1.0F, 0.90F, 0.58F, 0.88F * fade);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void drawChronoGroundDial(VertexConsumer vc, Matrix4f mat, float cx, float cy, float cz,
+                                             float half, float rot, float r, float g, float b, float a) {
+        float u0 = C_PAD, v0 = C_PAD, u1 = 0.5F - C_PAD, v1 = 0.5F - C_PAD;
+        float co = Mth.cos(rot), si = Mth.sin(rot);
+        float[][] corners = {{-half, -half}, {half, -half}, {half, half}, {-half, half}};
+        float[][] uvs = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}};
+        for (int i = 0; i < 4; i++) {
+            float rx = corners[i][0] * co - corners[i][1] * si;
+            float rz = corners[i][0] * si + corners[i][1] * co;
+            vc.vertex(mat, cx + rx, cy, cz + rz).color(r, g, b, a).uv(uvs[i][0], uvs[i][1])
+                    .overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 1, 0).endVertex();
+        }
+        for (int i = 3; i >= 0; i--) {
+            float rx = corners[i][0] * co - corners[i][1] * si;
+            float rz = corners[i][0] * si + corners[i][1] * co;
+            vc.vertex(mat, cx + rx, cy, cz + rz).color(r, g, b, a).uv(uvs[i][0], uvs[i][1])
+                    .overlayCoords(0).uv2(FULL_BRIGHT).normal(0, -1, 0).endVertex();
+        }
+    }
+
+    private static void drawChronoGearGround(VertexConsumer vc, Matrix4f mat, float cx, float cy, float cz,
+                                             float half, float rot, float a) {
+        float u0 = 0.875F + C_PAD, v0 = 0.5F + C_PAD, u1 = 1.0F - C_PAD, v1 = 0.625F - C_PAD;
+        float co = Mth.cos(rot), si = Mth.sin(rot);
+        float[][] corners = {{-half, -half}, {half, -half}, {half, half}, {-half, half}};
+        float[][] uvs = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}};
+        for (int i = 0; i < 4; i++) {
+            float rx = corners[i][0] * co - corners[i][1] * si;
+            float rz = corners[i][0] * si + corners[i][1] * co;
+            vc.vertex(mat, cx + rx, cy, cz + rz).color(1.0F, 0.90F, 0.62F, a).uv(uvs[i][0], uvs[i][1])
+                    .overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 1, 0).endVertex();
+        }
+        for (int i = 3; i >= 0; i--) {
+            float rx = corners[i][0] * co - corners[i][1] * si;
+            float rz = corners[i][0] * si + corners[i][1] * co;
+            vc.vertex(mat, cx + rx, cy, cz + rz).color(1.0F, 0.90F, 0.62F, a).uv(uvs[i][0], uvs[i][1])
+                    .overlayCoords(0).uv2(FULL_BRIGHT).normal(0, -1, 0).endVertex();
+        }
+    }
+
+    private static void drawChronoGroundHand(VertexConsumer vc, Matrix4f mat, float cx, float cy, float cz,
+                                             float length, float halfW, float angle, boolean hourHand, float a) {
+        float u0 = (hourHand ? 0.6875F : 0.5F) + C_PAD;
+        float u1 = (hourHand ? 0.875F : 0.6875F) - C_PAD;
+        float vTip = 0.5F + C_PAD;
+        float vPiv = 1.0F - C_PAD;
+        float back = length * 0.11F;
+        float co = Mth.cos(angle), si = Mth.sin(angle);
+        // 局部：-z 为指针尖端，+z 为轴心后尾
+        float[][] local = {{-halfW, -length}, {halfW, -length}, {halfW, back}, {-halfW, back}};
+        float[][] uvs = {{u0, vTip}, {u1, vTip}, {u1, vPiv}, {u0, vPiv}};
+        for (int i = 0; i < 4; i++) {
+            float rx = local[i][0] * co - local[i][1] * si;
+            float rz = local[i][0] * si + local[i][1] * co;
+            vc.vertex(mat, cx + rx, cy, cz + rz).color(1.0F, 0.93F, 0.72F, a).uv(uvs[i][0], uvs[i][1])
+                    .overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 1, 0).endVertex();
+        }
+        for (int i = 3; i >= 0; i--) {
+            float rx = local[i][0] * co - local[i][1] * si;
+            float rz = local[i][0] * si + local[i][1] * co;
+            vc.vertex(mat, cx + rx, cy, cz + rz).color(1.0F, 0.93F, 0.72F, a).uv(uvs[i][0], uvs[i][1])
+                    .overlayCoords(0).uv2(FULL_BRIGHT).normal(0, -1, 0).endVertex();
+        }
+    }
+
+    private static void drawChronoDome(VertexConsumer vc, Matrix4f mat, float cx, float baseY, float cz,
+                                       float radius, float rot, float a) {
+        float u0 = 0.5F + C_PAD, v0 = C_PAD, u1 = 1.0F - C_PAD, v1 = 0.5F - C_PAD;
+        int segs = 24, rings = 5;
+        for (int ri = 0; ri < rings; ri++) {
+            float phi0 = (ri / (float) rings) * (Mth.HALF_PI * 0.90F);
+            float phi1 = ((ri + 1) / (float) rings) * (Mth.HALF_PI * 0.90F);
+            float r0 = Mth.cos(phi0) * radius, y0 = baseY + Mth.sin(phi0) * (radius * 0.62F);
+            float r1 = Mth.cos(phi1) * radius, y1 = baseY + Mth.sin(phi1) * (radius * 0.62F);
+            float a0f = a * (ri == 0 ? 0.65F : (1.0F - ri * 0.16F));
+            float a1f = a * (1.0F - (ri + 1) * 0.18F);
+            for (int si = 0; si < segs; si++) {
+                float th0 = rot + si * (Mth.TWO_PI / segs);
+                float th1 = rot + (si + 1) * (Mth.TWO_PI / segs);
+                float x00 = cx + Mth.cos(th0) * r0, z00 = cz + Mth.sin(th0) * r0;
+                float x10 = cx + Mth.cos(th1) * r0, z10 = cz + Mth.sin(th1) * r0;
+                float x11 = cx + Mth.cos(th1) * r1, z11 = cz + Mth.sin(th1) * r1;
+                float x01 = cx + Mth.cos(th0) * r1, z01 = cz + Mth.sin(th0) * r1;
+                vc.vertex(mat, x00, y0, z00).color(0.98F, 0.87F, 0.58F, a0f).uv(u0, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 1, 0).endVertex();
+                vc.vertex(mat, x10, y0, z10).color(0.98F, 0.87F, 0.58F, a0f).uv(u1, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 1, 0).endVertex();
+                vc.vertex(mat, x11, y1, z11).color(0.98F, 0.87F, 0.58F, a1f).uv(u1, v0).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 1, 0).endVertex();
+                vc.vertex(mat, x01, y1, z01).color(0.98F, 0.87F, 0.58F, a1f).uv(u0, v0).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 1, 0).endVertex();
+                vc.vertex(mat, x01, y1, z01).color(0.98F, 0.87F, 0.58F, a1f).uv(u0, v0).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, -1, 0).endVertex();
+                vc.vertex(mat, x11, y1, z11).color(0.98F, 0.87F, 0.58F, a1f).uv(u1, v0).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, -1, 0).endVertex();
+                vc.vertex(mat, x10, y0, z10).color(0.98F, 0.87F, 0.58F, a0f).uv(u1, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, -1, 0).endVertex();
+                vc.vertex(mat, x00, y0, z00).color(0.98F, 0.87F, 0.58F, a0f).uv(u0, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, -1, 0).endVertex();
+            }
+        }
+    }
+
+    private static void drawChronoArcPatch(VertexConsumer vc, Matrix4f mat, float cx, float baseY, float cz,
+                                           float radius, float centerTheta, float a) {
+        if (a <= 0.015F) return;
+        float u0 = 0.5F + C_PAD, v0 = C_PAD, u1 = 1.0F - C_PAD, v1 = 0.5F - C_PAD;
+        int hSegs = 6, vRings = 3;
+        float span = 0.42F; // ±24°
+        float maxPhi = 0.80F; // ~46°
+        for (int vi = 0; vi < vRings; vi++) {
+            float p0 = (vi / (float) vRings) * maxPhi;
+            float p1 = ((vi + 1) / (float) vRings) * maxPhi;
+            float r0 = Mth.cos(p0) * radius, y0 = baseY + Mth.sin(p0) * (radius * 0.62F);
+            float r1 = Mth.cos(p1) * radius, y1 = baseY + Mth.sin(p1) * (radius * 0.62F);
+            float vf0 = 1.0F - (vi / (float) vRings) * 0.55F;
+            float vf1 = 1.0F - ((vi + 1) / (float) vRings) * 0.72F;
+            for (int hi = 0; hi < hSegs; hi++) {
+                float uA = hi / (float) hSegs;
+                float uB = (hi + 1) / (float) hSegs;
+                float t0 = centerTheta + (uA * 2.0F - 1.0F) * span;
+                float t1 = centerTheta + (uB * 2.0F - 1.0F) * span;
+                float hf0 = Mth.sin(uA * Mth.PI);
+                float hf1 = Mth.sin(uB * Mth.PI);
+                float a00 = a * vf0 * hf0, a10 = a * vf0 * hf1;
+                float a11 = a * vf1 * hf1, a01 = a * vf1 * hf0;
+                float x00 = cx + Mth.cos(t0) * r0, z00 = cz + Mth.sin(t0) * r0;
+                float x10 = cx + Mth.cos(t1) * r0, z10 = cz + Mth.sin(t1) * r0;
+                float x11 = cx + Mth.cos(t1) * r1, z11 = cz + Mth.sin(t1) * r1;
+                float x01 = cx + Mth.cos(t0) * r1, z01 = cz + Mth.sin(t0) * r1;
+                float tu0 = Mth.lerp(uA, u0, u1), tu1 = Mth.lerp(uB, u0, u1);
+                vc.vertex(mat, x00, y0, z00).color(1.0F, 0.90F, 0.62F, a00).uv(tu0, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 1, 0).endVertex();
+                vc.vertex(mat, x10, y0, z10).color(1.0F, 0.90F, 0.62F, a10).uv(tu1, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 1, 0).endVertex();
+                vc.vertex(mat, x11, y1, z11).color(1.0F, 0.90F, 0.62F, a11).uv(tu1, v0).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 1, 0).endVertex();
+                vc.vertex(mat, x01, y1, z01).color(1.0F, 0.90F, 0.62F, a01).uv(tu0, v0).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 1, 0).endVertex();
+                vc.vertex(mat, x01, y1, z01).color(1.0F, 0.90F, 0.62F, a01).uv(tu0, v0).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, -1, 0).endVertex();
+                vc.vertex(mat, x11, y1, z11).color(1.0F, 0.90F, 0.62F, a11).uv(tu1, v0).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, -1, 0).endVertex();
+                vc.vertex(mat, x10, y0, z10).color(1.0F, 0.90F, 0.62F, a10).uv(tu1, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, -1, 0).endVertex();
+                vc.vertex(mat, x00, y0, z00).color(1.0F, 0.90F, 0.62F, a00).uv(tu0, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, -1, 0).endVertex();
+            }
+        }
+    }
+
+    private static void drawChronoBillboard(PoseStack ps, VertexConsumer vc, Camera camera,
+                                            float cx, float cy, float cz, float half, float spinRad,
+                                            float u0, float v0, float u1, float v1,
+                                            float r, float g, float b, float a) {
+        if (a <= 0.01F) return;
+        ps.pushPose();
+        ps.translate(cx, cy, cz);
+        ps.mulPose(camera.rotation());
+        if (spinRad != 0.0F) {
+            ps.mulPose(Axis.ZP.rotation(spinRad));
+        }
+        Matrix4f mat = ps.last().pose();
+        vc.vertex(mat, -half, -half, 0.0F).color(r, g, b, a).uv(u0, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, 1).endVertex();
+        vc.vertex(mat, half, -half, 0.0F).color(r, g, b, a).uv(u1, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, 1).endVertex();
+        vc.vertex(mat, half, half, 0.0F).color(r, g, b, a).uv(u1, v0).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, 1).endVertex();
+        vc.vertex(mat, -half, half, 0.0F).color(r, g, b, a).uv(u0, v0).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, 1).endVertex();
+        vc.vertex(mat, -half, half, 0.0F).color(r, g, b, a).uv(u0, v0).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, -1).endVertex();
+        vc.vertex(mat, half, half, 0.0F).color(r, g, b, a).uv(u1, v0).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, -1).endVertex();
+        vc.vertex(mat, half, -half, 0.0F).color(r, g, b, a).uv(u1, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, -1).endVertex();
+        vc.vertex(mat, -half, -half, 0.0F).color(r, g, b, a).uv(u0, v1).overlayCoords(0).uv2(FULL_BRIGHT).normal(0, 0, -1).endVertex();
+        ps.popPose();
     }
 }
