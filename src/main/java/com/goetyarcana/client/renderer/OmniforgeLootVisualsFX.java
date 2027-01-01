@@ -58,7 +58,9 @@ public final class OmniforgeLootVisualsFX {
     private static final int T_RUNE_RING = 0;
     private static final int T_ERASURE_CURTAIN = 20;
     private static final int T_RUNE_BEAM = 22;
-    private static final int T_DOME_LATTICE = 24;
+    private static final int T_DOME_LATTICE = 21;
+    private static final float PAD_U = 3.0F / 1024.0F;
+    private static final float PAD_V = 3.0F / 512.0F;
 
     public static final float[][] SCHOOL_RGB = {
             {0.65F, 0.93F, 1.00F}, {0.38F, 0.88F, 0.62F}, {1.00F, 0.45F, 0.17F},
@@ -305,7 +307,7 @@ public final class OmniforgeLootVisualsFX {
 
             // V5.3《万律加冕法袍》施法无敌绯红古金护罩
             if (wearingCoronation(p) && (p.isUsingItem() || p.getPersistentData().getBoolean("goetyarcana.coronation_invuln"))) {
-                drawDomeShell(vc, mat, px, py, pz, 2.35F, time * 0.06F, T_DOME_LATTICE, 1.0F, 0.78F, 0.42F, 0.34F);
+                drawDomeShell(vc, mat, px, py, pz, 2.35F, time * 0.06F, T_DOME_LATTICE, 1.0F, 0.78F, 0.42F, 0.28F);
                 drawGroundTile(vc, mat, px, py + 0.11F, pz, 2.6F, -time * 0.09F, T_RUNE_RING, 1.0F, 0.34F, 0.46F, 0.52F);
             }
 
@@ -341,7 +343,7 @@ public final class OmniforgeLootVisualsFX {
                 drawGroundTile(vc, mat, px, py + 0.15F, pz, 9.92F, -time * 0.014F,
                         T_RUNE_RING, 1.00F, 0.86F, 0.52F, 0.30F * fade);
                 drawDomeShell(vc, mat, px, py, pz, 16.0F, time * 0.006F,
-                        T_DOME_LATTICE, 0.74F, 0.86F, 1.00F, 0.24F * fade);
+                        T_DOME_LATTICE, 0.74F, 0.86F, 1.00F, 0.18F * fade);
             }
         }
 
@@ -807,15 +809,16 @@ public final class OmniforgeLootVisualsFX {
     private static void drawDomeShell(VertexConsumer vc, Matrix4f mat, float cx, float baseY, float cz,
                                       float radius, float rot, int tile,
                                       float r, float g, float b, float a) {
-        float u0 = tileU0(tile), v0 = tileV0(tile), u1 = u0 + 0.125F, v1 = v0 + 0.25F;
+        float u0 = tileU0(tile) + PAD_U, v0 = tileV0(tile) + PAD_V;
+        float u1 = tileU0(tile) + 0.125F - PAD_U, v1 = tileV0(tile) + 0.25F - PAD_V;
         int segs = 20, rings = 5;
         for (int ri = 0; ri < rings; ri++) {
             float phi0 = (ri / (float) rings) * (Mth.HALF_PI * 0.92F);
             float phi1 = ((ri + 1) / (float) rings) * (Mth.HALF_PI * 0.92F);
             float r0 = Mth.cos(phi0) * radius, y0 = baseY + Mth.sin(phi0) * (radius * 0.65F);
             float r1 = Mth.cos(phi1) * radius, y1 = baseY + Mth.sin(phi1) * (radius * 0.65F);
-            float a0f = a * (1.0F - ri * 0.12F);
-            float a1f = a * (1.0F - (ri + 1) * 0.14F);
+            float a0f = a * (ri == 0 ? 0.55F : (1.0F - ri * 0.16F));
+            float a1f = a * (1.0F - (ri + 1) * 0.17F);
             for (int si = 0; si < segs; si++) {
                 float th0 = rot + si * (Mth.TWO_PI / segs);
                 float th1 = rot + (si + 1) * (Mth.TWO_PI / segs);
