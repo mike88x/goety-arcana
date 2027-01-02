@@ -417,10 +417,11 @@ public final class OmniforgeBossBannerHud {
         int slotX = barX + SLOT_X;
         int slotY = barY + slotYOff;
 
-        // 1. 渐变金属绶带底板 + 动态双段称号 + 标题栏右上无敌小锁（增效态带暗绯金脉动描边）
-        if (empowered && !isBanishing) {
-            int pulseA = Mth.clamp((int) (160.0F + 75.0F * Mth.sin(hudTicks * 0.14F)), 120, 240);
-            int rimCol = (pulseA << 24) | 0xFF5A6E;
+        // 1. 渐变金属绶带底板 + 动态双段称号 + 标题栏右上无敌小锁（增效态/终焉裁定者带绯金脉动描边）
+        boolean arbiterMode = !isBanishing && OmniforgeVerdictFX.isArbiterTitleActive();
+        if ((empowered && !isBanishing) || arbiterMode) {
+            int pulseA = Mth.clamp((int) (160.0F + 75.0F * Mth.sin(hudTicks * (arbiterMode ? 0.24F : 0.14F))), 120, 245);
+            int rimCol = (pulseA << 24) | (arbiterMode ? 0xFF3E52 : 0xFF5A6E);
             gg.fill(plaqueX - 1, plaqueY - 1, plaqueX + 241, plaqueY, rimCol);
             gg.fill(plaqueX - 1, plaqueY + 24, plaqueX + 241, plaqueY + 25, rimCol);
             gg.fill(plaqueX - 1, plaqueY, plaqueX, plaqueY + 24, rimCol);
@@ -431,10 +432,16 @@ public final class OmniforgeBossBannerHud {
         Component baseTitle = Component.translatable("entity.goetyarcana.omniforge_revenant")
                 .append(" · ")
                 .append(Component.translatable("omniforge.goetyarcana.phase." + phaseKey));
-        Component title = (empowered && !isBanishing)
-                ? empoweredPrefix().copy().append(" · ").append(baseTitle)
-                : baseTitle;
-        int textColor = isFinalFrame ? 0xFFE8A6 : (empowered ? 0xFFD9C2 : 0xE4F4FF);
+        Component title = arbiterMode
+                ? (I18n.exists("omniforge.goetyarcana.verdict.arbiter_title")
+                        ? Component.translatable("omniforge.goetyarcana.verdict.arbiter_title")
+                        : Component.literal("万法织骸 · 终焉裁定者"))
+                : ((empowered && !isBanishing)
+                        ? empoweredPrefix().copy().append(" · ").append(baseTitle)
+                        : baseTitle);
+        int textColor = arbiterMode
+                ? (OmniforgeVerdictFX.isExecuteLocked() ? 0xFF7B89 : 0xFFE8A6)
+                : (isFinalFrame ? 0xFFE8A6 : (empowered ? 0xFFD9C2 : 0xE4F4FF));
         float fit = Math.min(1.0F, 186.0F / Math.max(1, mc.font.width(title)));
         gg.pose().pushPose();
         gg.pose().translate(cx, plaqueY + 12, 0);
@@ -577,6 +584,10 @@ public final class OmniforgeBossBannerHud {
                     gg.drawCenteredString(mc.font, line, cx, nextY, atkColor);
                     nextY += 12;
                 }
+            }
+            if (OmniforgeVerdictFX.getStacks() > 0 || OmniforgeVerdictFX.isExecuteLocked()) {
+                OmniforgeVerdictFX.renderMeterFromBossBar(gg, mc, cx, nextY + 2);
+                nextY += 18;
             }
             bottomY = nextY + 14;
         }

@@ -1,0 +1,29 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "goetyarcana:usurper_seal",
+      "required": false
+    },
+    {
+      "id": "goetyarcana:coronation_robe",
+      "required": false
+    },
+    {
+      "id": "goetyarcana:final_edict_focus",
+      "required": false
+    },
+    {
+      "id": "goetyarcana:usurper_staff",
+      "required": false
+    },
+    {
+      "id": "goetyarcana:empowered_omniforge_sigil",
+      "required": false
+    },
+    {
+      "id": "goetyarcana:star_abyss_trophy",
+      "required": false
+    }
+  ]
+}

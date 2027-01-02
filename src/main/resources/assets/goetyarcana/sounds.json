@@ -1071,7 +1071,7 @@
       {
         "name": "goetyarcana:omniforge/usurper_chrono_tick",
         "stream": false,
-        "volume": 0.42
+        "volume": 0.82
       }
     ],
     "subtitle": "subtitles.goetyarcana.usurper_chrono_tick"
@@ -1119,5 +1119,49 @@
       }
     ],
     "subtitle": "subtitles.goetyarcana.omniforge_edict_finale"
+  },
+  "verdict_stack": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "goetyarcana:omniforge/verdict_stack",
+        "stream": false,
+        "volume": 0.78
+      }
+    ],
+    "subtitle": "subtitles.goetyarcana.verdict_stack"
+  },
+  "verdict_cleanse": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "goetyarcana:omniforge/verdict_cleanse",
+        "stream": false,
+        "volume": 0.8
+      }
+    ],
+    "subtitle": "subtitles.goetyarcana.verdict_cleanse"
+  },
+  "verdict_warn_10": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "goetyarcana:omniforge/verdict_warn_10",
+        "stream": false,
+        "volume": 0.9
+      }
+    ],
+    "subtitle": "subtitles.goetyarcana.verdict_warn_10"
+  },
+  "verdict_execute_11": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "goetyarcana:omniforge/verdict_execute_11",
+        "stream": false,
+        "volume": 0.96
+      }
+    ],
+    "subtitle": "subtitles.goetyarcana.verdict_execute_11"
   }
 }
