@@ -174,7 +174,7 @@ public final class OmniforgeRevenantEntity extends Monster {
     }
 
     public static boolean summon(ServerPlayer player, int index, int start, boolean ritual, boolean empowered, boolean unleashed) {
-        if (unleashed && !com.goetyarcana.combat.OmniforgeGear.fullRelicTeam(player.serverLevel(), index)) return false;
+        if (unleashed && ritual && !com.goetyarcana.combat.OmniforgeGear.fullRelicTeam(player.serverLevel(), index)) return false;
         if (unleashed) empowered = true;
         ServerLevel level = player.serverLevel();
         if (level.dimension() != ModDimensions.DREAM_ARENA || index < 0) return false;

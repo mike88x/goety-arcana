@@ -18,6 +18,8 @@ final class OmniforgeCommands {
             root.then(Commands.literal(op).executes(ctx -> run(ctx.getSource(), op, 0)));
         root.then(Commands.literal("spawn").then(Commands.literal("empowered")
                 .executes(ctx -> run(ctx.getSource(), "empowered", 1))));
+        root.then(Commands.literal("spawn").then(Commands.literal("unleashed")
+                .executes(ctx -> run(ctx.getSource(), "unleashed", 0))));
         root.then(Commands.literal("phase").then(Commands.argument("phase", IntegerArgumentType.integer(1,8))
                 .executes(ctx -> run(ctx.getSource(), "phase", IntegerArgumentType.getInteger(ctx, "phase")))));
         return root;
@@ -43,6 +45,8 @@ final class OmniforgeCommands {
             int index = DreamArenaSession.get(level).instanceOf(player.getUUID());
             var boss = OmniforgeRevenantEntity.find(level, index);
             if (op.equals("empowered")) ok = OmniforgeRevenantEntity.summon(player, index, 1, false, true);
+            else if (op.equals("unleashed"))
+                ok = OmniforgeRevenantEntity.summon(player, index, 1, false, true, true);
             else if (op.equals("spawn")) ok = OmniforgeRevenantEntity.summon(player, index);
             else if (boss != null) {
                 switch (op) {
