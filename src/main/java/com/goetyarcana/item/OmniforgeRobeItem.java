@@ -13,7 +13,7 @@ public final class OmniforgeRobeItem extends Item implements ICurioItem {
 
     @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
         if (!OmniforgeTooltip.expanded()) {
-            OmniforgeTooltip.lore(lines, "omniforge_robe");
+            OmniforgeTooltip.lore(lines, "robe");
             OmniforgeTooltip.hint(lines);
             return;
         }

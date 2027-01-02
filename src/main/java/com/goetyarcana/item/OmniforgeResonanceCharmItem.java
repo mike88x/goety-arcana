@@ -25,7 +25,7 @@ public final class OmniforgeResonanceCharmItem extends Item implements ICurioIte
                     OmniforgeTooltip.pct(OmniforgeConfig.CHARM_ENV_DAMAGE_BONUS.get()));
             OmniforgeTooltip.skill(lines, "tooltip.goetyarcana.charm.skill5");
         } else {
-            OmniforgeTooltip.lore(lines, "omniforge_resonance_charm");
+            OmniforgeTooltip.lore(lines, "charm");
         }
         lines.add(Component.translatable("tooltip.goetyarcana.charm.guide")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.ITALIC));
