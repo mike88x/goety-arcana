@@ -53,7 +53,8 @@ public class OmniforgeCharmCurioRenderer implements ICurioRenderer {
         }
 
         CompoundTag tag = entity.getPersistentData();
-        boolean wearingRobe = tag.getBoolean("goetyarcana.robe_active")
+        boolean wearingRobe = tag.getBoolean("goetyarcana.coronation_active")
+                || tag.getBoolean("goetyarcana.robe_active")
                 || tag.getInt("goetyarcana.robe_echo_mask") != 0;
         boolean hasChestArmor = !entity.getItemBySlot(EquipmentSlot.CHEST).isEmpty();
         double zOffset = hasChestArmor ? -0.258D : (wearingRobe ? -0.228D : -0.172D);

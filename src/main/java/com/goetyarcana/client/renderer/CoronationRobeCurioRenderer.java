@@ -148,7 +148,8 @@ public class CoronationRobeCurioRenderer implements ICurioRenderer {
         pose.pushPose();
         humanoid.body.translateAndRotate(pose);
         pose.translate(0.0D, 0.015D, 0.172D + bodyPad);
-        float sway = 8.5F + limbSwingAmount * 32.0F + Mth.sin(ageInTicks * 0.085F) * 3.0F;
+        // Keep the swinging mantle clear of the expanded halo, including its innermost layer.
+        float sway = 8.5F + Mth.clamp(limbSwingAmount, 0.0F, 1.0F) * 6.0F + Mth.sin(ageInTicks * 0.085F) * 3.0F;
         pose.mulPose(Axis.XP.rotationDegrees(sway));
         Matrix4f m = pose.last().pose();
         Matrix3f n = pose.last().normal();
@@ -181,12 +182,12 @@ public class CoronationRobeCurioRenderer implements ICurioRenderer {
         pose.popPose();
 
         // 2. 背部古金加冕外冠环（Tile (0,0)，顺时针）
-        float zHalo = 0.32F + bodyPad;
+        float zHalo = 0.56F + bodyPad;
         float expand = casting ? 1.08F : 1.0F;
         float alpha = casting ? 0.96F : 0.84F;
 
         pose.pushPose();
-        pose.translate(0.0D, 0.04D, zHalo);
+        pose.translate(0.0D, -0.04D, zHalo);
         pose.mulPose(Axis.ZP.rotationDegrees(outerDeg));
         pose.scale(expand, expand, 1.0F);
         Matrix4f hm1 = pose.last().pose();
@@ -197,7 +198,7 @@ public class CoronationRobeCurioRenderer implements ICurioRenderer {
 
         // 3. 内逆转十一律法绯红星轮（Tile (1,0)，逆时针）
         pose.pushPose();
-        pose.translate(0.0D, 0.04D, zHalo + 0.05D);
+        pose.translate(0.0D, -0.04D, zHalo + 0.05D);
         pose.mulPose(Axis.ZP.rotationDegrees(innerDeg));
         pose.scale(expand, expand, 1.0F);
         Matrix4f hm2 = pose.last().pose();

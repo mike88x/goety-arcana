@@ -190,7 +190,8 @@ public class OmniforgeRobeCurioRenderer implements ICurioRenderer {
         pose.pushPose();
         humanoid.body.translateAndRotate(pose);
         pose.translate(0.0D, 0.02D, 0.165D + bodyPad);
-        float sway = 8.0F + limbSwingAmount * 30.0F + Mth.sin(ageInTicks * 0.08F) * 2.8F;
+        // Keep the swinging mantle clear of the expanded halo, including its innermost layer.
+        float sway = 8.0F + Mth.clamp(limbSwingAmount, 0.0F, 1.0F) * 6.0F + Mth.sin(ageInTicks * 0.08F) * 2.8F;
         pose.mulPose(Axis.XP.rotationDegrees(sway));
         Matrix4f m = pose.last().pose();
         Matrix3f n = pose.last().normal();
@@ -219,12 +220,12 @@ public class OmniforgeRobeCurioRenderer implements ICurioRenderer {
         emitTexturedQuad(vc, cm, cn, -0.12F, 0.14F, zCore, 0.12F, 0.38F, 0.0F, 0.5F, 0.5F, 1.0F, -1.0F, FULL_BRIGHT, cr, cg, cb, corePulse);
 
         // 2. 背部高阶神圣律法投影三层光轮（外哥特主环 + 内八芒星轨 + 外围漂浮星棱，单 buffer 合批）
-        float zHalo = 0.30F + bodyPad;
+        float zHalo = 0.56F + bodyPad;
         float haloAlpha = casting ? 0.94F : 0.78F;
 
         // 层 A：外神圣律法主环（Tile (0,0)，缓慢顺时针旋转；平时古金，施法切换派系色）
         pose.pushPose();
-        pose.translate(0.0D, 0.05D, zHalo);
+        pose.translate(0.0D, -0.04D, zHalo);
         pose.mulPose(Axis.ZP.rotationDegrees(outerDeg));
         Matrix4f hm1 = pose.last().pose();
         Matrix3f hn1 = pose.last().normal();
@@ -237,7 +238,7 @@ public class OmniforgeRobeCurioRenderer implements ICurioRenderer {
 
         // 层 B：内旋转八芒星轨几何法阵（Tile (1,0)，独立造型，缓慢逆时针反向旋转；平时清冷星白）
         pose.pushPose();
-        pose.translate(0.0D, 0.05D, zHalo + 0.045D);
+        pose.translate(0.0D, -0.04D, zHalo + 0.045D);
         pose.mulPose(Axis.ZP.rotationDegrees(innerDeg));
         Matrix4f hm2 = pose.last().pose();
         Matrix3f hn2 = pose.last().normal();
@@ -252,7 +253,7 @@ public class OmniforgeRobeCurioRenderer implements ICurioRenderer {
         float shardS = casting ? 0.78F : 0.72F;
         float shardAlpha = (casting ? 0.88F : 0.52F) * (0.78F + 0.22F * Mth.sin(ageInTicks * 0.09F));
         pose.pushPose();
-        pose.translate(0.0D, 0.05D, zHalo - 0.025D);
+        pose.translate(0.0D, -0.04D, zHalo - 0.025D);
         pose.mulPose(Axis.ZP.rotationDegrees(outerDeg * 0.55F));
         Matrix4f hm3 = pose.last().pose();
         Matrix3f hn3 = pose.last().normal();

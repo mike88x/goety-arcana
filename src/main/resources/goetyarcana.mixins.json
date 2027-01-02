@@ -6,7 +6,8 @@
   "refmap": "goetyarcana.refmap.json",
   "mixins": ["GoetyCuriosFinderMixin"],
   "client": [
-    "HumanoidModelMixin"
+    "HumanoidModelMixin",
+    "SoundEngineMixin"
   ],
   "injectors": {
     "defaultRequire": 1
