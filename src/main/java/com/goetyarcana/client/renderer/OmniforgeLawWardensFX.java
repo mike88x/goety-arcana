@@ -223,7 +223,7 @@ public final class OmniforgeLawWardensFX {
                 int activeSlot = Math.floorMod(fCharge / 3, 11);
                 renderExecutionSemiDome(ps, vc, px, py, pz, bodyYaw, time, open, activeSlot, isSelfFp, emissive);
             } else if (crown && !isSelfFp) {
-                renderIdleArcNotches(ps, vc, px, py, pz, bodyYaw, time, emissive);
+                renderIdleWardenPhantoms(ps, vc, px, py, pz, bodyYaw, time, emissive);
             }
         }
 
@@ -273,24 +273,37 @@ public final class OmniforgeLawWardensFX {
         buffers.endBatch(rt);
     }
 
-    private static void renderIdleArcNotches(PoseStack ps, VertexConsumer vc, float px, float py, float pz,
-                                             float bodyYaw, float time, boolean emissive) {
+    /** V6.0c: 十一律法侍神待机环绕玩家身旁缓慢公转、黄金角呼吸波若隐若现（正前方淡化不挡脸）。 */
+    private static void renderIdleWardenPhantoms(PoseStack ps, VertexConsumer vc, float px, float py, float pz,
+                                                 float bodyYaw, float time, boolean emissive) {
         ps.pushPose();
-        ps.translate(px, py + 1.25F, pz);
-        ps.mulPose(Axis.YP.rotationDegrees(-bodyYaw + 180.0F));
-        ps.translate(0.0F, 0.0F, -0.52F);
-        if (!emissive) {
-            emitBrokenHalo(ps, vc, 0.72F, 0.42F);
-        } else {
-            for (int i = 0; i < 11; i++) {
-                float ang = (-75.0F + 150.0F * (i / 10.0F)) * Mth.DEG_TO_RAD;
-                float nx = Mth.sin(ang) * 0.72F;
-                float ny = Mth.cos(ang) * 0.72F - 0.16F;
-                float[] c = ACCENT_RGB[i];
-                float pulse = 0.34F + 0.14F * Mth.sin(time * 0.08F + i * 0.6F);
-                drawBox(ps, vc, nx - 0.024F, ny - 0.024F, -0.016F, nx + 0.024F, ny + 0.024F, 0.016F,
-                        T_WHITE, c[0], c[1], c[2], pulse, true);
+        ps.translate(px, py + 0.72F, pz);
+        // 局部 +Z = 玩家正前方，局部 -Z = 玩家正后方
+        ps.mulPose(Axis.YP.rotationDegrees(-bodyYaw));
+        for (int i = 0; i < 11; i++) {
+            float wave = 0.5F + 0.5F * Mth.sin(time * 0.042F + i * 2.39996F);
+            float vis = Mth.clamp((wave - 0.52F) / 0.48F, 0.0F, 1.0F);
+            vis = vis * vis * (3.0F - 2.0F * vis);
+            if (vis <= 0.03F) continue;
+            float orbAng = time * 0.011F + i * (Mth.TWO_PI / 11.0F);
+            float ox = Mth.sin(orbAng) * 1.85F;
+            float oz = Mth.cos(orbAng) * 1.85F;
+            float oy = 0.18F + Mth.sin(time * 0.045F + i * 1.15F) * 0.14F;
+            // 正前方 ±33° 扇区额外淡化，避免挡住胸前神印与面部
+            if (oz > 0.0F && Mth.abs(ox) < oz * 0.65F) {
+                vis *= 0.25F;
+                if (vis <= 0.03F) continue;
             }
+            float aBody = vis * 0.44F;
+            float aHead = vis * 0.48F;
+            float aWep = vis * 0.52F;
+            float eyeBoost = 0.72F + vis * 0.48F;
+            ps.pushPose();
+            ps.translate(ox, oy, oz);
+            ps.mulPose(Axis.YP.rotationDegrees((float) Math.toDegrees(orbAng) + 18.0F));
+            ps.scale(0.78F, 0.78F, 0.78F);
+            emitWarden(ps, vc, i, 0, 0.85F, false, aHead, aBody, aBody * 0.90F, aBody, aBody, aWep, eyeBoost, emissive, time);
+            ps.popPose();
         }
         ps.popPose();
     }
@@ -300,7 +313,8 @@ public final class OmniforgeLawWardensFX {
                                                 boolean isSelfFp, boolean emissive) {
         ps.pushPose();
         ps.translate(px, py + 0.55F, pz);
-        ps.mulPose(Axis.YP.rotationDegrees(-bodyYaw + 180.0F));
+        // 修正朝向：局部 -Z 为玩家背后与两侧，全部侍神面朝 +Z 准星前方齐射
+        ps.mulPose(Axis.YP.rotationDegrees(-bodyYaw));
         for (int i = 0; i < 11; i++) {
             float ang = (-78.0F + 156.0F * (i / 10.0F)) * Mth.DEG_TO_RAD;
             float dist = Mth.lerp(open, 0.65F, 2.35F);
@@ -310,7 +324,7 @@ public final class OmniforgeLawWardensFX {
             float sc = active ? 1.18F : 0.88F;
             ps.pushPose();
             ps.translate(Mth.sin(ang) * dist, heightOff * open + Mth.sin(time * 0.07F + i) * 0.06F, -Math.max(0.85F, Mth.cos(ang) * dist * 0.65F));
-            ps.mulPose(Axis.YP.rotationDegrees(180.0F - ang * 22.0F));
+            ps.mulPose(Axis.YP.rotationDegrees(ang * 22.0F));
             ps.scale(sc, sc, sc);
             emitWarden(ps, vc, i, 0, 0.85F, active || i == 9, a, a, a * 0.85F, a, a, a, active ? 1.45F : 0.85F, emissive, time);
             ps.popPose();

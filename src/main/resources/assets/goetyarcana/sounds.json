@@ -1060,7 +1060,7 @@
       {
         "name": "goetyarcana:omniforge/usurper_chrono_start",
         "stream": false,
-        "volume": 0.78
+        "volume": 0.86
       }
     ],
     "subtitle": "subtitles.goetyarcana.usurper_chrono_start"
@@ -1071,7 +1071,7 @@
       {
         "name": "goetyarcana:omniforge/usurper_chrono_tick",
         "stream": false,
-        "volume": 0.82
+        "volume": 0.9
       }
     ],
     "subtitle": "subtitles.goetyarcana.usurper_chrono_tick"
@@ -1082,7 +1082,7 @@
       {
         "name": "goetyarcana:omniforge/usurper_chrono_end",
         "stream": false,
-        "volume": 0.76
+        "volume": 0.84
       }
     ],
     "subtitle": "subtitles.goetyarcana.usurper_chrono_end"

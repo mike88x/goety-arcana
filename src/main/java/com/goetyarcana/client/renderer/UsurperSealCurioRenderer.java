@@ -36,10 +36,10 @@ import java.util.Map;
 public class UsurperSealCurioRenderer implements ICurioRenderer {
 
     private static final ResourceLocation TEXTURE =
-            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/item/usurper_seal.png");
+            new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/omniforge_ascension_icons.png");
     private static final ResourceLocation HALO_TEX =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "textures/entity/omniforge_robe_halo.png");
-    private static final float[] LAYER_Z_OFFSETS = {-0.032F, -0.016F, 0.0F, 0.016F, 0.032F};
+    private static final float[] LAYER_Z_OFFSETS = {-0.024F, -0.012F, 0.0F, 0.012F, 0.024F};
     private static final int FULL_BRIGHT = 0xF000F0;
 
     // 连续角速度积分缓存：[lastAge, outerDeg, innerDeg]，避免速度切换时跳帧
@@ -60,25 +60,30 @@ public class UsurperSealCurioRenderer implements ICurioRenderer {
         }
 
         CompoundTag tag = entity.getPersistentData();
-        boolean wearingRobe = tag.getBoolean("goetyarcana.robe_active")
+        boolean wearingRobe = tag.getBoolean("goetyarcana.coronation_active")
+                || tag.getBoolean("goetyarcana.robe_active")
                 || tag.getInt("goetyarcana.robe_echo_mask") != 0;
         boolean hasChestArmor = !entity.getItemBySlot(EquipmentSlot.CHEST).isEmpty();
-        double zOffset = hasChestArmor ? -0.264D : (wearingRobe ? -0.236D : -0.178D);
-        double xOffset = wearingRobe ? 0.20D : 0.0D;
+        double zOffset = hasChestArmor ? -0.310D : (wearingRobe ? -0.270D : -0.205D);
+        double xOffset = wearingRobe ? 0.18D : 0.0D;
+        double yOffset = wearingRobe ? 0.40D : 0.24D;
 
-        pose.translate(xOffset, 0.13D, zOffset);
-        pose.scale(0.36F, 0.36F, 0.36F);
+        pose.translate(xOffset, yOffset, zOffset);
+        pose.scale(0.30F, 0.30F, 0.30F);
 
         float sway = Mth.sin(ageInTicks * 0.09F) * 0.06F
                 + Mth.cos(limbSwing * 0.6662F) * limbSwingAmount * 0.12F;
-        pose.mulPose(Axis.ZP.rotationDegrees(180.0F + sway * 12.0F));
-        pose.mulPose(Axis.XP.rotationDegrees(5.0F + limbSwingAmount * 6.0F));
+        pose.mulPose(Axis.ZP.rotationDegrees(sway * 10.0F));
+        pose.mulPose(Axis.XP.rotationDegrees(3.0F + limbSwingAmount * 4.0F));
 
+        // 采样无 .mcmeta 正方形图集 Row 1（usurper_seal），杜绝 8x 纵向切片
         int frame = ((int) (ageInTicks * 0.5F)) & 7;
-        float v0 = frame / 8.0F;
-        float v1 = (frame + 1) / 8.0F;
+        float u0 = frame / 8.0F;
+        float u1 = (frame + 1) / 8.0F;
+        float v0 = 1.0F / 8.0F;
+        float v1 = 2.0F / 8.0F;
 
-        drawLayeredSeal(pose, buffers, light, v0, v1);
+        drawLayeredSeal(pose, buffers, light, u0, u1, v0, v1);
 
         boolean timeSlowActive = tag.getLong("goetyarcana.time_slow_until") > entity.level().getGameTime();
         float[] spin = stepSpin(entity.getId(), ageInTicks, timeSlowActive ? 2.6F : 1.0F);
@@ -102,7 +107,7 @@ public class UsurperSealCurioRenderer implements ICurioRenderer {
     }
 
     private static void drawLayeredSeal(PoseStack pose, MultiBufferSource buffers,
-                                        int light, float v0, float v1) {
+                                        int light, float u0, float u1, float v0, float v1) {
         VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(TEXTURE));
         Matrix4f m = pose.last().pose();
         Matrix3f n = pose.last().normal();
@@ -110,15 +115,15 @@ public class UsurperSealCurioRenderer implements ICurioRenderer {
             float z = LAYER_Z_OFFSETS[i];
             float shade = (i == 0 || i == LAYER_Z_OFFSETS.length - 1) ? 1.0F : 0.72F;
             if (i != LAYER_Z_OFFSETS.length - 1) {
-                emitQuadUv(vc, m, n, z, 0.5F, 0.0F, 1.0F, v0, v1, -1.0F, light, shade, shade, shade, 1.0F);
+                emitQuadUv(vc, m, n, z, 0.5F, u0, u1, v0, v1, -1.0F, light, shade, shade, shade, 1.0F);
             }
             if (i != 0) {
-                emitQuadUv(vc, m, n, z, 0.5F, 0.0F, 1.0F, v0, v1, 1.0F, light, shade, shade, shade, 1.0F);
+                emitQuadUv(vc, m, n, z, 0.5F, u0, u1, v0, v1, 1.0F, light, shade, shade, shade, 1.0F);
             }
         }
     }
 
-    /** 双层交错绯金神冕天体仪星环 + 4 枚微缩浮游星棱（单次 getBuffer 合批）。 */
+    /** 贴背平行双层逆向旋转神冕星环 + 4 枚微缩浮游星棱（零穿胸甲，单次 getBuffer 合批）。 */
     private static void drawSovereignRings(PoseStack pose, MultiBufferSource buffers,
                                            float outerDeg, float innerDeg,
                                            float ageInTicks, boolean timeSlowActive) {
@@ -127,30 +132,32 @@ public class UsurperSealCurioRenderer implements ICurioRenderer {
         float g = timeSlowActive ? 0.94F : 0.42F;
         float b = timeSlowActive ? 1.00F : 0.44F;
         float alpha = timeSlowActive ? 0.92F : 0.62F;
+        float breatheTilt = Mth.sin(ageInTicks * 0.08F) * 5.0F;
 
-        // 外神冕主环（采样 Tile (0,0): u=0.0..0.5, v=0.0..0.5）
+        // 外神冕主环（平行贴背 z=+0.024F，采样 Tile (0,0)）
         pose.pushPose();
-        pose.mulPose(Axis.XP.rotationDegrees(54.0F));
-        pose.mulPose(Axis.YP.rotationDegrees(outerDeg));
-        emitQuadUv(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.62F, 0.0F, 0.5F, 0.0F, 0.5F, -1.0F, FULL_BRIGHT, r, g, b, alpha);
-        emitQuadUv(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.62F, 0.0F, 0.5F, 0.0F, 0.5F, 1.0F, FULL_BRIGHT, r, g, b, alpha);
+        pose.translate(0.0D, 0.0D, 0.024D);
+        pose.mulPose(Axis.XP.rotationDegrees(breatheTilt));
+        pose.mulPose(Axis.ZP.rotationDegrees(outerDeg));
+        emitQuadUv(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.58F, 0.0F, 0.5F, 0.0F, 0.5F, -1.0F, FULL_BRIGHT, r, g, b, alpha);
+        emitQuadUv(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.58F, 0.0F, 0.5F, 0.0F, 0.5F, 1.0F, FULL_BRIGHT, r, g, b, alpha);
         pose.popPose();
 
-        // 内八芒星轨环（采样 Tile (1,0): u=0.5..1.0, v=0.0..0.5）
+        // 内八芒星轨环（平行贴背 z=+0.042F，逆向旋转，采样 Tile (1,0)）
         pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(innerDeg));
-        pose.mulPose(Axis.ZP.rotationDegrees(28.0F));
-        emitQuadUv(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.48F, 0.5F, 1.0F, 0.0F, 0.5F, -1.0F, FULL_BRIGHT, 1.0F, 0.88F, 0.56F, alpha * 0.92F);
-        emitQuadUv(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.48F, 0.5F, 1.0F, 0.0F, 0.5F, 1.0F, FULL_BRIGHT, 1.0F, 0.88F, 0.56F, alpha * 0.92F);
+        pose.translate(0.0D, 0.0D, 0.042D);
+        pose.mulPose(Axis.YP.rotationDegrees(-breatheTilt * 0.8F));
+        pose.mulPose(Axis.ZP.rotationDegrees(innerDeg));
+        emitQuadUv(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.46F, 0.5F, 1.0F, 0.0F, 0.5F, -1.0F, FULL_BRIGHT, 1.0F, 0.88F, 0.56F, alpha * 0.92F);
+        emitQuadUv(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.46F, 0.5F, 1.0F, 0.0F, 0.5F, 1.0F, FULL_BRIGHT, 1.0F, 0.88F, 0.56F, alpha * 0.92F);
         pose.popPose();
 
-        // 4 枚微缩悬浮星棱（采样 Tile (1,1): u=0.5..1.0, v=0.5..1.0）
+        // 4 枚微缩悬浮星棱（采样 Tile (1,1)）
         pose.pushPose();
+        pose.translate(0.0D, 0.0D, 0.056D + Mth.sin(ageInTicks * 0.14F) * 0.015D);
         pose.mulPose(Axis.ZP.rotationDegrees(outerDeg * 0.55F));
-        float bob = Mth.sin(ageInTicks * 0.14F) * 0.04F;
-        pose.translate(0.0D, 0.0D, bob);
-        emitQuadUv(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.68F, 0.5F, 1.0F, 0.5F, 1.0F, -1.0F, FULL_BRIGHT, 1.0F, 0.94F, 0.72F, timeSlowActive ? 0.95F : 0.66F);
-        emitQuadUv(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.68F, 0.5F, 1.0F, 0.5F, 1.0F, 1.0F, FULL_BRIGHT, 1.0F, 0.94F, 0.72F, timeSlowActive ? 0.95F : 0.66F);
+        emitQuadUv(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.64F, 0.5F, 1.0F, 0.5F, 1.0F, -1.0F, FULL_BRIGHT, 1.0F, 0.94F, 0.72F, timeSlowActive ? 0.95F : 0.66F);
+        emitQuadUv(vc, pose.last().pose(), pose.last().normal(), 0.0F, 0.64F, 0.5F, 1.0F, 0.5F, 1.0F, 1.0F, FULL_BRIGHT, 1.0F, 0.94F, 0.72F, timeSlowActive ? 0.95F : 0.66F);
         pose.popPose();
     }
 
@@ -158,15 +165,15 @@ public class UsurperSealCurioRenderer implements ICurioRenderer {
                                    float z, float h, float u0, float u1, float v0, float v1, float nz,
                                    int light, float r, float g, float b, float a) {
         if (nz < 0.0F) {
-            vtx(vc, m, n, -h, -h, z, u0, v1, nz, light, r, g, b, a);
-            vtx(vc, m, n, h, -h, z, u1, v1, nz, light, r, g, b, a);
-            vtx(vc, m, n, h, h, z, u1, v0, nz, light, r, g, b, a);
-            vtx(vc, m, n, -h, h, z, u0, v0, nz, light, r, g, b, a);
+            vtx(vc, m, n, -h, -h, z, u0, v0, nz, light, r, g, b, a);
+            vtx(vc, m, n, h, -h, z, u1, v0, nz, light, r, g, b, a);
+            vtx(vc, m, n, h, h, z, u1, v1, nz, light, r, g, b, a);
+            vtx(vc, m, n, -h, h, z, u0, v1, nz, light, r, g, b, a);
         } else {
-            vtx(vc, m, n, h, -h, z, u0, v1, nz, light, r, g, b, a);
-            vtx(vc, m, n, -h, -h, z, u1, v1, nz, light, r, g, b, a);
-            vtx(vc, m, n, -h, h, z, u1, v0, nz, light, r, g, b, a);
-            vtx(vc, m, n, h, h, z, u0, v0, nz, light, r, g, b, a);
+            vtx(vc, m, n, h, -h, z, u0, v0, nz, light, r, g, b, a);
+            vtx(vc, m, n, -h, -h, z, u1, v0, nz, light, r, g, b, a);
+            vtx(vc, m, n, -h, h, z, u1, v1, nz, light, r, g, b, a);
+            vtx(vc, m, n, h, h, z, u0, v1, nz, light, r, g, b, a);
         }
     }
 

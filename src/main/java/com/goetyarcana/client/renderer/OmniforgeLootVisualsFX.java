@@ -97,6 +97,7 @@ public final class OmniforgeLootVisualsFX {
     private static final List<ShieldFlash> SHIELDS = new ArrayList<>();
     private static final Map<Integer, ChronoState> CHRONO_STATES = new HashMap<>();
     private static final List<ChronoGhost> CHRONO_GHOSTS = new ArrayList<>();
+    private static volatile boolean soundEngineMixinActive = false;
     private static final float CHRONO_RADIUS = 16.0F;
     private static final int CHRONO_OPEN_TICKS = 10;   // 0.5s 开启球罩淡出
     private static final int CHRONO_END_TICKS = 24;    // 1.2s 正向回拨与金色碎片消散
@@ -300,54 +301,79 @@ public final class OmniforgeLootVisualsFX {
         tickChronoStates(mc);
     }
 
-    /** V5.8c: 时缓领域内，新触发的世界音效被降调压沉（0.58x 音高 / 0.80x 音量），末 2s 平滑回弹。 */
-    @SubscribeEvent
-    public static void onPlaySound(PlaySoundEvent event) {
-        SoundInstance orig = event.getSound();
-        if (orig == null || orig instanceof TickableSoundInstance || orig instanceof ChronoSlowSoundInstance) return;
+    /** V5.8d: 供主工程 SoundEngineMixin 初始化时调用，接管全部新旧音轨后自动禁用事件层二次包装。 */
+    public static void markSoundEngineMixinActive() {
+        soundEngineMixinActive = true;
+    }
+
+    /**
+     * V5.8d: 返回当前本地玩家所处时缓领域的音频降速强度 [0.0..1.0]。
+     * 开启 0.25s (5t) 快速压满，结束前 2.0s (40t) 平滑回弹。
+     */
+    public static float getChronoAudioSlowStrength() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null) return;
+        if (mc.level == null || mc.player == null) return 0.0F;
         long now = mc.level.getGameTime();
         long bestRemain = 0L;
+        int bestOpenAge = 999;
         double maxDistSq = (CHRONO_RADIUS + 4.0D) * (CHRONO_RADIUS + 4.0D);
         for (Player p : mc.level.players()) {
             long until = p.getPersistentData().getLong("goetyarcana.time_slow_until");
             if (until <= now) continue;
             if (p.distanceToSqr(mc.player) <= maxDistSq) {
                 long rem = until - now;
-                if (rem > bestRemain) bestRemain = rem;
+                if (rem > bestRemain) {
+                    bestRemain = rem;
+                    ChronoState st = CHRONO_STATES.get(p.getId());
+                    bestOpenAge = (st != null && st.startTick >= 0) ? Math.max(0, fxTick - st.startTick) : 999;
+                }
             }
         }
-        if (bestRemain <= 0L) return;
+        if (bestRemain <= 0L) return 0.0F;
+        float enter = Mth.clamp(bestOpenAge / 5.0F, 0.0F, 1.0F);
+        float exit = bestRemain > 40L ? 1.0F : Mth.clamp(bestRemain / 40.0F, 0.0F, 1.0F);
+        return enter * exit;
+    }
 
-        SoundSource src = orig.getSource();
-        if (src == SoundSource.MASTER || src == SoundSource.MUSIC || src == SoundSource.RECORDS || src == SoundSource.VOICE) {
-            return;
-        }
-        ResourceLocation loc = orig.getLocation();
+    /**
+     * V5.8d: 判断音效是否豁免时缓降速。
+     * 不豁免 AMBIENT/WEATHER/BLOCKS/HOSTILE/NEUTRAL/PLAYERS/MUSIC/RECORDS，使环境音与 BGM 可同步慢放。
+     */
+    public static boolean isChronoSlowExempt(@Nullable SoundInstance sound) {
+        if (sound == null) return true;
+        SoundSource src = sound.getSource();
+        if (src == SoundSource.MASTER || src == SoundSource.VOICE) return true;
+        ResourceLocation loc = sound.getLocation();
         if (loc != null) {
             String path = loc.getPath();
             if (path.startsWith("ui.") || path.contains("usurper_chrono")
                     || path.contains("omniforge_edict") || path.contains("omniforge_verdict")) {
-                return;
+                return true;
             }
         }
-        float recover = bestRemain > 40L ? 0.0F : Mth.clamp(1.0F - bestRemain / 40.0F, 0.0F, 1.0F);
-        float pitchMul = Mth.lerp(recover, 0.58F, 1.0F);
-        float volMul = Mth.lerp(recover, 0.80F, 1.0F);
-        event.setSound(new ChronoSlowSoundInstance(orig, pitchMul, volMul));
+        return false;
     }
 
-    /** 轻量代理 SoundInstance：绝不在构造器中读取 delegate 的 pitch/volume，避免未 resolve 时 NPE。 */
-    private static final class ChronoSlowSoundInstance implements SoundInstance {
-        private final SoundInstance delegate;
-        private final float pitchMul;
-        private final float volMul;
+    /** V5.8d: 时缓事件兜底降速（未装 SoundEngineMixin 时生效；支持 TickableSoundInstance 动态随开关恢复）。 */
+    @SubscribeEvent
+    public static void onPlaySound(PlaySoundEvent event) {
+        if (soundEngineMixinActive) return;
+        SoundInstance orig = event.getSound();
+        if (orig == null || orig instanceof ChronoSlowSoundInstance || isChronoSlowExempt(orig)) return;
+        if (getChronoAudioSlowStrength() <= 0.001F) return;
+        if (orig instanceof TickableSoundInstance tickable) {
+            event.setSound(new ChronoSlowTickableSoundInstance(tickable));
+        } else {
+            event.setSound(new ChronoSlowSoundInstance(orig));
+        }
+    }
 
-        ChronoSlowSoundInstance(SoundInstance delegate, float pitchMul, float volMul) {
+    /** 动态代理 SoundInstance：每次读取均实时查询时缓强度，且绝不在构造器读取 delegate 的 pitch/volume。 */
+    private static class ChronoSlowSoundInstance implements SoundInstance {
+        private final SoundInstance delegate;
+
+        ChronoSlowSoundInstance(SoundInstance delegate) {
             this.delegate = delegate;
-            this.pitchMul = pitchMul;
-            this.volMul = volMul;
         }
 
         @Override public ResourceLocation getLocation() { return delegate.getLocation(); }
@@ -357,14 +383,39 @@ public final class OmniforgeLootVisualsFX {
         @Override public boolean isLooping() { return delegate.isLooping(); }
         @Override public boolean isRelative() { return delegate.isRelative(); }
         @Override public int getDelay() { return delegate.getDelay(); }
-        @Override public float getVolume() { return delegate.getVolume() * volMul; }
-        @Override public float getPitch() { return Mth.clamp(delegate.getPitch() * pitchMul, 0.50F, 2.0F); }
+        @Override public float getVolume() {
+            float s = getChronoAudioSlowStrength();
+            SoundSource src = delegate.getSource();
+            boolean isAmbient = (src == SoundSource.AMBIENT || src == SoundSource.WEATHER);
+            float volMul = Mth.lerp(s, 1.0F, isAmbient ? 0.48F : 0.78F);
+            return delegate.getVolume() * volMul;
+        }
+        @Override public float getPitch() {
+            float s = getChronoAudioSlowStrength();
+            SoundSource src = delegate.getSource();
+            boolean isMusic = (src == SoundSource.MUSIC || src == SoundSource.RECORDS);
+            float pitchMul = Mth.lerp(s, 1.0F, isMusic ? 0.62F : 0.50F);
+            return Mth.clamp(delegate.getPitch() * pitchMul, 0.50F, 2.0F);
+        }
         @Override public double getX() { return delegate.getX(); }
         @Override public double getY() { return delegate.getY(); }
         @Override public double getZ() { return delegate.getZ(); }
         @Override public Attenuation getAttenuation() { return delegate.getAttenuation(); }
         @Override public boolean canStartSilent() { return delegate.canStartSilent(); }
         @Override public boolean canPlaySound() { return delegate.canPlaySound(); }
+    }
+
+    /** V5.8d: 循环环境音动态代理（不跳过新启动的 TickableSoundInstance）。 */
+    private static final class ChronoSlowTickableSoundInstance extends ChronoSlowSoundInstance implements TickableSoundInstance {
+        private final TickableSoundInstance tickDelegate;
+
+        ChronoSlowTickableSoundInstance(TickableSoundInstance delegate) {
+            super(delegate);
+            this.tickDelegate = delegate;
+        }
+
+        @Override public boolean isStopped() { return tickDelegate.isStopped(); }
+        @Override public void tick() { tickDelegate.tick(); }
     }
 
     /** V5.8: 每玩家「时序边界」状态机 + 老式机械怀表三段式擒纵音效。 */
@@ -394,21 +445,23 @@ public final class OmniforgeLootVisualsFX {
                     st.tickParity = false;
                     if (distSq <= 28.0D * 28.0D) {
                         mc.level.playLocalSound(p.getX(), p.getY(), p.getZ(),
-                                CHRONO_START_SFX, SoundSource.PLAYERS, 0.72F, 1.0F, false);
+                                CHRONO_START_SFX, SoundSource.PLAYERS, 0.84F, 1.0F, false);
                     }
                 } else if (fxTick >= st.nextTickSfx && distSq <= 20.0D * 20.0D) {
                     long rem = cur - now;
-                    if (rem > 60L) {
+                    if (rem > 70L) {
                         mc.level.playLocalSound(p.getX(), p.getY(), p.getZ(),
-                                CHRONO_TICK_SFX, SoundSource.PLAYERS, 0.76F,
-                                st.tickParity ? 0.96F : 0.88F, false);
+                                CHRONO_TICK_SFX, SoundSource.PLAYERS, 0.82F,
+                                st.tickParity ? 0.86F : 0.78F, false);
                         st.nextTickSfx = fxTick + 20;
                     } else {
-                        float accel = 1.0F - Mth.clamp(rem / 60.0F, 0.0F, 1.0F);
-                        int gap = Math.max(5, Math.round(Mth.lerp(accel, 16.0F, 5.0F)));
+                        // V5.8d: 末 3.5s 急促倒计时——间隔收紧 16t->7t，音高不升反微沉 (0.85/0.78 -> 0.79/0.72)
+                        float accel = 1.0F - Mth.clamp(rem / 70.0F, 0.0F, 1.0F);
+                        int gap = Math.max(7, Math.round(Mth.lerp(accel, 16.0F, 7.0F)));
+                        float vol = 0.82F + accel * 0.16F;
+                        float pit = (st.tickParity ? 0.85F : 0.78F) - accel * 0.06F;
                         mc.level.playLocalSound(p.getX(), p.getY(), p.getZ(),
-                                CHRONO_TICK_SFX, SoundSource.PLAYERS, 0.76F + accel * 0.18F,
-                                (st.tickParity ? 0.98F : 0.91F) + accel * 0.16F, false);
+                                CHRONO_TICK_SFX, SoundSource.PLAYERS, vol, pit, false);
                         st.nextTickSfx = fxTick + gap;
                     }
                     st.tickParity = !st.tickParity;
@@ -466,7 +519,7 @@ public final class OmniforgeLootVisualsFX {
                     st.shatterAngle = fxTick * 0.37F;
                     if (distSq <= 28.0D * 28.0D) {
                         mc.level.playLocalSound(p.getX(), p.getY(), p.getZ(),
-                                CHRONO_END_SFX, SoundSource.PLAYERS, 0.70F, 1.0F, false);
+                                CHRONO_END_SFX, SoundSource.PLAYERS, 0.84F, 0.96F, false);
                     }
                 }
                 st.lastSlowUntil = 0L;
