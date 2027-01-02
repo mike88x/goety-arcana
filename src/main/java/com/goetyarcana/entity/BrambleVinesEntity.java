@@ -15,14 +15,15 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.UUID;
+
 /**
  * 缠在目标身上的藤蔓。
  *
  * <p>完全无敌（{@link #isInvulnerable()}、{@link #hurt} 都拦掉），没有碰撞体积。
  * 生成时记下目标的位置/朝向与原来的 {@code noAi} 状态，之后每 tick 把目标钉在原地；
  * {@link BrambleBindBalance#ENTANGLE_TICKS} tick 后自己消失，并把目标状态还原
- * （{@code noAi} 恢复原值、清掉缠绕 effect）。这样不管目标是不是会无视 {@code noAi}
- * 的 BOSS，位置都会被我们按回去。</p>
+ * （{@code noAi} 恢复原值、清掉缠绕 effect）。万法织骸免疫缠绕，跨维度或离开锚点超过 8 格时立即解除。</p>
  */
 public class BrambleVinesEntity extends Entity {
 
@@ -46,7 +47,7 @@ public class BrambleVinesEntity extends Entity {
     public static final int DEATH_TICKS = 14;
 
     private int life;
-    private int targetId = -1;
+    private UUID targetUuid;
     /** 缠绕总时长（魔杖 15 秒 / 默认 5 秒）。 */
     private int entangleTicks = BrambleBindBalance.ENTANGLE_TICKS;
     /** 是否附带藤毒（荒野长袍）。 */
@@ -72,7 +73,11 @@ public class BrambleVinesEntity extends Entity {
 
     public BrambleVinesEntity(Level level, LivingEntity target, int entangleTicks, boolean poison) {
         this(ModEntities.BRAMBLE_VINES.get(), level);
-        this.targetId = target.getId();
+        if (target instanceof OmniforgeRevenantEntity || target.level() != level) {
+            this.discard();
+            return;
+        }
+        this.targetUuid = target.getUUID();
         this.entangleTicks = Math.max(20, entangleTicks);
         this.poison = poison;
         this.entityData.set(DATA_TICKS, this.entangleTicks);
@@ -139,8 +144,8 @@ public class BrambleVinesEntity extends Entity {
         this.setPos(target.getX(), target.getY(), target.getZ());
         this.entityData.set(DATA_WIDTH, target.getBbWidth());
         this.entityData.set(DATA_HEIGHT, target.getBbHeight());
-        if (target instanceof Mob mob && this.previousNoAi == null) {
-            this.previousNoAi = mob.isNoAi();
+        if (target instanceof Mob mob) {
+            if (this.previousNoAi == null) this.previousNoAi = mob.isNoAi();
             if (!mob.isNoAi()) {
                 mob.setNoAi(true);
             }
@@ -174,11 +179,18 @@ public class BrambleVinesEntity extends Entity {
             this.discard();
             return;
         }
+        // Check before freeze as well: a reloaded vine's own position is its saved anchor.
+        if (target instanceof OmniforgeRevenantEntity || target.level() != this.level()
+                || (this.hasFrozen ? target.distanceToSqr(this.frozenX, this.frozenY, this.frozenZ)
+                                   : target.distanceToSqr(this)) > 64.0D) {
+            this.release();
+            return;
+        }
         if (!this.hasFrozen) {
             this.freeze(target);
         }
 
-        // 钉住位置与朝向：BOSS 就算无视 noAi 也会被按回来
+        // 只在锚点附近钉住位置与朝向。
         target.setDeltaMovement(Vec3.ZERO);
         target.setPos(this.frozenX, this.frozenY, this.frozenZ);
         target.setYRot(this.frozenYRot);
@@ -281,10 +293,16 @@ public class BrambleVinesEntity extends Entity {
     }
 
     private LivingEntity findTarget() {
-        if (!(this.level() instanceof ServerLevel server) || this.targetId < 0) {
+        if (!(this.level() instanceof ServerLevel server) || this.targetUuid == null) {
             return null;
         }
-        Entity entity = server.getEntity(this.targetId);
+        Entity entity = server.getEntity(this.targetUuid);
+        // A dimension change can replace the mob. Resolve it only for cleanup, never to pull it back.
+        if (entity == null) {
+            for (ServerLevel other : server.getServer().getAllLevels()) {
+                if (other != server && (entity = other.getEntity(this.targetUuid)) != null) break;
+            }
+        }
         return entity instanceof LivingEntity living && living.isAlive() ? living : null;
     }
 
@@ -319,7 +337,9 @@ public class BrambleVinesEntity extends Entity {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         this.life = tag.getInt("Life");
-        this.targetId = tag.getInt("Target");
+        // Numeric entity IDs from older saves can point to unrelated mobs after a restart.
+        this.targetUuid = tag.hasUUID("Target") ? tag.getUUID("Target") : null;
+        this.previousNoAi = tag.contains("PreviousNoAi") ? tag.getBoolean("PreviousNoAi") : null;
         this.entangleTicks = tag.contains("Ticks") ? tag.getInt("Ticks") : BrambleBindBalance.ENTANGLE_TICKS;
         this.poison = tag.getBoolean("Poison");
         this.entityData.set(DATA_POISON, this.poison);
@@ -329,7 +349,8 @@ public class BrambleVinesEntity extends Entity {
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putInt("Life", this.life);
-        tag.putInt("Target", this.targetId);
+        if (this.targetUuid != null) tag.putUUID("Target", this.targetUuid);
+        if (this.previousNoAi != null) tag.putBoolean("PreviousNoAi", this.previousNoAi);
         tag.putInt("Ticks", this.entangleTicks);
         tag.putBoolean("Poison", this.poison);
     }

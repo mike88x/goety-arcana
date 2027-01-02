@@ -204,7 +204,7 @@ public class BrambleSeedEntity extends ThrowableProjectile {
     }
 
     private boolean isHostileTarget(LivingEntity entity) {
-        if (!entity.isAlive() || entity.isSpectator()) {
+        if (entity instanceof OmniforgeRevenantEntity || !entity.isAlive() || entity.isSpectator()) {
             return false;
         }
         // 有些 BOSS 只继承 Monster / 只挂 MONSTER 分类，并不实现 Enemy，这里放宽判定

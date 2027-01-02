@@ -107,7 +107,7 @@ public final class OmniforgeRevenantEntity extends Monster {
         super(type, level);
         setPersistenceRequired();
         setNoGravity(true);
-        setNoAi(true);
+        super.setNoAi(true);
         initialized = true;
     }
 
@@ -328,6 +328,9 @@ public final class OmniforgeRevenantEntity extends Monster {
     @Override public boolean fireImmune() { return true; }
     @Override public boolean causeFallDamage(float dist, float mult, DamageSource src) { return false; }
     @Override public boolean isInWall() { return false; }
+    // Combat runs in tick(). Keep vanilla goals disabled regardless of external AI toggles.
+    @Override public void setNoAi(boolean noAi) {}
+
     @Override public boolean isPushable() { return false; }
     // The renderer also draws distant floor warnings, impact bursts and the resonance column.
     @Override public AABB getBoundingBoxForCulling() {
