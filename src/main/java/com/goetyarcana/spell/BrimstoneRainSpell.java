@@ -4,7 +4,7 @@ import com.Polarice3.Goety.api.magic.SpellType;
 import com.Polarice3.Goety.common.magic.Spell;
 import com.Polarice3.Goety.common.magic.SpellStat;
 import com.goetyarcana.BrimstoneRainBalance;
-import com.goetyarcana.entity.InfernalFireballEntity;
+import com.goetyarcana.combat.CombatAllies;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -47,7 +47,7 @@ public class BrimstoneRainSpell extends Spell {
         // 准星落点：视线 32 格内最近的实体/方块，打不到就取 32 格处
         Vec3 aim = eye.add(look.scale(32.0D));
         var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getHitResultOnViewVector(
-                caster, entity -> entity != caster && entity instanceof LivingEntity, 32.0D);
+                caster, entity -> entity instanceof LivingEntity && !CombatAllies.isAlly(caster, entity), 32.0D);
         if (hit != null) {
             aim = hit.getLocation();
         }
@@ -97,6 +97,7 @@ public class BrimstoneRainSpell extends Spell {
         if (!(caster instanceof Player player)) {
             return false;
         }
+        if (com.goetyarcana.combat.OmniforgeGear.coronationRobe(player)) return true;
         try {
             return com.goetyarcana.compat.CuriosAmulet.isWorn(player,
                             com.Polarice3.Goety.common.items.ModItems.UNHOLY_ROBE.get())

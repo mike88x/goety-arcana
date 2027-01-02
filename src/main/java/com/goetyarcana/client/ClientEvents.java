@@ -7,6 +7,8 @@ import com.goetyarcana.registry.ModEntities;
 import com.goetyarcana.registry.ModItems;
 import com.goetyarcana.registry.ModParticles;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.client.renderer.item.CompassItemPropertyFunction;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.renderer.item.ItemPropertyFunction;
@@ -331,9 +333,35 @@ public final class ClientEvents {
         });
     }
 
+    // Compare by identity: duration changes in place and a refreshed instance must get its own grace period.
+    private static final java.util.Map<MobEffectInstance, Integer> EXPIRED_DEBUFFS = new java.util.IdentityHashMap<>();
+
     private static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) {
-            animationTick++;
+        if (event.phase != TickEvent.Phase.END) return;
+        animationTick++;
+        Minecraft mc = Minecraft.getInstance();
+        var player = mc.player;
+        if (player == null || mc.isPaused()) {
+            EXPIRED_DEBUFFS.clear();
+            return;
+        }
+        // A denied effect may have no server-side instance to send a removal packet for.
+        var it = EXPIRED_DEBUFFS.entrySet().iterator();
+        while (it.hasNext()) {
+            var entry = it.next();
+            var effect = entry.getKey();
+            if (effect.getDuration() != 0 || player.getEffect(effect.getEffect()) != effect) {
+                it.remove();
+            } else if (animationTick - entry.getValue() >= 10) {
+                it.remove();
+                player.removeEffectNoUpdate(effect.getEffect());
+            }
+        }
+        for (var effect : player.getActiveEffects()) {
+            if (effect.getDuration() == 0 && effect.getEffect().getCategory() == MobEffectCategory.HARMFUL
+                    && !EXPIRED_DEBUFFS.containsKey(effect)) {
+                EXPIRED_DEBUFFS.put(effect, animationTick);
+            }
         }
     }
 

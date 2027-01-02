@@ -1,6 +1,7 @@
 package com.goetyarcana.registry;
 
 import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.arena.OmniforgeConfig;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -9,13 +10,26 @@ import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.RegistryObject;
 
+import java.util.List;
+
 /**
  * 本模组自己的创造模式标签页。
  *
  * <p>以后每新增一个物品，记得同时加进 {@code displayItems}，
- * 这样新标签页始终收纳全部模组物品。</p>
+ * 增效圣物由配置控制展示。</p>
  */
 public final class ModCreativeTabs {
+
+    // 每次展示时创建新栈，避免 JEI 和创造栏共享可变数据。
+    public static List<ItemStack> empoweredRelics() {
+        return List.of(
+                new ItemStack(ModItems.USURPER_STAFF.get()),
+                new ItemStack(ModItems.CORONATION_ROBE.get()),
+                new ItemStack(ModItems.FINAL_EDICT_FOCUS.get()),
+                new ItemStack(ModItems.STAR_ABYSS_TROPHY.get()),
+                new ItemStack(ModItems.USURPER_SEAL.get()),
+                new ItemStack(ModItems.EMPOWERED_OMNIFORGE_SIGIL.get()));
+    }
 
     public static final DeferredRegister<CreativeModeTab> CREATIVE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, GoetyArcanaMod.MOD_ID);
@@ -71,18 +85,15 @@ public final class ModCreativeTabs {
         output.accept(ModItems.OMNIFORGE_RITE_SIGIL.get());
         output.accept(ModItems.UNWOVEN_STAFF.get());
         output.accept(ModItems.OMNIFORGE_STAFF.get());
-        output.accept(ModItems.USURPER_STAFF.get());
         output.accept(ModItems.OMNIFORGE_LAW_BLOCK.get());
         output.accept(ModItems.OMNIFORGE_HALO_PILLAR.get());
         output.accept(ModItems.OMNIFORGE_STAR_BRAZIER.get());
         output.accept(ModItems.OMNIFORGE_EDICT_FOCUS.get());
         output.accept(ModItems.OMNIFORGE_ROBE.get());
-        output.accept(ModItems.CORONATION_ROBE.get());
-        output.accept(ModItems.FINAL_EDICT_FOCUS.get());
-        output.accept(ModItems.STAR_ABYSS_TROPHY.get());
         output.accept(ModItems.OMNIFORGE_RESONANCE_CHARM.get());
-        output.accept(ModItems.USURPER_SEAL.get());
-        output.accept(ModItems.EMPOWERED_OMNIFORGE_SIGIL.get());
+        if (!OmniforgeConfig.HIDE_EMPOWERED_RELICS.get()) {
+            empoweredRelics().forEach(output::accept);
+        }
         output.accept(ModItems.SHRIEK_ALTAR.get());
         output.accept(ModItems.SHRIEK_PILLAR.get());
         output.accept(ModItems.SHRIEK_BRAZIER.get());
@@ -108,16 +119,6 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.VOID_ALLOY_INGOT.get());
                         output.accept(ModItems.SOUL_IRON_INGOT.get());
                         output.accept(ModItems.VOID_AMULET.get());
-                        output.accept(ModItems.VOID_HELMET.get());
-                        output.accept(ModItems.VOID_CHESTPLATE.get());
-                        output.accept(ModItems.VOID_LEGGINGS.get());
-                        output.accept(ModItems.VOID_BOOTS.get());
-                        output.accept(ModItems.SOUL_HELMET.get());
-                        output.accept(ModItems.SOUL_CHESTPLATE.get());
-                        output.accept(ModItems.SOUL_LEGGINGS.get());
-                        output.accept(ModItems.SOUL_BOOTS.get());
-                        output.accept(ModItems.VOID_ALLOY_INGOT.get());
-                        output.accept(ModItems.SOUL_IRON_INGOT.get());
                         output.accept(ModItems.VOID_CREEPER_SPAWN_EGG.get());
                         output.accept(ModItems.VOID_CREEPER_SERVANT_SPAWN_EGG.get());
                         output.accept(ModItems.ENCHANTED_VOID_CREEPER_SERVANT_SPAWN_EGG.get());

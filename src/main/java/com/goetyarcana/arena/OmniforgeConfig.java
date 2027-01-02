@@ -7,6 +7,31 @@ import net.minecraftforge.fml.config.ModConfig;
 public final class OmniforgeConfig {
     private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
 
+    public static final ForgeConfigSpec.BooleanValue HIDE_EMPOWERED_RELICS = BUILDER
+            .comment("在创造栏和 JEI 中隐藏六件增效万法圣物。修改后重启客户端生效。")
+            .define("hideEmpoweredRelics", true);
+
+    public static final ForgeConfigSpec.DoubleValue VERDICT_FORCED_RATIO = BUILDER
+            .defineInRange("verdictForcedRatio", 0.01, 0.0, 1.0);
+    public static final ForgeConfigSpec.IntValue VERDICT_FORCED_INTERVAL = BUILDER
+            .defineInRange("verdictForcedInterval", 10, 1, 1200);
+    public static final ForgeConfigSpec.DoubleValue VERDICT_CHANCE = BUILDER
+            .defineInRange("verdictChance", 0.15, 0.0, 1.0);
+    public static final ForgeConfigSpec.IntValue VERDICT_INTERVAL = BUILDER
+            .defineInRange("verdictInterval", 20, 1, 1200);
+    public static final ForgeConfigSpec.DoubleValue VERDICT_HEAVY_CHANCE = BUILDER
+            .defineInRange("verdictHeavyChance", 1.0, 0.0, 1.0);
+    public static final ForgeConfigSpec.IntValue VERDICT_LIMIT = BUILDER
+            .defineInRange("verdictLimit", 11, 1, 11);
+    public static final ForgeConfigSpec.IntValue VERDICT_DELAY = BUILDER
+            .defineInRange("verdictExecutionTicks", 15, 1, 1200);
+    public static final ForgeConfigSpec.IntValue VERDICT_COLUMN = BUILDER
+            .defineInRange("verdictColumnCleanse", 1, 0, 11);
+    public static final ForgeConfigSpec.IntValue VERDICT_DODGE = BUILDER
+            .defineInRange("verdictDodgeCleanse", 1, 0, 11);
+    public static final ForgeConfigSpec.IntValue VERDICT_PHASE = BUILDER
+            .defineInRange("verdictPhaseCleanse", 2, 0, 11);
+
     public static final ForgeConfigSpec.DoubleValue CORONATION_COST_SCALE = BUILDER
             .defineInRange("coronationCostScale", 0.34, 0.01, 1.0);
     public static final ForgeConfigSpec.DoubleValue CORONATION_CAST_TIME_SCALE = BUILDER

@@ -1,4 +1,11 @@
 {
+  "omniforge.goetyarcana.verdict.arbiter_title": "万法织骸 · 终焉裁定者",
+  "omniforge.goetyarcana.verdict.warn10": "「汝之罪，已无可赦。」",
+  "omniforge.goetyarcana.verdict.execute11": "「吾曾容许你窃取神权，却未曾赐予你永生。」",
+  "subtitles.goetyarcana.verdict_stack": "终焉裁定：律法刻铭",
+  "subtitles.goetyarcana.verdict_cleanse": "终焉裁定：刻痕解缚",
+  "subtitles.goetyarcana.verdict_warn_10": "终焉裁定：审讯警钟",
+  "subtitles.goetyarcana.verdict_execute_11": "终焉裁定：夺权断钟",
   "item.goetyarcana.coronation_robe": "万律加冕法袍",
   "item.goetyarcana.final_edict_focus": "万法终敕聚晶",
   "block.goetyarcana.star_abyss_trophy": "星渊见证",

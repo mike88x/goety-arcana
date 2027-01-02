@@ -84,6 +84,12 @@ public final class OmniforgeRevenantEntity extends Monster {
     private long hardInvulnUntilTick;
     private long lastLawBreakTick = Long.MIN_VALUE;
     private boolean initialized, banishFinished, devForcePurge;
+    final OmniforgeVerdict verdict = new OmniforgeVerdict(this);
+
+    public void intercepted(ServerPlayer p) {
+        if (unleashed() && attack() != null && attack().heavy) verdict.contact(p);
+    }
+
     private boolean announcedUnleashed;
     private int columnMask, pendingPhase, absentTicks;
     private long retrackAt = -1;
@@ -168,6 +174,7 @@ public final class OmniforgeRevenantEntity extends Monster {
     }
 
     public static boolean summon(ServerPlayer player, int index, int start, boolean ritual, boolean empowered, boolean unleashed) {
+        if (unleashed && !com.goetyarcana.combat.OmniforgeGear.fullRelicTeam(player.serverLevel(), index)) return false;
         if (unleashed) empowered = true;
         ServerLevel level = player.serverLevel();
         if (level.dimension() != ModDimensions.DREAM_ARENA || index < 0) return false;
@@ -229,7 +236,7 @@ public final class OmniforgeRevenantEntity extends Monster {
         entityData.set(DATA_HARD_INVULN, locked() || guardKind() >= 2);
     }
 
-    public void unleash() {
+    private void unleash() {
         if (unleashed()) return;
         boolean wasEmpowered = empowered();
         entityData.set(DATA_UNLEASHED, true);
@@ -332,6 +339,7 @@ public final class OmniforgeRevenantEntity extends Monster {
         // Entity.discard() is final and delegates here. Never block chunk unload or client tracking removal.
         if (!level().isClientSide && !banishFinished && !devForcePurge
                 && (reason == RemovalReason.KILLED || reason == RemovalReason.DISCARDED)) return;
+        if (!level().isClientSide) verdict.clear(false);
         super.remove(reason);
     }
 
@@ -425,7 +433,10 @@ public final class OmniforgeRevenantEntity extends Monster {
             if (!empowered()) data.checkpoint(instance, phase());
             else if (OmniforgeConfig.EMPOWERED_CHECKPOINTS.get()) data.empoweredCheckpoint(instance, phase());
         }
-        for (ServerPlayer p : players()) OmniforgeLaws.replenish(p);
+        for (ServerPlayer p : players()) {
+            if (unleashed() && old != phase()) verdict.cleanse(p, OmniforgeConfig.VERDICT_PHASE.get());
+            OmniforgeLaws.replenish(p);
+        }
         playSound(ModSounds.OMNIFORGE_PHASE_SHIFT.get(), 1, 1);
         refreshTheme();
     }
@@ -438,6 +449,7 @@ public final class OmniforgeRevenantEntity extends Monster {
     private void banish() {
         encounter.clear();
         if (state() == BANISHING) return;
+        verdict.clear(true);
         entityData.set(DATA_STATE, BANISHING);
         entityData.set(COLUMN, Optional.empty());
         realHealth = 0;
@@ -452,6 +464,11 @@ public final class OmniforgeRevenantEntity extends Monster {
     }
 
     public void purge() {
+        verdict.clear(true);
+        abandon();
+    }
+
+    public void abandon() {
         encounter.clear();
         resetAction(0);
         entityData.set(COLUMN, Optional.empty());
@@ -485,14 +502,15 @@ public final class OmniforgeRevenantEntity extends Monster {
             refreshTracking();
         }
         if (tickCount == 1) refreshTheme();
+        if (unleashed() && state() != BANISHING) verdict.tick(players(), slot().stage().spawn(instance));
         if (state() != BANISHING && players().isEmpty()) {
-            if (++absentTicks >= 40) purge();
+            if (++absentTicks >= 40) abandon();
             return;
         }
         absentTicks = 0;
         elapsed++;
         if (!unleashed() && state() != BANISHING && tickCount % 20 == 0
-                && players().stream().anyMatch(com.goetyarcana.combat.OmniforgeGear::carriesEmpoweredRelic))
+                && com.goetyarcana.combat.OmniforgeGear.fullRelicTeam(arena(), instance))
             unleash();
         adaptiveDr = Math.max(0, adaptiveDr - .0028F);
         Vec3 center = slot().stage().spawn(instance);
@@ -613,23 +631,23 @@ public final class OmniforgeRevenantEntity extends Monster {
         int frame = tick - windup;
         if (unleashed && move != OmniforgeAttack.ERASURE) {
             if (move == OmniforgeAttack.MOON_CUT && (frame == 1 || frame == 15))
-                return aim.lerp(target, .65);
-            if (tick > windup) return aim;
-            Vec3 step = move.origin(center, target).subtract(aim).multiply(1, 0, 1).scale(.45);
+                return aim.lerp(target, .55);
+            if (tick > windup - (move.heavy ? 6 : 4)) return aim;
+            Vec3 step = move.origin(center, target).subtract(aim).multiply(1, 0, 1).scale(.38);
             double length = step.length();
-            if (length > 2.5) step = step.scale(2.5 / length);
+            if (length > 2.0) step = step.scale(2.0 / length);
             return aim.add(step.x, 0, step.z);
         }
         if (move == OmniforgeAttack.MOON_CUT && (frame == 1 || frame == 15))
-            return aim.lerp(target, .65);
+            return aim.lerp(target, .68);
         boolean ringSafe = move == OmniforgeAttack.ECLIPSE || move == OmniforgeAttack.PRISON
                 || move == OmniforgeAttack.POLAR_RING;
         int minLock = move.heavy ? 22 : 14;
         int trackUntil = Math.min((int)(windup * (ringSafe ? .25 : .35)), Math.max(0, windup - minLock));
         if (tick > trackUntil || move == OmniforgeAttack.ERASURE) return aim;
-        Vec3 step = move.origin(center, target).subtract(aim).multiply(1, 0, 1).scale(ringSafe ? .05 : .08);
+        Vec3 step = move.origin(center, target).subtract(aim).multiply(1, 0, 1).scale(ringSafe ? .06 : .095);
         double length = step.length();
-        return aim.add(length > .14 ? step.scale(.14 / length) : step);
+        return aim.add(length > .17 ? step.scale(.17 / length) : step);
     }
 
     private void combat(Vec3 center) {
@@ -666,6 +684,7 @@ public final class OmniforgeRevenantEntity extends Monster {
             }
             trackingAim = point;
             entityData.set(AIM, BlockPos.containing(point.x, center.y, point.z));
+            if (unleashed() && move.heavy) verdict.beginHeavy(contenders);
             entityData.set(DATA_ATTACK_ID, move.id);
             entityData.set(DATA_ATTACK_TICK, 0);
             playSound(move.heavy ? ModSounds.OMNIFORGE_CAST_HEAVY.get() : ModSounds.OMNIFORGE_CAST_LIGHT.get(), 1, 1);
@@ -681,7 +700,11 @@ public final class OmniforgeRevenantEntity extends Monster {
         encounter.field(move, aim(), frame, zones, contenders);
         if (!move.pulse(frame, empowered())) return;
         if (frame == 0) {
-            if (!encounter.cast(move, aim(), target)) return;
+            if (!encounter.cast(move, aim(), target)) {
+                // An empty harvest has no impact or later pulse.
+                resetAction(24);
+                return;
+            }
             playSound(move.heavy ? ModSounds.OMNIFORGE_IMPACT_CATACLYSM.get() : ModSounds.OMNIFORGE_IMPACT_ARCANE.get(), 1, 1);
         }
         for (var zone : zones) {
@@ -725,7 +748,10 @@ public final class OmniforgeRevenantEntity extends Monster {
                 e.knockback(.65, getX()-e.getX(), getZ()-e.getZ());
         }
         if (move == OmniforgeAttack.ERASURE) entityData.set(COLUMN, Optional.empty());
-        if (frame >= move.duration(empowered())) resetAction(phase() == 8 ? 16 : 24);
+        if (frame >= move.duration(empowered())) {
+            if (unleashed() && move.heavy) verdict.finishHeavy();
+            resetAction(phase() == 8 ? 16 : 24);
+        }
     }
 
     private void resonance(Vec3 center, List<ServerPlayer> contenders) {
@@ -755,6 +781,7 @@ public final class OmniforgeRevenantEntity extends Monster {
             if (!hit && (p.position().subtract(point).horizontalDistance() > 1.55 || Math.abs(p.getY()-point.y) > 4)) continue;
             if (attack() == OmniforgeAttack.ERASURE && buffs.containsKey(p.getUUID())
                     && buffs.get(p.getUUID()).until > arena().getGameTime()) continue;
+            if (unleashed()) verdict.cleanse(p, OmniforgeConfig.VERDICT_COLUMN.get());
             buffs.put(p.getUUID(), new Resonance(columnMask, level().getGameTime()+300));
             p.displayClientMessage(Component.translatable("omniforge.goetyarcana.resonance", OmniforgeLaws.types(columnMask)), true);
             arena().sendParticles(ParticleTypes.FIREWORK, point.x, point.y+1, point.z, 50, .3,.8,.3,.2);

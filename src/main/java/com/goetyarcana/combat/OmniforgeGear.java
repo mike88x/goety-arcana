@@ -113,51 +113,61 @@ public final class OmniforgeGear {
                 || stack.is(ModItems.FINAL_EDICT_FOCUS.get()));
     }
 
-    public static boolean carriesEmpoweredRelic(ServerPlayer player) {
-        for (ItemStack stack : player.getInventory().items) if (scan(stack, 0)) return true;
-        for (ItemStack stack : player.getInventory().armor) if (scan(stack, 0)) return true;
-        for (ItemStack stack : player.getInventory().offhand) if (scan(stack, 0)) return true;
-        if (ModList.get().isLoaded("curios") && scanCurios(player)) return true;
+    public static boolean fullRelicTeam(net.minecraft.server.level.ServerLevel level, int index) {
+        var data = com.goetyarcana.arena.DreamArenaSession.get(level);
+        Set<String> found = new java.util.HashSet<>();
+        for (ServerPlayer player : level.players()) {
+            if (!player.isAlive() || player.isSpectator() || data.instanceOf(player.getUUID()) != index) continue;
+            for (int i = 0; i < player.getInventory().getContainerSize(); i++)
+                if (scan(player.getInventory().getItem(i), 0, found)) return true;
+            if (ModList.get().isLoaded("curios") && scanCurios(player, found)) return true;
+        }
         return false;
     }
 
-    private static boolean scanCurios(ServerPlayer player) {
+    private static boolean scanCurios(ServerPlayer player, Set<String> found) {
         var inventory = top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).resolve();
         if (inventory.isEmpty()) return false;
         for (var handler : inventory.get().getCurios().values()) {
             var stacks = handler.getStacks();
             for (int i = 0; i < stacks.getSlots(); i++)
-                if (scan(stacks.getStackInSlot(i), 0)) return true;
+                if (scan(stacks.getStackInSlot(i), 0, found)) return true;
             var cosmetic = handler.getCosmeticStacks();
             for (int i = 0; i < cosmetic.getSlots(); i++)
-                if (scan(cosmetic.getStackInSlot(i), 0)) return true;
+                if (scan(cosmetic.getStackInSlot(i), 0, found)) return true;
         }
         return false;
     }
 
-    private static boolean scan(ItemStack stack, int depth) {
+    private static boolean scan(ItemStack stack, int depth, Set<String> found) {
         if (stack.isEmpty() || depth > 5) return false;
-        if (isEmpoweredRelic(stack)) return true;
+        if (isEmpoweredRelic(stack)) {
+            found.add(net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.getItem()).toString());
+            return found.size() == RELIC_IDS.size();
+        }
         var tag = stack.getTag();
-        if (tag != null && scanTag(tag, depth)) return true;
+        if (tag != null && scanTag(tag, depth, found)) return true;
         var handler = stack.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER).resolve();
         if (handler.isPresent()) {
             var inv = handler.get();
             for (int i = 0; i < inv.getSlots(); i++)
-                if (scan(inv.getStackInSlot(i), depth + 1)) return true;
+                if (scan(inv.getStackInSlot(i), depth + 1, found)) return true;
         }
         return false;
     }
 
-    private static boolean scanTag(Tag tag, int depth) {
+    private static boolean scanTag(Tag tag, int depth, Set<String> found) {
         if (depth > 5) return false;
         if (tag instanceof CompoundTag compound) {
-            if (compound.contains("id", Tag.TAG_STRING) && RELIC_IDS.contains(compound.getString("id"))) return true;
+            if (compound.contains("id", Tag.TAG_STRING) && RELIC_IDS.contains(compound.getString("id"))) {
+                found.add(compound.getString("id"));
+                return found.size() == RELIC_IDS.size();
+            }
             for (String key : compound.getAllKeys())
-                if (scanTag(compound.get(key), depth + 1)) return true;
+                if (scanTag(compound.get(key), depth + 1, found)) return true;
         } else if (tag instanceof ListTag list) {
             for (Tag entry : list)
-                if (scanTag(entry, depth + 1)) return true;
+                if (scanTag(entry, depth + 1, found)) return true;
         }
         return false;
     }

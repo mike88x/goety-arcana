@@ -1,6 +1,8 @@
 package com.goetyarcana.compat.jei;
 
 import com.goetyarcana.GoetyArcanaMod;
+import com.goetyarcana.arena.OmniforgeConfig;
+import com.goetyarcana.registry.ModCreativeTabs;
 import com.goetyarcana.registry.ModItems;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -8,6 +10,7 @@ import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -19,6 +22,14 @@ import java.util.List;
  */
 @JeiPlugin
 public class GoetyArcanaJeiPlugin implements IModPlugin {
+    @Override
+    public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
+        if (OmniforgeConfig.HIDE_EMPOWERED_RELICS.get()) {
+            jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(
+                    VanillaTypes.ITEM_STACK, ModCreativeTabs.empoweredRelics());
+        }
+    }
+
 
     private static final ResourceLocation PLUGIN_UID =
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "jei_plugin");

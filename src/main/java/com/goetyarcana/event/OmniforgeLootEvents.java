@@ -94,6 +94,38 @@ public final class OmniforgeLootEvents {
         return id != null && "goety".equals(id.getNamespace()) && BOSSES.contains(id.getPath());
     }
 
+    private static boolean pacified(Mob mob, LivingEntity target) {
+        return target instanceof ServerPlayer p && !boss(mob) && OmniforgeGear.coronationRobe(p);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void coronationTarget(LivingChangeTargetEvent event) {
+        if (event.getEntity() instanceof Mob mob && pacified(mob, event.getNewTarget())) {
+            event.setNewTarget(null);
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void coronationAggro(LivingEvent.LivingTickEvent event) {
+        if (!(event.getEntity() instanceof Mob mob) || !(mob.level() instanceof ServerLevel level)) return;
+        if (pacified(mob, mob.getTarget())) mob.setTarget(null);
+        if (pacified(mob, mob.getLastHurtByMob())) mob.setLastHurtByMob(null);
+        var memory = net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET;
+        if (mob.getBrain().hasMemoryValue(memory) && pacified(mob, mob.getBrain().getMemory(memory).orElse(null)))
+            mob.getBrain().eraseMemory(memory);
+        if (mob instanceof NeutralMob angry && angry.getPersistentAngerTarget() != null
+                && pacified(mob, level.getPlayerByUUID(angry.getPersistentAngerTarget())))
+            angry.stopBeingAngry();
+    }
+
+    // Contact attacks (e.g. slimes) and already airborne shots can outlive an AI target.
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void coronationContact(LivingAttackEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p && event.getSource().getEntity() instanceof Mob mob
+                && pacified(mob, p)) event.setCanceled(true);
+    }
+
     public static boolean isBossAttacker(DamageSource source) {
         return boss(source.getEntity()) || boss(source.getDirectEntity())
                 || source.getDirectEntity() instanceof Projectile shot && boss(shot.getOwner());
@@ -257,6 +289,7 @@ public final class OmniforgeLootEvents {
                     e -> (e instanceof Projectile || e instanceof PrimedTnt) && e.distanceToSqr(p)<=r*r)) {
                 Entity owner = hazard instanceof Projectile shot ? shot.getOwner() : ((PrimedTnt)hazard).getOwner();
                 if (owner != null && FinalEdictSpell.friendly(p,owner)) continue;
+                if (owner instanceof OmniforgeRevenantEntity boss) boss.intercepted(p);
                 hazard.discard();
                 String key = "goetyarcana.retainer_fx_at";
                 if (p.getPersistentData().getLong(key)>level.getGameTime()) continue;
@@ -317,6 +350,12 @@ public final class OmniforgeLootEvents {
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void death(LivingDeathEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p) || fatal(p)) return;
+        if (OmniforgeVerdict.locked(p)) {
+            // The final blow belongs to the verdict, even if a different attack arrives during the animation.
+            p.setHealth(1);
+            e.setCanceled(true);
+            return;
+        }
         if (protectedCast(p,e.getSource())) {
             e.setCanceled(true);
             p.setHealth(Math.max(1,p.getHealth()));
@@ -502,7 +541,7 @@ public final class OmniforgeLootEvents {
     private static final String NEXT_REFLECT = "goetyarcana.usurper_reflect_ready";
 
     static boolean fatal(LivingEntity p) {
-        return p.getPersistentData().getLong(FATAL) > p.level().getGameTime();
+        return p.getPersistentData().getBoolean(OmniforgeVerdict.FATAL) || p.getPersistentData().getLong(FATAL) > p.level().getGameTime();
     }
 
     public static void unbind(ServerPlayer p) {
@@ -849,6 +888,7 @@ public final class OmniforgeLootEvents {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p)) return;
         boolean seal = OmniforgeGear.usurper(p);
         syncFlight(p, seal, false);
+        if (OmniforgeVerdict.executed(p)) return;
         if (resistErase(p) && (Float.isNaN(p.getHealth()) || p.getHealth() <= 0.0F || p.deathTime > 0)) {
             p.deathTime = 0;
             p.setHealth(Math.max(1.0F, p.getMaxHealth() * 0.35F));

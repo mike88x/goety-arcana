@@ -1,5 +1,6 @@
 package com.goetyarcana.entity;
 
+import com.goetyarcana.combat.CombatAllies;
 import com.goetyarcana.combat.InfernalVisuals;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -52,6 +53,11 @@ public class InfernalFireballEntity extends ThrowableProjectile {
 
     @Override
     public void tick() {
+        // Do not turn an orphaned volley into unowned area damage.
+        if (!level().isClientSide && getOwner() == null) {
+            discard();
+            return;
+        }
         super.tick();
         if (this.tickCount > 200) {
             this.discard();
@@ -59,7 +65,13 @@ public class InfernalFireballEntity extends ThrowableProjectile {
     }
 
     @Override
+    protected boolean canHitEntity(Entity target) {
+        return super.canHitEntity(target) && !CombatAllies.isAlly(getOwner(), target);
+    }
+
+    @Override
     protected void onHitEntity(EntityHitResult result) {
+        if (CombatAllies.isAlly(getOwner(), result.getEntity())) return;
         super.onHitEntity(result);
         if (!(this.level() instanceof ServerLevel server)) {
             return;
@@ -102,7 +114,7 @@ public class InfernalFireballEntity extends ThrowableProjectile {
                 : com.goetyarcana.BrimstoneRainBalance.DAMAGE;
         AABB area = new AABB(pos).inflate(com.goetyarcana.BrimstoneRainBalance.PILLAR_RADIUS);
         for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class, area)) {
-            if (victim == this.getOwner()) {
+            if (CombatAllies.isAlly(getOwner(), victim)) {
                 continue;
             }
             var src = isUnholy()

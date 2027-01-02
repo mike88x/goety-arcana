@@ -62,13 +62,7 @@ public final class DreamArenaGuard {
     private static void start(ServerPlayer player, int index, int phase) {
         var hand = player.getMainHandItem();
         var data = DreamArenaSession.get(player.serverLevel());
-        boolean forced = false;
-        for (ServerPlayer p : player.serverLevel().players())
-            if (data.instanceOf(p.getUUID()) == index && !p.isSpectator()
-                    && com.goetyarcana.combat.OmniforgeGear.carriesEmpoweredRelic(p)) {
-                forced = true;
-                break;
-            }
+        boolean forced = com.goetyarcana.combat.OmniforgeGear.fullRelicTeam(player.serverLevel(), index);
         boolean handEmpowered = hand.is(com.goetyarcana.registry.ModItems.EMPOWERED_OMNIFORGE_SIGIL.get());
         boolean sigil = new ResourceLocation("goetyarcana", "omniforge_rite_sigil")
                 .equals(ForgeRegistries.ITEMS.getKey(hand.getItem()));
@@ -213,7 +207,7 @@ public final class DreamArenaGuard {
         boolean occupied = level.players().stream().anyMatch(p -> p.level() == level
                 && !p.getUUID().equals(excluding) && data.instanceOf(p.getUUID()) == index
                 && p.isAlive() && !p.isDeadOrDying());
-        if (!occupied) boss.purge();
+        if (!occupied) boss.abandon();
     }
 
     private static void clearAndCheck(ServerPlayer p) {

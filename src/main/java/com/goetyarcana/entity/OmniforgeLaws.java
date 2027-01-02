@@ -193,6 +193,10 @@ public final class OmniforgeLaws {
 
     static boolean strike(OmniforgeRevenantEntity boss, LivingEntity target, float damage, boolean heavy, boolean erase) {
         ServerLevel level = (ServerLevel) boss.level();
+        if (boss.unleashed() && target instanceof ServerPlayer player) {
+            boss.verdict.contact(player);
+            if (player.isSpectator() || player.isCreative() || OmniforgeVerdict.locked(player)) return false;
+        }
         if (DreamArenaSession.get(level).devGod() || DreamArenaManager.protectedNow(target)) return false;
         if (!heavy && target instanceof ServerPlayer p && (VoidArmorEvents.isFullSet(p) || SoulArmor.shield(p) > 0)) {
             int soul = SoulArmor.soulEnergy(p);
@@ -214,7 +218,12 @@ public final class OmniforgeLaws {
         DamageSource source = ModDamageTypes.source(level, hellfire ? com.Polarice3.Goety.utils.ModDamageSource.HELLFIRE
                 : ModDamageTypes.SOVEREIGN_TRUE, boss, boss);
         if (target instanceof ServerPlayer p) {
-            if (OmniforgeLootEvents.wardAttack(p,source) || OmniforgeLootEvents.guarded(p)) return false;
+            boolean ward = OmniforgeLootEvents.wardAttack(p,source);
+            if (boss.unleashed() && boss.state() == OmniforgeRevenantEntity.COMBAT) {
+                boss.verdict.hit(p, source, heavy, ward);
+                if (!p.isAlive() || boss.isRemoved() || OmniforgeVerdict.locked(p)) return false;
+            }
+            if (ward || OmniforgeLootEvents.guarded(p)) return false;
             damage = OmniforgeLootEvents.reduce(p, damage);
             if ((execute || damage >= p.getHealth()) && OmniforgeLootEvents.protect(p, source)) return false;
         }

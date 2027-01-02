@@ -1,5 +1,6 @@
 package com.goetyarcana.entity;
 
+import com.goetyarcana.combat.CombatAllies;
 import com.goetyarcana.BrimstoneRainBalance;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
@@ -44,15 +45,15 @@ public class InfernalPillarEntity extends Entity {
             return;
         }
         if (this.tickCount % 10 == 0 && this.level() instanceof net.minecraft.server.level.ServerLevel server) {
+            var owner = ownerId == null ? null : server.getEntity(ownerId);
+            if (ownerId != null && owner == null) return;
             float damage = this.unholy ? BrimstoneRainBalance.UNHOLY_DAMAGE : BrimstoneRainBalance.DAMAGE;
             damage *= 0.25F; // 火柱是持续伤害，每次跳 1/4
             AABB area = this.getBoundingBox().inflate(BrimstoneRainBalance.PILLAR_RADIUS);
             for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class, area)) {
-                if (victim.fireImmune()) {
+                if (victim.fireImmune() || CombatAllies.isAlly(owner, victim)) {
                     continue;
                 }
-                net.minecraft.world.entity.Entity owner = this.ownerId != null
-                        ? server.getPlayerByUUID(this.ownerId) : null;
                 var src = this.unholy && owner instanceof LivingEntity living
                         ? com.Polarice3.Goety.utils.ModDamageSource.hellfire(this, living)
                         : server.damageSources().onFire();

@@ -1,5 +1,6 @@
 package com.goetyarcana.entity;
 
+import com.goetyarcana.combat.CombatAllies;
 import com.goetyarcana.BrimstoneRainBalance;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -21,7 +22,7 @@ public class BrimstoneRainEntity extends Entity {
     private int remaining;
     private int delay;
     private boolean unholy;
-    private int ownerId = -1;
+    private java.util.UUID ownerId;
 
     public BrimstoneRainEntity(EntityType<? extends BrimstoneRainEntity> type, Level level) {
         super(type, level);
@@ -35,7 +36,7 @@ public class BrimstoneRainEntity extends Entity {
         this.remaining = Math.max(1, count);
         this.delay = 0;
         this.unholy = unholy;
-        this.ownerId = caster.getId();
+        this.ownerId = caster.getUUID();
     }
 
     @Override
@@ -44,8 +45,8 @@ public class BrimstoneRainEntity extends Entity {
         if (!(this.level() instanceof ServerLevel server)) {
             return;
         }
-        Entity owner = server.getEntity(this.ownerId);
-        if (owner == null || !owner.isAlive() || this.remaining <= 0) {
+        Entity owner = ownerId == null ? null : server.getEntity(ownerId);
+        if (!(owner instanceof LivingEntity living) || !living.isAlive() || this.remaining <= 0) {
             this.discard();
             return;
         }
@@ -60,7 +61,7 @@ public class BrimstoneRainEntity extends Entity {
         // 每发都按「当前」准星重新取点，弹幕会跟着视角走
         Vec3 aimNow = eye.add(look.scale(32.0D));
         var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getHitResultOnViewVector(
-                owner, e -> e != owner && e instanceof LivingEntity, 32.0D);
+                owner, e -> e instanceof LivingEntity && !CombatAllies.isAlly(owner, e), 32.0D);
         if (hit != null) {
             aimNow = hit.getLocation();
         }
@@ -76,7 +77,7 @@ public class BrimstoneRainEntity extends Entity {
                 (server.random.nextDouble() - 0.5D) * 0.10D,
                 (server.random.nextDouble() - 0.5D) * 0.06D,
                 (server.random.nextDouble() - 0.5D) * 0.10D);
-        server.addFreshEntity(new InfernalFireballEntity(server, (LivingEntity) owner, spawn, shot, this.unholy));
+        server.addFreshEntity(new InfernalFireballEntity(server, living, spawn, shot, this.unholy));
     }
 
     @Override
@@ -87,7 +88,7 @@ public class BrimstoneRainEntity extends Entity {
     protected void readAdditionalSaveData(CompoundTag tag) {
         this.remaining = tag.getInt("Remaining");
         this.unholy = tag.getBoolean("Unholy");
-        this.ownerId = tag.getInt("Owner");
+        this.ownerId = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
         this.aim = new Vec3(tag.getDouble("AX"), tag.getDouble("AY"), tag.getDouble("AZ"));
     }
 
@@ -95,7 +96,7 @@ public class BrimstoneRainEntity extends Entity {
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putInt("Remaining", this.remaining);
         tag.putBoolean("Unholy", this.unholy);
-        tag.putInt("Owner", this.ownerId);
+        if (ownerId != null) tag.putUUID("Owner", ownerId);
         tag.putDouble("AX", this.aim.x);
         tag.putDouble("AY", this.aim.y);
         tag.putDouble("AZ", this.aim.z);

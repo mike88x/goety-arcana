@@ -28,7 +28,7 @@ import java.util.function.Supplier;
  */
 public final class ModNetwork {
 
-    private static final String PROTOCOL = "4";
+    private static final String PROTOCOL = "5";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GoetyArcanaMod.MOD_ID, "main"),
@@ -246,6 +246,9 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(UsurperTimeSlowPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((packet, buf) -> {}).decoder(buf -> new UsurperTimeSlowPacket())
                 .consumerMainThread(UsurperTimeSlowPacket::handle).add();
+        CHANNEL.messageBuilder(VerdictPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(VerdictPacket::encode).decoder(VerdictPacket::new)
+                .consumerMainThread(VerdictPacket::handle).add();
     }
 
     /** 臂炮轰爆特效广播。 */

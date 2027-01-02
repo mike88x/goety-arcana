@@ -1,4 +1,11 @@
 {
+  "omniforge.goetyarcana.verdict.arbiter_title": "Omniforge Revenant · Final Arbiter",
+  "omniforge.goetyarcana.verdict.warn10": "\"Thy sin is beyond pardon.\"",
+  "omniforge.goetyarcana.verdict.execute11": "\"I permitted thee to steal divinity, never immortality.\"",
+  "subtitles.goetyarcana.verdict_stack": "Final Verdict: law etched",
+  "subtitles.goetyarcana.verdict_cleanse": "Final Verdict: notch cleansed",
+  "subtitles.goetyarcana.verdict_warn_10": "Final Verdict: judgment warning bell",
+  "subtitles.goetyarcana.verdict_execute_11": "Final Verdict: sovereign execution bell",
   "item.goetyarcana.coronation_robe": "Vestments of Coronation",
   "item.goetyarcana.final_edict_focus": "Focus of the Final Edict",
   "block.goetyarcana.star_abyss_trophy": "Witness of the Starry Abyss",

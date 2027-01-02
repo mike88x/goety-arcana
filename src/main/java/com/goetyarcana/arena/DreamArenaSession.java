@@ -56,6 +56,30 @@ public final class DreamArenaSession extends SavedData {
     public int instanceOf(UUID player) { return players.getOrDefault(player, -1); }
     public Instance instance(int index) { return instances.get(index); }
 
+    // Preserve a locked sentence across logout, and allow a banish/admin stop to
+    // revoke it for offline players without editing their player data.
+    private final Map<UUID, UUID> verdicts = new HashMap<>();
+
+    public void lockVerdict(UUID player, UUID boss) {
+        verdicts.put(player, boss);
+        setDirty();
+    }
+
+    public boolean hasVerdict(UUID player, UUID boss) {
+        return boss.equals(verdicts.get(player));
+    }
+
+    public void finishVerdict(UUID player, UUID boss) {
+        if (verdicts.remove(player, boss)) setDirty();
+    }
+
+    public Set<UUID> cancelVerdicts(UUID boss) {
+        Set<UUID> ids = new HashSet<>();
+        verdicts.forEach((id, owner) -> { if (owner.equals(boss)) ids.add(id); });
+        if (verdicts.keySet().removeAll(ids)) setDirty();
+        return ids;
+    }
+
     private boolean empoweredUnlocked;
     private final Map<UUID, Integer> normalLootMask = new HashMap<>();
 
@@ -128,6 +152,9 @@ public final class DreamArenaSession extends SavedData {
     }
 
     @Override public CompoundTag save(CompoundTag root) {
+        CompoundTag locks = new CompoundTag();
+        verdicts.forEach((player, boss) -> locks.putUUID(player.toString(), boss));
+        root.put("Verdicts", locks);
         root.putBoolean("EmpoweredUnlocked", empoweredUnlocked);
         CompoundTag masks = new CompoundTag();
         normalLootMask.forEach((id, mask) -> masks.putInt(id.toString(), mask));
@@ -174,6 +201,12 @@ public final class DreamArenaSession extends SavedData {
 
     public static DreamArenaSession load(CompoundTag root) {
         var data = new DreamArenaSession();
+        CompoundTag locks = root.getCompound("Verdicts");
+        for (String key : locks.getAllKeys()) {
+            if (!locks.hasUUID(key)) continue;
+            try { data.verdicts.put(UUID.fromString(key), locks.getUUID(key)); }
+            catch (IllegalArgumentException ignored) { /* Skip malformed player keys. */ }
+        }
         data.empoweredUnlocked = root.getBoolean("EmpoweredUnlocked");
         CompoundTag masks = root.getCompound("NormalLootMask");
         for (String id : masks.getAllKeys()) {
